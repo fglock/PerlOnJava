@@ -1943,9 +1943,23 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
     /** Return proxies for array slots in a slice, preserving lvalue identity. */
     public RuntimeList getLvalueSlice(RuntimeList indices) {
+        if (type == AUTOVIVIFY_ARRAY) {
+            AutovivificationArray.vivify(this);
+        }
+        if (type == PLAIN_ARRAY) {
+            int highestIndex = -1;
+            for (RuntimeScalar index : indices) {
+                int value = index.getInt();
+                if (value > highestIndex) highestIndex = value;
+            }
+            if (highestIndex >= elements.size()) {
+                setLastElementIndex(new RuntimeScalar(highestIndex));
+            }
+        }
+
         RuntimeList result = new RuntimeList();
         for (RuntimeScalar index : indices) {
-            result.elements.add(type == TIED_ARRAY ? getLocalLvalue(index) : getLvalue(index));
+            result.elements.add(getLvalue(index));
         }
         return result;
     }

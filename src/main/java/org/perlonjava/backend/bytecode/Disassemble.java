@@ -1309,6 +1309,14 @@ public class Disassemble {
                                 .append(" <- r").append(stagedValueReg).append("\n");
                         break;
                     }
+                    case Opcodes.PUSH_ASSIGNMENT_RHS: {
+                        int rhsReg = interpretedCode.bytecode[pc++];
+                        sb.append("PUSH_ASSIGNMENT_RHS r").append(rhsReg).append("\n");
+                        break;
+                    }
+                    case Opcodes.POP_ASSIGNMENT_RHS:
+                        sb.append("POP_ASSIGNMENT_RHS\n");
+                        break;
                     case Opcodes.CALL_SUB:
                     case Opcodes.CALL_SUB_SHARE_ARGS:
                         rd = interpretedCode.bytecode[pc++];

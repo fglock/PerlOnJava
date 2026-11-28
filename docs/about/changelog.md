@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Preserve scalar operand context in `map`, return the preferred language from scalar `I18N::LangTags::Detect`, expose assignment RHS values and `lnoreturn` for lvalue subs, and extend sparse array slices passed as lvalue aliases (#2189, #2179, #2186, #2200).
 - Preserve filehandle descriptor reuse across PerlIO layer pops (#2067).
 - Resolve interpreter method calls through forward code-glob aliases after later sub definitions (#2000).
 - Preserve cloned reference-slot independence and destructor timing, retain imported CVs captured before namespace cleanup, preserve constant-glob downgrade after eval, validate closure-pad ownership during Module::Metadata loading, and close anonymous file handles when their final hash slot is released (#2159, #2130, #2208, #2067).

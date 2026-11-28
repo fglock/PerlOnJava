@@ -7113,7 +7113,16 @@ public class BytecodeCompiler implements Visitor {
         emitReg(argsReg);
         emit(arguments.size());
         for (Node argument : arguments) {
-            compileNode(argument, -1, RuntimeContextType.LIST);
+            boolean sliceArgument = argument instanceof BinaryOperatorNode slice
+                    && slice.operator.equals("[")
+                    && slice.left instanceof OperatorNode sigil
+                    && sigil.operator.equals("@");
+            if (sliceArgument) {
+                BinaryOperatorNode slice = (BinaryOperatorNode) argument;
+                handleArraySliceLvalue(slice, (OperatorNode) slice.left);
+            } else {
+                compileNode(argument, -1, RuntimeContextType.LIST);
+            }
             int valueReg = lastResultReg;
             emit(Opcodes.ADD_CALL_ARGUMENT);
             emitReg(argsReg);

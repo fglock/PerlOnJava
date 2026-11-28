@@ -58,7 +58,8 @@ sub ambient_langprefs {
 }
 
 sub detect {
-    return I18N::LangTags::implicate_supers(ambient_langprefs());
+    my @languages = I18N::LangTags::implicate_supers(ambient_langprefs());
+    return wantarray ? @languages : $languages[0];
 }
 
 1;

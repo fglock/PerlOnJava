@@ -2997,6 +2997,20 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         pushCallContext(callContext, PerlRuntime.current().executionState());
     }
 
+    public static void pushAssignmentRhs(RuntimeBase rhs) {
+        if (rhs == null) throw new IllegalArgumentException("Assignment RHS must be materialized");
+        PerlRuntime.current().executionState().assignmentRhsStack.push(rhs);
+    }
+
+    public static void popAssignmentRhs() {
+        Deque<RuntimeBase> values = PerlRuntime.current().executionState().assignmentRhsStack;
+        if (!values.isEmpty()) values.pop();
+    }
+
+    public static RuntimeBase currentAssignmentRhs() {
+        return PerlRuntime.current().executionState().assignmentRhsStack.peek();
+    }
+
     public static void pushMapGrepBlockWantArrayContext(int callContext) {
         PerlRuntime.current().executionState().mapGrepBlockWantArrayContexts.push(callContext);
     }

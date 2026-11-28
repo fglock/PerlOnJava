@@ -3169,6 +3169,13 @@ public class BytecodeInterpreter {
                                 registers[rd] = RuntimeCode.newCallArguments(capacity);
                             }
 
+                            case Opcodes.PUSH_ASSIGNMENT_RHS -> {
+                                int rhsReg = bytecode[pc++];
+                                RuntimeCode.pushAssignmentRhs((RuntimeBase) registers[rhsReg]);
+                            }
+
+                            case Opcodes.POP_ASSIGNMENT_RHS -> RuntimeCode.popAssignmentRhs();
+
                             case Opcodes.ADD_CALL_ARGUMENT -> {
                                 int argsReg = bytecode[pc++];
                                 int valueReg = bytecode[pc++];
