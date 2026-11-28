@@ -827,6 +827,8 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - ✅  **Getopt::Long** module.
 - ✅  **HTTP::Date** module.
 - 🟡  **Internals**: `Internals::SvREADONLY` enforces read-only writes.
+  Code references stored in read-only scalars remain callable through indirect
+  method syntax.
   `Scalar::Util::readonly` recognizes compile-time read-only values but does
   not yet recognize every scalar marked read-only at runtime.
 - ✅  **IO::File** module.
