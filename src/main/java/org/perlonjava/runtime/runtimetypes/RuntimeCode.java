@@ -5938,13 +5938,26 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     public static boolean isCodeDefined(RuntimeScalar codeRef) {
+        return codeRef != null
+                && codeRef.type == RuntimeScalarType.CODE
+                && codeRef.value instanceof RuntimeCode code
+                && code.defined();
+    }
+
+    /**
+     * The interpreter may retain a forward glob alias's destination
+     * placeholder after the source CV receives a body. Method lookup can
+     * dispatch through that live alias even though the placeholder itself has
+     * not been filled in place.
+     */
+    public static boolean isMethodCodeDefined(RuntimeScalar codeRef) {
+        if (isCodeDefined(codeRef)) {
+            return true;
+        }
         if (codeRef == null
                 || codeRef.type != RuntimeScalarType.CODE
                 || !(codeRef.value instanceof RuntimeCode code)) {
             return false;
-        }
-        if (code.defined()) {
-            return true;
         }
         // A forward glob alias can keep a separate destination placeholder
         // while the source CV is still being compiled. Method lookup must
@@ -6013,13 +6026,25 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     private static RuntimeScalar resolveLateDefinedForwardCodeRef(RuntimeScalar current, RuntimeCode code) {
         if (code == null
                 || code.defined()
-                || (code.lexicalForwardGlobPlaceholder && code.lexicalForwardGlobAliasInstalled)
-                || code.packageName == null
-                || code.subName == null
-                || code.subName.isEmpty()) {
+                || (code.lexicalForwardGlobPlaceholder && code.lexicalForwardGlobAliasInstalled)) {
             return null;
         }
 
+        String sourceName = code.referenceOriginFqn;
+        if (sourceName != null && !sourceName.isEmpty()) {
+            RuntimeScalar source = GlobalVariable.globalCodeRefs.get(sourceName);
+            if (source != null
+                    && source.type == RuntimeScalarType.CODE
+                    && source.value instanceof RuntimeCode sourceCode
+                    && sourceCode != code
+                    && sourceCode.defined()) {
+                return source;
+            }
+        }
+
+        if (code.packageName == null || code.subName == null || code.subName.isEmpty()) {
+            return null;
+        }
         RuntimeScalar resolved = GlobalVariable.globalCodeRefs.get(code.packageName + "::" + code.subName);
         if (resolved != null
                 && resolved.type == RuntimeScalarType.CODE
