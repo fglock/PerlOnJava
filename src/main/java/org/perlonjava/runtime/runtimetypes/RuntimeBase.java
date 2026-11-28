@@ -524,6 +524,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
     /** Identity ledger for migrated slots; selective refCount remains the
      * lifecycle bridge while owner families move to this API. */
     private java.util.Set<PerlOwnerSlot> ownerSlots = null;
+    private static final PerlOwnerSlot[] EMPTY_OWNER_SLOT_ARRAY = new PerlOwnerSlot[0];
     private final int[] ownerSlotCounts =
             new int[PerlOwnerSlot.Kind.values().length];
     private int countedOwnerSlots;
@@ -1257,6 +1258,13 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
                 ? java.util.Collections.emptySet() : untrackedReferenceOwnerSlots;
     }
 
+    /** Snapshot owner identities without constructing a hash-backed set. */
+    synchronized PerlOwnerSlot[] ownerSlotArraySnapshot() {
+        if (ownerSlots == null || ownerSlots.isEmpty()) return EMPTY_OWNER_SLOT_ARRAY;
+        LifecycleHotPathDiagnostics.ownerSlotsVisited(ownerSlots.size());
+        return ownerSlots.toArray(PerlOwnerSlot[]::new);
+    }
+
     /** Live narrow index for CODE slots; callers that need identities avoid a full snapshot. */
     synchronized java.util.Set<PerlOwnerSlot> codeSlotOwnerSlotsView() {
         return codeSlotOwnerSlots == null
@@ -1284,7 +1292,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
 
     /** Whether a current Perl storage identity already owns this value. */
     boolean hasIndependentPerlOwnerSlotForArgument() {
-        for (PerlOwnerSlot slot : ownerSlotSnapshot()) {
+        for (PerlOwnerSlot slot : ownerSlotArraySnapshot()) {
             if (DestroyDispatch.isCurrentPerlOwnerSlot(this, slot)) return true;
         }
         return false;

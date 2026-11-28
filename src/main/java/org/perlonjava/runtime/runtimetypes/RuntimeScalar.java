@@ -677,11 +677,45 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     // Last hash/array container that stored this scalar slot. Used only as a
     // narrow guard for live CODE refs whose captures must survive void discard.
     RuntimeBase containerOwner;
-    private final Set<RuntimeBase> containerOwners =
-            Collections.newSetFromMap(new IdentityHashMap<>());
+    private List<RuntimeBase> containerOwners;
     /** Package aggregates that contained this value before becoming roots. */
-    private final Set<RuntimeBase> prepopulatedPackageAggregateOwners =
-            Collections.newSetFromMap(new IdentityHashMap<>());
+    private List<RuntimeBase> prepopulatedPackageAggregateOwners;
+
+    private List<RuntimeBase> containerOwners() {
+        if (containerOwners == null) {
+            containerOwners = new ArrayList<>();
+        }
+        return containerOwners;
+    }
+
+    private List<RuntimeBase> prepopulatedPackageAggregateOwners() {
+        if (prepopulatedPackageAggregateOwners == null) {
+            prepopulatedPackageAggregateOwners = new ArrayList<>();
+        }
+        return prepopulatedPackageAggregateOwners;
+    }
+
+    private static boolean containsOwnerIdentity(List<RuntimeBase> owners, RuntimeBase owner) {
+        if (owners == null) return false;
+        for (RuntimeBase candidate : owners) {
+            if (candidate == owner) return true;
+        }
+        return false;
+    }
+
+    private static void addOwnerIdentity(List<RuntimeBase> owners, RuntimeBase owner) {
+        if (!containsOwnerIdentity(owners, owner)) owners.add(owner);
+    }
+
+    private static void removeOwnerIdentity(List<RuntimeBase> owners, RuntimeBase owner) {
+        if (owners == null) return;
+        for (int i = 0; i < owners.size(); i++) {
+            if (owners.get(i) == owner) {
+                owners.remove(i);
+                return;
+            }
+        }
+    }
 
     /** Return the aggregate slot that directly owns this scalar, if any. */
     public RuntimeBase getContainerOwner() {
@@ -696,7 +730,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // tracking.
         if (isSharedImmutableLiteralWithoutOwnerTracking()) return;
         synchronized (this) {
-            if (owner != null) containerOwners.add(owner);
+            if (owner != null) addOwnerIdentity(containerOwners(), owner);
             this.containerOwner = owner;
         }
         syncUntrackedContainerOwnerIndex();
@@ -733,11 +767,13 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     void markPrepopulatedPackageAggregateOwner(RuntimeBase owner) {
         boolean tracked;
         synchronized (this) {
-            tracked = containerOwners.contains(owner);
+            tracked = containsOwnerIdentity(containerOwners, owner);
         }
         if (!tracked || !isStoredInContainer(owner)) return;
         synchronized (this) {
-            if (containerOwners.contains(owner)) prepopulatedPackageAggregateOwners.add(owner);
+            if (containsOwnerIdentity(containerOwners, owner)) {
+                addOwnerIdentity(prepopulatedPackageAggregateOwners(), owner);
+            }
         }
     }
 
@@ -756,7 +792,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (isSharedImmutableLiteralWithoutOwnerTracking()) return;
         if (isStoredInContainer(owner)) {
             synchronized (this) {
-                containerOwners.add(owner);
+                addOwnerIdentity(containerOwners(), owner);
                 containerOwner = owner;
             }
         } else {
@@ -787,8 +823,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     private void removeContainerOwnerTracking(RuntimeBase expectedOwner) {
         boolean replaceCurrentOwner;
         synchronized (this) {
-            containerOwners.remove(expectedOwner);
-            prepopulatedPackageAggregateOwners.remove(expectedOwner);
+            removeOwnerIdentity(containerOwners, expectedOwner);
+            removeOwnerIdentity(prepopulatedPackageAggregateOwners, expectedOwner);
             replaceCurrentOwner = containerOwner == expectedOwner;
             if (replaceCurrentOwner) containerOwner = null;
         }
@@ -1324,7 +1360,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         if (replacement != null) {
             synchronized (this) {
-                if (containerOwner == null && containerOwners.contains(replacement)) {
+                if (containerOwner == null
+                        && containsOwnerIdentity(containerOwners, replacement)) {
                     containerOwner = replacement;
                 }
             }
@@ -1365,7 +1402,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     private synchronized List<RuntimeBase> containerOwnerSnapshot() {
-        return new ArrayList<>(containerOwners);
+        return containerOwners == null ? List.of() : new ArrayList<>(containerOwners);
     }
 
     String debugContainerOwners() {
@@ -1394,7 +1431,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     private synchronized List<RuntimeBase> prepopulatedPackageAggregateOwnerSnapshot() {
-        return new ArrayList<>(prepopulatedPackageAggregateOwners);
+        return prepopulatedPackageAggregateOwners == null
+                ? List.of() : new ArrayList<>(prepopulatedPackageAggregateOwners);
     }
 
     boolean isPackageAggregateUntrackedReferenceOwner() {
