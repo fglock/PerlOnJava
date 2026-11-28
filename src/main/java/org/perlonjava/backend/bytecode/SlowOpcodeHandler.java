@@ -929,6 +929,16 @@ public class SlowOpcodeHandler {
         return pc;
     }
 
+    /** ARRAY_SLICE_CALL_ARGUMENT: aliases a slice while extending sparse arrays. */
+    public static int executeArraySliceCallArgument(int[] bytecode, int pc, RuntimeBase[] registers) {
+        int rd = bytecode[pc++];
+        int arrayReg = bytecode[pc++];
+        int indicesReg = bytecode[pc++];
+        registers[rd] = ((RuntimeArray) registers[arrayReg])
+                .getCallArgumentSlice((RuntimeList) registers[indicesReg]);
+        return pc;
+    }
+
     /**
      * SLOW_REVERSE: rd = Operator.reverse(ctx, args...)
      * Format: [SLOW_REVERSE] [rd] [argsReg] [ctx]

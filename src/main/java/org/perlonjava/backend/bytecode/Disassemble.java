@@ -2443,6 +2443,14 @@ public class Disassemble {
                                 .append("[r").append(aslIndicesReg).append("]\n");
                         break;
                     }
+                    case Opcodes.ARRAY_SLICE_CALL_ARGUMENT: {
+                        rd = interpretedCode.bytecode[pc++];
+                        int callArrayReg = interpretedCode.bytecode[pc++];
+                        int callIndicesReg = interpretedCode.bytecode[pc++];
+                        sb.append("ARRAY_SLICE_CALL_ARGUMENT r").append(rd).append(" = r")
+                                .append(callArrayReg).append("[r").append(callIndicesReg).append("]\n");
+                        break;
+                    }
                     case Opcodes.ARRAY_SLICE_SET: {
                         // Format: ARRAY_SLICE_SET arrayReg indicesReg valuesReg
                         int assArrayReg = interpretedCode.bytecode[pc++];

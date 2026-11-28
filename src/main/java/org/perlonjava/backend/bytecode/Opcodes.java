@@ -2800,6 +2800,8 @@ public class Opcodes {
     public static final short PUSH_ASSIGNMENT_RHS = 648;
     /** Restore the prior assignment RHS after evaluating an lvalue subroutine. */
     public static final short POP_ASSIGNMENT_RHS = 649;
+    /** Build an aliasing array slice passed as subroutine arguments. */
+    public static final short ARRAY_SLICE_CALL_ARGUMENT = 650;
 
     /** Dereference a compiler-owned scalar temporary and release it after lookup. Format: rd rs. */
     public static final short DEREF_SCALAR_STRICT_TEMP = 640;

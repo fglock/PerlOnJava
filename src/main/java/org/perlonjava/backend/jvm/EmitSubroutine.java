@@ -1356,7 +1356,7 @@ public class EmitSubroutine {
                         && slice.left instanceof OperatorNode sigil
                         && sigil.operator.equals("@")) {
                     Dereference.handleArrayElementOperator(
-                            listVisitor.with(RuntimeContextType.LVALUE), slice, "getLvalue");
+                            listVisitor.with(RuntimeContextType.LVALUE), slice, "getCallArgument");
                 } else {
                     argument.accept(listVisitor);
                 }

@@ -1943,25 +1943,56 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
     /** Return proxies for array slots in a slice, preserving lvalue identity. */
     public RuntimeList getLvalueSlice(RuntimeList indices) {
-        if (type == AUTOVIVIFY_ARRAY) {
-            AutovivificationArray.vivify(this);
+        RuntimeList result = new RuntimeList();
+        for (RuntimeScalar index : indices) {
+            result.elements.add(type == TIED_ARRAY ? getLocalLvalue(index) : getLvalue(index));
         }
-        if (type == PLAIN_ARRAY) {
-            int highestIndex = -1;
-            for (RuntimeScalar index : indices) {
-                int value = index.getInt();
-                if (value > highestIndex) highestIndex = value;
-            }
-            if (highestIndex >= elements.size()) {
-                setLastElementIndex(new RuntimeScalar(highestIndex));
-            }
-        }
+        return result;
+    }
 
+    /** Return aliases for slice values passed as subroutine arguments. */
+    public RuntimeList getCallArgumentSlice(RuntimeList indices) {
+        extendForCallArgumentSlice(indices);
         RuntimeList result = new RuntimeList();
         for (RuntimeScalar index : indices) {
             result.elements.add(getLvalue(index));
         }
         return result;
+    }
+
+    /** Return an alias for a one-element array slice passed as an argument. */
+    public RuntimeScalar getCallArgument(int index) {
+        extendForCallArgumentIndex(index);
+        return getLvalue(index);
+    }
+
+    /** Scalar-index overload used by dynamic one-element slice arguments. */
+    public RuntimeScalar getCallArgument(RuntimeScalar index) {
+        return getCallArgument(index.getInt());
+    }
+
+    private void extendForCallArgumentSlice(RuntimeList indices) {
+        if (type == AUTOVIVIFY_ARRAY) {
+            AutovivificationArray.vivify(this);
+        }
+        if (type != PLAIN_ARRAY) return;
+        int highestIndex = -1;
+        for (RuntimeScalar index : indices) {
+            int value = index.getInt();
+            if (value > highestIndex) highestIndex = value;
+        }
+        if (highestIndex >= elements.size()) {
+            setLastElementIndex(new RuntimeScalar(highestIndex));
+        }
+    }
+
+    private void extendForCallArgumentIndex(int index) {
+        if (type == AUTOVIVIFY_ARRAY) {
+            AutovivificationArray.vivify(this);
+        }
+        if (type == PLAIN_ARRAY && index >= elements.size()) {
+            setLastElementIndex(new RuntimeScalar(index));
+        }
     }
 
     /**

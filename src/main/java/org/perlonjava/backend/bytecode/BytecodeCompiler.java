@@ -652,6 +652,7 @@ public class BytecodeCompiler implements Visitor {
     private int localHashLvalueCompileDepth = 0;
     private int suppressLocalHashFetchForLocal = 0;
     private boolean arraySliceLvalueCompile;
+    private boolean arraySliceCallArgumentCompile;
 
     // Track current calling context for subroutine calls
     int currentCallContext = RuntimeContextType.LIST; // Default to LIST
@@ -3086,7 +3087,8 @@ public class BytecodeCompiler implements Visitor {
 
         // Emit ARRAY_SLICE opcode
         int rd = allocateOutputRegister();
-        emit(arraySliceLvalueCompile ? Opcodes.ARRAY_SLICE_LVALUE : Opcodes.ARRAY_SLICE);
+        emit(arraySliceCallArgumentCompile ? Opcodes.ARRAY_SLICE_CALL_ARGUMENT
+                : arraySliceLvalueCompile ? Opcodes.ARRAY_SLICE_LVALUE : Opcodes.ARRAY_SLICE);
         emitReg(rd);
         emitReg(arrayReg);
         emitReg(indicesListReg);
@@ -3101,6 +3103,16 @@ public class BytecodeCompiler implements Visitor {
             handleArraySlice(node, leftOp);
         } finally {
             arraySliceLvalueCompile = saved;
+        }
+    }
+
+    void handleArraySliceCallArgument(BinaryOperatorNode node, OperatorNode leftOp) {
+        boolean saved = arraySliceCallArgumentCompile;
+        arraySliceCallArgumentCompile = true;
+        try {
+            handleArraySlice(node, leftOp);
+        } finally {
+            arraySliceCallArgumentCompile = saved;
         }
     }
 
@@ -7119,7 +7131,7 @@ public class BytecodeCompiler implements Visitor {
                     && sigil.operator.equals("@");
             if (sliceArgument) {
                 BinaryOperatorNode slice = (BinaryOperatorNode) argument;
-                handleArraySliceLvalue(slice, (OperatorNode) slice.left);
+                handleArraySliceCallArgument(slice, (OperatorNode) slice.left);
             } else {
                 compileNode(argument, -1, RuntimeContextType.LIST);
             }

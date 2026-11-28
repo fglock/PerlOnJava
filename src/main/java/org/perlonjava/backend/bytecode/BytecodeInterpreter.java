@@ -3297,6 +3297,7 @@ public class BytecodeInterpreter {
                             case Opcodes.DEREF_ARRAY, Opcodes.DEREF_HASH, Opcodes.DEREF_HASH_NONSTRICT,
                                  Opcodes.DEREF_ARRAY_NONSTRICT,
                                  Opcodes.ARRAY_SLICE, Opcodes.ARRAY_SLICE_LVALUE,
+                                 Opcodes.ARRAY_SLICE_CALL_ARGUMENT,
                                  Opcodes.ARRAY_SLICE_SET,
                                  Opcodes.HASH_SLICE, Opcodes.HASH_SLICE_SET, Opcodes.HASH_SLICE_DELETE,
                                  Opcodes.HASH_KEYVALUE_SLICE, Opcodes.LIST_SLICE_FROM -> {
@@ -4677,6 +4678,9 @@ public class BytecodeInterpreter {
             }
             case Opcodes.ARRAY_SLICE_LVALUE -> {
                 return SlowOpcodeHandler.executeArraySliceLvalue(bytecode, pc, registers);
+            }
+            case Opcodes.ARRAY_SLICE_CALL_ARGUMENT -> {
+                return SlowOpcodeHandler.executeArraySliceCallArgument(bytecode, pc, registers);
             }
             case Opcodes.ARRAY_SLICE_SET -> {
                 return SlowOpcodeHandler.executeArraySliceSet(bytecode, pc, registers);
