@@ -186,12 +186,21 @@ public class SpecialBlock {
         while (!checkBlocks.isEmpty()) {
             RuntimeScalar block = RuntimeArray.pop(checkBlocks);
             if (block.getDefinedBoolean()) {
+                ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
+                String callerPackage = executionState.currentCallerPackage.toString();
+                String blockPackage = block.value instanceof RuntimeCode code
+                        ? code.packageName : null;
                 try {
+                    if (blockPackage != null && !blockPackage.isBlank()) {
+                        executionState.currentCallerPackage.setInternalPackageName(blockPackage);
+                    }
                     RuntimeCode.apply(block, new RuntimeArray(), RuntimeContextType.VOID);
                 } catch (PerlExitException exit) {
                     throw exit;
                 } catch (Throwable failure) {
                     throw new DeferredPhaseException("CHECK", failure);
+                } finally {
+                    executionState.currentCallerPackage.setInternalPackageName(callerPackage);
                 }
             }
         }

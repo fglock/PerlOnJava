@@ -9173,6 +9173,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
         // System.out.println("call ->" + method + " " + currentPackage + " " + args + " " + callContext);
 
+        // Internals::SvREADONLY wraps scalar values, including coderefs.
+        // Indirect method calls dispatch a CODE value directly, so unwrap it
+        // before testing its runtime type.
+        while (method.type == RuntimeScalarType.READONLY_SCALAR) {
+            method = (RuntimeScalar) method.value;
+        }
+
         if (method.type == RuntimeScalarType.CODE) {
             // If method is a subroutine reference, just call it
             return applyMethodCode(method, args, callContext);

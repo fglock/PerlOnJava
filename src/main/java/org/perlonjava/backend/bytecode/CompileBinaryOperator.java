@@ -222,10 +222,10 @@ public class CompileBinaryOperator {
                     if (methodNode instanceof IdentifierNode) {
                         String methodName = ((IdentifierNode) methodNode).name;
                         if (methodName.startsWith("SUPER::") && methodNode.getIndex() > 0) {
-                            String lexicalPackage = ByteCodeSourceMapper.getPackageAtLocation(
-                                    bytecodeCompiler.sourceName, methodNode.getIndex());
+                            String lexicalPackage = bytecodeCompiler.getCurrentPackage();
                             if (lexicalPackage == null || lexicalPackage.isEmpty()) {
-                                lexicalPackage = bytecodeCompiler.getCurrentPackage();
+                                lexicalPackage = ByteCodeSourceMapper.getPackageAtLocation(
+                                        bytecodeCompiler.sourceName, methodNode.getIndex());
                             }
                             methodName = lexicalPackage + "::" + methodName;
                         }
