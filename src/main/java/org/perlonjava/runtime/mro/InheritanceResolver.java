@@ -564,10 +564,10 @@ public class InheritanceResolver {
                                     || (code.lexicalForwardGlobPlaceholder
                                             && code.stashInstallPackage != null
                                             && code.stashInstallSub != null));
-                    if (!RuntimeCode.isCodeDefined(codeRef) && !isDeclaredForward) {
+                    if (!RuntimeCode.isMethodCodeDefined(codeRef) && !isDeclaredForward) {
                         continue;
                     }
-                    if (!RuntimeCode.isCodeDefined(codeRef)
+                    if (!RuntimeCode.isMethodCodeDefined(codeRef)
                             && isDeclaredForward
                             && "can".equals(methodName)
                             && codeRef.value instanceof RuntimeCode code
