@@ -52,27 +52,11 @@ public class Whitespace {
                     }
 
                     tokenIndex++;
-                    if (tokenIndex < tokens.size() && tokens.get(tokenIndex).text == "=") {
-                        // Check for pod section after '='
-                        if (tokenIndex + 1 < tokens.size() && tokens.get(tokenIndex + 1).type == LexerTokenType.IDENTIFIER) {
-                            boolean inPod = true;
-
-                            // Skip through pod section until '=cut' is found
-                            // Note: '=end formatname' only ends a =begin block, not the entire POD section
-                            while (tokenIndex < tokens.size() && inPod) {
-                                String podEqual = tokens.get(tokenIndex).text;
-                                String podToken = tokens.get(tokenIndex + 1).text;
-                                if (podEqual.equals("=") && podToken.equals("cut")) {
-                                    inPod = false; // End of pod
-                                }
-
-                                // Skip to the next newline
-                                while (tokenIndex < tokens.size() && tokens.get(tokenIndex).type != LexerTokenType.NEWLINE) {
-                                    tokenIndex++;
-                                }
-                                tokenIndex++; // Consume newline
-                            }
-                        }
+                    if (tokenIndex < tokens.size()
+                            && tokens.get(tokenIndex).text.equals("=")
+                            && tokenIndex + 1 < tokens.size()
+                            && tokens.get(tokenIndex + 1).type == LexerTokenType.IDENTIFIER) {
+                        tokenIndex = skipPodSection(tokenIndex, tokens);
                     }
                     break;
 
@@ -135,18 +119,25 @@ public class Whitespace {
     }
 
     private static int skipPodSection(int tokenIndex, List<LexerToken> tokens) {
+        boolean beginsWithCut = isCutDirective(tokenIndex, tokens);
+        boolean firstLine = true;
         while (tokenIndex < tokens.size()) {
-            boolean isCut = tokenIndex + 1 < tokens.size()
-                    && tokens.get(tokenIndex).text.equals("=")
-                    && tokens.get(tokenIndex + 1).text.equals("cut");
+            boolean isCut = isCutDirective(tokenIndex, tokens);
             while (tokenIndex < tokens.size()
                     && tokens.get(tokenIndex).type != LexerTokenType.NEWLINE) {
                 tokenIndex++;
             }
             if (tokenIndex < tokens.size()) tokenIndex++;
-            if (isCut) return tokenIndex;
+            if (isCut && (!firstLine || !beginsWithCut)) return tokenIndex;
+            firstLine = false;
         }
         return tokenIndex;
+    }
+
+    private static boolean isCutDirective(int tokenIndex, List<LexerToken> tokens) {
+        return tokenIndex + 1 < tokens.size()
+                && tokens.get(tokenIndex).text.equals("=")
+                && tokens.get(tokenIndex + 1).text.equals("cut");
     }
 
     private static int parseLineDirective(Parser parser, int tokenIndex, List<LexerToken> tokens) {
