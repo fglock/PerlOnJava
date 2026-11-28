@@ -1001,10 +1001,10 @@ public class Dereference {
             if (method instanceof IdentifierNode) {
                 String methodName = ((IdentifierNode) method).name;
                 if (methodName.startsWith("SUPER::") && method.getIndex() > 0) {
-                    String lexicalPackage = ByteCodeSourceMapper.getPackageAtLocation(
-                            emitterVisitor.ctx.compilerOptions.fileName, method.getIndex());
+                    String lexicalPackage = emitterVisitor.ctx.symbolTable.getCurrentPackage();
                     if (lexicalPackage == null || lexicalPackage.isEmpty()) {
-                        lexicalPackage = emitterVisitor.ctx.symbolTable.getCurrentPackage();
+                        lexicalPackage = ByteCodeSourceMapper.getPackageAtLocation(
+                                emitterVisitor.ctx.compilerOptions.fileName, method.getIndex());
                     }
                     methodName = lexicalPackage + "::" + methodName;
                 }

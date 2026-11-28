@@ -581,7 +581,11 @@ public class SubroutineParser {
         // Foo::Bar first can accidentally recurse forever.
         String qualifiedInvocant = subName.endsWith("::")
                 ? subName.substring(0, subName.length() - 2) : subName;
-        if (!isMethod && subName.contains("::") && peek(parser).text.equals("->")
+        String qualifiedSubPackage = subName.contains("::")
+                ? subName.substring(0, subName.lastIndexOf("::")) : "";
+        boolean subIsInCurrentPackage = parser.ctx.symbolTable.getCurrentPackage().equals(qualifiedSubPackage);
+        if (!isMethod && (!subExists || subIsInCurrentPackage)
+                && subName.contains("::") && peek(parser).text.equals("->")
                 && (Boolean.TRUE.equals(GlobalVariable.packageExistsCache.get(qualifiedInvocant))
                         || packageDeclaredInSource(parser, qualifiedInvocant))) {
             return new StringNode(qualifiedInvocant, currentIndex);
