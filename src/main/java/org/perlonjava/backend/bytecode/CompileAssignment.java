@@ -22,7 +22,10 @@ public class CompileAssignment {
             node = list.elements.getFirst();
         }
         if (!(node instanceof BinaryOperatorNode call)) return false;
-        return call.operator.equals("(") || call.operator.equals("->");
+        return call.operator.equals("(")
+                || call.operator.equals("->")
+                && (call.right instanceof ListNode
+                || call.right instanceof BinaryOperatorNode methodCall && methodCall.operator.equals("("));
     }
 
     /** Emit the runtime warning required by the experimental refaliasing feature. */

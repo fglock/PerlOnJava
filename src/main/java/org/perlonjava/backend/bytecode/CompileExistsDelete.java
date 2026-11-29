@@ -66,7 +66,17 @@ public class CompileExistsDelete {
     }
 
     private static void visitExistsArray(BytecodeCompiler bc, OperatorNode node, BinaryOperatorNode arrayAccess) {
-        int arrayReg = compileArrayForExistsDelete(bc, arrayAccess);
+        int arrayReg;
+        if (arrayAccess.left instanceof BinaryOperatorNode binLeft
+                && (binLeft.operator.equals("->") || binLeft.operator.equals("[")
+                || binLeft.operator.equals("{"))) {
+            bc.compileNode(arrayAccess.left, -1, RuntimeContextType.SCALAR);
+            int refReg = bc.lastResultReg;
+            arrayReg = derefArray(bc, refReg, node.getIndex());
+        } else {
+            arrayReg = compileArrayForExistsDelete(bc, arrayAccess);
+        }
+        if (arrayReg < 0) return;
         int indexReg = compileArrayIndex(bc, arrayAccess);
         int rd = bc.allocateOutputRegister();
         bc.emit(Opcodes.ARRAY_EXISTS);

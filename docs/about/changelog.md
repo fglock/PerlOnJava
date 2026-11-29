@@ -6,7 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
-- Preserve Type::Tiny coderef constraints, qualified subroutine invocants, read-only coderef method dispatch, CHECK block caller packages, and generated Object::InsideOut exception fields (#2199, #2194, #2190, #2206, #2086).
+- Preserve Type::Tiny coderef constraints, qualified subroutine invocants, read-only coderef method dispatch and temporary invocant lifetimes, CHECK block caller packages, nested array `exists`, scalar caller assignment context, and generated Object::InsideOut exception fields (#2199, #2194, #2190, #2206, #2086).
 - Reduce ownership-ledger and interpreter closure-scan overhead in CPAN startup and holiday-set construction (#1331, #1337, #1370, #1541).
 - Preserve scalar operand context in `map`, return the preferred language from scalar `I18N::LangTags::Detect`, expose assignment RHS values and `lnoreturn` for lvalue subs, extend sparse array slices passed as aliases, and preserve localized slice restoration (#2189, #2179, #2186, #2200).
 - Preserve template exception source lines, report Perl locations from compile-time attribute warnings, call default imports for conditional empty lists, and skip standalone `=cut` POD regions (#2195, #2092, #2197, #2193).

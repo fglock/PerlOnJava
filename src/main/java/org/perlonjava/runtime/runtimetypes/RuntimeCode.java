@@ -2257,6 +2257,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return null;
     }
 
+    /** Package at the active Perl call site, when a call frame has recorded it. */
+    public static String getPendingCallerPackage() {
+        return PerlRuntime.current().executionState().pendingCallerPackages.peek();
+    }
+
     /** Number of Perl code frames currently executing on this thread. */
     static int currentExecutionDepth() {
         return activeCodeStack().size();
@@ -4042,6 +4047,22 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     /** Release a hold returned by {@link #acquireMethodInvocantHold(RuntimeScalar)}. */
     public static void releaseMethodInvocantHold(RuntimeBase hold) {
         if (hold != null) ((MethodInvocantHold) hold).release(false);
+    }
+
+    private static RuntimeScalar.ArgumentAliasOwner acquireUntrackedMethodInvocantAlias(
+            RuntimeScalar runtimeScalar, RuntimeBase countedInvocantHold) {
+        if (countedInvocantHold != null) return null;
+        RuntimeScalar invocant = runtimeScalar;
+        while (invocant != null && invocant.type == RuntimeScalarType.READONLY_SCALAR) {
+            invocant = (RuntimeScalar) invocant.value;
+        }
+        return invocant != null && RuntimeScalarType.isReference(invocant)
+                ? invocant.retainArgumentAliasOwner() : null;
+    }
+
+    private static void releaseMethodInvocantAlias(
+            RuntimeScalar.ArgumentAliasOwner argumentAliasHold) {
+        if (argumentAliasHold != null) argumentAliasHold.release();
     }
 
     /** Retire an abandoned call's invocant edge without waiting for a result receiver. */
@@ -8840,6 +8861,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     currentSub, methodArgs, autoboxBindings, callContext);
         }
         RuntimeBase pjMethodInvHold = acquireMethodInvocantHold(runtimeScalar);
+        RuntimeScalar.ArgumentAliasOwner argumentAliasHold =
+                acquireUntrackedMethodInvocantAlias(runtimeScalar, pjMethodInvHold);
         try {
             int blessId = methodInvocantBlessId(runtimeScalar, method);
             int methodHash = 0;
@@ -8859,7 +8882,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     methodArgs, callContext, blessId, methodHash,
                     runtimeCodeState, methodRuntime, autoboxBindings);
         } finally {
-            releaseMethodInvocantHold(pjMethodInvHold);
+            try {
+                releaseMethodInvocantHold(pjMethodInvHold);
+            } finally {
+                releaseMethodInvocantAlias(argumentAliasHold);
+            }
         }
     }
 
@@ -9484,6 +9511,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
 
         RuntimeBase invHold = acquireMethodInvocantHold(runtimeScalar);
+        RuntimeScalar.ArgumentAliasOwner argumentAliasHold =
+                acquireUntrackedMethodInvocantAlias(runtimeScalar, invHold);
         // insert `this` into the parameter list
         args.elements.addFirst(runtimeScalar);
         try {
@@ -9493,7 +9522,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     runtimeScalar, method, currentSub, args, calleeContext, mappedClass);
             return bindReturnedMethodCoderef(result, runtimeScalar, callContext);
         } finally {
-            releaseMethodInvocantHold(invHold);
+            try {
+                releaseMethodInvocantHold(invHold);
+            } finally {
+                releaseMethodInvocantAlias(argumentAliasHold);
+            }
         }
     }
 
