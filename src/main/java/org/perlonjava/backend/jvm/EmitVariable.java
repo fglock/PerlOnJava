@@ -1356,7 +1356,8 @@ public class EmitVariable {
                         && localizedGlob.operator.equals("*"))
                         && node.right instanceof OperatorNode arrayRhs
                         && arrayRhs.operator.equals("@");
-                node.right.accept(emitterVisitor.with(directArrayToGlob
+                boolean lvalueCall = isLvalueCall(node.left);
+                node.right.accept(emitterVisitor.with(directArrayToGlob || lvalueCall
                         ? RuntimeContextType.LIST : RuntimeContextType.SCALAR));
                 if (node.left instanceof OperatorNode target
                         && target.operator.equals("!")) {
@@ -1763,10 +1764,27 @@ public class EmitVariable {
                 int lhsContext = isScalarLvalueTarget(node.left)
                         ? RuntimeContextType.LVALUE
                         : RuntimeContextType.SCALAR;
+                if (lvalueCall) {
+                    mv.visitVarInsn(Opcodes.ALOAD, rhsSlot);
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                            "pushAssignmentRhs",
+                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V", false);
+                }
                 node.left.accept(emitterVisitor.with(lhsContext));   // emit the variable
+                if (lvalueCall) {
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                            "popAssignmentRhs", "()V", false);
+                }
 
                 if (spillRhs) {
                     mv.visitVarInsn(Opcodes.ALOAD, rhsSlot);
+                    if (lvalueCall) {
+                        mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                                "org/perlonjava/runtime/runtimetypes/RuntimeBase", "scalar",
+                                "()Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
+                    }
                     mv.visitInsn(Opcodes.SWAP);
                 }
 
@@ -1864,7 +1882,20 @@ public class EmitVariable {
 
                 // For declared references, we need special handling.
                 // The my operator needs to be processed to create the variables first.
+                boolean listLvalueCall = isLvalueCall(node.left);
+                if (listLvalueCall) {
+                    mv.visitVarInsn(Opcodes.ALOAD, rhsListSlot);
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                            "pushAssignmentRhs",
+                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V", false);
+                }
                 node.left.accept(emitterVisitor.with(RuntimeContextType.LVALUE_LIST));   // emit the variable (target)
+                if (listLvalueCall) {
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                            "popAssignmentRhs", "()V", false);
+                }
                 mv.visitVarInsn(Opcodes.ALOAD, rhsListSlot);                      // reload RHS list
                 if (isVoidMyScalarListAssignment(ctx, node)) {
                     mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
@@ -2059,6 +2090,18 @@ public class EmitVariable {
         }
         return binop.right instanceof ListNode
                 || (binop.right instanceof BinaryOperatorNode call && call.operator.equals("("));
+    }
+
+    private static boolean isLvalueCall(Node node) {
+        while (node instanceof ListNode list && list.elements.size() == 1) {
+            node = list.elements.getFirst();
+        }
+        if (!(node instanceof BinaryOperatorNode binary)) return false;
+        if (binary.operator.equals("(")) return true;
+        return binary.operator.equals("->")
+                && (binary.right instanceof ListNode
+                || binary.right instanceof BinaryOperatorNode call
+                && call.operator.equals("("));
     }
 
     private static boolean isReferenceAliasListAssignment(Node left) {

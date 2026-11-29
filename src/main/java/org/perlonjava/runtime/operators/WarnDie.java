@@ -854,7 +854,7 @@ public class WarnDie {
             DynamicVariableManager.pushLocalVariable(sig);
 
             boolean pushedEvalFrame = RuntimeCode.getEvalDepth() > 0
-                    && InterpreterState.pushEvalFrameForCurrentInterpreter();
+                    && InterpreterState.pushEvalFrameForCurrentInterpreterAtCurrentPc();
             var runtimeState = PerlRuntime.current().executionState();
             boolean wasInsideDieHandler = runtimeState.insideDieHandler;
             runtimeState.insideDieHandler = true;

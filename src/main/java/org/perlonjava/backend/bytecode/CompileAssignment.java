@@ -17,6 +17,14 @@ import java.util.List;
 
 public class CompileAssignment {
 
+    private static boolean isLvalueCallTarget(Node node) {
+        while (node instanceof ListNode list && list.elements.size() == 1) {
+            node = list.elements.getFirst();
+        }
+        if (!(node instanceof BinaryOperatorNode call)) return false;
+        return call.operator.equals("(") || call.operator.equals("->");
+    }
+
     /** Emit the runtime warning required by the experimental refaliasing feature. */
     private static void emitReferenceAliasWarning(BytecodeCompiler bc, int tokenIndex) {
         if (!bc.symbolTable.isWarningCategoryEnabled("experimental::refaliasing")) {
@@ -2956,7 +2964,8 @@ public class CompileAssignment {
                     if (listWidth > 0 && rhsContext == RuntimeContextType.LIST) {
                         compileFixedListAssignmentRhs(bytecodeCompiler, node.right, listWidth);
                     } else {
-                        bytecodeCompiler.compileNode(node.right, -1, rhsContext);
+                        bytecodeCompiler.compileNode(node.right, -1,
+                                isLvalueCallTarget(node.left) ? RuntimeContextType.LIST : rhsContext);
                     }
                 }
             }
@@ -4609,9 +4618,17 @@ public class CompileAssignment {
                 if (leftBin.operator.equals("->")
                         && (leftBin.right instanceof ListNode
                         || (leftBin.right instanceof BinaryOperatorNode call && call.operator.equals("(")))) {
-                    bytecodeCompiler.compileNode(node.left, -1, RuntimeContextType.LVALUE);
+                    bytecodeCompiler.emit(Opcodes.PUSH_ASSIGNMENT_RHS);
+                    bytecodeCompiler.emitReg(valueReg);
+                    bytecodeCompiler.compileNode(node.left, -1,
+                            rhsContext == RuntimeContextType.LIST
+                                    ? RuntimeContextType.LVALUE_LIST : RuntimeContextType.LVALUE);
                     int lvalueReg = bytecodeCompiler.lastResultReg;
+                    bytecodeCompiler.emit(Opcodes.POP_ASSIGNMENT_RHS);
 
+                    bytecodeCompiler.emit(Opcodes.LIST_TO_SCALAR);
+                    bytecodeCompiler.emitReg(valueReg);
+                    bytecodeCompiler.emitReg(valueReg);
                     bytecodeCompiler.emit(Opcodes.SET_SCALAR);
                     bytecodeCompiler.emitReg(lvalueReg);
                     bytecodeCompiler.emitReg(valueReg);
@@ -4622,9 +4639,17 @@ public class CompileAssignment {
 
                 // Handle lvalue subroutine: f() = value
                 if (leftBin.operator.equals("(")) {
-                    bytecodeCompiler.compileNode(node.left, -1, RuntimeContextType.LVALUE);
+                    bytecodeCompiler.emit(Opcodes.PUSH_ASSIGNMENT_RHS);
+                    bytecodeCompiler.emitReg(valueReg);
+                    bytecodeCompiler.compileNode(node.left, -1,
+                            rhsContext == RuntimeContextType.LIST
+                                    ? RuntimeContextType.LVALUE_LIST : RuntimeContextType.LVALUE);
                     int lvalueReg = bytecodeCompiler.lastResultReg;
+                    bytecodeCompiler.emit(Opcodes.POP_ASSIGNMENT_RHS);
 
+                    bytecodeCompiler.emit(Opcodes.LIST_TO_SCALAR);
+                    bytecodeCompiler.emitReg(valueReg);
+                    bytecodeCompiler.emitReg(valueReg);
                     bytecodeCompiler.emit(Opcodes.SET_SCALAR);
                     bytecodeCompiler.emitReg(lvalueReg);
                     bytecodeCompiler.emitReg(valueReg);
@@ -4706,7 +4731,15 @@ public class CompileAssignment {
 
                 // Compile LHS ListNode in list-lvalue context - this produces a RuntimeList of lvalues
                 // This follows the JVM backend approach (EmitVariable.java line 837)
+                boolean lvalueCall = isLvalueCallTarget(listNode);
+                if (lvalueCall) {
+                    bytecodeCompiler.emit(Opcodes.PUSH_ASSIGNMENT_RHS);
+                    bytecodeCompiler.emitReg(rhsListReg);
+                }
                 bytecodeCompiler.compileNode(listNode, -1, RuntimeContextType.LVALUE_LIST);
+                if (lvalueCall) {
+                    bytecodeCompiler.emit(Opcodes.POP_ASSIGNMENT_RHS);
+                }
                 int lhsListReg = bytecodeCompiler.lastResultReg;
 
                 int countReg = -1;

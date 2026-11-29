@@ -3194,6 +3194,13 @@ public class BytecodeInterpreter {
                                 registers[rd] = RuntimeCode.newCallArguments(capacity);
                             }
 
+                            case Opcodes.PUSH_ASSIGNMENT_RHS -> {
+                                int rhsReg = bytecode[pc++];
+                                RuntimeCode.pushAssignmentRhs((RuntimeBase) registers[rhsReg]);
+                            }
+
+                            case Opcodes.POP_ASSIGNMENT_RHS -> RuntimeCode.popAssignmentRhs();
+
                             case Opcodes.ADD_CALL_ARGUMENT -> {
                                 int argsReg = bytecode[pc++];
                                 int valueReg = bytecode[pc++];
@@ -3315,6 +3322,7 @@ public class BytecodeInterpreter {
                             case Opcodes.DEREF_ARRAY, Opcodes.DEREF_HASH, Opcodes.DEREF_HASH_NONSTRICT,
                                  Opcodes.DEREF_ARRAY_NONSTRICT,
                                  Opcodes.ARRAY_SLICE, Opcodes.ARRAY_SLICE_LVALUE,
+                                 Opcodes.ARRAY_SLICE_CALL_ARGUMENT,
                                  Opcodes.ARRAY_SLICE_SET,
                                  Opcodes.HASH_SLICE, Opcodes.HASH_SLICE_SET, Opcodes.HASH_SLICE_DELETE,
                                  Opcodes.HASH_KEYVALUE_SLICE, Opcodes.LIST_SLICE_FROM -> {
@@ -4695,6 +4703,9 @@ public class BytecodeInterpreter {
             }
             case Opcodes.ARRAY_SLICE_LVALUE -> {
                 return SlowOpcodeHandler.executeArraySliceLvalue(bytecode, pc, registers);
+            }
+            case Opcodes.ARRAY_SLICE_CALL_ARGUMENT -> {
+                return SlowOpcodeHandler.executeArraySliceCallArgument(bytecode, pc, registers);
             }
             case Opcodes.ARRAY_SLICE_SET -> {
                 return SlowOpcodeHandler.executeArraySliceSet(bytecode, pc, registers);
