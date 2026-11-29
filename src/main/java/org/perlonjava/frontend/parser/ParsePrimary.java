@@ -784,7 +784,10 @@ public class ParsePrimary {
             LexerToken afterName = parser.tokens.size() > parser.tokenIndex + 1 
                 ? parser.tokens.get(parser.tokenIndex + 1) : null;
             boolean isQualifiedName = afterName != null && afterName.text.equals("::");
-            if (!isQualifiedName && !name.equals("_") && name.matches("^[A-Z_][A-Z0-9_]*$")) {
+            boolean compileTimeConstant = name.equals("__FILE__") || name.equals("__LINE__")
+                    || name.equals("__PACKAGE__") || name.equals("__CLASS__") || name.equals("__SUB__");
+            if (!isQualifiedName && !compileTimeConstant && !name.equals("_")
+                    && name.matches("^[A-Z_][A-Z0-9_]*$")) {
                 TokenUtils.consume(parser);
                 // autovivify filehandle and convert to globref
                 GlobalVariable.getGlobalIO(FileHandle.normalizeBarewordHandle(parser, name));

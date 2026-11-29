@@ -791,8 +791,12 @@ public class CoreSubroutineGenerator {
                     className = (RuntimeScalar) args[1];
                 } else {
                     RuntimeCode caller = RuntimeCode.getActiveCodeAt(1);
-                    String packageName = caller == null || caller.packageName == null
-                            ? "main" : caller.packageName;
+                    CallerStack.CallerInfo callSite = CallerStack.peek(0);
+                    String pendingPackage = RuntimeCode.getPendingCallerPackage();
+                    String packageName = pendingPackage != null && !pendingPackage.isEmpty()
+                            ? pendingPackage : callSite != null && callSite.packageName() != null
+                            ? callSite.packageName()
+                            : caller == null || caller.packageName == null ? "main" : caller.packageName;
                     className = new RuntimeScalar(
                             ReferenceOperators.IMPLICIT_PACKAGE_PREFIX + packageName);
                 }
