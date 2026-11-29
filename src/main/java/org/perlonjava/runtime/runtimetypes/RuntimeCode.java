@@ -2115,7 +2115,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private boolean hasCurrentPerlOwnerSlotsOtherThan(PerlOwnerSlot excludedOwner) {
-        for (PerlOwnerSlot slot : ownerSlotSnapshot()) {
+        for (PerlOwnerSlot slot : ownerSlotArraySnapshot()) {
             if (slot == excludedOwner || !slot.isActive()) continue;
             if (slot.kind() == PerlOwnerSlot.Kind.UNTRACKED_REFERENCE) {
                 RuntimeScalar owner = slot.untrackedScalarOwner();
