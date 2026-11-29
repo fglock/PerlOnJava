@@ -11,6 +11,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("unit")
 class OwnerSlotKindIndexTest {
     @Test
+    void arraySnapshotPreservesTheOwnerLedgerAtSnapshotTime() {
+        RuntimeHash referent = new RuntimeHash();
+        PerlOwnerSlot owner = new PerlOwnerSlot(PerlOwnerSlot.Kind.TEMPORARY_ROOT);
+        owner.acquireTemporaryRootIdentity(referent);
+
+        PerlOwnerSlot[] snapshot = referent.ownerSlotArraySnapshot();
+        assertEquals(1, snapshot.length);
+        assertTrue(snapshot[0] == owner);
+
+        owner.release();
+        assertEquals(1, snapshot.length,
+                "the snapshot remains stable after the live ledger changes");
+        assertEquals(0, referent.ownerSlotArraySnapshot().length);
+    }
+
+    @Test
     void packageAggregateAndActiveCodeIndexesTrackSlotLifecycle() {
         RuntimeArray array = new RuntimeArray();
         PerlOwnerSlot packageOwner = new PerlOwnerSlot(

@@ -515,7 +515,7 @@ in this capability matrix.
 - ✅  **`rename`**: `rename` is supported.
 - ✅  **`require` operator**: The `require` operator implemented; version checks are implemented.
 - ✅  **`require` operator**: `pmc` files are supported.
-- ✅  **`use` and `no` statements**: Module imports and version check via `use` and `no` are implemented; version checks are implemented. `use` arguments are executed at compile-time.
+- ✅  **`use` and `no` statements**: Module imports and version check via `use` and `no` are implemented; version checks are implemented. `use` arguments are executed at compile-time. Syntactically empty lists skip `import`, while a conditional expression that evaluates to an empty list still requests default exports.
 - ✅  **`use version`**: `use version` enables the corresponding features, strictures, and warnings.
 - ✅  **Import methods**: `import` and `unimport` are implemented.
 - ✅  **`__SUB__`**: The `__SUB__` keyword is implemented.
@@ -870,8 +870,9 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - ✅  **Socket** module: IPv4/IPv6 socket constants and functions, including
   sockaddr packing, address presentation conversion, `getaddrinfo`, and
   `getnameinfo`.
-- ⚠️  **Want** compatibility subset: scalar/list/void and the non-lvalue
-  predicates needed by JSONP; full lvalue/op-tree introspection remains planned.
+- ⚠️  **Want** compatibility subset: scalar/list/void and lvalue contexts,
+  assignment RHS values, `lnoreturn`, and the non-lvalue predicates needed by
+  JSONP; full op-tree introspection remains planned.
 - ✅  **Email::Address::XS** compatibility subset used by Email::Sender.
 - ✅  **Unicode::UCD** module.
 - 🟡 **XSLoader** module: loads supported Java replacements and pure-Perl

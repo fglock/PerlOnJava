@@ -38,7 +38,7 @@ public final class SuspendedInterpreterFrame {
     int virtualEvalFrameDepth;
     Throwable propagatingException;
     Throwable resumeException;
-    Set<RuntimeCode> returnedClosures;
+    List<RuntimeCode> returnedClosures;
 
     final ArrayDeque<Integer> evalCatchStack = new ArrayDeque<>();
     final ArrayDeque<Integer> evalMortalMarkDepthStack = new ArrayDeque<>();

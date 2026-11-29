@@ -175,6 +175,11 @@ public class InterpreterState {
         return pushEvalFrameForCurrentInterpreter(pcs.isEmpty() ? -1 : pcs.getLast()[0]);
     }
 
+    /** Push a virtual eval frame at the current opcode without an eval-entry line adjustment. */
+    public static boolean pushEvalFrameForCurrentInterpreterAtCurrentPc() {
+        return pushEvalFrameForCurrentInterpreter(-1);
+    }
+
     /** True when the active interpreter stack already exposes an eval caller frame. */
     public static boolean hasActiveVirtualEvalFrame() {
         for (InterpreterFrame frame : frameStack()) {

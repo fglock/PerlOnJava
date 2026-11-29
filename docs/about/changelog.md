@@ -7,6 +7,9 @@ priorities and future plans.
 ## Work in progress
 
 - Preserve Type::Tiny coderef constraints, qualified subroutine invocants, read-only coderef method dispatch, CHECK block caller packages, and generated Object::InsideOut exception fields (#2199, #2194, #2190, #2206, #2086).
+- Reduce ownership-ledger and interpreter closure-scan overhead in CPAN startup and holiday-set construction (#1331, #1337, #1370, #1541).
+- Preserve scalar operand context in `map`, return the preferred language from scalar `I18N::LangTags::Detect`, expose assignment RHS values and `lnoreturn` for lvalue subs, extend sparse array slices passed as aliases, and preserve localized slice restoration (#2189, #2179, #2186, #2200).
+- Preserve template exception source lines, report Perl locations from compile-time attribute warnings, call default imports for conditional empty lists, and skip standalone `=cut` POD regions (#2195, #2092, #2197, #2193).
 - Preserve filehandle descriptor reuse across PerlIO layer pops (#2067).
 - Resolve interpreter method calls through forward code-glob aliases after later sub definitions (#2000).
 - Preserve cloned reference-slot independence and destructor timing, retain imported CVs captured before namespace cleanup, preserve constant-glob downgrade after eval, validate closure-pad ownership during Module::Metadata loading, and close anonymous file handles when their final hash slot is released (#2159, #2130, #2208, #2067).

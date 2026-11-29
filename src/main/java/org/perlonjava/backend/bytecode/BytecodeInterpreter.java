@@ -139,45 +139,68 @@ public class BytecodeInterpreter {
         return true;
     }
 
-    private static java.util.Set<RuntimeCode> collectReturnedClosures(RuntimeBase value) {
-        java.util.IdentityHashMap<RuntimeCode, Boolean> closures = new java.util.IdentityHashMap<>();
+    static java.util.List<RuntimeCode> collectReturnedClosures(
+            RuntimeBase value, java.util.List<RuntimeCode> createdClosures) {
+        if (createdClosures.isEmpty()) return null;
+        java.util.ArrayList<RuntimeCode> closures = new java.util.ArrayList<>();
         java.util.IdentityHashMap<RuntimeBase, Boolean> visited = new java.util.IdentityHashMap<>();
-        collectReturnedClosures(value, closures, visited);
-        return closures.isEmpty() ? null : closures.keySet();
+        collectReturnedClosures(value, createdClosures, closures, visited);
+        return closures.isEmpty() ? null : closures;
     }
 
-    private static void collectReturnedClosures(
+    private static boolean collectReturnedClosures(
             RuntimeBase value,
-            java.util.IdentityHashMap<RuntimeCode, Boolean> closures,
+            java.util.List<RuntimeCode> createdClosures,
+            java.util.List<RuntimeCode> closures,
             java.util.IdentityHashMap<RuntimeBase, Boolean> visited) {
-        if (value == null || visited.put(value, Boolean.TRUE) != null) return;
+        if (closures.size() == createdClosures.size()) return true;
+        if (value == null || visited.put(value, Boolean.TRUE) != null) return false;
         if (value instanceof RuntimeScalar scalar) {
             if (scalar.type == RuntimeScalarType.CODE && scalar.value instanceof RuntimeCode code) {
-                closures.put(code, Boolean.TRUE);
+                if (containsClosureIdentity(createdClosures, code)
+                        && !containsClosureIdentity(closures, code)) {
+                    closures.add(code);
+                }
             } else if (RuntimeScalarType.isReference(scalar)
                     && scalar.value instanceof RuntimeBase referent
                     && !WeakRefRegistry.isweak(scalar)) {
-                collectReturnedClosures(referent, closures, visited);
+                return collectReturnedClosures(
+                        referent, createdClosures, closures, visited);
             }
-            return;
+            return closures.size() == createdClosures.size();
         }
         if (value instanceof RuntimeControlFlowList flow && flow.returnValue != null) {
-            collectReturnedClosures(flow.returnValue, closures, visited);
-            return;
+            return collectReturnedClosures(
+                    flow.returnValue, createdClosures, closures, visited);
         }
         if (value instanceof RuntimeList list) {
             for (RuntimeBase element : list.elements) {
-                collectReturnedClosures(element, closures, visited);
+                if (collectReturnedClosures(element, createdClosures, closures, visited)) {
+                    return true;
+                }
             }
         } else if (value instanceof RuntimeArray array) {
             for (RuntimeScalar element : array.elements) {
-                collectReturnedClosures(element, closures, visited);
+                if (collectReturnedClosures(element, createdClosures, closures, visited)) {
+                    return true;
+                }
             }
         } else if (value instanceof RuntimeHash hash) {
             for (RuntimeScalar element : hash.elements.values()) {
-                collectReturnedClosures(element, closures, visited);
+                if (collectReturnedClosures(element, createdClosures, closures, visited)) {
+                    return true;
+                }
             }
         }
+        return closures.size() == createdClosures.size();
+    }
+
+    private static boolean containsClosureIdentity(
+            java.util.List<RuntimeCode> closures, RuntimeCode candidate) {
+        for (RuntimeCode closure : closures) {
+            if (closure == candidate) return true;
+        }
+        return false;
     }
 
     /**
@@ -852,7 +875,8 @@ public class BytecodeInterpreter {
                                                 || code.isTryExpressionWrapper);
                                 RuntimeCode.materializeSpecialVarsInResult(
                                         retList, RuntimeCode.currentRawCallContext());
-                                frame.returnedClosures = collectReturnedClosures(retList);
+                                frame.returnedClosures = collectReturnedClosures(
+                                        retList, frame.createdClosures);
                                 // Leave frame-local decrements queued here. The
                                 // RuntimeCode call boundary releases lexical
                                 // registrations before flushing them; flushing
@@ -875,7 +899,8 @@ public class BytecodeInterpreter {
                                         retVal, callContext, !RuntimeCode.isLvalueCode(code));
                                 RuntimeCode.materializeSpecialVarsInResult(
                                         retList, RuntimeCode.currentRawCallContext());
-                                frame.returnedClosures = collectReturnedClosures(retList);
+                                frame.returnedClosures = collectReturnedClosures(
+                                        retList, frame.createdClosures);
 
                                 // This opcode exits the active interpreted frame
                                 // directly. Run its lexical teardown before the
@@ -3169,6 +3194,13 @@ public class BytecodeInterpreter {
                                 registers[rd] = RuntimeCode.newCallArguments(capacity);
                             }
 
+                            case Opcodes.PUSH_ASSIGNMENT_RHS -> {
+                                int rhsReg = bytecode[pc++];
+                                RuntimeCode.pushAssignmentRhs((RuntimeBase) registers[rhsReg]);
+                            }
+
+                            case Opcodes.POP_ASSIGNMENT_RHS -> RuntimeCode.popAssignmentRhs();
+
                             case Opcodes.ADD_CALL_ARGUMENT -> {
                                 int argsReg = bytecode[pc++];
                                 int valueReg = bytecode[pc++];
@@ -3290,6 +3322,7 @@ public class BytecodeInterpreter {
                             case Opcodes.DEREF_ARRAY, Opcodes.DEREF_HASH, Opcodes.DEREF_HASH_NONSTRICT,
                                  Opcodes.DEREF_ARRAY_NONSTRICT,
                                  Opcodes.ARRAY_SLICE, Opcodes.ARRAY_SLICE_LVALUE,
+                                 Opcodes.ARRAY_SLICE_CALL_ARGUMENT,
                                  Opcodes.ARRAY_SLICE_SET,
                                  Opcodes.HASH_SLICE, Opcodes.HASH_SLICE_SET, Opcodes.HASH_SLICE_DELETE,
                                  Opcodes.HASH_KEYVALUE_SLICE, Opcodes.LIST_SLICE_FROM -> {
@@ -4670,6 +4703,9 @@ public class BytecodeInterpreter {
             }
             case Opcodes.ARRAY_SLICE_LVALUE -> {
                 return SlowOpcodeHandler.executeArraySliceLvalue(bytecode, pc, registers);
+            }
+            case Opcodes.ARRAY_SLICE_CALL_ARGUMENT -> {
+                return SlowOpcodeHandler.executeArraySliceCallArgument(bytecode, pc, registers);
             }
             case Opcodes.ARRAY_SLICE_SET -> {
                 return SlowOpcodeHandler.executeArraySliceSet(bytecode, pc, registers);

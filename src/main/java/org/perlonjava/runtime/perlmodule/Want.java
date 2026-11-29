@@ -1,6 +1,7 @@
 package org.perlonjava.runtime.perlmodule;
 
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
+import org.perlonjava.runtime.runtimetypes.RuntimeBase;
 import org.perlonjava.runtime.runtimetypes.RuntimeArray;
 import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
@@ -22,13 +23,25 @@ public class Want extends PerlModuleBase {
         try {
             want.registerMethod("want", "@");
             want.registerMethod("rreturn", null);
+            want.registerMethod("lnoreturn", null);
         } catch (NoSuchMethodException e) {
             throw new IllegalStateException("Missing Want implementation", e);
         }
     }
 
     public static RuntimeList want(RuntimeArray args, int ctx) {
+        if (args.size() == 1 && args.get(0).toString().trim().equalsIgnoreCase("ASSIGN")) {
+            RuntimeBase rhs = RuntimeCode.currentAssignmentRhs();
+            if (rhs == null) return new RuntimeList();
+            RuntimeList values = rhs instanceof RuntimeList list
+                    ? list.cloneScalars() : rhs.scalar().getList();
+            if (RuntimeContextType.isListLike(ctx)) return values;
+            if (ctx == RuntimeContextType.VOID || values.isEmpty()) return new RuntimeList();
+            return values.elements.get(values.size() - 1).scalar().getList();
+        }
+
         Integer callerContext = RuntimeCode.getRawCallContextAtCallerFrame(1);
+        boolean hasAssignment = RuntimeCode.currentAssignmentRhs() != null;
         for (RuntimeScalar arg : args) {
             for (String requested : arg.toString().trim().split("\\s+")) {
                 if (requested.isEmpty()) continue;
@@ -41,7 +54,10 @@ public class Want extends PerlModuleBase {
                             && (callerContext == RuntimeContextType.SCALAR
                             || callerContext == RuntimeContextType.LVALUE
                             || callerContext == RuntimeContextType.OBJECT);
-                    case "LVALUE", "ASSIGN" -> callerContext != null
+                    case "LVALUE" -> callerContext != null
+                            && (callerContext == RuntimeContextType.LVALUE
+                            || callerContext == RuntimeContextType.LVALUE_LIST);
+                    case "ASSIGN" -> hasAssignment && callerContext != null
                             && (callerContext == RuntimeContextType.LVALUE
                             || callerContext == RuntimeContextType.LVALUE_LIST);
                     case "OBJECT" -> callerContext != null
@@ -89,5 +105,21 @@ public class Want extends PerlModuleBase {
         RuntimeCode caller = RuntimeCode.getOutermostActiveCodeAtCallerFrame(1);
         if (caller == null) return value;
         throw new PerlNonLocalReturnException(value, caller);
+    }
+
+    /** Exit the active lvalue subroutine without assigning to its returned value. */
+    public static RuntimeList lnoreturn(RuntimeArray args, int ctx) {
+        Integer callerContext = RuntimeCode.getRawCallContextAtCallerFrame(1);
+        if (RuntimeCode.currentAssignmentRhs() == null || callerContext == null
+                || (callerContext != RuntimeContextType.LVALUE
+                && callerContext != RuntimeContextType.LVALUE_LIST)) {
+            throw new org.perlonjava.runtime.runtimetypes.PerlCompilerException(
+                    "Can't lnoreturn except in ASSIGN context");
+        }
+        RuntimeCode caller = RuntimeCode.getOutermostActiveCodeAtCallerFrame(1);
+        RuntimeList undefined = new RuntimeScalar().getList();
+        RuntimeCode.popAssignmentRhs();
+        if (caller == null) return undefined;
+        throw new PerlNonLocalReturnException(undefined, caller);
     }
 }

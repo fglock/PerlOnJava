@@ -2115,7 +2115,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private boolean hasCurrentPerlOwnerSlotsOtherThan(PerlOwnerSlot excludedOwner) {
-        for (PerlOwnerSlot slot : ownerSlotSnapshot()) {
+        for (PerlOwnerSlot slot : ownerSlotArraySnapshot()) {
             if (slot == excludedOwner || !slot.isActive()) continue;
             if (slot.kind() == PerlOwnerSlot.Kind.UNTRACKED_REFERENCE) {
                 RuntimeScalar owner = slot.untrackedScalarOwner();
@@ -2995,6 +2995,20 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     public static void pushCallContext(int callContext) {
         pushCallContext(callContext, PerlRuntime.current().executionState());
+    }
+
+    public static void pushAssignmentRhs(RuntimeBase rhs) {
+        if (rhs == null) throw new IllegalArgumentException("Assignment RHS must be materialized");
+        PerlRuntime.current().executionState().assignmentRhsStack.push(rhs);
+    }
+
+    public static void popAssignmentRhs() {
+        Deque<RuntimeBase> values = PerlRuntime.current().executionState().assignmentRhsStack;
+        if (!values.isEmpty()) values.pop();
+    }
+
+    public static RuntimeBase currentAssignmentRhs() {
+        return PerlRuntime.current().executionState().assignmentRhsStack.peek();
     }
 
     public static void pushMapGrepBlockWantArrayContext(int callContext) {

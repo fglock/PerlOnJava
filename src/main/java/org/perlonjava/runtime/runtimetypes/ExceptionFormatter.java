@@ -388,12 +388,26 @@ public class ExceptionFormatter {
                             pkgName = nativeCode.packageName;
                         }
                     }
+                    String sourceFileName = loc.sourceFileName();
+                    int sourceLineNumber = loc.lineNumber();
+                    if ("Attributes.java".equals(element.getFileName())) {
+                        // Compile-time attribute dispatch is a Perl `attributes` frame.
+                        // Its source location is the declaration captured on CallerStack,
+                        // not the Java bridge method that invokes the handler.
+                        int lazyToSkip = CallerStack.countLazyFromTop(callerStackIndex);
+                        var callerInfo = CallerStack.peek(callerStackIndex + lazyToSkip);
+                        if (callerInfo != null && callerInfo.filename() != null) {
+                            pkgName = "attributes";
+                            sourceFileName = callerInfo.filename();
+                            sourceLineNumber = callerInfo.line();
+                        }
+                    }
                     entry.add(pkgName != null ? pkgName : "main");
-                    entry.add(loc.sourceFileName());
-                    entry.add(String.valueOf(loc.lineNumber()));
+                    entry.add(sourceFileName);
+                    entry.add(String.valueOf(sourceLineNumber));
                     entry.add(subName);  // Add subroutine name
                     stackTrace.add(entry);
-                    lastFileName = loc.sourceFileName() != null ? loc.sourceFileName() : "";
+                    lastFileName = sourceFileName != null ? sourceFileName : "";
                 }
             }
         }
