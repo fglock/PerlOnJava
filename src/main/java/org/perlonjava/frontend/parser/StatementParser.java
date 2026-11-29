@@ -1415,7 +1415,7 @@ public class StatementParser {
         //   use if (not our $__mx_is_compiled), metaclass => 'Moose::Meta::Class';
         // (idiomatic in Moose/Object.pm) emit spurious "our variable
         // redeclared" warnings.
-        boolean hasParentheses = TokenUtils.peek(parser).text.equals("(");
+        boolean startsParenthesizedList = TokenUtils.peek(parser).text.equals("(");
         int listStartIndex = parser.tokenIndex;
         int useArgScope = parser.ctx.symbolTable.enterScope();
         Node list;
@@ -1424,18 +1424,14 @@ public class StatementParser {
         } finally {
             parser.ctx.symbolTable.exitScope(useArgScope);
         }
-        // Detect a syntactically empty list expression after the module name
-        // (e.g. `use Foo qw()` — `use Foo ()` is already covered by hasParentheses).
-        // Perl treats this as "skip import", distinct from `use Foo` (no list at all)
-        // which calls import() with no arguments and triggers default exports.
-        // We require both: (a) the parser actually consumed tokens for a list
-        // expression (so this isn't `use Foo;`) and (b) the resulting AST is
-        // statically empty (so this isn't `use Foo @list` where @list happens
-        // to be empty at runtime — real Perl still calls import() in that case).
-        boolean hasEmptyLiteralList = !hasParentheses
-                && parser.tokenIndex > listStartIndex
-                && isStaticallyEmptyList(list);
-        if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("Use statement list hasParentheses:" + hasParentheses + " ast:" + list);
+        // Perl skips import for a syntactically empty list such as `use Foo ()`
+        // or `use Foo qw()`. A bare `use Foo` also has an empty AST, but has no
+        // list syntax and must call import() to request default exports. An
+        // evaluated expression that happens to return no values is not empty
+        // syntax and must still call import().
+        boolean hasEmptyLiteralList = isStaticallyEmptyList(list)
+                && (startsParenthesizedList || parser.tokenIndex > listStartIndex);
+        if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("Use statement list startsParenthesized:" + startsParenthesizedList + " ast:" + list);
 
         StatementResolver.parseStatementTerminator(parser);
 
@@ -1599,7 +1595,7 @@ public class StatementParser {
                 }
 
                 if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("Use statement list: " + args);
-                if ((hasParentheses || hasEmptyLiteralList) && args.isEmpty()) {
+                if (hasEmptyLiteralList && args.isEmpty()) {
                     // do not import
                 } else {
                     // fetch the method using `can` operator

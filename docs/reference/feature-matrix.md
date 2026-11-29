@@ -515,7 +515,7 @@ in this capability matrix.
 - ✅  **`rename`**: `rename` is supported.
 - ✅  **`require` operator**: The `require` operator implemented; version checks are implemented.
 - ✅  **`require` operator**: `pmc` files are supported.
-- ✅  **`use` and `no` statements**: Module imports and version check via `use` and `no` are implemented; version checks are implemented. `use` arguments are executed at compile-time.
+- ✅  **`use` and `no` statements**: Module imports and version check via `use` and `no` are implemented; version checks are implemented. `use` arguments are executed at compile-time. Syntactically empty lists skip `import`, while a conditional expression that evaluates to an empty list still requests default exports.
 - ✅  **`use version`**: `use version` enables the corresponding features, strictures, and warnings.
 - ✅  **Import methods**: `import` and `unimport` are implemented.
 - ✅  **`__SUB__`**: The `__SUB__` keyword is implemented.
