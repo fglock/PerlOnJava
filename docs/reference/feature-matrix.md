@@ -868,8 +868,9 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - ✅  **Socket** module: IPv4/IPv6 socket constants and functions, including
   sockaddr packing, address presentation conversion, `getaddrinfo`, and
   `getnameinfo`.
-- ⚠️  **Want** compatibility subset: scalar/list/void and the non-lvalue
-  predicates needed by JSONP; full lvalue/op-tree introspection remains planned.
+- ⚠️  **Want** compatibility subset: scalar/list/void and lvalue contexts,
+  assignment RHS values, `lnoreturn`, and the non-lvalue predicates needed by
+  JSONP; full op-tree introspection remains planned.
 - ✅  **Email::Address::XS** compatibility subset used by Email::Sender.
 - ✅  **Unicode::UCD** module.
 - 🟡 **XSLoader** module: loads supported Java replacements and pure-Perl

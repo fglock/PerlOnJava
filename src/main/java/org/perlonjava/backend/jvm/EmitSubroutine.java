@@ -1350,7 +1350,16 @@ public class EmitSubroutine {
                     argSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
                 }
 
-                paramList.elements.get(index).accept(listVisitor);
+                Node argument = paramList.elements.get(index);
+                if (argument instanceof BinaryOperatorNode slice
+                        && slice.operator.equals("[")
+                        && slice.left instanceof OperatorNode sigil
+                        && sigil.operator.equals("@")) {
+                    Dereference.handleArrayElementOperator(
+                            listVisitor.with(RuntimeContextType.LVALUE), slice, "getCallArgument");
+                } else {
+                    argument.accept(listVisitor);
+                }
                 mv.visitVarInsn(Opcodes.ASTORE, argSlot);
 
                 if (isDirectArrayArgument(paramList.elements.get(index))) {

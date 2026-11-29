@@ -1309,6 +1309,14 @@ public class Disassemble {
                                 .append(" <- r").append(stagedValueReg).append("\n");
                         break;
                     }
+                    case Opcodes.PUSH_ASSIGNMENT_RHS: {
+                        int rhsReg = interpretedCode.bytecode[pc++];
+                        sb.append("PUSH_ASSIGNMENT_RHS r").append(rhsReg).append("\n");
+                        break;
+                    }
+                    case Opcodes.POP_ASSIGNMENT_RHS:
+                        sb.append("POP_ASSIGNMENT_RHS\n");
+                        break;
                     case Opcodes.CALL_SUB:
                     case Opcodes.CALL_SUB_SHARE_ARGS:
                         rd = interpretedCode.bytecode[pc++];
@@ -2433,6 +2441,14 @@ public class Disassemble {
                         int aslIndicesReg = interpretedCode.bytecode[pc++];
                         sb.append("ARRAY_SLICE_LVALUE r").append(rd).append(" = r").append(aslArrayReg)
                                 .append("[r").append(aslIndicesReg).append("]\n");
+                        break;
+                    }
+                    case Opcodes.ARRAY_SLICE_CALL_ARGUMENT: {
+                        rd = interpretedCode.bytecode[pc++];
+                        int callArrayReg = interpretedCode.bytecode[pc++];
+                        int callIndicesReg = interpretedCode.bytecode[pc++];
+                        sb.append("ARRAY_SLICE_CALL_ARGUMENT r").append(rd).append(" = r")
+                                .append(callArrayReg).append("[r").append(callIndicesReg).append("]\n");
                         break;
                     }
                     case Opcodes.ARRAY_SLICE_SET: {
