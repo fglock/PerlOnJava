@@ -1039,11 +1039,46 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         }
     }
 
+    /** Index of the most recent {@link #containsElementCell} hit; a locality hint only. */
+    private int lastCellLookupIndex;
+
+    /**
+     * Identity membership test for an element cell. Lookups usually concern a
+     * cell stored at or near the previous hit (sequential iteration) or at the
+     * tail (push), so the scan expands outward from the previous hit instead of
+     * walking the whole list for every query.
+     */
+    boolean containsElementCell(Object cell) {
+        List<RuntimeScalar> list = elements;
+        if (list == null || !(cell instanceof RuntimeScalar scalar)) return false;
+        int size = list.size();
+        if (size == 0) return false;
+        if (list.get(size - 1) == scalar) {
+            lastCellLookupIndex = size - 1;
+            return true;
+        }
+        int center = Math.min(lastCellLookupIndex, size - 1);
+        int maxDistance = Math.max(center, size - 1 - center);
+        for (int d = 0; d <= maxDistance; d++) {
+            int up = center + d;
+            if (up < size && list.get(up) == scalar) {
+                lastCellLookupIndex = up;
+                return true;
+            }
+            int down = center - d;
+            if (d != 0 && down >= 0 && list.get(down) == scalar) {
+                lastCellLookupIndex = down;
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void reconcileReferenceListAliasCellOwners() {
         if (referenceListAliasOwnerMutationDepth != 0
                 || referenceListAliasCellOwners == null) return;
         for (RuntimeScalar cell : new ArrayList<>(referenceListAliasCellOwners.keySet())) {
-            if (elements.contains(cell)) continue;
+            if (containsElementCell(cell)) continue;
             PerlOwnerSlot owner = referenceListAliasCellOwners.remove(cell);
             if (owner != null) owner.release();
         }
@@ -1064,7 +1099,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     boolean ownsReferenceListAliasCellOwner(PerlOwnerSlot owner, RuntimeBase cell) {
         if (owner == null || !(cell instanceof RuntimeScalar scalar)
                 || referenceListAliasCellOwners == null
-                || !elements.contains(scalar)
+                || !containsElementCell(scalar)
                 || owner.arrayAliasOwner() != this) {
             return false;
         }

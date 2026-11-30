@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Give every referenced runtime value a unique address token so `refaddr` and `Data::Dumper` no longer report distinct scalars as aliases in large object graphs, and make array element ownership lookups local instead of linear so building or assigning large arrays of references is no longer quadratic (#2238, #2239).
 - Allow up to 120 seconds for `CPAN::FindDependencies::MakeMaker` child runs when PerlOnJava starts a new JVM for `Makefile.PL`.
 - Skip Mojolicious 9.54's real-fork asset subtest when neither fork capability is available.
 - Release the staged argument array of each call so long-lived argument cells no longer accumulate per-call container owners, skip the caller-frame lexical scan for unregistered alias targets in the interpreter, and keep weak references to a coderef that a caller still owns when it is passed as an argument inside a cloned thread (#2232, #2215).
