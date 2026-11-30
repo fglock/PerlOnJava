@@ -968,6 +968,13 @@ def unitShardTasks = []
     }
 }
 
+// The heavy shard includes a child-interpreter test. Run it after the parallel
+// corpus so its subprocess deadline does not compete with other test workers.
+def lastUnitShardTask = unitShardTasks.last()
+tasks.named(lastUnitShardTask).configure {
+    mustRunAfter unitShardTasks.findAll { it != lastUnitShardTask }.collect { tasks.named(it) }
+}
+
 // Run the process-launch integration tests after the parallel unit shards.
 // Their child JVMs otherwise compete with several Perl corpus workers for
 // CPU and disk, which can make the Windows launcher probe exceed its timeout.
