@@ -1088,9 +1088,12 @@ public class BytecodeInterpreter {
                                         && isImmutableProxy(srcVal)
                                         ? ensureMutableScalar(srcVal) : srcVal;
                                 RuntimeBase displaced = registers[dest];
-                                boolean callerOwned = RuntimeCode.isActiveLexicalCellInCallerFrame(
-                                        displaced, code);
-                                if (!callerOwned) {
+                                // Only a registered lexical has a cleanup-stack entry to
+                                // move; skip the caller-frame scan for everything else.
+                                if (displaced != aliasValue
+                                        && MyVarCleanupStack.isRegistered(displaced)
+                                        && !RuntimeCode.isActiveLexicalCellInCallerFrame(
+                                                displaced, code)) {
                                     MyVarCleanupStack.replace(displaced, aliasValue);
                                 }
                                 // A register can be a borrowed alias to a caller's
