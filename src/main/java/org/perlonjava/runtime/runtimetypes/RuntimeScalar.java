@@ -819,8 +819,11 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (isStoredInContainer(owner)) {
             updateUntrackedReferenceOwner(referent, true);
         }
+        // Only a coderef whose last owner was this aggregate loses its weak refs;
+        // a caller lexical or closure capture that still owns it keeps them.
         if (referent instanceof RuntimeCode code
                 && PerlRuntime.currentOrNull() != null
+                && !code.hasCurrentPerlStorageOwner()
                 && WeakRefRegistry.hasWeakRefsTo(code)) {
             WeakRefRegistry.clearWeakRefsTo(code);
         }
