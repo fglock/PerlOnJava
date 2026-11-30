@@ -2055,6 +2055,14 @@ public class RuntimeIO extends RuntimeScalar {
 
     private RuntimeScalar write(String data, boolean perlPrint) {
         needFlush = true;
+        RuntimeIO previousHandle = getLastWrittenHandle();
+        // STDERR writes must not drain redirected STDOUT when both descriptors share a pipe.
+        boolean stdoutBeforeStderr = previousHandle == getStdout() && this == getStderr();
+        if (!stdoutBeforeStderr && previousHandle != null &&
+                previousHandle != this && previousHandle.needFlush &&
+                previousHandle.ioHandle != this.ioHandle) {
+            previousHandle.flush();
+        }
         setLastWrittenHandle(this);
 
         // When no encoding layer is active, check for wide characters (> 0xFF).
