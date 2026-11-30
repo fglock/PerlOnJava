@@ -786,6 +786,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         WeakRefRegistry.onContainerValueOwnerReleased(referent);
     }
 
+    /** Forget a dead aggregate as a container owner of this cell, leaving the value untouched. */
+    void dropContainerOwnerEdge(RuntimeBase owner) {
+        if (owner == null || isSharedImmutableLiteralWithoutOwnerTracking()) return;
+        removeContainerOwnerTracking(owner);
+    }
+
     /** Retire this aggregate edge after a slot mutation removed its last copy. */
     void reconcileContainerOwnerAfterMutation(RuntimeBase owner) {
         if (owner == null) return;
@@ -813,8 +819,11 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (isStoredInContainer(owner)) {
             updateUntrackedReferenceOwner(referent, true);
         }
+        // Only a coderef whose last owner was this aggregate loses its weak refs;
+        // a caller lexical or closure capture that still owns it keeps them.
         if (referent instanceof RuntimeCode code
                 && PerlRuntime.currentOrNull() != null
+                && !code.hasCurrentPerlStorageOwner()
                 && WeakRefRegistry.hasWeakRefsTo(code)) {
             WeakRefRegistry.clearWeakRefsTo(code);
         }
