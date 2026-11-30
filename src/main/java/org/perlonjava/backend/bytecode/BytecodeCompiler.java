@@ -981,7 +981,8 @@ public class BytecodeCompiler implements Visitor {
                     || name.equals("INC")
                     || name.equals("+")
                     || name.equals("-")
-                    || name.equals("_");
+                    || name.equals("_")
+                    || name.equals("~");
         }
         if ("@".equals(sigil)) {
             return name.equals("ARGV")

@@ -2244,8 +2244,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     static RuntimeScalar retainStagedArgumentValue(RuntimeScalar source) {
         RuntimeScalar owner = new RuntimeScalar();
-        owner.set(source);
+        // set() must know this cell is argument staging before it considers
+        // consuming the source's mortal return-slot owner.
         owner.stagedValueOwner = true;
+        owner.set(source);
         owner.refreshUntrackedReferenceOwner();
         if (owner.refCountOwned) {
             owner.countedOwnerSlot.reclassifyCountedIdentity(PerlOwnerSlot.Kind.ARGUMENT_VALUE);
@@ -7139,6 +7141,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     private static void scopeExitCleanup(RuntimeScalar scalar, boolean finalRelease) {
         if (scalar == null) return;
+        if (!finalRelease && RuntimeCode.isCurrentArgumentAlias(scalar)) return;
         if (scalar.hasCodeSlotBinding()) return;
         if (scalar instanceof RuntimeGlob glob) glob.releaseDetachedComponentsIfUnowned();
         if (finalRelease || (!scalar.hasClosureCaptureOwner() && !scalar.hasOwnerSlots()

@@ -679,6 +679,7 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - ✅  **Stash**: Stash can be accessed as a hash, like: `$namespace::{entry}`.
 - ✅  **`@_` and `$@` special variables**: Special variables like `@_` and `$@` are supported.
 - ✅  **Special variables**: The special variables `%ENV`, `@ARGV`, `@INC`, `$0`, `$_`, `$.`, `$]`, `$"`, `$\\`, `$,`, `$/`, `$$`, `$a`, `$b`, `$^O`, `$^V`, `$^X` are implemented.
+- ✅  **Strict variables**: Punctuation-only hash names such as `%~` are accepted.
 - ✅  **I/O symbols**: `STDOUT`, `STDERR`, `STDIN`, `ARGV`, `ARGVOUT` are implemented.
 - ✅  **Stash manipulation**: Alternative ways to create constants like: `$constant::{_CAN_PCS} = \$const`.
 - ✅  **`reset("A-Z")`** resetting global variables is implemented.
