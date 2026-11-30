@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Allow up to 120 seconds for `CPAN::FindDependencies::MakeMaker` child runs when PerlOnJava starts a new JVM for `Makefile.PL`.
 - Skip Mojolicious 9.54's real-fork asset subtest when neither fork capability is available.
 - Preserve Type::Tiny coderef constraints, qualified subroutine invocants, read-only coderef method dispatch and temporary invocant lifetimes, CHECK block caller packages, nested array `exists`, scalar caller assignment context, and generated Object::InsideOut exception fields (#2199, #2194, #2190, #2206, #2086).
 - Reduce ownership-ledger and interpreter closure-scan overhead in CPAN startup and holiday-set construction (#1331, #1337, #1370, #1541).
