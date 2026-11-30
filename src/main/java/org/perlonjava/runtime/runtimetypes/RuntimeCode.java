@@ -306,6 +306,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             Throwable failure = null;
             Set<RuntimeScalar> cleanedArgumentCells =
                     Collections.newSetFromMap(new IdentityHashMap<>());
+            RuntimeArray finishedArguments = materializedArguments;
             if (materializedArguments != null) {
                 RuntimeArray arguments = materializedArguments;
                 materializedArguments = null;
@@ -339,6 +340,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             failure = releaseArgumentContainerOwners(argumentContainerOwners, failure);
             failure = releaseOwnerSlots(temporaryCodeArgumentOwners, failure);
             failure = attemptCleanup(failure, MortalList::drainDeferredArgumentOwnerReleases);
+            // The staged argument array is dead after the call unless something
+            // kept it; retire its container edge from every aliased cell so
+            // long-lived argument cells do not accumulate one owner per call.
+            if (finishedArguments != null && !finishedArguments.hasCurrentPerlStorageOwner()
+                    && !finishedArguments.hasTemporaryRootOwnerSlotIdentity()) {
+                RuntimeArray dead = finishedArguments;
+                failure = attemptCleanup(failure, dead::dropElementOwnerEdges);
+            }
             rethrowCleanupFailure(failure);
         }
 
