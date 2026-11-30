@@ -129,6 +129,7 @@ public class StatementResolver {
             Node result = switch (token.text) {
                 case "CHECK", "INIT", "UNITCHECK", "BEGIN", "END", "ADJUST", "BUILD" -> {
                     // Check if next token is '{' - if not, this might be a lexical sub call
+                    int specialBlockStart = parser.tokenIndex;
                     parser.tokenIndex++;
                     if (!"ADJUST".equals(token.text) && !"BUILD".equals(token.text)
                             && peek(parser).text.equals(";")) {
@@ -140,12 +141,13 @@ public class StatementResolver {
                         yield SubroutineParser.parseSubroutineDefinition(parser, true, "our");
                     }
                     if (peek(parser).text.equals("{")
+                            || ("ADJUST".equals(token.text) && peek(parser).text.equals(":"))
                             || (peek(parser).text.equals("(") && hasSpecialBlockPrototype(parser))) {
                         if ("BUILD".equals(token.text) && !parser.isInClassBlock) {
                             parser.throwCleanError(currentIndex,
                                     "BUILD blocks are only allowed inside class blocks");
                         }
-                        parser.tokenIndex = currentIndex;
+                        parser.tokenIndex = specialBlockStart;
                         yield SpecialBlockParser.parseSpecialBlock(parser);
                     }
                     if ("BUILD".equals(token.text)) {

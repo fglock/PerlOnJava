@@ -511,6 +511,12 @@ public class ClassTransformer {
             // Create the argument list: ($self)
             ListNode args = new ListNode(0);
             args.elements.add(new OperatorNode("$", new IdentifierNode("self", 0), 0));
+            if (adjustNode.getAnnotation("classAdjustParams") instanceof List<?> parameterNames
+                    && !parameterNames.isEmpty()) {
+                // ADJUST :params consumes named constructor arguments after
+                // its implicit invocant.
+                args.elements.add(new OperatorNode("%", new IdentifierNode("args", 0), 0));
+            }
 
             // Create the call: $adjustSub->($self)
             BinaryOperatorNode adjustCall = new BinaryOperatorNode("->", adjustNode, args, 0);

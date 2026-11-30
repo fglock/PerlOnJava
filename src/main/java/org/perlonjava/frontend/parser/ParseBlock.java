@@ -23,6 +23,17 @@ import static org.perlonjava.frontend.parser.TokenUtils.peek;
  * A block represents a sequence of statements enclosed in curly braces.
  */
 public class ParseBlock {
+    /** `ADJUST :params` resembles a label but is an Object::Pad block modifier. */
+    private static boolean startsAdjustParamsDeclaration(Parser parser) {
+        if (!parser.ctx.symbolTable.currentPackageIsClass()) return false;
+        int index = Whitespace.skipWhitespace(parser, parser.tokenIndex, parser.tokens);
+        if (index >= parser.tokens.size() || !parser.tokens.get(index).text.equals("ADJUST")) return false;
+        index = Whitespace.skipWhitespace(parser, index + 1, parser.tokens);
+        if (index >= parser.tokens.size() || !parser.tokens.get(index).text.equals(":")) return false;
+        index = Whitespace.skipWhitespace(parser, index + 1, parser.tokens);
+        return index < parser.tokens.size() && parser.tokens.get(index).text.equals("params");
+    }
+
     /**
      * Parses a block of code and generates an Abstract Syntax Tree (AST) representation.
      * A block consists of zero or more statements and may include labeled statements.
@@ -139,7 +150,7 @@ public class ParseBlock {
 
             // Label parsing logic
             String label = null;
-            if (token.type == LexerTokenType.IDENTIFIER) {
+            if (token.type == LexerTokenType.IDENTIFIER && !startsAdjustParamsDeclaration(parser)) {
                 label = parseLabel(parser, statements);
                 if (label != null) {
                     if (blockLabels == null) blockLabels = new ArrayList<>();
