@@ -1,6 +1,9 @@
 package org.perlonjava.frontend.analysis;
 
 import org.perlonjava.frontend.astnode.*;
+import org.perlonjava.runtime.runtimetypes.RuntimeCode;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalarType;
 
 /**
  * A visitor that traverses the AST to find specific operator declarations.
@@ -51,11 +54,12 @@ public class FindDeclarationVisitor implements Visitor {
     }
 
     /**
-     * Static method to check if a block contains local, defer, or lock statements.
+     * Static method to check if a block contains dynamic state that must be
+     * restored at its exit, including state registered by a user subroutine.
      * This is used to determine if scope cleanup (popToLocalLevel) is needed.
      *
      * @param blockNode The AST node to search within
-     * @return true if the block contains local or defer, false otherwise
+     * @return true if the block may register state that needs scope cleanup
      */
     public static boolean containsLocalOrDefer(Node blockNode) {
         FindDeclarationVisitor visitor = new FindDeclarationVisitor();
@@ -150,6 +154,30 @@ public class FindDeclarationVisitor implements Visitor {
 
     @Override
     public void visit(BinaryOperatorNode node) {
+        if ("(".equals(node.operator)) {
+            if (node.left instanceof OperatorNode codeRef
+                    && "&".equals(codeRef.operator)
+                    && codeRef.getAnnotation("parseTimeCodeRef") instanceof RuntimeScalar scalar
+                    && scalar.type == RuntimeScalarType.CODE
+                    && scalar.value instanceof RuntimeCode code
+                    && code.registersCallerScopeState) {
+                // Some native providers register dynamic state directly in
+                // the caller's scope. Preserve a cleanup boundary for those
+                // known call targets even when the block has no `local` or
+                // `defer` statement of its own.
+                containsDefer = true;
+                return;
+            }
+        }
+        if ("->".equals(node.operator)) {
+            if (node.right instanceof ArrayLiteralNode || node.right instanceof HashLiteralNode) {
+                node.left.accept(this);
+                node.right.accept(this);
+            } else {
+                containsDefer = true;
+            }
+            return;
+        }
         node.left.accept(this);
         node.right.accept(this);
     }

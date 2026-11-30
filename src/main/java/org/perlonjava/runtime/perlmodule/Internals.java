@@ -63,6 +63,7 @@ public class Internals extends PerlModuleBase {
             internals.registerMethod("jperl_cv_forward_reference_package", "jperlCvForwardReferencePackage", "$");
             internals.registerMethod("jperl_cv_deparse_info", "jperlCvDeparseInfo", "$");
             internals.registerMethod("jperl_cv_is_constant", "jperlCvIsConstant", "$");
+            internals.registerMethod("jperl_cv_is_lexical_sub", "jperlCvIsLexicalSub", "$");
             internals.registerMethod("jperl_is_anonymous_stash", "jperlIsAnonymousStash", "$");
             internals.registerMethod("jperl_mark_pseudo_constant", "jperlMarkPseudoConstant", "$$");
             internals.registerMethod("jperl_end_av_ref", "jperlEndAvRef", "");
@@ -1287,6 +1288,18 @@ public class Internals extends PerlModuleBase {
         }
         boolean isConst = code.constantValue != null || code.isConstantCv;
         return new RuntimeScalar(isConst ? 1 : 0).getList();
+    }
+
+    /** Distinguish lexical sub CVs from named package subs during early attribute dispatch. */
+    public static RuntimeList jperlCvIsLexicalSub(RuntimeArray args, int ctx) {
+        if (args.isEmpty()) return new RuntimeScalar(0).getList();
+        RuntimeScalar s = args.get(0);
+        if (s == null) return new RuntimeScalar(0).getList();
+        s = s.scalar();
+        if (s.type != RuntimeScalarType.CODE || !(s.value instanceof RuntimeCode code)) {
+            return new RuntimeScalar(0).getList();
+        }
+        return new RuntimeScalar(code.lexicalSubDisplayName ? 1 : 0).getList();
     }
 
     /** Report whether `undef %Package::` detached the package's old stash. */

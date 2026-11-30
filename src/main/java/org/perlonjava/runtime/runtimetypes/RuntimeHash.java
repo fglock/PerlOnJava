@@ -1658,6 +1658,15 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         return new RuntimeHashProxyEntry(this, key);
     }
 
+    /** Fetch a hash element for an lvalue, honoring lexical store suppression. */
+    public RuntimeScalar getForStore(RuntimeScalar key) {
+        if (type == AUTOVIVIFY_HASH
+                && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return get(key);
+    }
+
     /**
      * Retrieves a value by key, always returning a RuntimeHashProxyEntry.
      * Used by {@code local $hash{key}} to ensure the save/restore mechanism
@@ -1795,6 +1804,10 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         warnForUninitializedKey(key, "exists");
         if (isEnvironmentHash) key = new RuntimeScalar(normalizeEnvironmentKey(key.toString()));
         validateHashKey(key.toString(), "read");
+        if (type == AUTOVIVIFY_HASH && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return scalarFalse;
+        }
         return switch (type) {
             case PLAIN_HASH, READONLY_HASH -> new RuntimeScalar(elements.containsKey(key.toString()));
             // exists does not create its final key, but it does materialize a
@@ -1812,6 +1825,10 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
     public RuntimeScalar exists(String key) {
         if (isEnvironmentHash) key = normalizeEnvironmentKey(key);
         validateHashKey(key, "read");
+        if (type == AUTOVIVIFY_HASH && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return scalarFalse;
+        }
         return switch (type) {
             case PLAIN_HASH, READONLY_HASH -> new RuntimeScalar(elements.containsKey(key));
             case AUTOVIVIFY_HASH -> {
@@ -1850,6 +1867,10 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
     }
 
     public RuntimeScalar deleteInContext(RuntimeScalar key, int callContext) {
+        if (type == AUTOVIVIFY_HASH && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         // An autovivification hash delegates back here after changing itself
         // into a plain hash, so defer its warning to that terminal call.
         if (type != AUTOVIVIFY_HASH) {
@@ -1925,6 +1946,10 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
     }
 
     public RuntimeScalar deleteInContext(String key, int callContext) {
+        if (type == AUTOVIVIFY_HASH && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         if (isEnvironmentHash) key = normalizeEnvironmentKey(key);
         validateHashDelete(key);
         return switch (type) {

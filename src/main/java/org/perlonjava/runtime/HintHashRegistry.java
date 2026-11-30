@@ -214,6 +214,15 @@ public class HintHashRegistry {
         return state().callSiteHintHashId;
     }
 
+    /** Return a detached value from the active runtime call-site hint snapshot. */
+    public static RuntimeScalar getCallSiteHint(String key) {
+        CompilationRuntimeState state = state();
+        Map<String, RuntimeScalar> snapshot =
+                state.hintScalarSnapshots.get(state.callSiteHintHashId);
+        RuntimeScalar value = snapshot == null ? null : snapshot.get(key);
+        return value == null ? null : new RuntimeScalar(value);
+    }
+
     /** Returns the saved compile-time hint snapshot ID for a caller frame. */
     public static int getCallerHintHashIdAtFrame(int frame) {
         if (frame < 0) return 0;

@@ -3766,6 +3766,26 @@ public class BytecodeCompiler implements Visitor {
      * @return The result register containing the hash element
      */
     int emitHashDerefGet(int baseReg, Node keyExpr, int tokenIndex) {
+        return emitHashDerefGet(baseReg, keyExpr, tokenIndex,
+                currentCallContext == RuntimeContextType.LVALUE
+                        || currentCallContext == RuntimeContextType.LVALUE_LIST);
+    }
+
+    int emitHashDerefGet(int baseReg, Node keyExpr, int tokenIndex, boolean storeTarget) {
+        if (storeTarget) {
+            int keyReg;
+            if (keyExpr instanceof IdentifierNode identifier) {
+                keyReg = allocateRegister();
+                int keyIdx = addToStringPool(identifier.name);
+                emit(Opcodes.LOAD_STRING);
+                emitReg(keyReg);
+                emit(keyIdx);
+            } else {
+                compileNode(keyExpr, -1, RuntimeContextType.SCALAR);
+                keyReg = lastResultReg;
+            }
+            return emitHashDerefGetForStore(baseReg, keyReg);
+        }
         // Try to use superoperator for constant string keys
         String constantKey = getConstantStringKey(keyExpr);
         if (constantKey != null) {
@@ -3813,6 +3833,15 @@ public class BytecodeCompiler implements Visitor {
     }
 
     int emitHashDerefGetWithKeyReg(int baseReg, int keyReg, int tokenIndex) {
+        return emitHashDerefGetWithKeyReg(baseReg, keyReg, tokenIndex,
+                currentCallContext == RuntimeContextType.LVALUE
+                        || currentCallContext == RuntimeContextType.LVALUE_LIST);
+    }
+
+    int emitHashDerefGetWithKeyReg(int baseReg, int keyReg, int tokenIndex, boolean storeTarget) {
+        if (storeTarget) {
+            return emitHashDerefGetForStore(baseReg, keyReg);
+        }
         int hashReg = allocateRegister();
         if (isStrictRefsEnabled()) {
             emitWithToken(Opcodes.DEREF_HASH, tokenIndex);
@@ -3834,6 +3863,23 @@ public class BytecodeCompiler implements Visitor {
         return rd;
     }
 
+    private int emitHashDerefGetForStore(int baseReg, int keyReg) {
+        int rd = allocateOutputRegister();
+        if (isStrictRefsEnabled()) {
+            emit(Opcodes.HASH_DEREF_FETCH_FOR_STORE);
+            emitReg(rd);
+            emitReg(baseReg);
+            emitReg(keyReg);
+        } else {
+            emit(Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT);
+            emitReg(rd);
+            emitReg(baseReg);
+            emitReg(keyReg);
+            emit(addToStringPool(getCurrentPackage()));
+        }
+        return rd;
+    }
+
     /**
      * Emit array dereference + element access, using ARRAY_DEREF_FETCH superoperator when possible.
      * Handles: $arrayref->[n] or expr[n] patterns
@@ -3844,6 +3890,30 @@ public class BytecodeCompiler implements Visitor {
      * @return The result register containing the array element
      */
     int emitArrayDerefGet(int baseReg, Node indexExpr, int tokenIndex) {
+        return emitArrayDerefGet(baseReg, indexExpr, tokenIndex,
+                currentCallContext == RuntimeContextType.LVALUE
+                        || currentCallContext == RuntimeContextType.LVALUE_LIST);
+    }
+
+    int emitArrayDerefGet(int baseReg, Node indexExpr, int tokenIndex, boolean storeTarget) {
+        if (storeTarget) {
+            compileNode(indexExpr, -1, RuntimeContextType.SCALAR);
+            int indexReg = lastResultReg;
+            int rd = allocateOutputRegister();
+            if (isStrictRefsEnabled()) {
+                emit(Opcodes.ARRAY_DEREF_FETCH_FOR_STORE);
+                emitReg(rd);
+                emitReg(baseReg);
+                emitReg(indexReg);
+            } else {
+                emit(Opcodes.ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT);
+                emitReg(rd);
+                emitReg(baseReg);
+                emitReg(indexReg);
+                emit(addToStringPool(getCurrentPackage()));
+            }
+            return rd;
+        }
         // Try to use superoperator for integer literal indices
         Integer constantIndex = getConstantIntegerIndex(indexExpr);
         if (constantIndex != null) {

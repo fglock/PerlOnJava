@@ -96,6 +96,7 @@ public class CompileBinaryOperator {
 
                 bytecodeCompiler.compileNode(node.left, -1, RuntimeContextType.SCALAR);
                 int scalarRefReg = bytecodeCompiler.lastResultReg;
+                boolean storeTarget = node.getBooleanAnnotation("autovivificationStoreTarget");
 
                 if (keyNode.elements.isEmpty()) {
                     bytecodeCompiler.throwCompilerException("Hash dereference requires key");
@@ -104,11 +105,11 @@ public class CompileBinaryOperator {
                 if (keyNode.elements.size() > 1) {
                     int keyReg = bytecodeCompiler.compileMultidimensionalHashKey(keyNode);
                     bytecodeCompiler.lastResultReg = bytecodeCompiler.emitHashDerefGetWithKeyReg(
-                            scalarRefReg, keyReg, node.getIndex());
+                            scalarRefReg, keyReg, node.getIndex(), storeTarget);
                 } else {
                     // Use helper for hash deref get (handles superoperator + fallback)
                     bytecodeCompiler.lastResultReg = bytecodeCompiler.emitHashDerefGet(
-                            scalarRefReg, keyNode.elements.get(0), node.getIndex());
+                            scalarRefReg, keyNode.elements.get(0), node.getIndex(), storeTarget);
                 }
                 return;
             } else if (node.right instanceof ArrayLiteralNode indexNode) {
@@ -118,6 +119,7 @@ public class CompileBinaryOperator {
 
                 bytecodeCompiler.compileNode(node.left, -1, RuntimeContextType.SCALAR);
                 int scalarRefReg = bytecodeCompiler.lastResultReg;
+                boolean storeTarget = node.getBooleanAnnotation("autovivificationStoreTarget");
 
                 if (indexNode.elements.isEmpty()) {
                     bytecodeCompiler.throwCompilerException("Array dereference requires index");
@@ -125,7 +127,7 @@ public class CompileBinaryOperator {
 
                 // Use helper for array deref get (handles superoperator + fallback)
                 bytecodeCompiler.lastResultReg = bytecodeCompiler.emitArrayDerefGet(
-                        scalarRefReg, indexNode.elements.get(0), node.getIndex());
+                        scalarRefReg, indexNode.elements.get(0), node.getIndex(), storeTarget);
                 return;
             }
             // Code reference call: $code->() or $code->(@args)

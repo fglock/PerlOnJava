@@ -2803,6 +2803,15 @@ public class Opcodes {
     /** Build an aliasing array slice passed as subroutine arguments. */
     public static final short ARRAY_SLICE_CALL_ARGUMENT = 650;
 
+    /** Hash element fetch from an assignment target; checks store suppression. */
+    public static final short HASH_DEREF_FETCH_FOR_STORE = 651;
+    /** Non-strict hash element fetch from an assignment target. */
+    public static final short HASH_DEREF_FETCH_FOR_STORE_NONSTRICT = 652;
+    /** Array element fetch from an assignment target; checks store suppression. */
+    public static final short ARRAY_DEREF_FETCH_FOR_STORE = 653;
+    /** Non-strict array element fetch from an assignment target. */
+    public static final short ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT = 654;
+
     /** Dereference a compiler-owned scalar temporary and release it after lookup. Format: rd rs. */
     public static final short DEREF_SCALAR_STRICT_TEMP = 640;
     /** Non-strict scalar dereference that consumes its scalar input. Format: rd rs pkgIdx. */

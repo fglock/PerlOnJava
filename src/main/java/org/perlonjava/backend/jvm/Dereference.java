@@ -19,6 +19,18 @@ import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_REFS;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class Dereference {
+
+    private static void markStoreTargetDereferences(Node node) {
+        if (!(node instanceof BinaryOperatorNode access)) return;
+        boolean dereference = access.operator.equals("->")
+                && (access.right instanceof HashLiteralNode
+                    || access.right instanceof ArrayLiteralNode)
+                || access.operator.equals("{") && access.right instanceof HashLiteralNode
+                || access.operator.equals("[") && access.right instanceof ArrayLiteralNode;
+        if (!dereference) return;
+        access.setAnnotation("autovivificationStoreTarget", true);
+        markStoreTargetDereferences(access.left);
+    }
     // Callsite ID counter for inline method caching (unique across all compilations)
     private static final AtomicInteger nextMethodCallsiteId = new AtomicInteger(0);
 
@@ -1467,12 +1479,19 @@ public class Dereference {
 
 
     public static void handleArrowArrayDeref(EmitterVisitor emitterVisitor, BinaryOperatorNode node, String arrayOperation) {
+        if ("get".equals(arrayOperation)
+                && (emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE
+                    || emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE_LIST
+                    || node.getBooleanAnnotation("autovivificationStoreTarget"))) {
+            arrayOperation = "getForStore";
+            markStoreTargetDereferences(node.left);
+        }
         if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("visit(BinaryOperatorNode) ->[] ");
         MethodVisitor mv = emitterVisitor.ctx.mv;
         EmitterVisitor scalarVisitor =
                 emitterVisitor.with(RuntimeContextType.SCALAR); // execute operands in scalar context
 
-        node.left.accept(scalarVisitor); // target - left parameter
+        node.left.accept(scalarVisitor);
 
         int leftSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
         boolean pooledLeft = leftSlot >= 0;
@@ -1598,6 +1617,7 @@ public class Dereference {
                 // Use strict version (throws error on symbolic references)
                 String methodName = switch (arrayOperation) {
                     case "get" -> "arrayDerefGet";
+                    case "getForStore" -> "arrayDerefGetForStore";
                     case "delete" -> "arrayDerefDelete";
                     case "deleteLocal" -> "arrayDerefDeleteLocal";
                     case "exists" -> "arrayDerefExists";
@@ -1610,6 +1630,7 @@ public class Dereference {
                 // Use non-strict version (allows symbolic references)
                 String methodName = switch (arrayOperation) {
                     case "get" -> "arrayDerefGetNonStrict";
+                    case "getForStore" -> "arrayDerefGetForStoreNonStrict";
                     case "delete" -> "arrayDerefDeleteNonStrict";
                     case "deleteLocal" -> "arrayDerefDeleteLocalNonStrict";
                     case "exists" -> "arrayDerefExistsNonStrict";
@@ -1693,6 +1714,13 @@ public class Dereference {
     }
 
     public static void handleArrowHashDeref(EmitterVisitor emitterVisitor, BinaryOperatorNode node, String hashOperation) {
+        if ("get".equals(hashOperation)
+                && (emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE
+                    || emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE_LIST
+                    || node.getBooleanAnnotation("autovivificationStoreTarget"))) {
+            hashOperation = "getForStore";
+            markStoreTargetDereferences(node.left);
+        }
         if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("visit(BinaryOperatorNode) ->{} " + node);
         if (node.left instanceof OperatorNode sigil && "%".equals(sigil.operator)) {
             throw new PerlCompilerException(
@@ -1701,7 +1729,7 @@ public class Dereference {
         EmitterVisitor scalarVisitor =
                 emitterVisitor.with(RuntimeContextType.SCALAR); // execute operands in scalar context
 
-        node.left.accept(scalarVisitor); // target - left parameter
+        node.left.accept(scalarVisitor);
 
         int leftSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
         boolean pooledLeft = leftSlot >= 0;
@@ -1820,6 +1848,7 @@ public class Dereference {
             // Use strict version (throws error on symbolic references)
             String methodName = switch (hashOperation) {
                 case "get" -> "hashDerefGet";
+                case "getForStore" -> "hashDerefGetForStore";
                 case "getForLocal" -> "hashDerefGetForLocal";
                 case "delete" -> "hashDerefDeleteInContext";
                 case "deleteLocal" -> "hashDerefDeleteLocal";
@@ -1838,6 +1867,7 @@ public class Dereference {
             // Use non-strict version (allows symbolic references)
             String methodName = switch (hashOperation) {
                 case "get" -> "hashDerefGetNonStrict";
+                case "getForStore" -> "hashDerefGetForStoreNonStrict";
                 case "getForLocal" -> "hashDerefGetForLocalNonStrict";
                 case "delete" -> "hashDerefDeleteInContextNonStrict";
                 case "deleteLocal" -> "hashDerefDeleteLocalNonStrict";
@@ -1868,7 +1898,8 @@ public class Dereference {
         }
 
         // Only force FETCH for "get" operations - delete/exists can return null
-        if (hashOperation.equals("get") || hashOperation.equals("getForLocal")) {
+        if (hashOperation.equals("get") || hashOperation.equals("getForLocal")
+                || hashOperation.equals("getForStore")) {
             EmitOperator.handleVoidContextForTied(emitterVisitor);
         } else {
             EmitOperator.handleVoidContext(emitterVisitor);

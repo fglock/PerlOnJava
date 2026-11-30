@@ -3733,7 +3733,14 @@ public class BytecodeInterpreter {
                                 if (hashrefBase instanceof RuntimeHash) {
                                     hash = (RuntimeHash) hashrefBase;
                                 } else {
-                                    hash = hashrefBase.scalar().hashDeref();
+                                    RuntimeScalar scalar = hashrefBase.scalar();
+                                    if (scalar.type == RuntimeScalarType.UNDEF
+                                            && org.perlonjava.runtime.perlmodule.Autovivification
+                                                    .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+                                        registers[rd] = new RuntimeScalar();
+                                        break;
+                                    }
+                                    hash = scalar.hashDeref();
                                 }
 
                                 // Get the element using string key from pool
@@ -3757,7 +3764,14 @@ public class BytecodeInterpreter {
                                 if (arrayrefBase instanceof RuntimeArray) {
                                     array = (RuntimeArray) arrayrefBase;
                                 } else {
-                                    array = arrayrefBase.scalar().arrayDeref();
+                                    RuntimeScalar scalar = arrayrefBase.scalar();
+                                    if (scalar.type == RuntimeScalarType.UNDEF
+                                            && org.perlonjava.runtime.perlmodule.Autovivification
+                                                    .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+                                        registers[rd] = new RuntimeScalar();
+                                        break;
+                                    }
+                                    array = scalar.arrayDeref();
                                 }
 
                                 // Get the element at index
@@ -3780,12 +3794,59 @@ public class BytecodeInterpreter {
                                 if (hashrefBase instanceof RuntimeHash) {
                                     hash = (RuntimeHash) hashrefBase;
                                 } else {
-                                    hash = hashrefBase.scalar().hashDerefNonStrict(code.stringPool[pkgIdx]);
+                                    RuntimeScalar scalar = hashrefBase.scalar();
+                                    if (scalar.type == RuntimeScalarType.UNDEF
+                                            && org.perlonjava.runtime.perlmodule.Autovivification
+                                                    .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+                                        registers[rd] = new RuntimeScalar();
+                                        break;
+                                    }
+                                    hash = scalar.hashDerefNonStrict(code.stringPool[pkgIdx]);
                                 }
 
                                 // Get the element using string key from pool
                                 String key = code.stringPool[keyIdx];
                                 registers[rd] = hash.get(key);
+                            }
+
+                            case Opcodes.HASH_DEREF_FETCH_FOR_STORE -> {
+                                int rd = bytecode[pc++];
+                                RuntimeBase base = registers[bytecode[pc++]];
+                                RuntimeScalar key = (RuntimeScalar) registers[bytecode[pc++]];
+                                registers[rd] = base instanceof RuntimeHash hash
+                                        ? hash.getForStore(key)
+                                        : base.scalar().hashDerefGetForStore(key);
+                            }
+
+                            case Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT -> {
+                                int rd = bytecode[pc++];
+                                RuntimeBase base = registers[bytecode[pc++]];
+                                RuntimeScalar key = (RuntimeScalar) registers[bytecode[pc++]];
+                                int packageIndex = bytecode[pc++];
+                                registers[rd] = base instanceof RuntimeHash hash
+                                        ? hash.getForStore(key)
+                                        : base.scalar().hashDerefGetForStoreNonStrict(
+                                                key, code.stringPool[packageIndex]);
+                            }
+
+                            case Opcodes.ARRAY_DEREF_FETCH_FOR_STORE -> {
+                                int rd = bytecode[pc++];
+                                RuntimeBase base = registers[bytecode[pc++]];
+                                RuntimeScalar index = (RuntimeScalar) registers[bytecode[pc++]];
+                                registers[rd] = base instanceof RuntimeArray array
+                                        ? array.getForStore(index)
+                                        : base.scalar().arrayDerefGetForStore(index);
+                            }
+
+                            case Opcodes.ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT -> {
+                                int rd = bytecode[pc++];
+                                RuntimeBase base = registers[bytecode[pc++]];
+                                RuntimeScalar index = (RuntimeScalar) registers[bytecode[pc++]];
+                                int packageIndex = bytecode[pc++];
+                                registers[rd] = base instanceof RuntimeArray array
+                                        ? array.getForStore(index)
+                                        : base.scalar().arrayDerefGetForStoreNonStrict(
+                                                index, code.stringPool[packageIndex]);
                             }
 
                             case Opcodes.HASH_DEREF_FETCH_FOR_LOCAL -> {
@@ -3846,7 +3907,14 @@ public class BytecodeInterpreter {
                                 if (arrayrefBase instanceof RuntimeArray) {
                                     array = (RuntimeArray) arrayrefBase;
                                 } else {
-                                    array = arrayrefBase.scalar().arrayDerefNonStrict(code.stringPool[pkgIdx]);
+                                    RuntimeScalar scalar = arrayrefBase.scalar();
+                                    if (scalar.type == RuntimeScalarType.UNDEF
+                                            && org.perlonjava.runtime.perlmodule.Autovivification
+                                                    .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+                                        registers[rd] = new RuntimeScalar();
+                                        break;
+                                    }
+                                    array = scalar.arrayDerefNonStrict(code.stringPool[pkgIdx]);
                                 }
 
                                 // Get the element at index

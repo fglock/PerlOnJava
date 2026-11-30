@@ -4426,6 +4426,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     public boolean lexicalForwardGlobAliasInstalled = false;
     // Flag to indicate this is a built-in operator
     public boolean isBuiltin = false;
+    /** True when invoking this provider registers dynamic state in its caller's scope. */
+    public boolean registersCallerScopeState = false;
     // Flag to indicate this was explicitly declared (sub foo; or sub foo { ... })
     // as opposed to auto-created by getGlobalCodeRef() for lookups.
     // In Perl 5, declared subs (even forward declarations) are visible via *{glob}{CODE}.

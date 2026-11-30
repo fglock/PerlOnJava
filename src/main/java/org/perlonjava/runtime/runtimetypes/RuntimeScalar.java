@@ -5707,7 +5707,27 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `$v->{key}`
     public RuntimeScalar hashDerefGet(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         return this.hashDeref().get(index);
+    }
+
+    /** Fetch a hash element while compiling an assignment target. */
+    public RuntimeScalar hashDerefGetForStore(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDerefGet(index);
+    }
+
+    /** Non-strict-reference counterpart for assignment-target fetches. */
+    public RuntimeScalar hashDerefGetForStoreNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDerefGetNonStrict(index, packageName);
     }
 
     /**
@@ -5812,6 +5832,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `$v->{key}`, when "no strict refs" is in effect
     public RuntimeScalar hashDerefGetNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         return this.hashDerefNonStrict(packageName).get(index);
     }
 
@@ -5827,19 +5851,35 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `delete $v->{key}`
     public RuntimeScalar hashDerefDelete(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.hashDeref().delete(index);
     }
 
     public RuntimeScalar hashDerefDeleteInContext(RuntimeScalar index, int callContext) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.hashDeref().deleteInContext(index, callContext);
     }
 
     // Method to implement `delete $v->{key}`, when "no strict refs" is in effect
     public RuntimeScalar hashDerefDeleteNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.hashDerefNonStrict(packageName).delete(index);
     }
 
     public RuntimeScalar hashDerefDeleteInContextNonStrict(RuntimeScalar index, String packageName, int callContext) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.hashDerefNonStrict(packageName).deleteInContext(index, callContext);
     }
 
@@ -5855,17 +5895,45 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `exists $v->{key}`
     public RuntimeScalar hashDerefExists(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return RuntimeScalarCache.getScalarBoolean(false);
+        }
         return this.hashDeref().exists(index);
     }
 
     // Method to implement `exists $v->{key}`, when "no strict refs" is in effect
     public RuntimeScalar hashDerefExistsNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return RuntimeScalarCache.getScalarBoolean(false);
+        }
         return this.hashDerefNonStrict(packageName).exists(index);
     }
 
     // Method to implement `$v->[10]`
     public RuntimeScalar arrayDerefGet(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         return this.arrayDeref().get(index);
+    }
+
+    /** Fetch an array element while compiling an assignment target. */
+    public RuntimeScalar arrayDerefGetForStore(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return arrayDerefGet(index);
+    }
+
+    /** Non-strict-reference counterpart for assignment-target fetches. */
+    public RuntimeScalar arrayDerefGetForStoreNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return arrayDerefGetNonStrict(index, packageName);
     }
 
     /** Read an array element using a simple integer index adjustment without
@@ -5873,6 +5941,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     public RuntimeScalar arrayDerefGetAdjusted(RuntimeScalar index, int adjustment,
                                                boolean subtract, boolean warnUninitialized,
                                                boolean integerMode) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         if ((index.getClass() == RuntimeScalar.class
                     || index.getClass() == RuntimeScalarReadOnly.class)
                 && index.type == INTEGER
@@ -5918,6 +5990,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                                         boolean subtract, boolean warnUninitialized,
                                                         boolean integerMode,
                                                         String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         if ((index.getClass() == RuntimeScalar.class
                     || index.getClass() == RuntimeScalarReadOnly.class)
                 && index.type == INTEGER
@@ -5960,26 +6036,46 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `$v->[10]`, when "no strict refs" is in effect
     public RuntimeScalar arrayDerefGetNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         return this.arrayDerefNonStrict(packageName).get(index);
     }
 
     // Method to implement `$v->[10, 20]` (slice)
     public RuntimeList arrayDerefGetSlice(RuntimeList indices) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeList();
+        }
         return this.arrayDeref().getSlice(indices);
     }
 
     // Method to implement `$v->[10, 20]` (slice), when "no strict refs" is in effect
     public RuntimeList arrayDerefGetSliceNonStrict(RuntimeList indices, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeList();
+        }
         return this.arrayDerefNonStrict(packageName).getSlice(indices);
     }
 
     // Method to implement `delete $v->[10]`
     public RuntimeScalar arrayDerefDelete(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.arrayDeref().delete(index);
     }
 
     // Method to implement `delete $v->[10]`, when "no strict refs" is in effect
     public RuntimeScalar arrayDerefDeleteNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.arrayDerefNonStrict(packageName).delete(index);
     }
 
@@ -5995,11 +6091,19 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `exists $v->[10]`
     public RuntimeScalar arrayDerefExists(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return RuntimeScalarCache.getScalarBoolean(false);
+        }
         return this.arrayDeref().exists(index);
     }
 
     // Method to implement `exists $v->[10]`, when "no strict refs" is in effect
     public RuntimeScalar arrayDerefExistsNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return RuntimeScalarCache.getScalarBoolean(false);
+        }
         return this.arrayDerefNonStrict(packageName).exists(index);
     }
 

@@ -3129,6 +3129,34 @@ public class Disassemble {
                         sb.append("\n");
                         break;
                     }
+                    case Opcodes.HASH_DEREF_FETCH_FOR_STORE:
+                    case Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT:
+                    case Opcodes.ARRAY_DEREF_FETCH_FOR_STORE:
+                    case Opcodes.ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT: {
+                        int storeRd = interpretedCode.bytecode[pc++];
+                        int baseReg = interpretedCode.bytecode[pc++];
+                        int storeIndexReg = interpretedCode.bytecode[pc++];
+                        String name = opcode == Opcodes.HASH_DEREF_FETCH_FOR_STORE
+                                ? "HASH_DEREF_FETCH_FOR_STORE"
+                                : opcode == Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT
+                                        ? "HASH_DEREF_FETCH_FOR_STORE_NONSTRICT"
+                                        : opcode == Opcodes.ARRAY_DEREF_FETCH_FOR_STORE
+                                                ? "ARRAY_DEREF_FETCH_FOR_STORE"
+                                                : "ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT";
+                        sb.append(name).append(" r").append(storeRd).append(" = r")
+                                .append(baseReg).append("[r").append(storeIndexReg).append(']');
+                        if (opcode == Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT
+                                || opcode == Opcodes.ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT) {
+                            int pkgIndex = interpretedCode.bytecode[pc++];
+                            sb.append(" pkg=");
+                            if (interpretedCode.stringPool != null
+                                    && pkgIndex < interpretedCode.stringPool.length) {
+                                sb.append(interpretedCode.stringPool[pkgIndex]);
+                            }
+                        }
+                        sb.append("\n");
+                        break;
+                    }
                     case Opcodes.STATE_INIT_SCALAR:
                     case Opcodes.STATE_INIT_ARRAY:
                     case Opcodes.STATE_INIT_HASH: {

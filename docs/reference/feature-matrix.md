@@ -729,6 +729,9 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
     Perl either; this is not a missing feature.
 - ✅  **parent** pragma
 - ✅  **base** pragma
+- ✅ **autovivification 0.18**: lexical `fetch`, `exists`, `delete`, and `store`
+  controls, including `warn`, `strict`, and nested scope restoration on both
+  backends; see `autovivification_pragma.t` in `src/test/resources/unit`.
 - ✅  **constant** pragma
 - ✅  **experimental** pragma
 - ✅  **if** pragma
@@ -893,6 +896,8 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - ✅  **Safe** module: permit-only and default sandbox behavior passes the focused audit batch.
 
 ### Non-core modules
+- ✅ **Guard 1.023**: Java XS replacement for `scope_guard`, guard objects,
+  cancellation, and cleanup exception routing through `$Guard::DIED`.
 - ✅ **Future::AsyncAwait**: native suspension, resumption, cancellation,
   signatures, `defer`, and `CANCEL` blocks. The documented upstream gate covers
   52 files and 221 assertions; see [Recently Completed](../about/roadmap.md#recently-completed).
