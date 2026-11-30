@@ -135,19 +135,8 @@ public class Builtin extends PerlModuleBase {
     }
 
     public static RuntimeList refaddr(RuntimeArray args, int ctx) {
-        RuntimeScalar ref = args.get(0);
-        if (ref.type == READONLY_SCALAR) ref = (RuntimeScalar) ref.value;
-        // Return memory address for reference
-        RuntimeScalar result;
-        switch (ref.type) {
-            case REFERENCE, ARRAYREFERENCE, HASHREFERENCE, CODE, GLOB, GLOBREFERENCE:
-                result = getScalarInt(System.identityHashCode(ref.value));
-                break;
-            default:
-                result = scalarUndef;
-                break;
-        }
-        return new RuntimeList(result);
+        // Same address token as Scalar::Util::refaddr and numeric coercion.
+        return ScalarUtil.refaddr(args, ctx);
     }
 
     public static RuntimeList reftype(RuntimeArray args, int ctx) {
