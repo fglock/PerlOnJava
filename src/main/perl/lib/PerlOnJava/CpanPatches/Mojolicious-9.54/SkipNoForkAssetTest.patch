@@ -1,0 +1,5 @@
+--- t/mojo/asset.t.orig
++++ t/mojo/asset.t
+@@ -298 +298 @@ subtest 'Forked process' => sub {
+-  plan skip_all => 'Real fork is required!' if $Config{d_pseudofork};
++  plan skip_all => 'Real fork is required!' unless $Config{d_fork} || $Config{d_pseudofork};
