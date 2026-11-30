@@ -981,6 +981,14 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         refreshUntrackedElementOwners(false);
     }
 
+    /** Drop this dead array's owner edge from each cell without touching cell values. */
+    void dropElementOwnerEdges() {
+        if (elements == null) return;
+        for (RuntimeScalar value : new ArrayList<>(elements)) {
+            if (value != null) value.dropContainerOwnerEdge(this);
+        }
+    }
+
     void refreshUntrackedElementOwnersAfterTransfer() {
         refreshUntrackedElementOwners(true);
     }
