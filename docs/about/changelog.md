@@ -35,6 +35,7 @@ priorities and future plans.
 - Keep current weak-tracked aggregate value slots and raw untracked owner identities alive through their matching release boundaries (#2043).
 - Report the active Perl helper argument in `B::REFCNT` for nested hash-slot values during `DESTROY` (#2043).
 - Keep temporary foreach-source values alive until normal or `last` exits in the bytecode interpreter, matching JVM cleanup and preventing premature destruction of list-returned rows (#2043).
+- Preserve returned objects and argument sets when interpreter foreach loops over `@_` exit with `last`.
 - Remove reachability-based lifetime decisions, root-query state, and sweep-only hooks; use current Perl owner slots for cleanup (#2043).
 - Index every Perl owner-slot kind count during slot changes, removing fallback ledger scans from owner-count queries (#2043).
 - Index hash-held destroyable values so `undef %hash` avoids a full value scan when choosing cleanup order (#2043).
