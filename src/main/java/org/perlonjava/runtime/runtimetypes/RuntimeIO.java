@@ -2055,15 +2055,6 @@ public class RuntimeIO extends RuntimeScalar {
 
     private RuntimeScalar write(String data, boolean perlPrint) {
         needFlush = true;
-        // Only flush lastAccessedHandle if it's a different handle AND doesn't share the same ioHandle
-        // (duplicated handles share the same ioHandle, so flushing would be redundant and could cause deadlocks)
-        if (getLastWrittenHandle() != null &&
-                getLastWrittenHandle() != this &&
-                getLastWrittenHandle().needFlush &&
-                getLastWrittenHandle().ioHandle != this.ioHandle) {
-            // Synchronize terminal output for stdout and stderr
-            getLastWrittenHandle().flush();
-        }
         setLastWrittenHandle(this);
 
         // When no encoding layer is active, check for wide characters (> 0xFF).
@@ -2102,7 +2093,7 @@ public class RuntimeIO extends RuntimeScalar {
                 System.err.flush();
             }
         }
-        if (autoFlush || data.endsWith("\n")) {
+        if (autoFlush) {
             ioHandle.flush();
         }
         return result;
