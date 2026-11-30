@@ -3651,6 +3651,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 }
             }
         } else if (callContext == RuntimeContextType.SCALAR
+                && retVal instanceof RuntimeArray array && array.lvalueSliceContainer) {
+            // A hash/array slice is represented as an array container, but
+            // unlike an ordinary array it remains a list of selected scalar
+            // values. In scalar context Perl returns the final selected value.
+            result = array.size() == 0 ? new RuntimeList() : array.get(-1).getList();
+        } else if (callContext == RuntimeContextType.SCALAR
                 && (retVal instanceof RuntimeArray || retVal instanceof RuntimeHash)) {
             // An array/hash dereference is itself context-sensitive: in scalar
             // context Perl returns the aggregate's scalar value, not its final
