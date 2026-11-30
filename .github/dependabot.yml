@@ -5,11 +5,25 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      gradle-patch-updates:
+        applies-to: version-updates
+        update-types: ["patch"]
+        patterns: ["*"]
+    ignore:
+      # 1.24.1 fails html_content_extractor_jsoup.t; remove when a later release passes.
+      - dependency-name: "org.jsoup:jsoup"
+        versions: ["1.24.1"]
+      # 3.6.1 rejects build.gradle's includeConfigs setting; remove after its DSL migration.
+      - dependency-name: "org.cyclonedx.bom"
+        versions: ["3.6.1"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
-      github-actions:
+      github-actions-patch-updates:
+        applies-to: version-updates
+        update-types: ["patch"]
         patterns: ["*"]
