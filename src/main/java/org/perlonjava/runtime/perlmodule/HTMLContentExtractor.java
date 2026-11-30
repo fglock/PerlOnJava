@@ -1,11 +1,11 @@
 package org.perlonjava.runtime.perlmodule;
 
-import org.jsoup.Jsoup;
 import org.jsoup.nodes.Attribute;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
+import org.jsoup.parser.Parser;
 import org.perlonjava.runtime.operators.ReferenceOperators;
 import org.perlonjava.runtime.runtimetypes.*;
 
@@ -235,7 +235,8 @@ public class HTMLContentExtractor extends PerlModuleBase {
     private static RuntimeList scalarUndef() { return new RuntimeScalar().getList(); }
 
     private static Document document(RuntimeArray args) {
-        Document doc = Jsoup.parse(closeRepeatedAnchors(state(args).get("_html").toString()));
+        Document doc = Parser.htmlParser().setTrackPosition(true)
+                .parseInput(closeRepeatedAnchors(state(args).get("_html").toString()), "");
         doc.outputSettings().prettyPrint(false);
         return doc;
     }
@@ -300,6 +301,17 @@ public class HTMLContentExtractor extends PerlModuleBase {
             if (parent == null) continue;
             String parentName = parent.normalName();
 
+            if (parentName.equals("body") && isFosteredTableText(text)) {
+                entries.remove(original);
+                Entry bodyEntry = find(entries, parent);
+                int insert = entries.indexOf(bodyEntry) + 1;
+                while (insert < entries.size() && entries.get(insert).text
+                        && entries.get(insert).node instanceof TextNode preceding
+                        && isFosteredTableText(preceding)) insert++;
+                entries.add(insert, new Entry(text, " ", bodyEntry.level + 1, 0, true));
+                continue;
+            }
+
             if (parentName.equals("body") && text.getWholeText().isBlank()) {
                 entries.remove(original);
                 continue;
@@ -340,6 +352,22 @@ public class HTMLContentExtractor extends PerlModuleBase {
         for (Entry entry : entries)
             normalized.add(new Entry(entry.node, entry.name, entry.level, normalized.size(), entry.text));
         return normalized;
+    }
+
+    /**
+     * Newer jsoup versions foster-parent malformed table text into the body.
+     * The legacy extractor kept that text at the start of the body tree.
+     */
+    private static boolean isFosteredTableText(TextNode text) {
+        if (!(text.parent() instanceof Element parent) || !parent.normalName().equals("body")) return false;
+        if (!text.sourceRange().isTracked()) return false;
+        for (Node sibling = text.nextSibling(); sibling != null; sibling = sibling.nextSibling()) {
+            if (sibling instanceof TextNode) continue;
+            if (!(sibling instanceof Element table) || !table.normalName().equals("table")) return false;
+            return table.sourceRange().isTracked()
+                    && text.sourceRange().startPos() > table.sourceRange().startPos();
+        }
+        return false;
     }
 
     private static boolean hasEarlierTableSibling(Node node) {

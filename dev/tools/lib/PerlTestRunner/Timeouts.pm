@@ -62,6 +62,13 @@ sub timeout_for_runner_test {
         if $normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?re/anyof(?:_thr)?\.t$}
         && $test_timeout < 3600;
 
+    # reg_fold compiles thousands of Unicode case-fold checks. Under a
+    # parallel core-suite load it can exceed the default deadline despite
+    # making steady progress, so give the runner enough time to finish.
+    return 900
+        if $normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?re/reg_fold\.t$}
+        && $test_timeout < 900;
+
     return $test_timeout;
 }
 
