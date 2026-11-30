@@ -30,4 +30,10 @@ is($dups, 0, 'refaddr of distinct live scalars is unique');
     unlike($out, qr/\$\{\\/, 'Purity dump of distinct scalars has no alias references');
 }
 
+{
+    my @refs = (\my $s, [], {}, sub { 1 });
+    my @bad = grep { refaddr($_) <= 0 || "$_" !~ /\(0x[0-9a-f]+\)$/ } @refs;
+    is(scalar(@bad), 0, 'addresses are positive and stringify as hex');
+}
+
 done_testing;

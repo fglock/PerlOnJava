@@ -247,8 +247,9 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
     // Lazily assigned address token. System.identityHashCode is only 31 bits
     // and collides for large live object graphs, which makes two distinct
     // referents report the same address (Data::Dumper then dumps one as an
-    // alias of the other). Tokens are a bijective scramble of a counter, so
-    // they are unique for the first 2^32 referenced objects.
+    // alias of the other). Tokens are a bijective scramble of a counter modulo
+    // 2^31, so they are unique for the first 2^31 referenced objects and stay
+    // non-negative like the identity hashes they replace.
     private static final java.util.concurrent.atomic.AtomicInteger ADDRESS_TOKEN_COUNTER =
             new java.util.concurrent.atomic.AtomicInteger();
     private static final java.util.concurrent.atomic.AtomicIntegerFieldUpdater<RuntimeBase> ADDRESS_TOKEN =
@@ -259,8 +260,12 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
     public int hashCode() {
         int token = addressToken;
         if (token == 0) {
-            // Odd multiplier: nonzero counters map to distinct nonzero tokens.
-            int fresh = ADDRESS_TOKEN_COUNTER.incrementAndGet() * 0x9E3779B1;
+            int fresh;
+            do {
+                // Odd multiplier: counters nonzero modulo 2^31 map to distinct
+                // nonzero tokens.
+                fresh = (ADDRESS_TOKEN_COUNTER.incrementAndGet() * 0x9E3779B1) & 0x7FFFFFFF;
+            } while (fresh == 0);
             token = ADDRESS_TOKEN.compareAndSet(this, 0, fresh) ? fresh : addressToken;
         }
         return token;
