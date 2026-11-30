@@ -54,12 +54,11 @@ if ($compiled) {
 
 if (eval { require Future::AsyncAwait; 1 }) {
     my $async_method_compiles = eval q{
+        use strict;
         use Object::Pad 0.800;
         use Future::AsyncAwait;
-        class Test::ObjectPad::AsyncMethodExpression {
-            method value { 'receiver bound' }
-            method make_reader { async method { $self->value } }
-        }
+        sub declare_sensor { 1 }
+        declare_sensor reading => method => async method { $self->value };
         1;
     };
     ok($async_method_compiles, 'anonymous async method expressions compile')
