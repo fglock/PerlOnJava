@@ -17,6 +17,10 @@ updates:
       # 3.6.1 rejects build.gradle's includeConfigs setting; remove after its DSL migration.
       - dependency-name: "org.cyclonedx.bom"
         versions: ["3.6.1"]
+      # 9.6.1 fails CycloneDX SBOM generation with "No XmlService implementation found".
+      # Remove when the Shadow and SBOM plugins work together.
+      - dependency-name: "com.gradleup.shadow"
+        versions: ["9.6.1"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
