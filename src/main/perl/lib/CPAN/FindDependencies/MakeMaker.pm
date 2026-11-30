@@ -18,7 +18,9 @@ sub getreqs_from_mm {
     print {$fh} $makefile_pl;
     close $fh;
 
-    my $process_timeout = $^O eq 'MSWin32' ? 60 : 10;
+    # $^X starts a new JVM under PerlOnJava; cold start plus
+    # ExtUtils::MakeMaker initialization can take many seconds on a loaded host.
+    my $process_timeout = 120;
     my $result = run_process(
         argv => [ $^X, 'Makefile.PL' ],
         cwd => $tempdir,
