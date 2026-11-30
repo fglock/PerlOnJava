@@ -941,9 +941,15 @@ public class StatementParser {
             if (b.operator.equals("(") && b.left instanceof OperatorNode call
                     && call.operator.equals("&")
                     && call.getBooleanAnnotation("directNamedCall")) {
-                // A direct subroutine call is evaluated for truth, unlike a
-                // coderef (\&sub), which intentionally remains a smartmatch
-                // predicate and receives the topicalized value as its arg.
+                // Ordinary direct calls are predicates. Compile-time
+                // constant subs are values in when(), however, and their
+                // result must be smartmatched against the topic (including 0).
+                Object parseTimeRef = call.getAnnotation("parseTimeCodeRef");
+                if (parseTimeRef instanceof RuntimeScalar scalar
+                        && scalar.value instanceof RuntimeCode code
+                        && (code.isConstantCv || code.constantValue != null)) {
+                    return false;
+                }
                 return true;
             }
             return switch (b.operator) {

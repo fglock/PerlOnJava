@@ -599,6 +599,13 @@ public class HTMLParser extends PerlModuleBase {
         }
     }
 
+    private static void fireComment(
+            RuntimeScalar self, RuntimeHash selfHash, RuntimeHash pstate,
+            String commentBody, String originalText) {
+        fireEvent(self, selfHash, pstate, "comment",
+                parsedScalar(pstate, commentBody), parsedScalar(pstate, originalText));
+    }
+
     /**
      * Build event data array from an argspec string.
      * Argspec is a comma-separated list of tokens that specify what data to include.
@@ -714,7 +721,9 @@ public class HTMLParser extends PerlModuleBase {
                     } else if ("end".equals(eventName) && eventArgs.length > 1) {
                         RuntimeArray.push(result, eventArgs[1]);
                     } else if ("comment".equals(eventName) && eventArgs.length > 0) {
-                        RuntimeArray.push(result, new RuntimeScalar("<!--" + eventArgs[0].toString() + "-->"));
+                        RuntimeArray.push(result, eventArgs.length > 1
+                                ? eventArgs[1]
+                                : new RuntimeScalar("<!--" + eventArgs[0].toString() + "-->"));
                     } else if ("declaration".equals(eventName) && eventArgs.length > 0) {
                         RuntimeArray.push(result, eventArgs[0]);
                     } else if ("process".equals(eventName) && eventArgs.length > 0) {
@@ -898,7 +907,9 @@ public class HTMLParser extends PerlModuleBase {
                 || "process".equals(eventName)) && eventArgs.length > 0) {
             fragment = eventArgs[0].toString();
         } else if ("comment".equals(eventName) && eventArgs.length > 0) {
-            fragment = "<!--" + eventArgs[0].toString() + "-->";
+            fragment = eventArgs.length > 1
+                    ? eventArgs[1].toString()
+                    : "<!--" + eventArgs[0].toString() + "-->";
         }
 
         int start = cursor;
@@ -1158,8 +1169,8 @@ public class HTMLParser extends PerlModuleBase {
                             if (endIdx >= 0) {
                                 String comment = html.substring(i, endIdx);
                                 i = endIdx + 1;
-                                fireEvent(self, selfHash, pstate, "comment",
-                                        new RuntimeScalar(comment));
+                                fireComment(self, selfHash, pstate, comment,
+                                        html.substring(tagStart, i));
                             } else {
                                 pstate.put("_buf", parsedScalar(pstate, html.substring(tagStart)));
                                 return;
@@ -1173,10 +1184,24 @@ public class HTMLParser extends PerlModuleBase {
                         if (endIdx >= 0) {
                             String comment = html.substring(commentStart, endIdx);
                             i = endIdx + 3;
-                            fireEvent(self, selfHash, pstate, "comment",
-                                    new RuntimeScalar(comment));
+                            fireComment(self, selfHash, pstate, comment,
+                                    html.substring(tagStart, i));
                         } else {
                             // Unterminated comment - buffer it
+                            pstate.put("_buf", parsedScalar(pstate, html.substring(tagStart)));
+                            return;
+                        }
+                    } else if (i < len && Character.isWhitespace(html.charAt(i))) {
+                        // HTML::Parser classifies declarations beginning with
+                        // whitespace after <! as bogus comments, preserving
+                        // the original token for its comment handler.
+                        int endIdx = html.indexOf('>', i);
+                        if (endIdx >= 0) {
+                            String comment = html.substring(i, endIdx);
+                            i = endIdx + 1;
+                            fireComment(self, selfHash, pstate, comment,
+                                    html.substring(tagStart, i));
+                        } else {
                             pstate.put("_buf", parsedScalar(pstate, html.substring(tagStart)));
                             return;
                         }
@@ -1479,7 +1504,7 @@ public class HTMLParser extends PerlModuleBase {
                     if (!remaining.startsWith("<")) {
                         fireEvent(self, selfHash, pstate, "text", parsedScalar(pstate, remaining));
                     } else {
-                        fireEvent(self, selfHash, pstate, "comment", parsedScalar(pstate, remaining));
+                        fireComment(self, selfHash, pstate, remaining, remaining);
                     }
                 }
             } else if (ignoreLiteral) {

@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Preserve Set::Scalar overload parsing and shared arguments, classify HTML bogus comments, recognize `%~` under strict vars, smartmatch constant calls in `when`, and retain hash results from decoded Unicode evals (#2074, #2156, #2224, #2226, #2228).
 - Skip Mojolicious 9.54's real-fork asset subtest when neither fork capability is available.
 - Preserve Type::Tiny coderef constraints, qualified subroutine invocants, read-only coderef method dispatch and temporary invocant lifetimes, CHECK block caller packages, nested array `exists`, scalar caller assignment context, and generated Object::InsideOut exception fields (#2199, #2194, #2190, #2206, #2086).
 - Reduce ownership-ledger and interpreter closure-scan overhead in CPAN startup and holiday-set construction (#1331, #1337, #1370, #1541).

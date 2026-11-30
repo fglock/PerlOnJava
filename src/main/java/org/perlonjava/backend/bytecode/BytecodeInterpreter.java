@@ -2180,7 +2180,16 @@ public class BytecodeInterpreter {
                                                 ? staged : null;
 
                                 RuntimeArray callArgs;
-                                if (stagedArgs != null) {
+                                if (shareArgs) {
+                                    // The generated JVM backend passes slot 1
+                                    // directly for `&sub`, so shifts in the
+                                    // callee mutate this caller's @_ aliases.
+                                    // The compiled args expression can be a
+                                    // RuntimeList wrapper; building a fresh
+                                    // array from it breaks that propagation for
+                                    // nested shared calls.
+                                    callArgs = (RuntimeArray) registers[1];
+                                } else if (stagedArgs != null) {
                                     callArgs = null;
                                 } else if (argsBase instanceof RuntimeArray) {
                                     callArgs = (RuntimeArray) argsBase;
@@ -2207,12 +2216,10 @@ public class BytecodeInterpreter {
                                     // establishes mortal marks, warning/hint stacks, args-stack state,
                                     // and void-result cleanup. Bypassing it keeps scope temporaries alive
                                     // in large-code interpreter fallbacks (Net::LDAP ref-loop cleanup).
-                                    if (stagedArgs != null) {
-                                        result = shareArgs
-                                                ? RuntimeCode.apply(codeRef, stagedArgs, context)
-                                                : RuntimeCode.apply(codeRef, "", stagedArgs, context);
-                                    } else if (shareArgs) {
+                                    if (shareArgs) {
                                         result = RuntimeCode.apply(codeRef, callArgs, context);
+                                    } else if (stagedArgs != null) {
+                                        result = RuntimeCode.apply(codeRef, "", stagedArgs, context);
                                     } else {
                                         result = RuntimeCode.apply(codeRef, "", callArgs, context);
                                     }
