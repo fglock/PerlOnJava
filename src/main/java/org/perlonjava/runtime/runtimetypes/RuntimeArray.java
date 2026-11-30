@@ -1051,6 +1051,15 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     boolean containsElementCell(Object cell) {
         List<RuntimeScalar> list = elements;
         if (list == null || !(cell instanceof RuntimeScalar scalar)) return false;
+        try {
+            return containsElementCellNear(list, scalar);
+        } catch (IndexOutOfBoundsException concurrentResize) {
+            // Another thread resized the list between size() and get().
+            return list.contains(scalar);
+        }
+    }
+
+    private boolean containsElementCellNear(List<RuntimeScalar> list, RuntimeScalar scalar) {
         int size = list.size();
         if (size == 0) return false;
         if (list.get(size - 1) == scalar) {
