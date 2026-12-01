@@ -10220,7 +10220,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
                 // Add hints (element 8): Compile-time $^H value
                 // Use per-call-site hints from callerHintsStack
-                int hints = WarningBitsRegistry.getCallerHintsAtFrame(frame - 1);
+                int callerHintsFrame = currentFrameIsInterpreter
+                        ? originalFrame - countInterpreterVirtualEvalFramesBefore(
+                                stackTrace, originalFrame)
+                        : frame - 1;
+                int hints = WarningBitsRegistry.getCallerHintsAtFrame(callerHintsFrame);
                 res.add(new RuntimeScalar(hints >= 0 ? hints : 0));
 
                 // Add bitmask (element 9): Compile-time warnings bitmask

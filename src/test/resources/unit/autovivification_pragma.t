@@ -4,6 +4,21 @@ use Test::More;
 
 sub _autovivification_noop { }
 sub _autovivification_set_arg { $_[0] = 1 }
+sub _autovivification_caller_strict_refs {
+    return (caller 0)[8] & (eval { strict::bits('refs') } || 0);
+}
+
+{
+    my $eval_hints = eval q{ _autovivification_caller_strict_refs() };
+    ok $eval_hints, 'caller reports strict refs from eval-string source';
+
+    my $eval_hints_without_refs = eval q{
+        no strict 'refs';
+        _autovivification_caller_strict_refs()
+    };
+    ok !$eval_hints_without_refs,
+        'caller reports disabled strict refs from eval-string source';
+}
 
 {
     no autovivification qw<fetch>;
