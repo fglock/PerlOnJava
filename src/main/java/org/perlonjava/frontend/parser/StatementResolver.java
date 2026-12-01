@@ -1510,7 +1510,17 @@ public class StatementResolver {
                 continue;
             }
 
-            LexerToken token = consume(parser);
+            // TokenUtils.consume skips a # comment through end of line. That is
+            // correct outside a string, but the quote boundary scan below must
+            // see # and the tokens after it while inside a quoted value (for
+            // example, the route target 'Login#index'). Otherwise a closing
+            // quote is lost and braces in later entries corrupt the hash depth.
+            LexerToken token;
+            if (inQuotedString && parser.tokenIndex < parser.tokens.size()) {
+                token = parser.tokens.get(parser.tokenIndex++);
+            } else {
+                token = consume(parser);
+            }
             if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("isHashLiteral token: '" + token.text + "' type:" + token.type + " braceCount:" + braceCount);
 
             if (token.type == LexerTokenType.EOF) {

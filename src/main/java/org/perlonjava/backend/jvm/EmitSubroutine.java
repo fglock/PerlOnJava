@@ -1212,7 +1212,7 @@ public class EmitSubroutine {
             pushApplyCallContext(emitterVisitor, node);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/RuntimeCode",
-                    "apply",
+                    "applyEvalBlock",
                     "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
                     false);
 
@@ -1358,6 +1358,17 @@ public class EmitSubroutine {
                     Dereference.handleArrayElementOperator(
                             listVisitor.with(RuntimeContextType.LVALUE), slice, "getCallArgument");
                 } else {
+                    Node lvalueArgument = argument;
+                    while (lvalueArgument instanceof ListNode singleton
+                            && singleton.elements.size() == 1) {
+                        lvalueArgument = singleton.elements.getFirst();
+                    }
+                    boolean hashElementArgument = lvalueArgument instanceof BinaryOperatorNode access
+                            && (access.operator.equals("->") || access.operator.equals("{"))
+                            && access.right instanceof HashLiteralNode;
+                    if (hashElementArgument) {
+                        Dereference.markStoreTargetDereferences(lvalueArgument);
+                    }
                     argument.accept(listVisitor);
                 }
                 mv.visitVarInsn(Opcodes.ASTORE, argSlot);

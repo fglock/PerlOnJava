@@ -7,9 +7,14 @@ priorities and future plans.
 ## Work in progress
 
 - Parse Object::Pad `:strict(params)` and `ADJUST :params`, and add MOP class name and superclass introspection for Device::Chip consumers (#2112).
+- Honor a `JPERL_OPTS` value that a Perl program sets before running a nested `$^X` child, so the child gets the requested JVM options such as a larger stack.
+- Give every referenced runtime value a unique address token so `refaddr` and `Data::Dumper` no longer report distinct scalars as aliases in large object graphs, and make array element ownership lookups local instead of linear so building or assigning large arrays of references is no longer quadratic (#2238, #2239).
+- Preserve Set::Scalar overload parsing and shared arguments, HTML comment classification and legacy extraction trees across platforms, `%~` under strict vars, falsey constant calls in `when`, and hash results from decoded Unicode evals (#2074, #2156, #2224, #2226, #2228).
 - Allow up to 120 seconds for `CPAN::FindDependencies::MakeMaker` child runs when PerlOnJava starts a new JVM for `Makefile.PL`.
 - Skip Mojolicious 9.54's real-fork asset subtest when neither fork capability is available.
 - Release the staged argument array of each call so long-lived argument cells no longer accumulate per-call container owners, skip the caller-frame lexical scan for unregistered alias targets in the interpreter, and keep weak references to a coderef that a caller still owns when it is passed as an argument inside a cloned thread (#2232, #2215).
+- Bundle Guard 1.023 with Java-backed `scope_guard`, `guard`, and cancellation support on both execution backends.
+- Bundle `autovivification` 0.18 with lexical `fetch`, `exists`, `delete`, `store`, `warn`, and `strict` controls on both backends.
 - Preserve Type::Tiny coderef constraints, qualified subroutine invocants, read-only coderef method dispatch and temporary invocant lifetimes, CHECK block caller packages, nested array `exists`, scalar caller assignment context, and generated Object::InsideOut exception fields (#2199, #2194, #2190, #2206, #2086).
 - Reduce ownership-ledger and interpreter closure-scan overhead in CPAN startup and holiday-set construction (#1331, #1337, #1370, #1541).
 - Preserve scalar operand context in `map`, return the preferred language from scalar `I18N::LangTags::Detect`, expose assignment RHS values and `lnoreturn` for lvalue subs, extend sparse array slices passed as aliases, and preserve localized slice restoration (#2189, #2179, #2186, #2200).
@@ -17,11 +22,12 @@ priorities and future plans.
 - Preserve filehandle descriptor reuse across PerlIO layer pops (#2067).
 - Resolve interpreter method calls through forward code-glob aliases after later sub definitions (#2000).
 - Preserve cloned reference-slot independence and destructor timing, retain imported CVs captured before namespace cleanup, preserve constant-glob downgrade after eval, validate closure-pad ownership during Module::Metadata loading, and close anonymous file handles when their final hash slot is released (#2159, #2130, #2208, #2067).
-- Preserve merged stdout and stderr write order, initialize PerlIO::via layers with FILENO before writes, retain package DATA handles through FileHandle wrappers, and honor localized imported `say` calls (#2198, #2162, #2039, #2160).
+- Preserve merged stdout and stderr write order through Perl print buffering, initialize PerlIO::via layers with FILENO before writes, retain package DATA handles through FileHandle wrappers, honor localized imported `say` calls, and reuse archive magic tables across detector instances (#2198, #2162, #2039, #2160, #2037).
+- Preserve the legacy HTML::Content::Extractor tree when jsoup foster-parents malformed table text.
 - Ignore marker-like format picture text during conflict-marker checks; defer filters from synthetic `use_ok` evals and preserve their installing package during callbacks (#2182, #2181).
 - Correct `POSIX::strtod` and `LONG_MAX`, enumerate macOS groups with `getgrent`, and bundle the `POSIX::strptime` 0.13 Java provider (#2071, #2091, #2009, #2163).
 - Reject wide-character input passed to `Encode::decode` instead of replacing it, preserve command-line argument byte strings and `-CA` Unicode decoding across Windows batch launches, arithmetic numification and Perl-compatible floating-point rounding for scalar introspection, add `B::cstring`, and normalize multiline source-visible `B::Deparse` output (#2174, #2184, #2109, #1290).
-- Preserve interpreter eval caller locations and runtime metadata for tracing and deferred Unicode properties (#2042, #2135, #2118).
+- Preserve interpreter eval caller locations and lexical hints, runtime metadata for tracing, and deferred Unicode properties (#2042, #2135, #2118, #2083).
 - Fix CODE-slot lookup through glob references, inherited import stash visibility, false file-scope lexical-sub warnings, and caller package reporting in BEGIN closures (#2173, #2170, #2165, #2138, #2136, #2102, #2078).
 - Require Net::SSLeay and Crypt::OpenSSL::RSA key generation to use 2048–8192 bits; reject weaker and unbounded sizes and keep the RSA round-trip and padding tests active at the minimum supported size.
 - Retire active lexical owners on explicit `exit` before dispatching `END` blocks (#2043).
@@ -35,6 +41,7 @@ priorities and future plans.
 - Keep current weak-tracked aggregate value slots and raw untracked owner identities alive through their matching release boundaries (#2043).
 - Report the active Perl helper argument in `B::REFCNT` for nested hash-slot values during `DESTROY` (#2043).
 - Keep temporary foreach-source values alive until normal or `last` exits in the bytecode interpreter, matching JVM cleanup and preventing premature destruction of list-returned rows (#2043).
+- Preserve returned objects and argument sets when interpreter foreach loops over `@_` exit with `last`.
 - Remove reachability-based lifetime decisions, root-query state, and sweep-only hooks; use current Perl owner slots for cleanup (#2043).
 - Index every Perl owner-slot kind count during slot changes, removing fallback ledger scans from owner-count queries (#2043).
 - Index hash-held destroyable values so `undef %hash` avoids a full value scan when choosing cleanup order (#2043).

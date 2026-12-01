@@ -17,6 +17,22 @@ import java.util.List;
 
 public class CompileAssignment {
 
+    private static void markAutovivificationStoreTargetDereferences(Node node) {
+        if (!(node instanceof BinaryOperatorNode access)) return;
+        boolean dereference = access.operator.equals("->")
+                && (access.right instanceof HashLiteralNode
+                    || access.right instanceof ArrayLiteralNode)
+                || access.operator.equals("{") && access.right instanceof HashLiteralNode
+                || access.operator.equals("[") && access.right instanceof ArrayLiteralNode;
+        if (!dereference) return;
+        access.setAnnotation("autovivificationStoreTarget", true);
+        access.setAnnotation("autovivificationStoreIntermediate", true);
+        if (access.left instanceof BinaryOperatorNode intermediate) {
+            intermediate.setAnnotation("autovivificationStoreIntermediate", true);
+        }
+        markAutovivificationStoreTargetDereferences(access.left);
+    }
+
     private static boolean isLvalueCallTarget(Node node) {
         while (node instanceof ListNode list && list.elements.size() == 1) {
             node = list.elements.getFirst();
@@ -4248,6 +4264,7 @@ public class CompileAssignment {
                     } else if (leftBin.left instanceof BinaryOperatorNode) {
                         // Multidimensional case: $matrix[3][0] = value
                         // Compile left side (which returns a scalar containing an array reference)
+                        markAutovivificationStoreTargetDereferences(leftBin.left);
                         bytecodeCompiler.compileNode(leftBin.left, -1, rhsContext);
                         int scalarReg = bytecodeCompiler.lastResultReg;
 
@@ -4337,17 +4354,14 @@ public class CompileAssignment {
                                 bytecodeCompiler.compileNode(hashOp.operand, -1, rhsContext);
                                 int scalarRefReg = bytecodeCompiler.lastResultReg;
                                 hashReg = bytecodeCompiler.allocateRegister();
-                                if (bytecodeCompiler.isStrictRefsEnabled()) {
-                                    bytecodeCompiler.emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
-                                    bytecodeCompiler.emitReg(hashReg);
-                                    bytecodeCompiler.emitReg(scalarRefReg);
-                                } else {
-                                    int pkgIdx = bytecodeCompiler.addToStringPool(bytecodeCompiler.getCurrentPackage());
-                                    bytecodeCompiler.emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
-                                    bytecodeCompiler.emitReg(hashReg);
-                                    bytecodeCompiler.emitReg(scalarRefReg);
-                                    bytecodeCompiler.emit(pkgIdx);
-                                }
+                                int pkgIdx = bytecodeCompiler.addToStringPool(
+                                        bytecodeCompiler.getCurrentPackage());
+                                bytecodeCompiler.emitWithToken(
+                                        Opcodes.DEREF_HASH_FOR_SLICE, node.getIndex());
+                                bytecodeCompiler.emitReg(hashReg);
+                                bytecodeCompiler.emitReg(scalarRefReg);
+                                bytecodeCompiler.emit(pkgIdx);
+                                bytecodeCompiler.emit(1);
                             } else {
                                 bytecodeCompiler.throwCompilerException("Hash slice assignment requires identifier or reference");
                                 return;
@@ -4451,6 +4465,7 @@ public class CompileAssignment {
                     } else if (leftBin.left instanceof BinaryOperatorNode) {
                         // Nested: $hash{outer}{inner} = value
                         // Compile left side (returns scalar containing hash reference or autovivifies)
+                        markAutovivificationStoreTargetDereferences(leftBin.left);
                         bytecodeCompiler.compileNode(leftBin.left, -1, rhsContext);
                         int scalarReg = bytecodeCompiler.lastResultReg;
 
@@ -4525,6 +4540,7 @@ public class CompileAssignment {
                     Node rightSide = leftBin.right;
                     if (rightSide instanceof HashLiteralNode hashKey) {
                         // $ref->{key} = value — hash element via reference
+                        markAutovivificationStoreTargetDereferences(leftBin.left);
                         bytecodeCompiler.compileNode(leftBin.left, -1, rhsContext);
                         int refReg = bytecodeCompiler.lastResultReg;
 
@@ -4579,6 +4595,7 @@ public class CompileAssignment {
                         return;
                     } else if (rightSide instanceof ArrayLiteralNode arrayIdx) {
                         // $ref->[index] = value — array element via reference
+                        markAutovivificationStoreTargetDereferences(leftBin.left);
                         bytecodeCompiler.compileNode(leftBin.left, -1, rhsContext);
                         int refReg = bytecodeCompiler.lastResultReg;
 

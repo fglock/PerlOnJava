@@ -361,6 +361,7 @@ public class GlobalContext {
         // DynaLoader's initializeExporter() triggers require(Exporter.pm), which
         // does `use strict;`, which (re)compiles strict.pm, which calls XSLoader::load.
         XSLoader.initialize();
+        Autovivification.initialize();
         DynaLoader.initialize();
         Builtin.initialize();
         FunctionParameters.initialize();

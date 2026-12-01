@@ -4,6 +4,7 @@ import org.perlonjava.backend.bytecode.InterpreterState;
 import org.perlonjava.backend.jvm.ByteCodeSourceMapper;
 import org.perlonjava.runtime.perlmodule.Universal;
 import org.perlonjava.runtime.perlmodule.Warnings;
+import org.perlonjava.runtime.perlmodule.Guard;
 import org.perlonjava.runtime.regex.RuntimeRegex;
 import org.perlonjava.runtime.runtimetypes.*;
 
@@ -1029,6 +1030,7 @@ public class WarnDie {
         // is going to be given to exit(). You can modify $? in an END
         // subroutine to change the exit status of your program."
         getGlobalVariable("main::?").set(exitCode);
+        Guard.runScopeGuardsForExit();
         // A compile-time phaser may exit after earlier UNITCHECK and CHECK
         // blocks have been queued.  The top-level parser must drain those
         // queues before END, without entering INIT or the main body.

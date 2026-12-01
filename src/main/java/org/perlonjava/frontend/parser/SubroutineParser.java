@@ -378,11 +378,16 @@ public class SubroutineParser {
             boolean qualifiedConstantArgument = isQualifiedConstantArgument(parser);
             String fullName1 = NameNormalizer.normalizeVariableName(packageName, parser.ctx.symbolTable.getCurrentPackage());
             boolean isLexicalSub = parser.ctx.symbolTable.getSymbolEntry("&" + packageName) != null;
-            boolean isKnownSub = false;
+            // Explicit declarations/imports can precede the actual CODE slot.
+            // Count them as known here so `cmp_ok imported_sub(...)` stays a
+            // function call instead of being parsed as indirect method syntax.
+            boolean isKnownSub = GlobalVariable.isSubs.getOrDefault(fullName1, false);
             if (GlobalVariable.existsGlobalCodeRef(fullName1)) {
                 RuntimeScalar codeRef = GlobalVariable.getGlobalCodeRef(fullName1);
                 if (codeRef.value instanceof RuntimeCode runtimeCode) {
-                    isKnownSub = runtimeCode.subroutine != null
+                    isKnownSub = isKnownSub
+                            || runtimeCode.isDeclared
+                            || runtimeCode.subroutine != null
                             || runtimeCode.methodHandle != null
                             || runtimeCode.compilerSupplier != null
                             || runtimeCode.isBuiltin

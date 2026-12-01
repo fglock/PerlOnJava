@@ -11,6 +11,8 @@ Recent CPAN compatibility additions include:
 
 | Module | Implementation | Notes |
 |--------|----------------|-------|
+| `autovivification` | Pure Perl pragma + Java runtime hooks | Lexical controls for fetch, exists, delete, store, warnings, and strict errors |
+| `Guard` | Perl bootstrap + Java XS bridge | `scope_guard`, `guard`, cancellation, and cleanup exception handling |
 | `CryptX` | Perl bootstrap + Java XS bridge | Functional base64, digest, and HMAC entry points; broader CryptX APIs remain incomplete |
 | `Future::AsyncAwait` | Bundled pure Perl module plus PerlOnJava async runtime | Native `async`/`await` syntax and upstream-compatible Future integration |
 | `JSON::DWIW` | Pure Perl over bundled `JSON::PP` | Relaxed legacy JSON API, file conversion, booleans, and compatibility helpers |
@@ -459,6 +461,8 @@ These are loaded automatically or via `use`:
 
 | Module | Implementation | Notes |
 |--------|---------------|-------|
+| `autovivification` | Perl + Java runtime hooks | Lexical autovivification controls |
+| `Guard` | Perl + Java XS bridge | Scope cleanup, object guards, cancellation, and `$Guard::DIED` exception handling |
 | `Getopt::Long` | Perl | |
 | `Getopt::Std` | Perl | |
 | `Sys::Hostname` | Java | |

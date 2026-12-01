@@ -4,7 +4,7 @@ use warnings;
 use FindBin;
 use Test::More;
 use lib "$FindBin::Bin/../lib";
-use PerlTestRunner::Timeouts qw(timeout_for_test);
+use PerlTestRunner::Timeouts qw(timeout_for_runner_test timeout_for_test);
 
 is(timeout_for_test('perl5_t/t/re/anyof.t', 300), 2400,
     'direct anyof receives its UAT-safe completion floor');
@@ -26,6 +26,10 @@ is(timeout_for_test('perl5_t/t/op/tie_fetch_count.t', 300), 1800,
     'tie fetch count receives its compatibility-test timeout floor');
 is(timeout_for_test('perl5_t/t/op/tie_fetch_count.t', 1800), 1800,
     'tie fetch count preserves a larger caller timeout');
+is(timeout_for_runner_test('perl5_t/t/re/reg_fold.t', 300), 900,
+    'reg_fold receives enough runner time under parallel load');
+is(timeout_for_runner_test('perl5_t/t/re/reg_fold.t', 1200), 1200,
+    'reg_fold preserves a larger caller timeout');
 is(timeout_for_test('src/test/resources/unit/array.t', 300), 300,
     'ordinary tests retain the caller timeout');
 

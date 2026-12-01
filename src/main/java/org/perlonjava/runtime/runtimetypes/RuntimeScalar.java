@@ -1392,14 +1392,14 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return owner instanceof RuntimeHash hash
                 ? hash.containsElementCellIdentity(this)
                 : owner instanceof RuntimeArray array && !array.elementsAliased
-                    && array.elements != null && array.elements.contains(this);
+                    && array.containsElementCell(this);
     }
 
     private boolean isStoredInAnyContainer(RuntimeBase owner) {
         return owner instanceof RuntimeHash hash
                 ? hash.containsElementCellIdentity(this)
                 : owner instanceof RuntimeArray array
-                    && array.elements != null && array.elements.contains(this);
+                    && array.containsElementCell(this);
     }
 
     private boolean hasStoredContainerOwnerWithoutCurrentOwnerMarker() {
@@ -1493,7 +1493,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 return true;
             }
             if (owner instanceof RuntimeArray array && array.isPackageGlobalRoot
-                    && array.elements != null && array.elements.contains(this)) {
+                    && array.containsElementCell(this)) {
                 return true;
             }
         }
@@ -1934,7 +1934,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         if (slot.kind() == PerlOwnerSlot.Kind.ARRAY_ELEMENT) {
             return containerOwner instanceof RuntimeArray array
-                    && !array.elementsAliased && array.elements.contains(this);
+                    && !array.elementsAliased && array.containsElementCell(this);
         }
         return slot.kind() == PerlOwnerSlot.Kind.HASH_ELEMENT
                 && containerOwner instanceof RuntimeHash hash
@@ -1945,8 +1945,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                                    PerlOwnerSlot.Kind kind) {
         return switch (kind) {
             case ARRAY_ELEMENT -> container instanceof RuntimeArray array
-                    && !array.elementsAliased && array.elements != null
-                    && array.elements.contains(this);
+                    && !array.elementsAliased
+                    && array.containsElementCell(this);
             case HASH_ELEMENT -> container instanceof RuntimeHash hash
                     && hash.containsElementCellIdentity(this);
             default -> false;
@@ -1986,7 +1986,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         RuntimeBase container = containerOwner;
         if (container instanceof RuntimeArray array) {
             if (array.type != RuntimeArray.PLAIN_ARRAY || array.elementsAliased
-                    || array.threadShared || !array.elements.contains(this)) {
+                    || array.threadShared || !array.containsElementCell(this)) {
                 return null;
             }
         } else if (container instanceof RuntimeHash hash) {
@@ -2244,8 +2244,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     static RuntimeScalar retainStagedArgumentValue(RuntimeScalar source) {
         RuntimeScalar owner = new RuntimeScalar();
-        owner.set(source);
+        // set() must know this cell is argument staging before it considers
+        // consuming the source's mortal return-slot owner.
         owner.stagedValueOwner = true;
+        owner.set(source);
         owner.refreshUntrackedReferenceOwner();
         if (owner.refCountOwned) {
             owner.countedOwnerSlot.reclassifyCountedIdentity(PerlOwnerSlot.Kind.ARGUMENT_VALUE);
@@ -4001,16 +4003,21 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             Runnable publish,
             Consumer<Collection<RuntimeScalar>> releaseDisplaced) {
         Set<RuntimeScalar> retained = Collections.newSetFromMap(new IdentityHashMap<>());
+        // Keep storage order for the association pass: array membership lookups
+        // are cheap for neighbouring elements and linear for scattered ones.
+        List<RuntimeScalar> retainedInOrder = new ArrayList<>();
         if (replacements != null) {
             for (RuntimeScalar replacement : replacements) {
                 incrementRefCountForContainerStore(replacement, ownerKind);
-                if (replacement != null) retained.add(replacement);
+                if (replacement != null && retained.add(replacement)) {
+                    retainedInOrder.add(replacement);
+                }
             }
         }
         publish.run();
         if (ownerKind == PerlOwnerSlot.Kind.ARRAY_ELEMENT
                 || ownerKind == PerlOwnerSlot.Kind.HASH_ELEMENT) {
-            for (RuntimeScalar replacement : retained) {
+            for (RuntimeScalar replacement : retainedInOrder) {
                 replacement.associateCountedAggregateOwner(aggregateOwner);
             }
         }
@@ -5705,7 +5712,92 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `$v->{key}`
     public RuntimeScalar hashDerefGet(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         return this.hashDeref().get(index);
+    }
+
+    /** Fetch a hash element while compiling an assignment target. */
+    public RuntimeScalar hashDerefGetForStore(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDeref().getForStore(index);
+    }
+
+    /** Non-strict-reference counterpart for assignment-target fetches. */
+    public RuntimeScalar hashDerefGetForStoreNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDerefNonStrict(packageName).getForStore(index);
+    }
+
+    public RuntimeScalar hashDerefGetForStoreIntermediate(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDeref().getForStoreIntermediate(index);
+    }
+
+    public RuntimeScalar hashDerefGetForStoreIntermediateNonStrict(
+            RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDerefNonStrict(packageName).getForStoreIntermediate(index);
+    }
+
+    /** Fetch an intermediate hash element while evaluating an exists chain. */
+    public RuntimeScalar hashDerefGetForExists(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return new RuntimeScalar();
+        }
+        return hashDeref().getForExists(index);
+    }
+
+    public RuntimeScalar hashDerefGetForExistsNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return new RuntimeScalar();
+        }
+        return hashDerefNonStrict(packageName).getForExists(index);
+    }
+
+    /** Fetch an intermediate hash element while evaluating a delete chain. */
+    public RuntimeScalar hashDerefGetForDelete(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
+        return hashDeref().getForDelete(index);
+    }
+
+    public RuntimeScalar hashDerefGetForDeleteNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
+        return hashDerefNonStrict(packageName).getForDelete(index);
+    }
+
+    /** Fetch a hash slot as a foreach alias, committing undefined-base
+     * autovivification and materializing a missing slot. */
+    public RuntimeScalar hashDerefGetForForeach(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDeref().getForForeach(index);
+    }
+
+    public RuntimeScalar hashDerefGetForForeachNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDerefNonStrict(packageName).getForForeach(index);
     }
 
     /**
@@ -5810,6 +5902,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `$v->{key}`, when "no strict refs" is in effect
     public RuntimeScalar hashDerefGetNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         return this.hashDerefNonStrict(packageName).get(index);
     }
 
@@ -5825,19 +5921,35 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `delete $v->{key}`
     public RuntimeScalar hashDerefDelete(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.hashDeref().delete(index);
     }
 
     public RuntimeScalar hashDerefDeleteInContext(RuntimeScalar index, int callContext) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.hashDeref().deleteInContext(index, callContext);
     }
 
     // Method to implement `delete $v->{key}`, when "no strict refs" is in effect
     public RuntimeScalar hashDerefDeleteNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.hashDerefNonStrict(packageName).delete(index);
     }
 
     public RuntimeScalar hashDerefDeleteInContextNonStrict(RuntimeScalar index, String packageName, int callContext) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.hashDerefNonStrict(packageName).deleteInContext(index, callContext);
     }
 
@@ -5853,17 +5965,45 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `exists $v->{key}`
     public RuntimeScalar hashDerefExists(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return RuntimeScalarCache.getScalarBoolean(false);
+        }
         return this.hashDeref().exists(index);
     }
 
     // Method to implement `exists $v->{key}`, when "no strict refs" is in effect
     public RuntimeScalar hashDerefExistsNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return RuntimeScalarCache.getScalarBoolean(false);
+        }
         return this.hashDerefNonStrict(packageName).exists(index);
     }
 
     // Method to implement `$v->[10]`
     public RuntimeScalar arrayDerefGet(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         return this.arrayDeref().get(index);
+    }
+
+    /** Fetch an array element while compiling an assignment target. */
+    public RuntimeScalar arrayDerefGetForStore(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return arrayDerefGet(index);
+    }
+
+    /** Non-strict-reference counterpart for assignment-target fetches. */
+    public RuntimeScalar arrayDerefGetForStoreNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return arrayDerefGetNonStrict(index, packageName);
     }
 
     /** Read an array element using a simple integer index adjustment without
@@ -5871,6 +6011,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     public RuntimeScalar arrayDerefGetAdjusted(RuntimeScalar index, int adjustment,
                                                boolean subtract, boolean warnUninitialized,
                                                boolean integerMode) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         if ((index.getClass() == RuntimeScalar.class
                     || index.getClass() == RuntimeScalarReadOnly.class)
                 && index.type == INTEGER
@@ -5916,6 +6060,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                                         boolean subtract, boolean warnUninitialized,
                                                         boolean integerMode,
                                                         String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         if ((index.getClass() == RuntimeScalar.class
                     || index.getClass() == RuntimeScalarReadOnly.class)
                 && index.type == INTEGER
@@ -5958,26 +6106,46 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `$v->[10]`, when "no strict refs" is in effect
     public RuntimeScalar arrayDerefGetNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeScalar();
+        }
         return this.arrayDerefNonStrict(packageName).get(index);
     }
 
     // Method to implement `$v->[10, 20]` (slice)
     public RuntimeList arrayDerefGetSlice(RuntimeList indices) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeList();
+        }
         return this.arrayDeref().getSlice(indices);
     }
 
     // Method to implement `$v->[10, 20]` (slice), when "no strict refs" is in effect
     public RuntimeList arrayDerefGetSliceNonStrict(RuntimeList indices, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+            return new RuntimeList();
+        }
         return this.arrayDerefNonStrict(packageName).getSlice(indices);
     }
 
     // Method to implement `delete $v->[10]`
     public RuntimeScalar arrayDerefDelete(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.arrayDeref().delete(index);
     }
 
     // Method to implement `delete $v->[10]`, when "no strict refs" is in effect
     public RuntimeScalar arrayDerefDeleteNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
         return this.arrayDerefNonStrict(packageName).delete(index);
     }
 
@@ -5993,11 +6161,19 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `exists $v->[10]`
     public RuntimeScalar arrayDerefExists(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return RuntimeScalarCache.getScalarBoolean(false);
+        }
         return this.arrayDeref().exists(index);
     }
 
     // Method to implement `exists $v->[10]`, when "no strict refs" is in effect
     public RuntimeScalar arrayDerefExistsNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return RuntimeScalarCache.getScalarBoolean(false);
+        }
         return this.arrayDerefNonStrict(packageName).exists(index);
     }
 
@@ -6200,6 +6376,21 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     ((RuntimeScalar) this.value).hashDeref();
             default -> throw new PerlCompilerException("Not a HASH reference");
         };
+    }
+
+    /** Hash dereference used as the source of a hash slice. */
+    public RuntimeHash hashDerefForSlice(String packageName, boolean storing) {
+        if (type == RuntimeScalarType.UNDEF) {
+            if (storing) {
+                if (org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+                    return new RuntimeHash();
+                }
+            } else if (org.perlonjava.runtime.perlmodule.Autovivification.suppresses(
+                    org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+                return new RuntimeHash();
+            }
+        }
+        return hashDerefNonStrict(packageName);
     }
 
     // Method to implement `$$v`
@@ -7139,6 +7330,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     private static void scopeExitCleanup(RuntimeScalar scalar, boolean finalRelease) {
         if (scalar == null) return;
+        if (!finalRelease && RuntimeCode.isCurrentArgumentAlias(scalar)) return;
         if (scalar.hasCodeSlotBinding()) return;
         if (scalar instanceof RuntimeGlob glob) glob.releaseDetachedComponentsIfUnowned();
         if (finalRelease || (!scalar.hasClosureCaptureOwner() && !scalar.hasOwnerSlots()

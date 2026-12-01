@@ -34,6 +34,7 @@ public class StandardIO implements IOHandle {
 
     private final int fileno;
     private final Object writeLock = new Object();
+    private final boolean lineBufferedOutput;
 
     private InputStream inputStream;
     private OutputStream outputStream;
@@ -44,15 +45,17 @@ public class StandardIO implements IOHandle {
     public StandardIO(InputStream inputStream) {
         this.inputStream = inputStream;
         this.fileno = STDIN_FILENO;
+        this.lineBufferedOutput = false;
     }
 
     public StandardIO(OutputStream outputStream, boolean isStdout) {
         this.outputStream = outputStream;
         // Perl buffers STDOUT when it is redirected, but STDERR is unbuffered.
-        // Keep their write order when both descriptors target the same pipe.
         this.bufferedOutputStream = isStdout
                 ? new BufferedOutputStream(outputStream, BUFFER_SIZE) : null;
         this.fileno = isStdout ? STDOUT_FILENO : STDERR_FILENO;
+        this.lineBufferedOutput = isStdout && outputStream == System.out
+                && FFMPosix.get().isatty(STDOUT_FILENO) == 1;
     }
 
     @Override
@@ -76,6 +79,9 @@ public class StandardIO implements IOHandle {
                         : string.getBytes(StandardCharsets.ISO_8859_1);
                 if (bufferedOutputStream != null) {
                     bufferedOutputStream.write(data);
+                    if (lineBufferedOutput && string.indexOf('\n') >= 0) {
+                        bufferedOutputStream.flush();
+                    }
                 } else {
                     outputStream.write(data);
                     outputStream.flush();

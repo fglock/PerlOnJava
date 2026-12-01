@@ -118,6 +118,7 @@ public class ForkOpenState {
             List<String> invocation = new ArrayList<>(mainIndex + 2);
             invocation.add(command);
             invocation.addAll(Arrays.asList(arguments).subList(0, mainIndex + 1));
+            insertChangedPerlJvmOptions(invocation);
             return invocation;
         }
 
@@ -141,6 +142,23 @@ public class ForkOpenState {
         invocation.add(embeddedRuntimeClasspath());
         invocation.add("org.perlonjava.app.cli.Main");
         return invocation;
+    }
+
+    /**
+     * A nested PerlOnJava child normally inherits this JVM's own options. When
+     * the Perl program changed JPERL_OPTS after startup (for example to give
+     * the child a larger stack), the launcher the child would have gone through
+     * honors the new value, so add it as the last JVM options before {@code -cp};
+     * the JVM lets later options override earlier ones.
+     */
+    private static void insertChangedPerlJvmOptions(List<String> invocation) {
+        String perlValue = perlEnvironmentValue("JPERL_OPTS");
+        if (perlValue == null || perlValue.isBlank()) return;
+        String processValue = System.getenv("JPERL_OPTS");
+        if (perlValue.equals(processValue)) return;
+        int classpathIndex = invocation.indexOf("-cp");
+        if (classpathIndex < 0) classpathIndex = invocation.size() - 1;
+        invocation.addAll(classpathIndex, Arrays.asList(perlValue.trim().split("\\s+")));
     }
 
     private static String perlEnvironmentValue(String key) {
