@@ -176,7 +176,7 @@ public class CoreOperatorResolver {
             case "do" -> OperatorParser.parseDoOperator(parser);
             case "require" -> OperatorParser.parseRequire(parser);
             case "sub" -> SubroutineParser.parseSubroutineDefinition(parser, false, null);
-            case "method" -> parseAnonymousMethodExpression(parser, startIndex);
+            case "method" -> parseAnonymousMethodExpression(parser, startIndex, false);
             case "q", "qq", "qx", "qw", "qr", "tr", "y", "s", "m" ->
                     OperatorParser.parseSpecialQuoted(parser, token, startIndex);
             // Perl's dump LABEL first resolves LABEL as a runtime value.  The
@@ -340,7 +340,7 @@ public class CoreOperatorResolver {
         return new OperatorNode("untie", arguments, currentIndex);
     }
 
-    private static Node parseAnonymousMethodExpression(Parser parser, int currentIndex) {
+    static Node parseAnonymousMethodExpression(Parser parser, int currentIndex, boolean async) {
         String prototype = null;
         List<String> attributes = new ArrayList<>();
         String attrDisplayName = parser.ctx.symbolTable.getCurrentPackage() + "::__ANON__";
@@ -383,14 +383,17 @@ public class CoreOperatorResolver {
             consume(parser, LexerTokenType.OPERATOR, "{");
             boolean wasInMethod = parser.isInMethod;
             boolean wasInSubroutineBody = parser.ctx.symbolTable.isInSubroutineBody();
+            boolean wasAsync = parser.parsingFutureAsyncAwaitSub;
             BlockNode block;
             try {
                 parser.isInMethod = true;
                 parser.ctx.symbolTable.setInSubroutineBody(true);
+                parser.parsingFutureAsyncAwaitSub = async;
                 block = ParseBlock.parseBlock(parser);
             } finally {
                 parser.isInMethod = wasInMethod;
                 parser.ctx.symbolTable.setInSubroutineBody(wasInSubroutineBody);
+                parser.parsingFutureAsyncAwaitSub = wasAsync;
             }
             consume(parser, LexerTokenType.OPERATOR, "}");
             injectAnonymousMethodSelf(block, signatureAST, currentIndex);
@@ -405,6 +408,9 @@ public class CoreOperatorResolver {
             );
             method.setAnnotation("isMethod", true);
             method.setAnnotation("methodSelfInjected", true);
+            if (async) {
+                FutureAsyncAwaitParser.markAsync(method, currentIndex);
+            }
             if (signatureAST != null && !signatureAST.elements.isEmpty()) {
                 method.setAnnotation("signatureAST", signatureAST);
             }

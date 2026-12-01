@@ -117,6 +117,7 @@ public class FieldParser {
 
         // Also register in global FieldRegistry for inheritance tracking
         String currentClass = parser.ctx.symbolTable.getCurrentPackage();
+        fieldPlaceholder.setAnnotation("ownerClass", currentClass);
         FieldRegistry.registerField(currentClass, fieldName);
 
         // Parse attributes (optional)
@@ -218,6 +219,16 @@ public class FieldParser {
             List<OperatorNode> fields = parser.unitClassFields.computeIfAbsent(
                     currentClass, ignored -> new java.util.ArrayList<>());
             fields.add(fieldPlaceholder);
+            if (fieldPlaceholder.getAnnotation("attr:param") != null) {
+                String parameterName = ClassTransformer.parameterName(fieldPlaceholder);
+                if (FieldRegistry.getParameterNamesInHierarchy(currentClass).contains(parameterName)) {
+                    throw PerlCompilerException.withSourceLocation(fieldPlaceholder.getIndex(),
+                            "Cannot assign :param(" + parameterName + ") to field "
+                                    + sigil + fieldName + " because that name is already in use",
+                            parser.ctx.errorUtil);
+                }
+                FieldRegistry.registerParameterName(currentClass, parameterName);
+            }
             FieldRegistry.registerGeneratedConstructor(currentClass);
             List<Node> adjustBlocks = parser.unitClassAdjustBlocks.getOrDefault(
                     currentClass, List.of());
@@ -226,6 +237,12 @@ public class FieldParser {
             SubroutineParser.handleNamedSubWithFilter(parser, constructor.name, constructor.prototype,
                     constructor.attributes, (org.perlonjava.frontend.astnode.BlockNode) constructor.block,
                     true, null);
+            for (SubroutineNode accessor : ClassTransformer.generateUnitClassFieldAccessors(
+                    fieldPlaceholder, currentClass, parser)) {
+                SubroutineParser.handleNamedSubWithFilter(parser, accessor.name, accessor.prototype,
+                        accessor.attributes, (org.perlonjava.frontend.astnode.BlockNode) accessor.block,
+                        true, null);
+            }
             return constructor;
         }
 

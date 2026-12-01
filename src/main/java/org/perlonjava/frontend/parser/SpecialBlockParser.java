@@ -6,6 +6,7 @@ import org.perlonjava.backend.bytecode.VariableCollectorVisitor;
 import org.perlonjava.backend.bytecode.InterpreterState;
 import org.perlonjava.backend.jvm.EmitterMethodCreator;
 import org.perlonjava.frontend.astnode.*;
+import org.perlonjava.frontend.lexer.LexerToken;
 import org.perlonjava.frontend.lexer.LexerTokenType;
 import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.frontend.semantic.SymbolTable;
@@ -159,7 +160,10 @@ public class SpecialBlockParser {
         boolean unitClassAdjust = "ADJUST".equals(blockName)
                 && !parser.isInClassBlock
                 && parser.ctx.symbolTable.currentPackageIsClass();
+        boolean classAdjust = "ADJUST".equals(blockName)
+                && (parser.isInClassBlock || unitClassAdjust);
         boolean classBuild = "BUILD".equals(blockName) && parser.isInClassBlock;
+        boolean classAdjustParams = "ADJUSTPARAMS".equals(blockName) && parser.isInClassBlock;
 
         // ADJUST blocks are also valid after a unit-class declaration, where
         // the package itself remains in class context without a braced body.
@@ -167,20 +171,41 @@ public class SpecialBlockParser {
             throw new PerlCompilerException(parser.tokenIndex,
                     "ADJUST blocks are only allowed inside class blocks", parser.ctx.errorUtil);
         }
+        if ("ADJUSTPARAMS".equals(blockName) && !classAdjustParams) {
+            throw new PerlCompilerException(parser.tokenIndex,
+                    "ADJUSTPARAMS blocks are only allowed inside class blocks", parser.ctx.errorUtil);
+        }
 
-        // Consume the opening brace '{'
-        TokenUtils.consume(parser, LexerTokenType.OPERATOR, "{");
-
-        // ADJUST blocks have implicit $self, so set isInMethod flag
         boolean wasInMethod = parser.isInMethod;
         int adjustScopeIndex = -1;
-        if (("ADJUST".equals(blockName) && (parser.isInClassBlock || unitClassAdjust)) || classBuild) {
+        ListNode adjustSignature = null;
+        if (classAdjust || classBuild) {
             parser.isInMethod = true;
             // Register $self in a scope so the parse-time strict vars check
             // can find it inside ADJUST block bodies.
             adjustScopeIndex = parser.ctx.symbolTable.enterScope();
             parser.ctx.symbolTable.addVariable("$self", "my", null);
         }
+        if (classAdjust && TokenUtils.peek(parser).text.equals(":")) {
+            TokenUtils.consume(parser, LexerTokenType.OPERATOR, ":");
+            TokenUtils.consume(parser, LexerTokenType.IDENTIFIER, "params");
+            adjustSignature = SignatureParser.parseSignature(parser, "ADJUST", false);
+            if ((Integer) adjustSignature.getAnnotation("signaturePositionalCount") != 0
+                    || "@".equals(adjustSignature.getAnnotation("signatureSlurpySigil"))) {
+                throw new PerlCompilerException(parser.tokenIndex,
+                        "Object::Pad ADJUST :params supports named parameters and a slurpy hash only",
+                        parser.ctx.errorUtil);
+            }
+            @SuppressWarnings("unchecked")
+            List<String> parameterNames = (List<String>) adjustSignature.getAnnotation("signatureNamedParams");
+            for (String parameterName : parameterNames) {
+                FieldRegistry.registerParameterName(parser.ctx.symbolTable.getCurrentPackage(), parameterName);
+            }
+        }
+
+        // Consume the opening brace '{'
+        TokenUtils.consume(parser, LexerTokenType.OPERATOR, "{");
+        int blockBodyStart = parser.tokenIndex;
 
         // Special blocks introduce a lexical compile-time scope for %^H just
         // like ordinary blocks.  In particular, modules can install a guard
@@ -191,6 +216,9 @@ public class SpecialBlockParser {
         try {
             // Parse the block content
             block = ParseBlock.parseBlock(parser);
+            if ("ADJUST".equals(blockName)) {
+                warnReturnFromAdjust(parser, blockBodyStart, parser.tokenIndex);
+            }
 
             // Restore the isInMethod flag and exit ADJUST scope
             if (adjustScopeIndex >= 0) {
@@ -232,6 +260,15 @@ public class SpecialBlockParser {
 
         // ADJUST blocks in class context are not executed at parse time
         // They are compiled as anonymous subs and stored for the constructor
+        if (classAdjustParams) {
+            SubroutineNode adjustParamsSub = new SubroutineNode(
+                    null, null, null, block, false, parser.tokenIndex);
+            adjustParamsSub.setAnnotation("classAdjustParamsBlock", Boolean.TRUE);
+            block.setAnnotation("classAdjustParamsBlock", Boolean.TRUE);
+            parser.classAdjustParamsBlocks.add(adjustParamsSub);
+            return adjustParamsSub;
+        }
+
         if (("ADJUST".equals(blockName) && (parser.isInClassBlock || unitClassAdjust)) || classBuild) {
 
             // Create an anonymous sub that captures lexical variables
@@ -245,6 +282,17 @@ public class SpecialBlockParser {
             String annotation = classBuild ? "classBuildBlock" : "classAdjustBlock";
             adjustSub.setAnnotation(annotation, Boolean.TRUE);
             block.setAnnotation(annotation, Boolean.TRUE);
+            if (adjustSignature != null) {
+                @SuppressWarnings("unchecked")
+                List<String> parameterNames = (List<String>) adjustSignature.getAnnotation("signatureNamedParams");
+                adjustSub.setAnnotation("classAdjustParams", parameterNames);
+                @SuppressWarnings("unchecked")
+                List<String> requiredParameterNames =
+                        (List<String>) adjustSignature.getAnnotation("signatureRequiredNamedParams");
+                adjustSub.setAnnotation("classAdjustRequiredParams", requiredParameterNames);
+                adjustSub.setAnnotation("classAdjustSlurpyHash",
+                        "%".equals(adjustSignature.getAnnotation("signatureSlurpySigil")));
+            }
 
             // The class transformer invokes BUILD/ADJUST with the instance as
             // the first argument. Bind it in the generated subroutine itself:
@@ -260,6 +308,9 @@ public class SpecialBlockParser {
                             parser.tokenIndex), parser.tokenIndex);
             block.elements.addFirst(new BinaryOperatorNode("=", selfDeclaration,
                     shiftSelf, parser.tokenIndex));
+            if (adjustSignature != null) {
+                block.elements.addAll(1, adjustSignature.elements);
+            }
 
             if (classBuild) {
                 parser.classBuildBlocks.add(adjustSub);
@@ -358,6 +409,18 @@ public class SpecialBlockParser {
         OperatorNode result = new OperatorNode("undef", null, parser.tokenIndex);
         result.setAnnotation("compileTimeOnly", true);
         return result;
+    }
+
+    private static void warnReturnFromAdjust(Parser parser, int startIndex, int endIndex) {
+        for (int index = startIndex; index < endIndex && index < parser.tokens.size(); index++) {
+            LexerToken token = parser.tokens.get(index);
+            if (token.type == LexerTokenType.IDENTIFIER && "return".equals(token.text)) {
+                String warning = "Using return to leave an ADJUST phaser is discouraged and will be removed in a later version";
+                WarnDie.warn(new RuntimeScalar(warning),
+                        new RuntimeScalar(parser.ctx.errorUtil.warningLocation(index)));
+                return;
+            }
+        }
     }
 
     /**

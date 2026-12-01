@@ -2063,7 +2063,7 @@ public class StatementParser {
                 // Expect closing parenthesis
                 TokenUtils.consume(parser, LexerTokenType.OPERATOR, ")");
             } else if (token.text.equals("repr") || token.text.equals("compat")
-                    || token.text.equals("Struct")) {
+                    || token.text.equals("Struct") || token.text.equals("strict")) {
                 String attribute = TokenUtils.consume(parser).text;
                 String attributeValue = "";
                 if (TokenUtils.peek(parser).text.equals("(")) {
@@ -2076,9 +2076,16 @@ public class StatementParser {
                     attributeValue = TokenUtils.consume(parser).text;
                     TokenUtils.consume(parser, LexerTokenType.OPERATOR, ")");
                 }
-                if (attribute.equals("repr") && !attributeValue.equals("HASH")) {
+                if (attribute.equals("repr")
+                        && !attributeValue.equals("HASH") && !attributeValue.equals("keys")) {
                     throw PerlCompilerException.withSourceLocation(packageNode.getIndex(),
-                            "PerlOnJava supports only Object::Pad :repr(HASH)", parser.ctx.errorUtil);
+                            "PerlOnJava supports only Object::Pad :repr(HASH) and :repr(keys)",
+                            parser.ctx.errorUtil);
+                }
+                if (attribute.equals("repr")) {
+                    packageNode.setAnnotation("repr", attributeValue);
+                    FieldRegistry.setHashRepresentation(className, "HASH".equals(attributeValue));
+                    FieldRegistry.setKeyRepresentation(className, "keys".equals(attributeValue));
                 }
                 if (attribute.equals("compat") && !attributeValue.equals("invokable")) {
                     throw PerlCompilerException.withSourceLocation(packageNode.getIndex(),
@@ -2093,6 +2100,14 @@ public class StatementParser {
                     }
                     packageNode.setAnnotation("struct", Boolean.TRUE);
                     packageNode.setAnnotation("structReadonly", attributeValue.equals("readonly"));
+                }
+                if (attribute.equals("strict")) {
+                    if (!attributeValue.equals("params")) {
+                        throw PerlCompilerException.withSourceLocation(packageNode.getIndex(),
+                                "Unsupported Object::Pad strict mode: " + attributeValue,
+                                parser.ctx.errorUtil);
+                    }
+                    packageNode.setAnnotation("strictParams", Boolean.TRUE);
                 }
             } else if (token.text.equals("does")) {
                 TokenUtils.consume(parser);

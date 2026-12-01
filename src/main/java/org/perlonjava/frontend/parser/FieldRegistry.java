@@ -26,6 +26,22 @@ public class FieldRegistry {
         return PerlRuntime.current().globalState().classParameters();
     }
 
+    private static Set<String> strictParameterClasses() {
+        return PerlRuntime.current().globalState().strictParameterClasses();
+    }
+
+    private static Set<String> hashRepresentationClasses() {
+        return PerlRuntime.current().globalState().hashRepresentationClasses();
+    }
+
+    private static Set<String> keyRepresentationClasses() {
+        return PerlRuntime.current().globalState().keyRepresentationClasses();
+    }
+
+    private static Set<String> buildArgsClasses() {
+        return PerlRuntime.current().globalState().buildArgsClasses();
+    }
+
     private static Set<String> generatedConstructors() {
         return PerlRuntime.current().globalState().generatedClassConstructors();
     }
@@ -72,6 +88,58 @@ public class FieldRegistry {
 
     public static void registerParameterName(String className, String parameterName) {
         classParameters().computeIfAbsent(className, ignored -> new HashSet<>()).add(parameterName);
+    }
+
+    public static void setStrictParameters(String className, boolean strict) {
+        if (strict) {
+            strictParameterClasses().add(className);
+        } else {
+            strictParameterClasses().remove(className);
+        }
+    }
+
+    public static boolean hasStrictParameters(String className) {
+        return strictParameterClasses().contains(className);
+    }
+
+    public static void setHashRepresentation(String className, boolean hashRepresentation) {
+        if (hashRepresentation) {
+            hashRepresentationClasses().add(className);
+        } else {
+            hashRepresentationClasses().remove(className);
+        }
+    }
+
+    public static boolean hasHashRepresentation(String className) {
+        return hashRepresentationClasses().contains(className);
+    }
+
+    public static void setKeyRepresentation(String className, boolean keyRepresentation) {
+        if (keyRepresentation) {
+            keyRepresentationClasses().add(className);
+        } else {
+            keyRepresentationClasses().remove(className);
+        }
+    }
+
+    public static boolean hasKeyRepresentation(String className) {
+        return keyRepresentationClasses().contains(className);
+    }
+
+    public static String fieldStorageName(String className, String sigil, String fieldName) {
+        return hasKeyRepresentation(className) ? className + "/" + sigil + fieldName : fieldName;
+    }
+
+    public static void setBuildArgs(String className, boolean hasBuildArgs) {
+        if (hasBuildArgs) {
+            buildArgsClasses().add(className);
+        } else {
+            buildArgsClasses().remove(className);
+        }
+    }
+
+    public static boolean hasBuildArgs(String className) {
+        return buildArgsClasses().contains(className);
     }
 
     public static void registerGeneratedConstructor(String className) {
@@ -141,6 +209,10 @@ public class FieldRegistry {
         classParents().clear();
         classFields().clear();
         classParameters().clear();
+        strictParameterClasses().clear();
+        hashRepresentationClasses().clear();
+        keyRepresentationClasses().clear();
+        buildArgsClasses().clear();
         generatedConstructors().clear();
     }
 }

@@ -78,6 +78,10 @@ public final class GlobalRuntimeState {
     private final Set<String> classNames = new HashSet<>();
     private final Map<String, Set<String>> classFields = new HashMap<>();
     private final Map<String, Set<String>> classParameters = new HashMap<>();
+    private final Set<String> strictParameterClasses = new HashSet<>();
+    private final Set<String> hashRepresentationClasses = new HashSet<>();
+    private final Set<String> keyRepresentationClasses = new HashSet<>();
+    private final Set<String> buildArgsClasses = new HashSet<>();
     private final Set<String> generatedClassConstructors = new HashSet<>();
     private final Map<String, String> classParents = new HashMap<>();
     private final Map<String, String> packageVersions = new HashMap<>();
@@ -405,6 +409,26 @@ public final class GlobalRuntimeState {
         return classParameters;
     }
 
+    /** Classes that reject constructor parameters not declared by fields or ADJUST. */
+    public Set<String> strictParameterClasses() {
+        return strictParameterClasses;
+    }
+
+    /** Classes explicitly declared with {@code :repr(HASH)}. */
+    public Set<String> hashRepresentationClasses() {
+        return hashRepresentationClasses;
+    }
+
+    /** Classes explicitly declared with {@code :repr(keys)}. */
+    public Set<String> keyRepresentationClasses() {
+        return keyRepresentationClasses;
+    }
+
+    /** Classes with a user-defined {@code BUILDARGS} method. */
+    public Set<String> buildArgsClasses() {
+        return buildArgsClasses;
+    }
+
     /** Parent declarations used by the class-field parser. */
     public Map<String, String> classParents() {
         return classParents;
@@ -557,6 +581,10 @@ public final class GlobalRuntimeState {
         classNames.clear();
         classFields.clear();
         classParameters.clear();
+        strictParameterClasses.clear();
+        hashRepresentationClasses.clear();
+        keyRepresentationClasses.clear();
+        buildArgsClasses.clear();
         classParents.clear();
         generatedClassConstructors.clear();
         packageVersions.clear();
@@ -616,6 +644,10 @@ public final class GlobalRuntimeState {
         classFields.forEach((name, fields) -> target.classFields.put(name, new HashSet<>(fields)));
         classParameters.forEach((name, parameters) ->
                 target.classParameters.put(name, new HashSet<>(parameters)));
+        target.strictParameterClasses.addAll(strictParameterClasses);
+        target.hashRepresentationClasses.addAll(hashRepresentationClasses);
+        target.keyRepresentationClasses.addAll(keyRepresentationClasses);
+        target.buildArgsClasses.addAll(buildArgsClasses);
         target.classParents.putAll(classParents);
         target.generatedClassConstructors.addAll(generatedClassConstructors);
         target.packageVersions.putAll(packageVersions);

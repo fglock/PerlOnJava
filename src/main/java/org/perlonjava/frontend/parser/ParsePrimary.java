@@ -164,7 +164,8 @@ public class ParsePrimary {
         String peekTokenText = peek(parser).text;
 
         if (FutureAsyncAwaitParser.isEnabled()) {
-            if (operator.equals("async") && peekTokenText.equals("sub")) {
+            if (operator.equals("async")
+                    && (peekTokenText.equals("sub") || peekTokenText.equals("method"))) {
                 Node asyncSub = FutureAsyncAwaitParser.parseAsyncSubExpression(parser, startIndex);
                 if (asyncSub != null) {
                     return asyncSub;

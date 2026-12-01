@@ -72,8 +72,15 @@ public final class FutureAsyncAwaitParser {
 
     static Node parseAsyncSubExpression(Parser parser, int asyncIndex) {
         if (TokenUtils.peek(parser).type != LexerTokenType.IDENTIFIER
-                || !TokenUtils.peek(parser).text.equals("sub")) {
+                || !(TokenUtils.peek(parser).text.equals("sub")
+                || TokenUtils.peek(parser).text.equals("method"))) {
             return null;
+        }
+        if (TokenUtils.peek(parser).text.equals("method")) {
+            TokenUtils.consume(parser, LexerTokenType.IDENTIFIER, "method");
+            Node result = CoreOperatorResolver.parseAnonymousMethodExpression(parser, asyncIndex, true);
+            markAsync(result, asyncIndex);
+            return result;
         }
         TokenUtils.consume(parser, LexerTokenType.IDENTIFIER, "sub");
         Node result = SubroutineParser.parseSubroutineDefinition(parser, false, null, true);
