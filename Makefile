@@ -1,4 +1,4 @@
-.PHONY: all help clean test test-unit test-bench test-perl-optional test-cpan-tester test-interpreter check-thread-test-sources check-thread-core-test-sources check-thread-ecosystem-test-sources check-thread-regex-test-sources test-thread-tooling test-threads test-threads-core test-threads-core-platform test-threads-core-mode test-threads-windows test-threads-regex test-threads-release test-threads-ecosystem test-bundled-modules test-cpan-distroprefs test-cpan-release-acceptance test-exiftool test-all test-gradle test-gradle-unit test-gradle-all test-gradle-parallel test-maven-parallel build run wrapper check-java-gradle dev ci sbom sbom-java sbom-perl sbom-clean check-links perl5-update perl5-sync perl5-sync-check check-bundled-modules update-bundled-modules
+.PHONY: all help clean test test-unit test-bench test-perl-optional test-cpan-tester test-import-perl5 test-interpreter check-thread-test-sources check-thread-core-test-sources check-thread-ecosystem-test-sources check-thread-regex-test-sources test-thread-tooling test-threads test-threads-core test-threads-core-platform test-threads-regex test-threads-release test-threads-ecosystem test-bundled-modules test-cpan-distroprefs test-cpan-release-acceptance test-exiftool test-all test-gradle test-gradle-unit test-gradle-all test-gradle-parallel test-maven-parallel build run wrapper check-java-gradle dev ci sbom sbom-java sbom-perl sbom-clean check-links perl5-update perl5-sync perl5-sync-check check-bundled-modules update-bundled-modules
 
 PERL ?= perl
 GRADLE_ARGS ?=
@@ -234,7 +234,7 @@ dev:
 	@exit 1
 
 # Default test target - fast unit tests using perl_test_runner.pl
-test: test-unit test-cpan-tester
+test: test-unit test-cpan-tester test-import-perl5
 
 # Fast unit tests only (from src/test/resources/unit/ directory)
 # Uses Gradle's testUnitParallel (same as default make build)
@@ -260,6 +260,10 @@ endif
 # Offline parser and result-classification regression coverage for the CPAN tester.
 test-cpan-tester:
 	timeout 120 prove $(CPAN_TESTER_TESTS)
+
+# Perl source importer contract tests.
+test-import-perl5:
+	timeout 120 prove dev/import-perl5/sync_unicode_sources.t
 
 # Shared registry for offline provider consistency and staged upstream updates.
 check-bundled-modules:
