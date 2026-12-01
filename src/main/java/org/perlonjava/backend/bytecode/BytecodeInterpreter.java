@@ -4610,6 +4610,12 @@ public class BytecodeInterpreter {
             result = RuntimeCode.resolveTailCalls(result, context);
         } finally {
             CallerStack.pop();
+            if (shareArgs && stagedArgs != null) {
+                // `&$code` passes the caller's @_; the staged argument frame is
+                // never handed to the callee, so retire it here instead of leaving
+                // it registered until the caller exits.
+                stagedArgs.finish();
+            }
         }
 
         // OBJECT is a raw Wanted parent-op context, but its
