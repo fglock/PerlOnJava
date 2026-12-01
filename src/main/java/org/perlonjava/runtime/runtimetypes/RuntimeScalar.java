@@ -1392,14 +1392,14 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return owner instanceof RuntimeHash hash
                 ? hash.containsElementCellIdentity(this)
                 : owner instanceof RuntimeArray array && !array.elementsAliased
-                    && array.elements != null && array.elements.contains(this);
+                    && array.containsElementCell(this);
     }
 
     private boolean isStoredInAnyContainer(RuntimeBase owner) {
         return owner instanceof RuntimeHash hash
                 ? hash.containsElementCellIdentity(this)
                 : owner instanceof RuntimeArray array
-                    && array.elements != null && array.elements.contains(this);
+                    && array.containsElementCell(this);
     }
 
     private boolean hasStoredContainerOwnerWithoutCurrentOwnerMarker() {
@@ -1493,7 +1493,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 return true;
             }
             if (owner instanceof RuntimeArray array && array.isPackageGlobalRoot
-                    && array.elements != null && array.elements.contains(this)) {
+                    && array.containsElementCell(this)) {
                 return true;
             }
         }
@@ -1934,7 +1934,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         if (slot.kind() == PerlOwnerSlot.Kind.ARRAY_ELEMENT) {
             return containerOwner instanceof RuntimeArray array
-                    && !array.elementsAliased && array.elements.contains(this);
+                    && !array.elementsAliased && array.containsElementCell(this);
         }
         return slot.kind() == PerlOwnerSlot.Kind.HASH_ELEMENT
                 && containerOwner instanceof RuntimeHash hash
@@ -1945,8 +1945,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                                    PerlOwnerSlot.Kind kind) {
         return switch (kind) {
             case ARRAY_ELEMENT -> container instanceof RuntimeArray array
-                    && !array.elementsAliased && array.elements != null
-                    && array.elements.contains(this);
+                    && !array.elementsAliased
+                    && array.containsElementCell(this);
             case HASH_ELEMENT -> container instanceof RuntimeHash hash
                     && hash.containsElementCellIdentity(this);
             default -> false;
@@ -1986,7 +1986,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         RuntimeBase container = containerOwner;
         if (container instanceof RuntimeArray array) {
             if (array.type != RuntimeArray.PLAIN_ARRAY || array.elementsAliased
-                    || array.threadShared || !array.elements.contains(this)) {
+                    || array.threadShared || !array.containsElementCell(this)) {
                 return null;
             }
         } else if (container instanceof RuntimeHash hash) {
@@ -4003,16 +4003,21 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             Runnable publish,
             Consumer<Collection<RuntimeScalar>> releaseDisplaced) {
         Set<RuntimeScalar> retained = Collections.newSetFromMap(new IdentityHashMap<>());
+        // Keep storage order for the association pass: array membership lookups
+        // are cheap for neighbouring elements and linear for scattered ones.
+        List<RuntimeScalar> retainedInOrder = new ArrayList<>();
         if (replacements != null) {
             for (RuntimeScalar replacement : replacements) {
                 incrementRefCountForContainerStore(replacement, ownerKind);
-                if (replacement != null) retained.add(replacement);
+                if (replacement != null && retained.add(replacement)) {
+                    retainedInOrder.add(replacement);
+                }
             }
         }
         publish.run();
         if (ownerKind == PerlOwnerSlot.Kind.ARRAY_ELEMENT
                 || ownerKind == PerlOwnerSlot.Kind.HASH_ELEMENT) {
-            for (RuntimeScalar replacement : retained) {
+            for (RuntimeScalar replacement : retainedInOrder) {
                 replacement.associateCountedAggregateOwner(aggregateOwner);
             }
         }

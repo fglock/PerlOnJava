@@ -146,7 +146,9 @@ public class ScalarUtil extends PerlModuleBase {
                     // agrees across repeated references.
                     return new RuntimeScalar(Integer.toUnsignedLong(glob.hashCode())).getList();
                 }
-                return new RuntimeScalar(System.identityHashCode(scalar.value)).getList();
+                return new RuntimeScalar(scalar.value instanceof RuntimeBase base
+                        ? PerlRuntime.referenceAddress(base)
+                        : System.identityHashCode(scalar.value)).getList();
             default:
                 // Return undef for non-references
                 return new RuntimeScalar().getList();

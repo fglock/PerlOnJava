@@ -2178,7 +2178,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeArray borrowedArgumentArray = owner != null
                     && owner.containerOwner instanceof RuntimeArray array
                     && array.elementsAliased && !array.ownsElement(owner)
-                    && array.elements.contains(owner)
+                    && array.containsElementCell(owner)
                     ? array : null;
             if (owner == null || owner.countedOwnerSlot() != ownerSlot
                     || owner.type != RuntimeScalarType.CODE || owner.value != this

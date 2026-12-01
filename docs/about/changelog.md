@@ -6,6 +6,8 @@ priorities and future plans.
 
 ## Work in progress
 
+- Honor a `JPERL_OPTS` value that a Perl program sets before running a nested `$^X` child, so the child gets the requested JVM options such as a larger stack.
+- Give every referenced runtime value a unique address token so `refaddr` and `Data::Dumper` no longer report distinct scalars as aliases in large object graphs, and make array element ownership lookups local instead of linear so building or assigning large arrays of references is no longer quadratic (#2238, #2239).
 - Preserve Set::Scalar overload parsing and shared arguments, HTML comment classification and legacy extraction trees across platforms, `%~` under strict vars, falsey constant calls in `when`, and hash results from decoded Unicode evals (#2074, #2156, #2224, #2226, #2228).
 - Allow up to 120 seconds for `CPAN::FindDependencies::MakeMaker` child runs when PerlOnJava starts a new JVM for `Makefile.PL`.
 - Skip Mojolicious 9.54's real-fork asset subtest when neither fork capability is available.
