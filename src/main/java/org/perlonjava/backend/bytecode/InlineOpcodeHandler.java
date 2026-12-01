@@ -655,7 +655,7 @@ public class InlineOpcodeHandler {
         RuntimeBase valueBase = registers[valueReg];
         RuntimeScalar val = (valueBase instanceof RuntimeScalar)
                 ? (RuntimeScalar) valueBase : valueBase.scalar();
-        RuntimeScalar element = arr.get(idx);
+        RuntimeScalar element = arr.getForStore(idx);
         registers[rd] = RuntimeScalar.assignTo(val, element);
         return pc;
     }
@@ -826,7 +826,7 @@ public class InlineOpcodeHandler {
         RuntimeScalar key = (RuntimeScalar) registers[keyReg];
         RuntimeBase valBase = registers[valueReg];
         RuntimeScalar val = (valBase instanceof RuntimeScalar) ? (RuntimeScalar) valBase : valBase.scalar();
-        RuntimeScalar target = hash.get(key);
+        RuntimeScalar target = hash.getForStore(key);
         registers[rd] = val.addToScalar(target);
         return pc;
     }

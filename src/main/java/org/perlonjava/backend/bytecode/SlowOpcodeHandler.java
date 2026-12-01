@@ -1108,6 +1108,17 @@ public class SlowOpcodeHandler {
         return pc;
     }
 
+    public static int executeExplicitStrictDerefHash(int[] bytecode, int pc, RuntimeBase[] registers) {
+        int rd = bytecode[pc++];
+        int scalarReg = bytecode[pc++];
+        RuntimeScalar scalar = registers[scalarReg].scalar();
+        if (scalar.type == RuntimeScalarType.UNDEF) {
+            throw new PerlCompilerException("Can't use an undefined value as a HASH reference");
+        }
+        registers[rd] = scalar.hashDeref();
+        return pc;
+    }
+
     public static int executeDerefHashNonStrict(int[] bytecode, int pc, RuntimeBase[] registers, InterpretedCode code) {
         int rd = bytecode[pc++];
         int scalarReg = bytecode[pc++];
@@ -1120,6 +1131,17 @@ public class SlowOpcodeHandler {
         }
         RuntimeScalar scalar = scalarBase.scalar();
         registers[rd] = scalar.hashDerefNonStrict(pkg);
+        return pc;
+    }
+
+    public static int executeDerefHashForSlice(int[] bytecode, int pc,
+            RuntimeBase[] registers, InterpretedCode code) {
+        int rd = bytecode[pc++];
+        int scalarReg = bytecode[pc++];
+        int pkgIdx = bytecode[pc++];
+        boolean storing = bytecode[pc++] != 0;
+        RuntimeScalar scalar = registers[scalarReg].scalar();
+        registers[rd] = scalar.hashDerefForSlice(code.stringPool[pkgIdx], storing);
         return pc;
     }
 

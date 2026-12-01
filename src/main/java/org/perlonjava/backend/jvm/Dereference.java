@@ -19,6 +19,21 @@ import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_REFS;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class Dereference {
+
+    public static void markStoreTargetDereferences(Node node) {
+        if (!(node instanceof BinaryOperatorNode access)) return;
+        boolean dereference = access.operator.equals("->")
+                && (access.right instanceof HashLiteralNode
+                    || access.right instanceof ArrayLiteralNode)
+                || access.operator.equals("{") && access.right instanceof HashLiteralNode
+                || access.operator.equals("[") && access.right instanceof ArrayLiteralNode;
+        if (!dereference) return;
+        access.setAnnotation("autovivificationStoreTarget", true);
+        if (access.left instanceof BinaryOperatorNode intermediate) {
+            intermediate.setAnnotation("autovivificationStoreIntermediate", true);
+        }
+        markStoreTargetDereferences(access.left);
+    }
     // Callsite ID counter for inline method caching (unique across all compilations)
     private static final AtomicInteger nextMethodCallsiteId = new AtomicInteger(0);
 
@@ -456,6 +471,15 @@ public class Dereference {
     public static void handleHashElementOperator(EmitterVisitor emitterVisitor, BinaryOperatorNode node, String hashOperation) {
         if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("handleHashElementOperator " + node + " in context " + emitterVisitor.ctx.contextType);
         if ("get".equals(hashOperation)
+                && Boolean.TRUE.equals(node.getAnnotation("existsChain"))) {
+            hashOperation = "getForExists";
+        } else if ("get".equals(hashOperation)
+                && Boolean.TRUE.equals(node.getAnnotation("deleteChain"))) {
+            hashOperation = "getForDelete";
+        } else if ("get".equals(hashOperation)
+                && node.getBooleanAnnotation("autovivificationStoreIntermediate")) {
+            hashOperation = "getForStoreIntermediate";
+        } else if ("get".equals(hashOperation)
                 && (emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE
                     || emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE_LIST)) {
             hashOperation = "getForLocal";
@@ -516,7 +540,11 @@ public class Dereference {
                     }
                     emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeHash",
                             interpolationGet ? "getForStringInterpolation"
-                                    : contextualDelete ? "deleteInContext" : hashOperation,
+                                    : contextualDelete ? "deleteInContext"
+                                    : Boolean.TRUE.equals(node.getAnnotation("existsChain"))
+                                            ? "getForExists"
+                                    : Boolean.TRUE.equals(node.getAnnotation("foreachSource"))
+                                            ? "getForForeach" : hashOperation,
                             interpolationGet
                                     ? "(Ljava/lang/String;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;"
                                     : contextualDelete
@@ -547,7 +575,11 @@ public class Dereference {
                     }
                     emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeHash",
                             interpolationGet ? "getForStringInterpolation"
-                                    : contextualDelete ? "deleteInContext" : hashOperation,
+                                    : contextualDelete ? "deleteInContext"
+                                    : Boolean.TRUE.equals(node.getAnnotation("existsChain"))
+                                            ? "getForExists"
+                                    : Boolean.TRUE.equals(node.getAnnotation("foreachSource"))
+                                            ? "getForForeach" : hashOperation,
                             interpolationGet
                                     ? "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;"
                                     : contextualDelete
@@ -637,6 +669,9 @@ public class Dereference {
                         // Use strict version (throws error on symbolic references)
                         String methodName = switch (hashOperation) {
                             case "get" -> "hashDerefGet";
+                            case "getForExists" -> "hashDerefGetForExists";
+                            case "getForDelete" -> "hashDerefGetForDelete";
+                            case "getForStoreIntermediate" -> "hashDerefGetForStoreIntermediate";
                             case "getForLocal" -> "hashDerefGetForLocal";
                             case "delete" -> "hashDerefDeleteInContext";
                             case "exists" -> "hashDerefExists";
@@ -654,6 +689,9 @@ public class Dereference {
                         // Use non-strict version (allows symbolic references)
                         String methodName = switch (hashOperation) {
                             case "get" -> "hashDerefGetNonStrict";
+                            case "getForExists" -> "hashDerefGetForExistsNonStrict";
+                            case "getForDelete" -> "hashDerefGetForDeleteNonStrict";
+                            case "getForStoreIntermediate" -> "hashDerefGetForStoreIntermediateNonStrict";
                             case "getForLocal" -> "hashDerefGetForLocalNonStrict";
                             case "delete" -> "hashDerefDeleteInContextNonStrict";
                             case "exists" -> "hashDerefExistsNonStrict";
@@ -682,6 +720,8 @@ public class Dereference {
                         // Use strict version (throws error on symbolic references)
                         String methodName = switch (hashOperation) {
                             case "get" -> "hashDerefGet";
+                            case "getForExists" -> "hashDerefGetForExists";
+                            case "getForDelete" -> "hashDerefGetForDelete";
                             case "getForLocal" -> "hashDerefGetForLocal";
                             case "delete" -> "hashDerefDeleteInContext";
                             case "exists" -> "hashDerefExists";
@@ -699,6 +739,8 @@ public class Dereference {
                         // Use non-strict version (allows symbolic references)
                         String methodName = switch (hashOperation) {
                             case "get" -> "hashDerefGetNonStrict";
+                            case "getForExists" -> "hashDerefGetForExistsNonStrict";
+                            case "getForDelete" -> "hashDerefGetForDeleteNonStrict";
                             case "getForLocal" -> "hashDerefGetForLocalNonStrict";
                             case "delete" -> "hashDerefDeleteInContextNonStrict";
                             case "exists" -> "hashDerefExistsNonStrict";
@@ -730,6 +772,11 @@ public class Dereference {
                  */
                 // Rewrite the variable node from `@` to `%`
                 OperatorNode varNode = new OperatorNode("%", sigilNode.operand, sigilNode.tokenIndex);
+                varNode.setAnnotation("autovivificationHashSliceSource", true);
+                varNode.setAnnotation("autovivificationHashSliceStore",
+                        emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE
+                                || emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE_LIST
+                                || node.getBooleanAnnotation("autovivificationStoreTarget"));
 
                 if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("visit(BinaryOperatorNode) @var{} " + varNode);
                 varNode.accept(emitterVisitor.with(RuntimeContextType.LIST)); // target - left parameter
@@ -1467,12 +1514,19 @@ public class Dereference {
 
 
     public static void handleArrowArrayDeref(EmitterVisitor emitterVisitor, BinaryOperatorNode node, String arrayOperation) {
+        if ("get".equals(arrayOperation)
+                && (emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE
+                    || emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE_LIST
+                    || node.getBooleanAnnotation("autovivificationStoreTarget"))) {
+            arrayOperation = "getForStore";
+            markStoreTargetDereferences(node.left);
+        }
         if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("visit(BinaryOperatorNode) ->[] ");
         MethodVisitor mv = emitterVisitor.ctx.mv;
         EmitterVisitor scalarVisitor =
                 emitterVisitor.with(RuntimeContextType.SCALAR); // execute operands in scalar context
 
-        node.left.accept(scalarVisitor); // target - left parameter
+        node.left.accept(scalarVisitor);
 
         int leftSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
         boolean pooledLeft = leftSlot >= 0;
@@ -1598,6 +1652,7 @@ public class Dereference {
                 // Use strict version (throws error on symbolic references)
                 String methodName = switch (arrayOperation) {
                     case "get" -> "arrayDerefGet";
+                    case "getForStore" -> "arrayDerefGetForStore";
                     case "delete" -> "arrayDerefDelete";
                     case "deleteLocal" -> "arrayDerefDeleteLocal";
                     case "exists" -> "arrayDerefExists";
@@ -1610,6 +1665,7 @@ public class Dereference {
                 // Use non-strict version (allows symbolic references)
                 String methodName = switch (arrayOperation) {
                     case "get" -> "arrayDerefGetNonStrict";
+                    case "getForStore" -> "arrayDerefGetForStoreNonStrict";
                     case "delete" -> "arrayDerefDeleteNonStrict";
                     case "deleteLocal" -> "arrayDerefDeleteLocalNonStrict";
                     case "exists" -> "arrayDerefExistsNonStrict";
@@ -1693,6 +1749,28 @@ public class Dereference {
     }
 
     public static void handleArrowHashDeref(EmitterVisitor emitterVisitor, BinaryOperatorNode node, String hashOperation) {
+        if ("get".equals(hashOperation)
+                && Boolean.TRUE.equals(node.getAnnotation("existsChain"))) {
+            hashOperation = "getForExists";
+        } else if ("get".equals(hashOperation)
+                && Boolean.TRUE.equals(node.getAnnotation("deleteChain"))) {
+            hashOperation = "getForDelete";
+        } else if ("get".equals(hashOperation)
+                && Boolean.TRUE.equals(node.getAnnotation("foreachSource"))) {
+            hashOperation = "getForForeach";
+        } else if ("get".equals(hashOperation)
+                && node.getBooleanAnnotation("autovivificationStoreIntermediate")) {
+            hashOperation = "getForStoreIntermediate";
+        } else if ("get".equals(hashOperation)
+                && node.getBooleanAnnotation("autovivificationStoreTarget")) {
+            hashOperation = "getForStore";
+        } else if ("get".equals(hashOperation)
+                && (emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE
+                    || emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE_LIST
+                    || node.getBooleanAnnotation("autovivificationStoreTarget"))) {
+            hashOperation = "getForStore";
+            markStoreTargetDereferences(node.left);
+        }
         if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("visit(BinaryOperatorNode) ->{} " + node);
         if (node.left instanceof OperatorNode sigil && "%".equals(sigil.operator)) {
             throw new PerlCompilerException(
@@ -1701,7 +1779,7 @@ public class Dereference {
         EmitterVisitor scalarVisitor =
                 emitterVisitor.with(RuntimeContextType.SCALAR); // execute operands in scalar context
 
-        node.left.accept(scalarVisitor); // target - left parameter
+        node.left.accept(scalarVisitor);
 
         int leftSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
         boolean pooledLeft = leftSlot >= 0;
@@ -1820,6 +1898,11 @@ public class Dereference {
             // Use strict version (throws error on symbolic references)
             String methodName = switch (hashOperation) {
                 case "get" -> "hashDerefGet";
+                case "getForStore" -> "hashDerefGetForStore";
+                case "getForStoreIntermediate" -> "hashDerefGetForStoreIntermediate";
+                case "getForForeach" -> "hashDerefGetForForeach";
+                case "getForExists" -> "hashDerefGetForExists";
+                case "getForDelete" -> "hashDerefGetForDelete";
                 case "getForLocal" -> "hashDerefGetForLocal";
                 case "delete" -> "hashDerefDeleteInContext";
                 case "deleteLocal" -> "hashDerefDeleteLocal";
@@ -1838,6 +1921,11 @@ public class Dereference {
             // Use non-strict version (allows symbolic references)
             String methodName = switch (hashOperation) {
                 case "get" -> "hashDerefGetNonStrict";
+                case "getForStore" -> "hashDerefGetForStoreNonStrict";
+                case "getForStoreIntermediate" -> "hashDerefGetForStoreIntermediateNonStrict";
+                case "getForForeach" -> "hashDerefGetForForeachNonStrict";
+                case "getForExists" -> "hashDerefGetForExistsNonStrict";
+                case "getForDelete" -> "hashDerefGetForDeleteNonStrict";
                 case "getForLocal" -> "hashDerefGetForLocalNonStrict";
                 case "delete" -> "hashDerefDeleteInContextNonStrict";
                 case "deleteLocal" -> "hashDerefDeleteLocalNonStrict";
@@ -1868,7 +1956,8 @@ public class Dereference {
         }
 
         // Only force FETCH for "get" operations - delete/exists can return null
-        if (hashOperation.equals("get") || hashOperation.equals("getForLocal")) {
+        if (hashOperation.equals("get") || hashOperation.equals("getForLocal")
+                || hashOperation.equals("getForStore")) {
             EmitOperator.handleVoidContextForTied(emitterVisitor);
         } else {
             EmitOperator.handleVoidContext(emitterVisitor);

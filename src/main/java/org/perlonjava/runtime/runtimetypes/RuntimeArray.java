@@ -2085,6 +2085,15 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         return new RuntimeArrayProxyEntry(this, index, originalIndex);
     }
 
+    /** Fetch an array element for an lvalue, honoring lexical store suppression. */
+    public RuntimeScalar getForStore(RuntimeScalar index) {
+        if (type == AUTOVIVIFY_ARRAY
+                && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return get(index);
+    }
+
     /**
      * Return an array element used as an intermediate {@code local} lvalue.
      * A missing/undef intermediate cannot be localized through a subsequent

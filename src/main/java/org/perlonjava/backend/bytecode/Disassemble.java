@@ -1843,6 +1843,21 @@ public class Disassemble {
                         rs = interpretedCode.bytecode[pc++];
                         sb.append("DEREF_HASH r").append(rd).append(" = %{r").append(rs).append("}\n");
                         break;
+                    case Opcodes.DEREF_HASH_STRICT_EXPLICIT:
+                        rd = interpretedCode.bytecode[pc++];
+                        rs = interpretedCode.bytecode[pc++];
+                        sb.append("DEREF_HASH_STRICT_EXPLICIT r").append(rd)
+                                .append(" = %{r").append(rs).append("}\n");
+                        break;
+                    case Opcodes.DEREF_HASH_FOR_SLICE:
+                        rd = interpretedCode.bytecode[pc++];
+                        rs = interpretedCode.bytecode[pc++];
+                        nameIdx = interpretedCode.bytecode[pc++];
+                        int sliceStore = interpretedCode.bytecode[pc++];
+                        sb.append("DEREF_HASH_FOR_SLICE r").append(rd).append(" = %{r")
+                                .append(rs).append("} pkg=").append(interpretedCode.stringPool[nameIdx])
+                                .append(sliceStore != 0 ? " store" : " fetch").append("\n");
+                        break;
                     case Opcodes.DEREF_HASH_NONSTRICT:
                         rd = interpretedCode.bytecode[pc++];
                         rs = interpretedCode.bytecode[pc++];
@@ -3127,6 +3142,83 @@ public class Disassemble {
                             sb.append(interpretedCode.stringPool[pkgIdxA]);
                         }
                         sb.append("\n");
+                        break;
+                    }
+                    case Opcodes.HASH_DEREF_FETCH_FOR_STORE:
+                    case Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT:
+                    case Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE:
+                    case Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE_NONSTRICT:
+                    case Opcodes.ARRAY_DEREF_FETCH_FOR_STORE:
+                    case Opcodes.ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT: {
+                        int storeRd = interpretedCode.bytecode[pc++];
+                        int baseReg = interpretedCode.bytecode[pc++];
+                        int storeIndexReg = interpretedCode.bytecode[pc++];
+                        String name = opcode == Opcodes.HASH_DEREF_FETCH_FOR_STORE
+                                ? "HASH_DEREF_FETCH_FOR_STORE"
+                                : opcode == Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT
+                                        ? "HASH_DEREF_FETCH_FOR_STORE_NONSTRICT"
+                                        : opcode == Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE
+                                                ? "HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE"
+                                                : opcode == Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE_NONSTRICT
+                                                        ? "HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE_NONSTRICT"
+                                        : opcode == Opcodes.ARRAY_DEREF_FETCH_FOR_STORE
+                                                ? "ARRAY_DEREF_FETCH_FOR_STORE"
+                                                : "ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT";
+                        sb.append(name).append(" r").append(storeRd).append(" = r")
+                                .append(baseReg).append("[r").append(storeIndexReg).append(']');
+                        if (opcode == Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT
+                                || opcode == Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE_NONSTRICT
+                                || opcode == Opcodes.ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT) {
+                            int pkgIndex = interpretedCode.bytecode[pc++];
+                            sb.append(" pkg=");
+                            if (interpretedCode.stringPool != null
+                                    && pkgIndex < interpretedCode.stringPool.length) {
+                                sb.append(interpretedCode.stringPool[pkgIndex]);
+                            }
+                        }
+                        sb.append("\n");
+                        break;
+                    }
+
+                    case Opcodes.HASH_DEREF_FETCH_FOR_FOREACH:
+                    case Opcodes.HASH_DEREF_FETCH_FOR_FOREACH_NONSTRICT:
+                    {
+                        String foreachName = opcode == Opcodes.HASH_DEREF_FETCH_FOR_FOREACH
+                                ? "HASH_DEREF_FETCH_FOR_FOREACH"
+                                : "HASH_DEREF_FETCH_FOR_FOREACH_NONSTRICT";
+                        int foreachRd = interpretedCode.bytecode[pc++];
+                        int foreachBase = interpretedCode.bytecode[pc++];
+                        int foreachKey = interpretedCode.bytecode[pc++];
+                        sb.append(foreachName).append(" ").append(foreachRd).append(" ")
+                                .append(foreachBase).append(" ").append(foreachKey);
+                        if (opcode == Opcodes.HASH_DEREF_FETCH_FOR_FOREACH_NONSTRICT) {
+                            sb.append(" ").append(interpretedCode.bytecode[pc++]);
+                        }
+                        sb.append("\n");
+                        break;
+                    }
+                    case Opcodes.HASH_GET_FOR_FOREACH: {
+                        int foreachGetRd = interpretedCode.bytecode[pc++];
+                        int foreachGetHash = interpretedCode.bytecode[pc++];
+                        int foreachGetKey = interpretedCode.bytecode[pc++];
+                        sb.append("HASH_GET_FOR_FOREACH ").append(foreachGetRd).append(" ")
+                                .append(foreachGetHash).append(" ").append(foreachGetKey).append("\n");
+                        break;
+                    }
+                    case Opcodes.HASH_GET_FOR_EXISTS: {
+                        int existsRd = interpretedCode.bytecode[pc++];
+                        int existsHash = interpretedCode.bytecode[pc++];
+                        int existsKey = interpretedCode.bytecode[pc++];
+                        sb.append("HASH_GET_FOR_EXISTS ").append(existsRd).append(" ")
+                                .append(existsHash).append(" ").append(existsKey).append("\n");
+                        break;
+                    }
+                    case Opcodes.HASH_GET_FOR_DELETE: {
+                        int deleteRd = interpretedCode.bytecode[pc++];
+                        int deleteHash = interpretedCode.bytecode[pc++];
+                        int deleteKey = interpretedCode.bytecode[pc++];
+                        sb.append("HASH_GET_FOR_DELETE ").append(deleteRd).append(" ")
+                                .append(deleteHash).append(" ").append(deleteKey).append("\n");
                         break;
                     }
                     case Opcodes.STATE_INIT_SCALAR:

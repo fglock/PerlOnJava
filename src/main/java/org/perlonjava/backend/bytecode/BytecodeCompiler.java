@@ -572,6 +572,7 @@ public class BytecodeCompiler implements Visitor {
     boolean isCompilingForeachList() {
         return compilingForeachList;
     }
+
     // Source information
     final String sourceName;
     final int sourceLine;
@@ -3209,6 +3210,20 @@ public class BytecodeCompiler implements Visitor {
             emit(addToStringPool(interpolationHashName));
             return;
         }
+        if (node.getBooleanAnnotation("autovivificationStoreIntermediate")) {
+            emit(Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE);
+            emitReg(rd);
+            emitReg(hashReg);
+            emitReg(keyReg);
+            return;
+        }
+        if (compilingForeachList) {
+            emit(Opcodes.HASH_GET_FOR_FOREACH);
+            emitReg(rd);
+            emitReg(hashReg);
+            emitReg(keyReg);
+            return;
+        }
         emit(opcodeForHashElementGet());
         emitReg(rd);
         emitReg(hashReg);
@@ -3267,19 +3282,15 @@ public class BytecodeCompiler implements Visitor {
             leftOp.operand.accept(this);
             int scalarRefReg = lastResultReg;
 
-            // Dereference to get the hash
+            // A hashref slice is one fetch/store operation on the reference.
             hashReg = allocateRegister();
-            if (isStrictRefsEnabled()) {
-                emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
-                emitReg(hashReg);
-                emitReg(scalarRefReg);
-            } else {
-                int pkgIdx = addToStringPool(getCurrentPackage());
-                emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
-                emitReg(hashReg);
-                emitReg(scalarRefReg);
-                emit(pkgIdx);
-            }
+            int pkgIdx = addToStringPool(getCurrentPackage());
+            emitWithToken(Opcodes.DEREF_HASH_FOR_SLICE, node.getIndex());
+            emitReg(hashReg);
+            emitReg(scalarRefReg);
+            emit(pkgIdx);
+            emit(currentCallContext == RuntimeContextType.LVALUE
+                    || currentCallContext == RuntimeContextType.LVALUE_LIST ? 1 : 0);
         } else if (leftOp.operand instanceof BlockNode blockNode) {
             // Hash dereference slice with block: @{$hashref}{keys}
             // Compile the block to get the hash reference
@@ -3289,19 +3300,15 @@ public class BytecodeCompiler implements Visitor {
             currentCallContext = savedContext;
             int refReg = lastResultReg;
 
-            // Dereference to get the hash
+            // A hashref slice is one fetch/store operation on the reference.
             hashReg = allocateRegister();
-            if (isStrictRefsEnabled()) {
-                emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
-                emitReg(hashReg);
-                emitReg(refReg);
-            } else {
-                int pkgIdx = addToStringPool(getCurrentPackage());
-                emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
-                emitReg(hashReg);
-                emitReg(refReg);
-                emit(pkgIdx);
-            }
+            int pkgIdx = addToStringPool(getCurrentPackage());
+            emitWithToken(Opcodes.DEREF_HASH_FOR_SLICE, node.getIndex());
+            emitReg(hashReg);
+            emitReg(refReg);
+            emit(pkgIdx);
+            emit(currentCallContext == RuntimeContextType.LVALUE
+                    || currentCallContext == RuntimeContextType.LVALUE_LIST ? 1 : 0);
         } else {
             throwCompilerException("Hash slice requires hash variable or reference");
             return;
@@ -3766,6 +3773,45 @@ public class BytecodeCompiler implements Visitor {
      * @return The result register containing the hash element
      */
     int emitHashDerefGet(int baseReg, Node keyExpr, int tokenIndex) {
+        return emitHashDerefGet(baseReg, keyExpr, tokenIndex,
+                currentCallContext == RuntimeContextType.LVALUE
+                        || currentCallContext == RuntimeContextType.LVALUE_LIST);
+    }
+
+    int emitHashDerefGet(int baseReg, Node keyExpr, int tokenIndex, boolean storeTarget) {
+        return emitHashDerefGet(baseReg, keyExpr, tokenIndex, storeTarget, false);
+    }
+
+    int emitHashDerefGet(int baseReg, Node keyExpr, int tokenIndex,
+            boolean storeTarget, boolean storeIntermediate) {
+        if (compilingForeachList && !storeTarget) {
+            int keyReg;
+            if (keyExpr instanceof IdentifierNode identifier) {
+                keyReg = allocateRegister();
+                int keyIdx = addToStringPool(identifier.name);
+                emit(Opcodes.LOAD_STRING);
+                emitReg(keyReg);
+                emit(keyIdx);
+            } else {
+                compileNode(keyExpr, -1, RuntimeContextType.SCALAR);
+                keyReg = lastResultReg;
+            }
+            return emitHashDerefGetForForeach(baseReg, keyReg, tokenIndex);
+        }
+        if (storeTarget) {
+            int keyReg;
+            if (keyExpr instanceof IdentifierNode identifier) {
+                keyReg = allocateRegister();
+                int keyIdx = addToStringPool(identifier.name);
+                emit(Opcodes.LOAD_STRING);
+                emitReg(keyReg);
+                emit(keyIdx);
+            } else {
+                compileNode(keyExpr, -1, RuntimeContextType.SCALAR);
+                keyReg = lastResultReg;
+            }
+            return emitHashDerefGetForStore(baseReg, keyReg, storeIntermediate);
+        }
         // Try to use superoperator for constant string keys
         String constantKey = getConstantStringKey(keyExpr);
         if (constantKey != null) {
@@ -3813,6 +3859,23 @@ public class BytecodeCompiler implements Visitor {
     }
 
     int emitHashDerefGetWithKeyReg(int baseReg, int keyReg, int tokenIndex) {
+        return emitHashDerefGetWithKeyReg(baseReg, keyReg, tokenIndex,
+                currentCallContext == RuntimeContextType.LVALUE
+                        || currentCallContext == RuntimeContextType.LVALUE_LIST);
+    }
+
+    int emitHashDerefGetWithKeyReg(int baseReg, int keyReg, int tokenIndex, boolean storeTarget) {
+        return emitHashDerefGetWithKeyReg(baseReg, keyReg, tokenIndex, storeTarget, false);
+    }
+
+    int emitHashDerefGetWithKeyReg(int baseReg, int keyReg, int tokenIndex,
+            boolean storeTarget, boolean storeIntermediate) {
+        if (compilingForeachList && !storeTarget) {
+            return emitHashDerefGetForForeach(baseReg, keyReg, tokenIndex);
+        }
+        if (storeTarget) {
+            return emitHashDerefGetForStore(baseReg, keyReg, storeIntermediate);
+        }
         int hashReg = allocateRegister();
         if (isStrictRefsEnabled()) {
             emitWithToken(Opcodes.DEREF_HASH, tokenIndex);
@@ -3834,6 +3897,50 @@ public class BytecodeCompiler implements Visitor {
         return rd;
     }
 
+    private int emitHashDerefGetForStore(int baseReg, int keyReg, boolean intermediate) {
+        int rd = allocateOutputRegister();
+        if (intermediate) {
+            emit(isStrictRefsEnabled()
+                    ? Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE
+                    : Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE_NONSTRICT);
+            emitReg(rd);
+            emitReg(baseReg);
+            emitReg(keyReg);
+            if (!isStrictRefsEnabled()) emit(addToStringPool(getCurrentPackage()));
+            return rd;
+        }
+        if (isStrictRefsEnabled()) {
+            emit(Opcodes.HASH_DEREF_FETCH_FOR_STORE);
+            emitReg(rd);
+            emitReg(baseReg);
+            emitReg(keyReg);
+        } else {
+            emit(Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT);
+            emitReg(rd);
+            emitReg(baseReg);
+            emitReg(keyReg);
+            emit(addToStringPool(getCurrentPackage()));
+        }
+        return rd;
+    }
+
+    private int emitHashDerefGetForForeach(int baseReg, int keyReg, int tokenIndex) {
+        int rd = allocateOutputRegister();
+        if (isStrictRefsEnabled()) {
+            emitWithToken(Opcodes.HASH_DEREF_FETCH_FOR_FOREACH, tokenIndex);
+            emitReg(rd);
+            emitReg(baseReg);
+            emitReg(keyReg);
+        } else {
+            emitWithToken(Opcodes.HASH_DEREF_FETCH_FOR_FOREACH_NONSTRICT, tokenIndex);
+            emitReg(rd);
+            emitReg(baseReg);
+            emitReg(keyReg);
+            emit(addToStringPool(getCurrentPackage()));
+        }
+        return rd;
+    }
+
     /**
      * Emit array dereference + element access, using ARRAY_DEREF_FETCH superoperator when possible.
      * Handles: $arrayref->[n] or expr[n] patterns
@@ -3844,6 +3951,30 @@ public class BytecodeCompiler implements Visitor {
      * @return The result register containing the array element
      */
     int emitArrayDerefGet(int baseReg, Node indexExpr, int tokenIndex) {
+        return emitArrayDerefGet(baseReg, indexExpr, tokenIndex,
+                currentCallContext == RuntimeContextType.LVALUE
+                        || currentCallContext == RuntimeContextType.LVALUE_LIST);
+    }
+
+    int emitArrayDerefGet(int baseReg, Node indexExpr, int tokenIndex, boolean storeTarget) {
+        if (storeTarget) {
+            compileNode(indexExpr, -1, RuntimeContextType.SCALAR);
+            int indexReg = lastResultReg;
+            int rd = allocateOutputRegister();
+            if (isStrictRefsEnabled()) {
+                emit(Opcodes.ARRAY_DEREF_FETCH_FOR_STORE);
+                emitReg(rd);
+                emitReg(baseReg);
+                emitReg(indexReg);
+            } else {
+                emit(Opcodes.ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT);
+                emitReg(rd);
+                emitReg(baseReg);
+                emitReg(indexReg);
+                emit(addToStringPool(getCurrentPackage()));
+            }
+            return rd;
+        }
         // Try to use superoperator for integer literal indices
         Integer constantIndex = getConstantIntegerIndex(indexExpr);
         if (constantIndex != null) {
@@ -6565,17 +6696,7 @@ public class BytecodeCompiler implements Visitor {
                 refOp.accept(this);
                 int scalarReg = lastResultReg;
                 int hashReg = allocateRegister();
-                if (isStrictRefsEnabled()) {
-                    emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                } else {
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                    emit(pkgIdx);
-                }
+                emitHashDereference(node, hashReg, scalarReg);
                 if (currentCallContext == RuntimeContextType.SCALAR) {
                     int rd = allocateOutputRegister();
                     emit(Opcodes.ARRAY_SIZE);
@@ -6590,17 +6711,7 @@ public class BytecodeCompiler implements Visitor {
                 compileNode(blockNode, -1, RuntimeContextType.SCALAR);
                 int scalarReg = lastResultReg;
                 int hashReg = allocateRegister();
-                if (isStrictRefsEnabled()) {
-                    emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                } else {
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                    emit(pkgIdx);
-                }
+                emitHashDereference(node, hashReg, scalarReg);
                 lastResultReg = hashReg;
             } else if (node.operand instanceof StringNode strNode) {
                 // Symbolic ref: %{'name'} or 'name'->%* — load global hash by string name
@@ -6617,17 +6728,7 @@ public class BytecodeCompiler implements Visitor {
                 compileNode(node.operand, -1, RuntimeContextType.SCALAR);
                 int scalarReg = lastResultReg;
                 int hashReg = allocateRegister();
-                if (isStrictRefsEnabled()) {
-                    emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                } else {
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                    emit(pkgIdx);
-                }
+                emitHashDereference(node, hashReg, scalarReg);
                 if (currentCallContext == RuntimeContextType.SCALAR) {
                     int rd = allocateOutputRegister();
                     emit(Opcodes.ARRAY_SIZE);
@@ -6989,6 +7090,27 @@ public class BytecodeCompiler implements Visitor {
         }
     }
 
+    private void emitHashDereference(OperatorNode node, int hashReg, int scalarReg) {
+        if (node.getBooleanAnnotation("autovivificationHashSliceSource")) {
+            int packageIdx = addToStringPool(getCurrentPackage());
+            emitWithToken(Opcodes.DEREF_HASH_FOR_SLICE, node.getIndex());
+            emitReg(hashReg);
+            emitReg(scalarReg);
+            emit(packageIdx);
+            emit(node.getBooleanAnnotation("autovivificationHashSliceStore") ? 1 : 0);
+        } else if (isStrictRefsEnabled()) {
+            emitWithToken(Opcodes.DEREF_HASH_STRICT_EXPLICIT, node.getIndex());
+            emitReg(hashReg);
+            emitReg(scalarReg);
+        } else {
+            int packageIdx = addToStringPool(getCurrentPackage());
+            emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
+            emitReg(hashReg);
+            emitReg(scalarReg);
+            emit(packageIdx);
+        }
+    }
+
     void emitLexicalAlias(int register, String variableName) {
         emit(Opcodes.APPLY_LEXICAL_ALIAS);
         emitReg(register);
@@ -7126,6 +7248,13 @@ public class BytecodeCompiler implements Visitor {
         emitReg(argsReg);
         emit(arguments.size());
         for (Node argument : arguments) {
+            Node lvalueArgument = argument;
+            while (lvalueArgument instanceof ListNode list && list.elements.size() == 1) {
+                lvalueArgument = list.elements.getFirst();
+            }
+            boolean hashElementArgument = lvalueArgument instanceof BinaryOperatorNode access
+                    && (access.operator.equals("->") || access.operator.equals("{"))
+                    && access.right instanceof HashLiteralNode;
             boolean sliceArgument = argument instanceof BinaryOperatorNode slice
                     && slice.operator.equals("[")
                     && slice.left instanceof OperatorNode sigil
@@ -7134,6 +7263,7 @@ public class BytecodeCompiler implements Visitor {
                 BinaryOperatorNode slice = (BinaryOperatorNode) argument;
                 handleArraySliceCallArgument(slice, (OperatorNode) slice.left);
             } else {
+                if (hashElementArgument) markCallArgumentStoreDereferences(lvalueArgument);
                 compileNode(argument, -1, RuntimeContextType.LIST);
             }
             int valueReg = lastResultReg;
@@ -7142,6 +7272,18 @@ public class BytecodeCompiler implements Visitor {
             emitReg(valueReg);
         }
         return argsReg;
+    }
+
+    private static void markCallArgumentStoreDereferences(Node node) {
+        if (!(node instanceof BinaryOperatorNode access)) return;
+        boolean dereference = access.operator.equals("->")
+                && (access.right instanceof HashLiteralNode
+                    || access.right instanceof ArrayLiteralNode)
+                || access.operator.equals("{") && access.right instanceof HashLiteralNode
+                || access.operator.equals("[") && access.right instanceof ArrayLiteralNode;
+        if (!dereference) return;
+        access.setAnnotation("autovivificationStoreTarget", true);
+        markCallArgumentStoreDereferences(access.left);
     }
 
     void compileNode(Node node, int targetReg, int callContext) {

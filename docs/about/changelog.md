@@ -10,6 +10,8 @@ priorities and future plans.
 - Allow up to 120 seconds for `CPAN::FindDependencies::MakeMaker` child runs when PerlOnJava starts a new JVM for `Makefile.PL`.
 - Skip Mojolicious 9.54's real-fork asset subtest when neither fork capability is available.
 - Release the staged argument array of each call so long-lived argument cells no longer accumulate per-call container owners, skip the caller-frame lexical scan for unregistered alias targets in the interpreter, and keep weak references to a coderef that a caller still owns when it is passed as an argument inside a cloned thread (#2232, #2215).
+- Bundle Guard 1.023 with Java-backed `scope_guard`, `guard`, and cancellation support on both execution backends.
+- Bundle `autovivification` 0.18 with lexical `fetch`, `exists`, `delete`, `store`, `warn`, and `strict` controls on both backends.
 - Preserve Type::Tiny coderef constraints, qualified subroutine invocants, read-only coderef method dispatch and temporary invocant lifetimes, CHECK block caller packages, nested array `exists`, scalar caller assignment context, and generated Object::InsideOut exception fields (#2199, #2194, #2190, #2206, #2086).
 - Reduce ownership-ledger and interpreter closure-scan overhead in CPAN startup and holiday-set construction (#1331, #1337, #1370, #1541).
 - Preserve scalar operand context in `map`, return the preferred language from scalar `I18N::LangTags::Detect`, expose assignment RHS values and `lnoreturn` for lvalue subs, extend sparse array slices passed as aliases, and preserve localized slice restoration (#2189, #2179, #2186, #2200).
@@ -22,7 +24,7 @@ priorities and future plans.
 - Ignore marker-like format picture text during conflict-marker checks; defer filters from synthetic `use_ok` evals and preserve their installing package during callbacks (#2182, #2181).
 - Correct `POSIX::strtod` and `LONG_MAX`, enumerate macOS groups with `getgrent`, and bundle the `POSIX::strptime` 0.13 Java provider (#2071, #2091, #2009, #2163).
 - Reject wide-character input passed to `Encode::decode` instead of replacing it, preserve command-line argument byte strings and `-CA` Unicode decoding across Windows batch launches, arithmetic numification and Perl-compatible floating-point rounding for scalar introspection, add `B::cstring`, and normalize multiline source-visible `B::Deparse` output (#2174, #2184, #2109, #1290).
-- Preserve interpreter eval caller locations and runtime metadata for tracing and deferred Unicode properties (#2042, #2135, #2118).
+- Preserve interpreter eval caller locations and lexical hints, runtime metadata for tracing, and deferred Unicode properties (#2042, #2135, #2118, #2083).
 - Fix CODE-slot lookup through glob references, inherited import stash visibility, false file-scope lexical-sub warnings, and caller package reporting in BEGIN closures (#2173, #2170, #2165, #2138, #2136, #2102, #2078).
 - Require Net::SSLeay and Crypt::OpenSSL::RSA key generation to use 2048–8192 bits; reject weaker and unbounded sizes and keep the RSA round-trip and padding tests active at the minimum supported size.
 - Retire active lexical owners on explicit `exit` before dispatching `END` blocks (#2043).

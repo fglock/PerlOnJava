@@ -4426,6 +4426,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     public boolean lexicalForwardGlobAliasInstalled = false;
     // Flag to indicate this is a built-in operator
     public boolean isBuiltin = false;
+    /** True when invoking this provider registers dynamic state in its caller's scope. */
+    public boolean registersCallerScopeState = false;
     // Flag to indicate this was explicitly declared (sub foo; or sub foo { ... })
     // as opposed to auto-created by getGlobalCodeRef() for lookups.
     // In Perl 5, declared subs (even forward declarations) are visible via *{glob}{CODE}.
@@ -10218,7 +10220,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
                 // Add hints (element 8): Compile-time $^H value
                 // Use per-call-site hints from callerHintsStack
-                int hints = WarningBitsRegistry.getCallerHintsAtFrame(frame - 1);
+                int callerHintsFrame = currentFrameIsInterpreter
+                        ? originalFrame - countInterpreterVirtualEvalFramesBefore(
+                                stackTrace, originalFrame)
+                        : frame - 1;
+                int hints = WarningBitsRegistry.getCallerHintsAtFrame(callerHintsFrame);
                 res.add(new RuntimeScalar(hints >= 0 ? hints : 0));
 
                 // Add bitmask (element 9): Compile-time warnings bitmask
@@ -11107,6 +11113,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     // DBIC test runs (t/60core.t, t/96_is_deteministic_value.t,
     // t/cdbi/68-inflate_has_a.t).
     public static RuntimeList apply(RuntimeScalar runtimeScalar, RuntimeArray a, int callContext) {
+        return applyWithHintInheritance(runtimeScalar, a, callContext, false);
+    }
+
+    /** Execute an eval block with the caller's active lexical %^H snapshot. */
+    public static RuntimeList applyEvalBlock(
+            RuntimeScalar runtimeScalar, RuntimeArray a, int callContext) {
+        return applyWithHintInheritance(runtimeScalar, a, callContext, true);
+    }
+
+    private static RuntimeList applyWithHintInheritance(
+            RuntimeScalar runtimeScalar, RuntimeArray a, int callContext,
+            boolean inheritCallerHintHash) {
         // Java/native callback entry points normally dispatch through this
         // static facade.  Bind before any warning/caller/cleanup facade is
         // consulted; binding only inside RuntimeCode.apply(instance) is too
@@ -11116,7 +11134,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 && callback.boundRuntime != null
                 && PerlRuntime.currentOrNull() != callback.boundRuntime) {
             try (PerlRuntime.Binding ignored = callback.boundRuntime.bind()) {
-                return apply(runtimeScalar, a, callContext);
+                return applyWithHintInheritance(
+                        runtimeScalar, a, callContext, inheritCallerHintHash);
             }
         }
         // Keep debugger subroutine dispatch at the common invocation boundary.
@@ -11317,7 +11336,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // Save caller's $^H so caller()[8] can retrieve them
             WarningBitsRegistry.pushCallerHints(compilationState);
             // Save caller's call-site hint hash so caller()[10] can retrieve them
+            int callerHintHashId = HintHashRegistry.getCallSiteHintHashId();
             HintHashRegistry.pushCallerHintHash(compilationState);
+            if (inheritCallerHintHash) {
+                HintHashRegistry.setCallSiteHintHashId(callerHintHashId);
+            }
             org.perlonjava.runtime.FeatureFlagsRegistry.pushCallerFeatureFlags(compilationState);
             WarningBitsRegistry.setCallSiteHints(compilationState, code.lexicalHints);
             int cleanupMark = MyVarCleanupStack.pushMark();

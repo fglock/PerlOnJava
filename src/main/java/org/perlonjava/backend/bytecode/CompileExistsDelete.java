@@ -55,7 +55,13 @@ public class CompileExistsDelete {
     }
 
     private static void visitExistsHash(BytecodeCompiler bc, OperatorNode node, BinaryOperatorNode hashAccess) {
-        int hashReg = resolveHashFromBinaryOp(bc, hashAccess, node.getIndex());
+        int hashReg;
+        if (hashAccess.left instanceof BinaryOperatorNode) {
+            compileExistsChainValue(bc, hashAccess.left, node.getIndex());
+            hashReg = derefHash(bc, bc.lastResultReg, node.getIndex());
+        } else {
+            hashReg = resolveHashFromBinaryOp(bc, hashAccess, node.getIndex());
+        }
         int keyReg = compileHashKey(bc, hashAccess.right);
         int rd = bc.allocateOutputRegister();
         bc.emit(Opcodes.HASH_EXISTS);
@@ -88,7 +94,7 @@ public class CompileExistsDelete {
 
     private static void visitExistsArrow(BytecodeCompiler bc, OperatorNode node, BinaryOperatorNode arrowAccess) {
         if (arrowAccess.right instanceof HashLiteralNode) {
-            bc.compileNode(arrowAccess.left, -1, RuntimeContextType.SCALAR);
+            compileExistsChainValue(bc, arrowAccess.left, node.getIndex());
             int refReg = bc.lastResultReg;
             int hashReg = derefHash(bc, refReg, node.getIndex());
             int keyReg = compileHashKey(bc, arrowAccess.right);
@@ -118,6 +124,30 @@ public class CompileExistsDelete {
         } else {
             visitExistsGeneric(bc, arrowAccess);
         }
+    }
+
+    private static void compileExistsChainValue(BytecodeCompiler bc, Node expression, int tokenIndex) {
+        if (expression instanceof BinaryOperatorNode access
+                && (access.operator.equals("->") || access.operator.equals("{"))
+                && access.right instanceof HashLiteralNode) {
+            int hashReg;
+            if (access.operator.equals("{")
+                    && !(access.left instanceof BinaryOperatorNode)) {
+                hashReg = resolveHashFromBinaryOp(bc, access, tokenIndex);
+            } else {
+                compileExistsChainValue(bc, access.left, tokenIndex);
+                hashReg = derefHash(bc, bc.lastResultReg, tokenIndex);
+            }
+            int keyReg = compileHashKey(bc, access.right);
+            int rd = bc.allocateOutputRegister();
+            bc.emit(Opcodes.HASH_GET_FOR_EXISTS);
+            bc.emitReg(rd);
+            bc.emitReg(hashReg);
+            bc.emitReg(keyReg);
+            bc.lastResultReg = rd;
+            return;
+        }
+        bc.compileNode(expression, -1, RuntimeContextType.SCALAR);
     }
 
     private static void visitExistsGeneric(BytecodeCompiler bc, Node arg) {
@@ -157,7 +187,13 @@ public class CompileExistsDelete {
             visitDeleteHashKVSlice(bc, node, hashAccess, leftOp);
             return;
         }
-        int hashReg = resolveHashFromBinaryOp(bc, hashAccess, node.getIndex());
+        int hashReg;
+        if (hashAccess.left instanceof BinaryOperatorNode) {
+            compileDeleteChainValue(bc, hashAccess.left, node.getIndex());
+            hashReg = derefHash(bc, bc.lastResultReg, node.getIndex());
+        } else {
+            hashReg = resolveHashFromBinaryOp(bc, hashAccess, node.getIndex());
+        }
         int keyReg = compileHashKey(bc, hashAccess.right);
         int rd = bc.allocateOutputRegister();
         bc.emit(Opcodes.HASH_DELETE);
@@ -343,7 +379,7 @@ public class CompileExistsDelete {
 
     private static void visitDeleteArrow(BytecodeCompiler bc, OperatorNode node, BinaryOperatorNode arrowAccess) {
         if (arrowAccess.right instanceof HashLiteralNode) {
-            bc.compileNode(arrowAccess.left, -1, RuntimeContextType.SCALAR);
+            compileDeleteChainValue(bc, arrowAccess.left, node.getIndex());
             int refReg = bc.lastResultReg;
             int hashReg = derefHash(bc, refReg, node.getIndex());
             int keyReg = compileHashKey(bc, arrowAccess.right);
@@ -374,6 +410,30 @@ public class CompileExistsDelete {
         } else {
             visitDeleteGeneric(bc, arrowAccess);
         }
+    }
+
+    private static void compileDeleteChainValue(BytecodeCompiler bc, Node expression, int tokenIndex) {
+        if (expression instanceof BinaryOperatorNode access
+                && (access.operator.equals("->") || access.operator.equals("{"))
+                && access.right instanceof HashLiteralNode) {
+            int hashReg;
+            if (access.operator.equals("{")
+                    && !(access.left instanceof BinaryOperatorNode)) {
+                hashReg = resolveHashFromBinaryOp(bc, access, tokenIndex);
+            } else {
+                compileDeleteChainValue(bc, access.left, tokenIndex);
+                hashReg = derefHash(bc, bc.lastResultReg, tokenIndex);
+            }
+            int keyReg = compileHashKey(bc, access.right);
+            int rd = bc.allocateOutputRegister();
+            bc.emit(Opcodes.HASH_GET_FOR_DELETE);
+            bc.emitReg(rd);
+            bc.emitReg(hashReg);
+            bc.emitReg(keyReg);
+            bc.lastResultReg = rd;
+            return;
+        }
+        bc.compileNode(expression, -1, RuntimeContextType.SCALAR);
     }
 
     private static void visitDeleteGeneric(BytecodeCompiler bc, Node arg) {
