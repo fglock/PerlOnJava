@@ -2696,7 +2696,7 @@ public class BytecodeCompiler implements Visitor {
         compileNode(indicesNode.asListNode(), -1, RuntimeContextType.LIST);
         int indicesReg = lastResultReg;
         int listReg = allocateRegister();
-        emit(compilingForeachList ? Opcodes.ARRAY_SLICE : Opcodes.ARRAY_KEYVALUE_SLICE);
+        emit(shouldPreserveForeachListAliases() ? Opcodes.ARRAY_SLICE : Opcodes.ARRAY_KEYVALUE_SLICE);
         emitReg(listReg);
         emitReg(arrayReg);
         emitReg(indicesReg);
@@ -3236,7 +3236,7 @@ public class BytecodeCompiler implements Visitor {
             emitReg(keyReg);
             return;
         }
-        if (compilingForeachList) {
+        if (shouldPreserveForeachListAliases()) {
             emit(Opcodes.HASH_GET_FOR_FOREACH);
             emitReg(rd);
             emitReg(hashReg);
@@ -3470,7 +3470,7 @@ public class BytecodeCompiler implements Visitor {
         // In a foreach source, %hash{...} supplies the same writable values
         // as @hash{...}.  Iterating its alternating key/value list would try
         // to modify the read-only key literals before it reaches a value.
-        emit(compilingForeachList ? Opcodes.HASH_SLICE : Opcodes.HASH_KEYVALUE_SLICE);
+        emit(shouldPreserveForeachListAliases() ? Opcodes.HASH_SLICE : Opcodes.HASH_KEYVALUE_SLICE);
         emitReg(rd);
         emitReg(hashReg);
         emitReg(keysListReg);
@@ -3803,7 +3803,7 @@ public class BytecodeCompiler implements Visitor {
 
     int emitHashDerefGet(int baseReg, Node keyExpr, int tokenIndex,
             boolean storeTarget, boolean storeIntermediate) {
-        if (compilingForeachList && !storeTarget) {
+        if (shouldPreserveForeachListAliases() && !storeTarget) {
             int keyReg;
             if (keyExpr instanceof IdentifierNode identifier) {
                 keyReg = allocateRegister();
@@ -3889,7 +3889,7 @@ public class BytecodeCompiler implements Visitor {
 
     int emitHashDerefGetWithKeyReg(int baseReg, int keyReg, int tokenIndex,
             boolean storeTarget, boolean storeIntermediate) {
-        if (compilingForeachList && !storeTarget) {
+        if (shouldPreserveForeachListAliases() && !storeTarget) {
             return emitHashDerefGetForForeach(baseReg, keyReg, tokenIndex);
         }
         if (storeTarget) {
@@ -7563,8 +7563,12 @@ public class BytecodeCompiler implements Visitor {
     private boolean shouldEmitHashFetchForLocal() {
         return (currentCallContext == RuntimeContextType.LVALUE
                 || currentCallContext == RuntimeContextType.LVALUE_LIST
-                || localHashLvalueCompileDepth > 0 || compilingForeachList)
+                || localHashLvalueCompileDepth > 0 || shouldPreserveForeachListAliases())
                 && suppressLocalHashFetchForLocal == 0;
+    }
+
+    private boolean shouldPreserveForeachListAliases() {
+        return compilingForeachList && RuntimeContextType.isListLike(currentCallContext);
     }
 
     private boolean shouldEmitHashSliceForLocal() {
@@ -7572,7 +7576,7 @@ public class BytecodeCompiler implements Visitor {
         // Ordinary lvalue slices must keep their element cells and scalarize
         // from the slice values; returning localization proxies changes both
         // their postincrement value and their writeback behavior.
-        return (localHashLvalueCompileDepth > 0 || compilingForeachList)
+        return (localHashLvalueCompileDepth > 0 || shouldPreserveForeachListAliases())
                 && suppressLocalHashFetchForLocal == 0;
     }
 
