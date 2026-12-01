@@ -29,6 +29,7 @@ imports:
   # Core module used by almost all other modules
   - source: perl5/dist/Exporter/lib/Exporter.pm
     target: src/main/perl/lib/Exporter.pm
+    patch: Exporter.pm.patch
 
   - source: perl5/dist/Exporter/lib/Exporter/Heavy.pm
     target: src/main/perl/lib/Exporter/Heavy.pm
@@ -555,6 +556,7 @@ imports:
   # From core distribution
   - source: perl5/dist/Attribute-Handlers/lib/Attribute/Handlers.pm
     target: src/main/perl/lib/Attribute/Handlers.pm
+    patch: Attribute-Handlers.pm.patch
 
   # Tests for distribution
   - source: perl5/dist/Attribute-Handlers/t
@@ -578,6 +580,7 @@ imports:
 
   - source: perl5/cpan/autodie/lib/autodie/exception.pm
     target: src/main/perl/lib/autodie/exception.pm
+    patch: autodie-exception.pm.patch
 
   - source: perl5/cpan/autodie/lib/autodie/exception/system.pm
     target: src/main/perl/lib/autodie/exception/system.pm
