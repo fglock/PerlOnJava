@@ -585,8 +585,9 @@ public class OperatorParser {
         return name;
     }
 
-    private static void addVariableToScope(EmitterContext ctx, String operator, OperatorNode node,
+    private static void addVariableToScope(Parser parser, String operator, OperatorNode node,
             int declarationSourceIndex) {
+        EmitterContext ctx = parser.ctx;
         String sigil = node.operator;
         if ("$@%".contains(sigil)) {
             // not "undef"
@@ -640,8 +641,17 @@ public class OperatorParser {
                     }
                 } else {
                     // For 'my'/'local', warn if redeclared in the same scope (warnings 'shadow')
+                    boolean redeclaredInCurrentScope =
+                            ctx.symbolTable.getVariableIndexInCurrentScope(var) != -1;
+                    // A method's implicit $self lives in the scope surrounding
+                    // its parsed body block. Treat a declaration in that body
+                    // as same-scope shadowing, while leaving nested blocks with
+                    // their ordinary lexical shadowing behavior.
+                    boolean redeclaredImplicitMethodSelf = parser.isInMethod
+                            && "$self".equals(var)
+                            && ctx.symbolTable.getVariableIndexInParentScope(var) != -1;
                     if (WarningFlags.ckWarnForScope(ctx.symbolTable, "shadow")
-                            && ctx.symbolTable.getVariableIndexInCurrentScope(var) != -1) {
+                            && (redeclaredInCurrentScope || redeclaredImplicitMethodSelf)) {
                         WarnDie.warn(new RuntimeScalar(
                                         "\"" + operator + "\" variable " + var
                                                 + " masks earlier declaration in same scope"),
@@ -895,7 +905,7 @@ public class OperatorParser {
                         }
                         scalarVarNode.setAnnotation("isDeclaredReference", true);
                         scalarVarNode.setAnnotation("declaredReferenceOriginalSigil", varNode.operator);
-                        addVariableToScope(parser.ctx, operator, scalarVarNode, declarationSourceIndex);
+                        addVariableToScope(parser, operator, scalarVarNode, declarationSourceIndex);
                         // Also mark the original nodes
                         varNode.setAnnotation("isDeclaredReference", true);
                         operandNode.setAnnotation("isDeclaredReference", true);
@@ -907,7 +917,7 @@ public class OperatorParser {
                         if (isDeclaredReference) {
                             operandNode.setAnnotation("isDeclaredReference", true);
                         }
-                        addVariableToScope(parser.ctx, operator, operandNode, declarationSourceIndex);
+                        addVariableToScope(parser, operator, operandNode, declarationSourceIndex);
                         if (earlyOurTarget != null
                                 && element instanceof OperatorNode declaredTarget
                                 && declaredTarget.operand instanceof IdentifierNode declaredName
@@ -939,7 +949,7 @@ public class OperatorParser {
             if (isDeclaredReference) {
                 operandNode.setAnnotation("isDeclaredReference", true);
             }
-            addVariableToScope(parser.ctx, operator, operandNode, declarationSourceIndex);
+            addVariableToScope(parser, operator, operandNode, declarationSourceIndex);
             if (earlyOurTarget != null) {
                 parser.ctx.symbolTable.replaceVariable(earlyOurTarget, "our", operandNode);
             }

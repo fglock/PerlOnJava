@@ -968,6 +968,12 @@ public class ScopedSymbolTable {
         return symbolTableStack.peek().getVariableIndex(name);
     }
 
+    /** Returns the variable index from the immediately enclosing lexical scope. */
+    public int getVariableIndexInParentScope(String name) {
+        int parentScopeIndex = symbolTableStack.size() - 2;
+        return parentScopeIndex < 0 ? -1 : symbolTableStack.get(parentScopeIndex).getVariableIndex(name);
+    }
+
     /**
      * Checks if an 'our' variable was previously declared in the same package.
      * This is used to generate the "our variable redeclared" warning only when

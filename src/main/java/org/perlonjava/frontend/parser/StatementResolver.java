@@ -127,11 +127,12 @@ public class StatementResolver {
 
         if (token.type == LexerTokenType.IDENTIFIER) {
             Node result = switch (token.text) {
-                case "CHECK", "INIT", "UNITCHECK", "BEGIN", "END", "ADJUST", "BUILD" -> {
+                case "CHECK", "INIT", "UNITCHECK", "BEGIN", "END", "ADJUST", "BUILD", "ADJUSTPARAMS" -> {
                     // Check if next token is '{' - if not, this might be a lexical sub call
                     int specialBlockStart = parser.tokenIndex;
                     parser.tokenIndex++;
                     if (!"ADJUST".equals(token.text) && !"BUILD".equals(token.text)
+                            && !"ADJUSTPARAMS".equals(token.text)
                             && peek(parser).text.equals(";")) {
                         // Perl accepts a phaser name by itself as a forward
                         // subroutine declaration (for example, `END;`).
@@ -147,6 +148,10 @@ public class StatementResolver {
                             parser.throwCleanError(currentIndex,
                                     "BUILD blocks are only allowed inside class blocks");
                         }
+                        if ("ADJUSTPARAMS".equals(token.text) && !parser.isInClassBlock) {
+                            parser.throwCleanError(currentIndex,
+                                    "ADJUSTPARAMS blocks are only allowed inside class blocks");
+                        }
                         parser.tokenIndex = specialBlockStart;
                         yield SpecialBlockParser.parseSpecialBlock(parser);
                     }
@@ -155,6 +160,12 @@ public class StatementResolver {
                                 parser.isInClassBlock
                                         ? "Malformed BUILD declaration: expected a block body"
                                         : "BUILD blocks are only allowed inside class blocks");
+                    }
+                    if ("ADJUSTPARAMS".equals(token.text)) {
+                        parser.throwCleanError(currentIndex,
+                                parser.isInClassBlock
+                                        ? "Malformed ADJUSTPARAMS declaration: expected a block body"
+                                        : "ADJUSTPARAMS blocks are only allowed inside class blocks");
                     }
                     // A diamond after a special block name is parsed as an
                     // attempted declaration, not an ordinary subroutine call.

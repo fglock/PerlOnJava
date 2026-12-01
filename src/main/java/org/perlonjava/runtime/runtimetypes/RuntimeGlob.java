@@ -957,6 +957,11 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                 }
                 return value;
             case ARRAYREFERENCE:
+                int arrayBlessId = RuntimeScalarType.blessedId(value);
+                if (arrayBlessId != 0
+                        && ClassRegistry.isClass(NameNormalizer.getBlessStr(arrayBlessId))) {
+                    throw new PerlCompilerException("Can't assign reference to OBJECT into a GLOB");
+                }
                 // Handle the case where a typeglob is assigned a reference to an array
                 // `*foo = \@bar` creates an alias - both names refer to the same array
                 // Also update all glob aliases

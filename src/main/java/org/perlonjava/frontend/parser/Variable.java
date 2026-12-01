@@ -289,12 +289,12 @@ public class Variable {
             // subclass).  Diagnose an attempted use before ordinary strict
             // variable handling can turn it into a package global.
             SymbolTable.SymbolEntry fieldEntry = parser.ctx.symbolTable.getSymbolEntry("field:" + varName);
+            String fieldOwner = fieldEntry == null ? null : fieldEntry.perlPackage();
             SymbolTable.SymbolEntry variableEntry = parser.ctx.symbolTable.getSymbolEntry(localVar);
             boolean isUnshadowedField = fieldEntry != null
                     && "field".equals(fieldEntry.decl())
                     && (variableEntry == null || "field".equals(variableEntry.decl()));
             if (isUnshadowedField) {
-                String fieldOwner = fieldEntry.perlPackage();
                 String currentClass = parser.ctx.symbolTable.getCurrentPackage();
                 if (!parser.isInMethod) {
                     throw PerlCompilerException.withSourceLocation(startIndex,
@@ -327,7 +327,8 @@ public class Variable {
 
                 // Create hash subscript for field access: {fieldname}
                 List<Node> keyList = new ArrayList<>();
-                keyList.add(new IdentifierNode(varName, parser.tokenIndex));
+                keyList.add(new StringNode(
+                        FieldRegistry.fieldStorageName(fieldOwner, sigil, varName), parser.tokenIndex));
                 HashLiteralNode hashSubscript = new HashLiteralNode(keyList, parser.tokenIndex);
 
                 // Create $self->{fieldname} access

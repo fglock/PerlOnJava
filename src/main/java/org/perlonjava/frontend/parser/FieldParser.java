@@ -117,6 +117,7 @@ public class FieldParser {
 
         // Also register in global FieldRegistry for inheritance tracking
         String currentClass = parser.ctx.symbolTable.getCurrentPackage();
+        fieldPlaceholder.setAnnotation("ownerClass", currentClass);
         FieldRegistry.registerField(currentClass, fieldName);
 
         // Parse attributes (optional)

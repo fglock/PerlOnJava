@@ -163,12 +163,17 @@ public class SpecialBlockParser {
         boolean classAdjust = "ADJUST".equals(blockName)
                 && (parser.isInClassBlock || unitClassAdjust);
         boolean classBuild = "BUILD".equals(blockName) && parser.isInClassBlock;
+        boolean classAdjustParams = "ADJUSTPARAMS".equals(blockName) && parser.isInClassBlock;
 
         // ADJUST blocks are also valid after a unit-class declaration, where
         // the package itself remains in class context without a braced body.
         if ("ADJUST".equals(blockName) && !parser.isInClassBlock && !unitClassAdjust) {
             throw new PerlCompilerException(parser.tokenIndex,
                     "ADJUST blocks are only allowed inside class blocks", parser.ctx.errorUtil);
+        }
+        if ("ADJUSTPARAMS".equals(blockName) && !classAdjustParams) {
+            throw new PerlCompilerException(parser.tokenIndex,
+                    "ADJUSTPARAMS blocks are only allowed inside class blocks", parser.ctx.errorUtil);
         }
 
         boolean wasInMethod = parser.isInMethod;
@@ -255,6 +260,15 @@ public class SpecialBlockParser {
 
         // ADJUST blocks in class context are not executed at parse time
         // They are compiled as anonymous subs and stored for the constructor
+        if (classAdjustParams) {
+            SubroutineNode adjustParamsSub = new SubroutineNode(
+                    null, null, null, block, false, parser.tokenIndex);
+            adjustParamsSub.setAnnotation("classAdjustParamsBlock", Boolean.TRUE);
+            block.setAnnotation("classAdjustParamsBlock", Boolean.TRUE);
+            parser.classAdjustParamsBlocks.add(adjustParamsSub);
+            return adjustParamsSub;
+        }
+
         if (("ADJUST".equals(blockName) && (parser.isInClassBlock || unitClassAdjust)) || classBuild) {
 
             // Create an anonymous sub that captures lexical variables
