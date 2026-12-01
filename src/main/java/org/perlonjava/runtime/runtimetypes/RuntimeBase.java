@@ -258,6 +258,15 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
 
     @Override
     public int hashCode() {
+        return identityToken();
+    }
+
+    /**
+     * Counter-assigned identity token, also used as this object's hash by
+     * identity indexes. Unlike {@link #hashCode()}, subclasses never override
+     * it.
+     */
+    final int identityToken() {
         int token = addressToken;
         if (token == 0) {
             int fresh;
@@ -565,8 +574,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
     /** Untracked proxy value edges whose lvalue parent is this aggregate. */
     private java.util.Set<PerlOwnerSlot> proxyValueOwnerSlots = null;
     private static final ThreadLocal<java.util.Set<RuntimeBase>> ACTIVE_VALUE_OWNER_RECHECKS =
-            ThreadLocal.withInitial(() -> java.util.Collections.newSetFromMap(
-                    new java.util.IdentityHashMap<>()));
+            ThreadLocal.withInitial(IdentityTokenMap::newSet);
     /** Active semantic Perl owner identities; excludes temporary roots and IO leases. */
     private volatile int perlStrongOwnerSlots;
     private int pendingReturnOwners;
@@ -621,8 +629,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
 
     synchronized void addOwnerSlot(PerlOwnerSlot slot) {
         if (ownerSlots == null) {
-            ownerSlots = java.util.Collections.newSetFromMap(
-                    new java.util.IdentityHashMap<>());
+            ownerSlots = IdentityTokenMap.newSet();
         }
         if (ownerSlots.add(slot)) {
             PerlOwnerSlot.Kind kind = slot.kind();
@@ -1660,7 +1667,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
         }
         if (!refCountTrace || !REFCOUNT_TRACE_ENV) {
             return new PendingOwnerRelease(
-                    System.identityHashCode(owner), 0, "counted owner-slot", queueSite, slotRelease);
+                    owner.identityToken(), 0, "counted owner-slot", queueSite, slotRelease);
         }
         return queueTracedOwnerRelease(owner, queueSite, slotRelease);
     }

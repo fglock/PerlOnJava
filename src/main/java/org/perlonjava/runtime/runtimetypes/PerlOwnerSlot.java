@@ -88,6 +88,11 @@ public final class PerlOwnerSlot {
     private Kind kind;
     private final RuntimeScalar padCell;
     private final long identity = NEXT_ID.incrementAndGet();
+
+    /** Hash for identity indexes; equality stays reference identity. */
+    int identityToken() {
+        return (int) (identity * 0x9E3779B97F4A7C15L >>> 32);
+    }
     private RuntimeBase referent;
     /** Scalar cell that owns an untracked value edge; weak to avoid retaining its source. */
     private WeakReference<RuntimeScalar> untrackedScalarOwner;

@@ -1576,32 +1576,36 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && countedOwnerSlot != null
                 && countedOwnerSlot.isActive()
                 && countedOwnerSlot.referent() == referent;
-        boolean packageScalarValueOwner =
-                ownerSlotCount(PerlOwnerSlot.Kind.PACKAGE_SCALAR_SLOT) != 0;
-        boolean packageAggregateValueOwner = referent != null
-                && prepopulatedPackageAggregateOwnerSnapshot().stream().anyMatch(owner ->
-                    isStoredInContainer(owner)
-                    && GlobalVariable.isPackageRootedAggregate(owner));
-        boolean localAggregateValueOwner = hasLocalAggregateContainerOwner();
-        boolean liveAggregateValueOwner = localAggregateValueOwner
-                && hasLiveDurableStrongValueSlot();
-        boolean untrackedStrongValue = !weakValue
-                && referent != null
+        // The value-owner proof also prunes stale container identities, so it
+        // is always evaluated. The aggregate-owner proofs below are pure and
+        // only consulted when the cheaper conditions leave the result open.
+        boolean hasValueOwner = requireCurrentValueOwner
+                ? hasLiveCurrentStrongValueSlot() : hasDurableStrongValueSlot();
+        boolean untrackedStrongValue = hasValueOwner
+                && !weakValue
+                && !countedOwnerActive
                 && !referent.isPerlDestroyed()
                 && (!referent.isRefCountTracked()
                     || existingOwnerForReferent
-                    || packageScalarValueOwner
-                    || packageAggregateValueOwner
-                    || liveAggregateValueOwner)
-                && !countedOwnerActive;
-        boolean hasValueOwner = requireCurrentValueOwner
-                ? hasLiveCurrentStrongValueSlot() : hasDurableStrongValueSlot();
-        if (hasValueOwner && untrackedStrongValue) {
+                    || ownerSlotCount(PerlOwnerSlot.Kind.PACKAGE_SCALAR_SLOT) != 0
+                    || hasPackageAggregateValueOwner()
+                    || (hasLocalAggregateContainerOwner()
+                        && hasLiveDurableStrongValueSlot()));
+        if (untrackedStrongValue) {
             retainUntrackedReferenceOwner(referent);
         } else if (untrackedReferenceOwnerSlot != null) {
             releaseUntrackedReferenceOwner(untrackedReferenceOwnerSlot.referent());
         }
         refreshTransientUntrackedOwnerClassification();
+    }
+
+    private boolean hasPackageAggregateValueOwner() {
+        for (RuntimeBase owner : prepopulatedPackageAggregateOwnerSnapshot()) {
+            if (isStoredInContainer(owner) && GlobalVariable.isPackageRootedAggregate(owner)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void refreshTransientUntrackedOwnerClassification() {
@@ -4006,7 +4010,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             RuntimeBase aggregateOwner,
             Runnable publish,
             Consumer<Collection<RuntimeScalar>> releaseDisplaced) {
-        Set<RuntimeScalar> retained = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<RuntimeScalar> retained = IdentityTokenMap.newSet();
         // Keep storage order for the association pass: array membership lookups
         // are cheap for neighbouring elements and linear for scattered ones.
         List<RuntimeScalar> retainedInOrder = new ArrayList<>();
@@ -4027,7 +4031,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         if (displaced == null || displaced.isEmpty() || releaseDisplaced == null) return;
 
-        Set<RuntimeScalar> alreadyReleased = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<RuntimeScalar> alreadyReleased = IdentityTokenMap.newSet();
         List<RuntimeScalar> retired = new ArrayList<>();
         for (RuntimeScalar scalar : displaced) {
             if (scalar != null && !retained.contains(scalar) && alreadyReleased.add(scalar)) {
