@@ -236,21 +236,39 @@ public final class GlobalRuntimeState {
         if (key == null || callSite == null) return;
         ArrayList<WeakReference<CompiledDirectCallSite>> sites =
                 compiledDirectCallSites.computeIfAbsent(key, ignored -> new ArrayList<>());
-        for (WeakReference<CompiledDirectCallSite> reference : sites) {
-            if (reference.get() == callSite) return;
+        // Each call site registers once per key, from its constructor, so only
+        // an immediately repeated registration can be a duplicate. Scanning
+        // the whole list made instantiating closures quadratic.
+        if (!sites.isEmpty() && sites.get(sites.size() - 1).get() == callSite) return;
+        int size = sites.size();
+        if (size >= 64 && (size & (size - 1)) == 0) {
+            // Drop observers whose optree was collected; at power-of-two sizes
+            // this keeps registration amortized constant time.
+            sites.removeIf(reference -> reference.get() == null);
         }
         sites.add(new WeakReference<>(callSite));
     }
 
-    synchronized void unregisterCompiledDirectCallSite(CompiledDirectCallSite callSite) {
+    synchronized void unregisterCompiledDirectCallSite(
+            CompiledDirectCallSite callSite, java.util.Collection<String> keys) {
         if (callSite == null) return;
-        compiledDirectCallSites.values().removeIf(sites -> {
-            sites.removeIf(reference -> {
-                CompiledDirectCallSite value = reference.get();
-                return value == null || value == callSite;
+        java.util.function.Predicate<WeakReference<CompiledDirectCallSite>> stale = reference -> {
+            CompiledDirectCallSite value = reference.get();
+            return value == null || value == callSite;
+        };
+        if (keys == null) {
+            compiledDirectCallSites.values().removeIf(sites -> {
+                sites.removeIf(stale);
+                return sites.isEmpty();
             });
-            return sites.isEmpty();
-        });
+            return;
+        }
+        for (String key : keys) {
+            ArrayList<WeakReference<CompiledDirectCallSite>> sites = compiledDirectCallSites.get(key);
+            if (sites == null) continue;
+            sites.removeIf(stale);
+            if (sites.isEmpty()) compiledDirectCallSites.remove(key);
+        }
     }
 
     synchronized CompiledDirectCallSite findCompiledDirectCallSite(String key, int siteIndex) {

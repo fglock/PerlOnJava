@@ -10,6 +10,8 @@ final class CompiledDirectCallSite {
     private boolean compileTimePinned;
     private boolean ownsRetiredTarget;
     private boolean explicitlyUndefined;
+    /** Registry keys this site was registered under; null if never registered. */
+    java.util.Set<String> registeredKeys;
 
     CompiledDirectCallSite(
             String name,

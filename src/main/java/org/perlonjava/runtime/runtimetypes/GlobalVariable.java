@@ -196,13 +196,15 @@ public class GlobalVariable {
 
     static void registerCompiledDirectCallSite(String key, CompiledDirectCallSite site) {
         if (key == null || site == null) return;
-        for (String related : compiledDirectCallSiteKeys(key)) {
+        Set<String> keys = compiledDirectCallSiteKeys(key);
+        site.registeredKeys = keys;
+        for (String related : keys) {
             globalState().registerCompiledDirectCallSite(related, site);
         }
     }
 
     static void unregisterCompiledDirectCallSite(String key, CompiledDirectCallSite site) {
-        if (site != null) globalState().unregisterCompiledDirectCallSite(site);
+        if (site != null) globalState().unregisterCompiledDirectCallSite(site, site.registeredKeys);
     }
 
     static RuntimeScalar resolveRegisteredCompiledDirectCallSite(String key, int siteIndex) {
