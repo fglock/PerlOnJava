@@ -18,6 +18,7 @@ import org.perlonjava.frontend.astnode.OperatorNode;
 import org.perlonjava.frontend.lexer.Lexer;
 import org.perlonjava.frontend.lexer.LexerToken;
 import org.perlonjava.frontend.parser.Parser;
+import org.perlonjava.frontend.parser.SpecialBlockParser;
 import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.frontend.semantic.SymbolTable;
 import org.perlonjava.runtime.ForkOpenCompleteException;
@@ -7282,7 +7283,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 parser.parsingEvalString = true;
                 BHooksEndOfScope.beginFileLoad(evalCompilerOptions.fileName);
                 try {
-                    ast = parser.parse(); // Generate the abstract syntax tree (AST)
+                    SpecialBlockParser.pushCompileTimeMutationScope(evalCtx.symbolTable);
+                    try {
+                        ast = parser.parse(); // Generate the abstract syntax tree (AST)
+                    } finally {
+                        SpecialBlockParser.popCompileTimeMutationScope();
+                    }
                 } finally {
                     BHooksEndOfScope.endFileLoad(evalCompilerOptions.fileName);
                 }
@@ -7300,7 +7306,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 evalCtx.errorUtil = new ErrorMessageUtil(evalCtx.compilerOptions.fileName, tokens, evalString);
                 ScopedSymbolTable postParseSymbolTable = evalCtx.symbolTable;
                 evalCtx.symbolTable = capturedSymbolTable;
-                evalCtx.symbolTable.copyFlagsFrom(postParseSymbolTable);
+                evalCtx.symbolTable.copyFlagsFromPreservingStrictOptions(postParseSymbolTable);
                 setCurrentScope(evalCtx.symbolTable);
 
                 // Use the captured environment array from compile-time to ensure
@@ -7925,7 +7931,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 String savedRegexWarningBits = RegexQuoteMeta.getParserWarningBits();
                 RegexQuoteMeta.setParserWarningBits(lexicalEvalWarningBits);
                 try {
-                    ast = parser.parse();
+                    SpecialBlockParser.pushCompileTimeMutationScope(evalCtx.symbolTable);
+                    try {
+                        ast = parser.parse();
+                    } finally {
+                        SpecialBlockParser.popCompileTimeMutationScope();
+                    }
                 } finally {
                     RegexQuoteMeta.setParserWarningBits(savedRegexWarningBits);
                     BHooksEndOfScope.endFileLoad(evalCompilerOptions.fileName);

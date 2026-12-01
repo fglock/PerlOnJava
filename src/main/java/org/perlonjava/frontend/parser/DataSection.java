@@ -477,7 +477,8 @@ public class DataSection {
             if (tokenIndex < tokens.size() && tokens.get(tokenIndex).type == LexerTokenType.OPERATOR
                     && tokens.get(tokenIndex).text.equals("#")) {
                 while (tokenIndex < tokens.size()
-                        && tokens.get(tokenIndex).type != LexerTokenType.NEWLINE
+                        && !(tokens.get(tokenIndex).type == LexerTokenType.NEWLINE
+                        && "\n".equals(tokens.get(tokenIndex).text))
                         && tokens.get(tokenIndex).type != LexerTokenType.EOF) {
                     tokenIndex++;
                 }

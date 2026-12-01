@@ -6,8 +6,7 @@ import org.perlonjava.runtime.runtimetypes.RuntimeArray;
 import org.perlonjava.runtime.runtimetypes.RuntimeList;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 
-import static org.perlonjava.frontend.parser.SpecialBlockParser.getCurrentScope;
-import static org.perlonjava.frontend.parser.SpecialBlockParser.getCompileTimeMutationScope;
+import static org.perlonjava.frontend.parser.SpecialBlockParser.getCompileTimePragmaMutationScope;
 
 /**
  * The Strict class provides functionalities similar to the Perl strict module.
@@ -15,7 +14,7 @@ import static org.perlonjava.frontend.parser.SpecialBlockParser.getCompileTimeMu
 public class Strict extends PerlModuleBase {
 
     private static void propagatePragmaFlags(ScopedSymbolTable source) {
-        ScopedSymbolTable mutationScope = getCompileTimeMutationScope();
+        ScopedSymbolTable mutationScope = getCompileTimePragmaMutationScope();
         if (source != null && mutationScope != null && mutationScope != source) {
             boolean utf8Enabled = mutationScope.isStrictOptionEnabled(HINT_UTF8);
             mutationScope.copyFlagsFrom(source);
@@ -95,7 +94,7 @@ public class Strict extends PerlModuleBase {
      * @return A RuntimeList.
      */
     public static RuntimeList useStrict(RuntimeArray args, int ctx) {
-        ScopedSymbolTable symbolTable = getCurrentScope();
+        ScopedSymbolTable symbolTable = getCompileTimePragmaMutationScope();
         if (args.size() == 1) {
             // Enable all strict options if no specific category is provided
             int options = HINT_STRICT_REFS | HINT_STRICT_SUBS | HINT_STRICT_VARS;
@@ -134,7 +133,7 @@ public class Strict extends PerlModuleBase {
      * @return A RuntimeList.
      */
     public static RuntimeList noStrict(RuntimeArray args, int ctx) {
-        ScopedSymbolTable symbolTable = getCurrentScope();
+        ScopedSymbolTable symbolTable = getCompileTimePragmaMutationScope();
         if (args.size() == 1) {
             // Disable all strict options if no specific category is provided
             int options = HINT_STRICT_REFS | HINT_STRICT_SUBS | HINT_STRICT_VARS;
