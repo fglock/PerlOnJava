@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Preserve CODE referents in `B::SV::object_2svref`, scalar context for lvalue-call assignments, tied aggregate increments, unsigned 64-bit `hex` values, undef hash-key warnings, and Perl-compatible deep-recursion warnings (#2260, #2259, #2225, #2192, #1645, #1222).
 - Honor a `JPERL_OPTS` value that a Perl program sets before running a nested `$^X` child, so the child gets the requested JVM options such as a larger stack.
 - Give every referenced runtime value a unique address token so `refaddr` and `Data::Dumper` no longer report distinct scalars as aliases in large object graphs, and make array element ownership lookups local instead of linear so building or assigning large arrays of references is no longer quadratic (#2238, #2239).
 - Preserve Set::Scalar overload parsing and shared arguments, HTML comment classification and legacy extraction trees across platforms, `%~` under strict vars, falsey constant calls in `when`, and hash results from decoded Unicode evals (#2074, #2156, #2224, #2226, #2228).

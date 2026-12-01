@@ -2802,6 +2802,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 this.lexicalSubPackageCodeDefinedAtDeclaration = scalar.lexicalSubPackageCodeDefinedAtDeclaration;
             }
             case Long longValue -> initializeWithLong(longValue);
+            case UnsignedWordValue unsignedValue -> {
+                this.type = RuntimeScalarType.INTEGER;
+                this.value = unsignedValue;
+            }
             case BigInteger integerValue -> setIntegerValue(integerValue);
             default -> {
                 // Look for a known type, default to JAVAOBJECT if not found

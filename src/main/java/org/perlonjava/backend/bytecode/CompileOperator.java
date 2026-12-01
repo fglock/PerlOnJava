@@ -956,7 +956,18 @@ public class CompileOperator {
                 return;
             }
         }
-        bc.compileNode(operand, -1, RuntimeContextType.LVALUE);
+        if (operand instanceof BinaryOperatorNode arrayAccess
+                && arrayAccess.operator.equals("[")
+                && arrayAccess.left instanceof OperatorNode arrayVariable
+                && arrayVariable.operator.equals("$")
+                && arrayVariable.operand instanceof IdentifierNode) {
+            // Incrementing an array element needs the ordinary element proxy.
+            // The local-lvalue fetch also deletes a tied slot before fetching,
+            // which incorrectly requires the optional tie-array EXISTS method.
+            bc.compileNode(operand, -1, RuntimeContextType.SCALAR);
+        } else {
+            bc.compileNode(operand, -1, RuntimeContextType.LVALUE);
+        }
         int operandReg = bc.lastResultReg;
         if (isPostfix) {
             int resultReg = bc.allocateRegister();

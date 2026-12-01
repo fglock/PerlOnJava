@@ -4554,7 +4554,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * don't report their dispatch wrapper. Tail-call trampoline re-entries
      * are also exempt — see inTailCallTrampoline.
      */
-    private void enterCall() {
+    protected void enterCall() {
         enterCall(PerlRuntime.current().executionState());
     }
 
@@ -4583,8 +4583,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     : (packageName != null && subName != null)
                     ? packageName + "::" + subName
                     : (subName != null ? subName : "__ANON__");
+            String warning = name.equals("__ANON__") || name.endsWith("::__ANON__")
+                    ? "Deep recursion on anonymous subroutine"
+                    : "Deep recursion on subroutine \"" + name + "\"";
             WarnDie.warnWithCategoryFromCode(
-                    new RuntimeScalar("Deep recursion on subroutine \"" + name + "\""),
+                    new RuntimeScalar(warning),
                     RuntimeScalarCache.scalarEmptyString,
                     "recursion",
                     WarningBitsRegistry.getCallSiteBits());
@@ -4592,7 +4595,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     /** Paired with enterCall() — decrements the recursion counter. */
-    private void exitCall() {
+    protected void exitCall() {
         exitCall(PerlRuntime.current().executionState());
     }
 
