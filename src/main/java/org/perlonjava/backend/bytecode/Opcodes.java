@@ -2811,6 +2811,22 @@ public class Opcodes {
     public static final short ARRAY_DEREF_FETCH_FOR_STORE = 653;
     /** Non-strict array element fetch from an assignment target. */
     public static final short ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT = 654;
+    /** Fetch a hash element as a foreach list alias, materializing a missing slot. */
+    public static final short HASH_DEREF_FETCH_FOR_FOREACH = 655;
+    /** Non-strict hash element fetch as a foreach list alias. */
+    public static final short HASH_DEREF_FETCH_FOR_FOREACH_NONSTRICT = 656;
+    /** Fetch a direct hash element as a foreach list alias, materializing a missing slot. */
+    public static final short HASH_GET_FOR_FOREACH = 657;
+    /** Strictly dereference a scalar as a hash for an explicit whole-hash dereference. */
+    public static final short DEREF_HASH_STRICT_EXPLICIT = 658;
+    /** Hash dereference used by a hashref slice; operand includes package and store context. */
+    public static final short DEREF_HASH_FOR_SLICE = 661;
+    public static final short HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE = 662;
+    public static final short HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE_NONSTRICT = 663;
+    /** Fetch a hash element while evaluating an exists chain. */
+    public static final short HASH_GET_FOR_EXISTS = 659;
+    /** Fetch a hash element while evaluating a delete chain. */
+    public static final short HASH_GET_FOR_DELETE = 660;
 
     /** Dereference a compiler-owned scalar temporary and release it after lookup. Format: rd rs. */
     public static final short DEREF_SCALAR_STRICT_TEMP = 640;

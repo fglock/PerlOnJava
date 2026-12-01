@@ -2071,6 +2071,33 @@ public class BytecodeInterpreter {
                                 registers[rd] = hash.getForLocal(key);
                             }
 
+                            case Opcodes.HASH_GET_FOR_FOREACH -> {
+                                int rd = bytecode[pc++];
+                                int hashReg = bytecode[pc++];
+                                int keyReg = bytecode[pc++];
+                                RuntimeHash hash = (RuntimeHash) registers[hashReg];
+                                RuntimeScalar key = (RuntimeScalar) registers[keyReg];
+                                registers[rd] = hash.getForForeach(key);
+                            }
+
+                            case Opcodes.HASH_GET_FOR_EXISTS -> {
+                                int rd = bytecode[pc++];
+                                int hashReg = bytecode[pc++];
+                                int keyReg = bytecode[pc++];
+                                RuntimeHash hash = (RuntimeHash) registers[hashReg];
+                                RuntimeScalar key = (RuntimeScalar) registers[keyReg];
+                                registers[rd] = hash.getForExists(key);
+                            }
+
+                            case Opcodes.HASH_GET_FOR_DELETE -> {
+                                int rd = bytecode[pc++];
+                                int hashReg = bytecode[pc++];
+                                int keyReg = bytecode[pc++];
+                                RuntimeHash hash = (RuntimeHash) registers[hashReg];
+                                RuntimeScalar key = (RuntimeScalar) registers[keyReg];
+                                registers[rd] = hash.getForDelete(key);
+                            }
+
                             case Opcodes.HASH_SLICE_FOR_LOCAL -> {
                                 pc = SlowOpcodeHandler.executeHashSliceForLocal(bytecode, pc, registers);
                             }
@@ -3329,7 +3356,8 @@ public class BytecodeInterpreter {
                             // Organized in CONTIGUOUS groups for JVM tableswitch optimization.
 
                             // Group 1-2: Dereferencing and Slicing (114-121)
-                            case Opcodes.DEREF_ARRAY, Opcodes.DEREF_HASH, Opcodes.DEREF_HASH_NONSTRICT,
+                            case Opcodes.DEREF_ARRAY, Opcodes.DEREF_HASH, Opcodes.DEREF_HASH_STRICT_EXPLICIT,
+                                 Opcodes.DEREF_HASH_FOR_SLICE, Opcodes.DEREF_HASH_NONSTRICT,
                                  Opcodes.DEREF_ARRAY_NONSTRICT,
                                  Opcodes.ARRAY_SLICE, Opcodes.ARRAY_SLICE_LVALUE,
                                  Opcodes.ARRAY_SLICE_CALL_ARGUMENT,
@@ -3826,6 +3854,42 @@ public class BytecodeInterpreter {
                                 registers[rd] = base instanceof RuntimeHash hash
                                         ? hash.getForStore(key)
                                         : base.scalar().hashDerefGetForStoreNonStrict(
+                                                key, code.stringPool[packageIndex]);
+                            }
+
+                            case Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE,
+                                 Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE_NONSTRICT -> {
+                                int rd = bytecode[pc++];
+                                RuntimeBase base = registers[bytecode[pc++]];
+                                RuntimeScalar key = (RuntimeScalar) registers[bytecode[pc++]];
+                                boolean nonStrict = opcode
+                                        == Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE_NONSTRICT;
+                                int packageIndex = nonStrict ? bytecode[pc++] : -1;
+                                registers[rd] = base instanceof RuntimeHash hash
+                                        ? hash.getForStoreIntermediate(key)
+                                        : nonStrict
+                                                ? base.scalar().hashDerefGetForStoreIntermediateNonStrict(
+                                                        key, code.stringPool[packageIndex])
+                                                : base.scalar().hashDerefGetForStoreIntermediate(key);
+                            }
+
+                            case Opcodes.HASH_DEREF_FETCH_FOR_FOREACH -> {
+                                int rd = bytecode[pc++];
+                                RuntimeBase base = registers[bytecode[pc++]];
+                                RuntimeScalar key = (RuntimeScalar) registers[bytecode[pc++]];
+                                registers[rd] = base instanceof RuntimeHash hash
+                                        ? hash.getForForeach(key)
+                                        : base.scalar().hashDerefGetForForeach(key);
+                            }
+
+                            case Opcodes.HASH_DEREF_FETCH_FOR_FOREACH_NONSTRICT -> {
+                                int rd = bytecode[pc++];
+                                RuntimeBase base = registers[bytecode[pc++]];
+                                RuntimeScalar key = (RuntimeScalar) registers[bytecode[pc++]];
+                                int packageIndex = bytecode[pc++];
+                                registers[rd] = base instanceof RuntimeHash hash
+                                        ? hash.getForForeach(key)
+                                        : base.scalar().hashDerefGetForForeachNonStrict(
                                                 key, code.stringPool[packageIndex]);
                             }
 
@@ -4769,6 +4833,12 @@ public class BytecodeInterpreter {
             }
             case Opcodes.DEREF_HASH -> {
                 return SlowOpcodeHandler.executeDerefHash(bytecode, pc, registers);
+            }
+            case Opcodes.DEREF_HASH_STRICT_EXPLICIT -> {
+                return SlowOpcodeHandler.executeExplicitStrictDerefHash(bytecode, pc, registers);
+            }
+            case Opcodes.DEREF_HASH_FOR_SLICE -> {
+                return SlowOpcodeHandler.executeDerefHashForSlice(bytecode, pc, registers, code);
             }
             case Opcodes.DEREF_HASH_NONSTRICT -> {
                 return SlowOpcodeHandler.executeDerefHashNonStrict(bytecode, pc, registers, code);

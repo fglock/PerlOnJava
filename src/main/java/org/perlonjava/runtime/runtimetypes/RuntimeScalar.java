@@ -5719,7 +5719,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
             return new RuntimeScalar();
         }
-        return hashDerefGet(index);
+        return hashDeref().getForStore(index);
     }
 
     /** Non-strict-reference counterpart for assignment-target fetches. */
@@ -5727,7 +5727,72 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
             return new RuntimeScalar();
         }
-        return hashDerefGetNonStrict(index, packageName);
+        return hashDerefNonStrict(packageName).getForStore(index);
+    }
+
+    public RuntimeScalar hashDerefGetForStoreIntermediate(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDeref().getForStoreIntermediate(index);
+    }
+
+    public RuntimeScalar hashDerefGetForStoreIntermediateNonStrict(
+            RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDerefNonStrict(packageName).getForStoreIntermediate(index);
+    }
+
+    /** Fetch an intermediate hash element while evaluating an exists chain. */
+    public RuntimeScalar hashDerefGetForExists(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return new RuntimeScalar();
+        }
+        return hashDeref().getForExists(index);
+    }
+
+    public RuntimeScalar hashDerefGetForExistsNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return new RuntimeScalar();
+        }
+        return hashDerefNonStrict(packageName).getForExists(index);
+    }
+
+    /** Fetch an intermediate hash element while evaluating a delete chain. */
+    public RuntimeScalar hashDerefGetForDelete(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
+        return hashDeref().getForDelete(index);
+    }
+
+    public RuntimeScalar hashDerefGetForDeleteNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification
+                .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
+        return hashDerefNonStrict(packageName).getForDelete(index);
+    }
+
+    /** Fetch a hash slot as a foreach alias, committing undefined-base
+     * autovivification and materializing a missing slot. */
+    public RuntimeScalar hashDerefGetForForeach(RuntimeScalar index) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDeref().getForForeach(index);
+    }
+
+    public RuntimeScalar hashDerefGetForForeachNonStrict(RuntimeScalar index, String packageName) {
+        if (type == UNDEF && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return hashDerefNonStrict(packageName).getForForeach(index);
     }
 
     /**
@@ -6306,6 +6371,21 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     ((RuntimeScalar) this.value).hashDeref();
             default -> throw new PerlCompilerException("Not a HASH reference");
         };
+    }
+
+    /** Hash dereference used as the source of a hash slice. */
+    public RuntimeHash hashDerefForSlice(String packageName, boolean storing) {
+        if (type == RuntimeScalarType.UNDEF) {
+            if (storing) {
+                if (org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+                    return new RuntimeHash();
+                }
+            } else if (org.perlonjava.runtime.perlmodule.Autovivification.suppresses(
+                    org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
+                return new RuntimeHash();
+            }
+        }
+        return hashDerefNonStrict(packageName);
     }
 
     // Method to implement `$$v`

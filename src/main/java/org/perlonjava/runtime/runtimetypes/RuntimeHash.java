@@ -1148,7 +1148,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
     public void addToArray(RuntimeArray array) {
 
         if (this.type == AUTOVIVIFY_HASH) {
-            throw new PerlCompilerException("Can't use an undefined value as an HASH reference");
+            throw new PerlCompilerException("Can't use an undefined value as a HASH reference");
         }
 
         List<RuntimeScalar> elements = array.elements;
@@ -1665,6 +1665,87 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
             return new RuntimeScalar();
         }
         return get(key);
+    }
+
+    /** Fetch a missing intermediate element without materializing it when store is suppressed. */
+    public RuntimeScalar getForStoreIntermediate(RuntimeScalar key) {
+        String normalizedKey = isEnvironmentHash
+                ? normalizeEnvironmentKey(key.toString()) : key.toString();
+        if (!elements.containsKey(normalizedKey)
+                && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+            return new RuntimeScalar();
+        }
+        return get(key);
+    }
+
+    public RuntimeScalar getForStoreIntermediate(String key) {
+        return getForStoreIntermediate(new RuntimeScalar(key));
+    }
+
+    /** Fetch an intermediate hash element while evaluating an exists chain. */
+    public RuntimeScalar getForExists(RuntimeScalar key) {
+        String normalizedKey = isEnvironmentHash
+                ? normalizeEnvironmentKey(key.toString()) : key.toString();
+        if (type == AUTOVIVIFY_HASH) {
+            if (org.perlonjava.runtime.perlmodule.Autovivification.suppresses(
+                    org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+                return new RuntimeScalar();
+            }
+        } else if (!elements.containsKey(normalizedKey)
+                && org.perlonjava.runtime.perlmodule.Autovivification.suppresses(
+                        org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
+            return new RuntimeScalar();
+        }
+        return get(key);
+    }
+
+    public RuntimeScalar getForExists(String key) {
+        return getForExists(new RuntimeScalar(key));
+    }
+
+    public RuntimeScalar getForDelete(String key) {
+        return getForDelete(new RuntimeScalar(key));
+    }
+
+    /** Fetch an intermediate hash element while evaluating a delete chain. */
+    public RuntimeScalar getForDelete(RuntimeScalar key) {
+        String normalizedKey = isEnvironmentHash
+                ? normalizeEnvironmentKey(key.toString()) : key.toString();
+        if (type == AUTOVIVIFY_HASH) {
+            if (org.perlonjava.runtime.perlmodule.Autovivification.suppresses(
+                    org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+                return new RuntimeScalar();
+            }
+        } else if (!elements.containsKey(normalizedKey)
+                && org.perlonjava.runtime.perlmodule.Autovivification.suppresses(
+                        org.perlonjava.runtime.perlmodule.Autovivification.DELETE)) {
+            return new RuntimeScalar();
+        }
+        return get(key);
+    }
+
+    /** Fetch a hash element used as a foreach source alias. Unlike an rvalue
+     * fetch, foreach materializes a missing element before entering the loop. */
+    public RuntimeScalar getForForeach(RuntimeScalar key) {
+        if (type == AUTOVIVIFY_HASH) {
+            if (org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
+                return new RuntimeScalar();
+            }
+            AutovivificationHash.vivify(this);
+        }
+        if (type == TIED_HASH) return getForLocal(key);
+
+        String normalizedKey = isEnvironmentHash
+                ? normalizeEnvironmentKey(key.toString()) : key.toString();
+        if (type == PLAIN_HASH && !elements.containsKey(normalizedKey)) {
+            put(normalizedKey, new RuntimeScalar());
+        }
+        return get(key);
+    }
+
+    /** String-key overload used by the JVM emitter's literal-key fast path. */
+    public RuntimeScalar getForForeach(String key) {
+        return getForForeach(new RuntimeScalar(key));
     }
 
     /**

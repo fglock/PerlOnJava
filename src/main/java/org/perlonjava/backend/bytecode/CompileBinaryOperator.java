@@ -96,7 +96,9 @@ public class CompileBinaryOperator {
 
                 bytecodeCompiler.compileNode(node.left, -1, RuntimeContextType.SCALAR);
                 int scalarRefReg = bytecodeCompiler.lastResultReg;
-                boolean storeTarget = node.getBooleanAnnotation("autovivificationStoreTarget");
+                boolean storeTarget = node.getBooleanAnnotation("autovivificationStoreTarget")
+                        || bytecodeCompiler.currentCallContext == RuntimeContextType.LVALUE
+                        || bytecodeCompiler.currentCallContext == RuntimeContextType.LVALUE_LIST;
 
                 if (keyNode.elements.isEmpty()) {
                     bytecodeCompiler.throwCompilerException("Hash dereference requires key");
@@ -105,11 +107,13 @@ public class CompileBinaryOperator {
                 if (keyNode.elements.size() > 1) {
                     int keyReg = bytecodeCompiler.compileMultidimensionalHashKey(keyNode);
                     bytecodeCompiler.lastResultReg = bytecodeCompiler.emitHashDerefGetWithKeyReg(
-                            scalarRefReg, keyReg, node.getIndex(), storeTarget);
+                            scalarRefReg, keyReg, node.getIndex(), storeTarget,
+                            node.getBooleanAnnotation("autovivificationStoreIntermediate"));
                 } else {
                     // Use helper for hash deref get (handles superoperator + fallback)
                     bytecodeCompiler.lastResultReg = bytecodeCompiler.emitHashDerefGet(
-                            scalarRefReg, keyNode.elements.get(0), node.getIndex(), storeTarget);
+                            scalarRefReg, keyNode.elements.get(0), node.getIndex(), storeTarget,
+                            node.getBooleanAnnotation("autovivificationStoreIntermediate"));
                 }
                 return;
             } else if (node.right instanceof ArrayLiteralNode indexNode) {
@@ -119,7 +123,9 @@ public class CompileBinaryOperator {
 
                 bytecodeCompiler.compileNode(node.left, -1, RuntimeContextType.SCALAR);
                 int scalarRefReg = bytecodeCompiler.lastResultReg;
-                boolean storeTarget = node.getBooleanAnnotation("autovivificationStoreTarget");
+                boolean storeTarget = node.getBooleanAnnotation("autovivificationStoreTarget")
+                        || bytecodeCompiler.currentCallContext == RuntimeContextType.LVALUE
+                        || bytecodeCompiler.currentCallContext == RuntimeContextType.LVALUE_LIST;
 
                 if (indexNode.elements.isEmpty()) {
                     bytecodeCompiler.throwCompilerException("Array dereference requires index");

@@ -26,6 +26,10 @@ public class CompileAssignment {
                 || access.operator.equals("[") && access.right instanceof ArrayLiteralNode;
         if (!dereference) return;
         access.setAnnotation("autovivificationStoreTarget", true);
+        access.setAnnotation("autovivificationStoreIntermediate", true);
+        if (access.left instanceof BinaryOperatorNode intermediate) {
+            intermediate.setAnnotation("autovivificationStoreIntermediate", true);
+        }
         markAutovivificationStoreTargetDereferences(access.left);
     }
 
@@ -4350,17 +4354,14 @@ public class CompileAssignment {
                                 bytecodeCompiler.compileNode(hashOp.operand, -1, rhsContext);
                                 int scalarRefReg = bytecodeCompiler.lastResultReg;
                                 hashReg = bytecodeCompiler.allocateRegister();
-                                if (bytecodeCompiler.isStrictRefsEnabled()) {
-                                    bytecodeCompiler.emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
-                                    bytecodeCompiler.emitReg(hashReg);
-                                    bytecodeCompiler.emitReg(scalarRefReg);
-                                } else {
-                                    int pkgIdx = bytecodeCompiler.addToStringPool(bytecodeCompiler.getCurrentPackage());
-                                    bytecodeCompiler.emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
-                                    bytecodeCompiler.emitReg(hashReg);
-                                    bytecodeCompiler.emitReg(scalarRefReg);
-                                    bytecodeCompiler.emit(pkgIdx);
-                                }
+                                int pkgIdx = bytecodeCompiler.addToStringPool(
+                                        bytecodeCompiler.getCurrentPackage());
+                                bytecodeCompiler.emitWithToken(
+                                        Opcodes.DEREF_HASH_FOR_SLICE, node.getIndex());
+                                bytecodeCompiler.emitReg(hashReg);
+                                bytecodeCompiler.emitReg(scalarRefReg);
+                                bytecodeCompiler.emit(pkgIdx);
+                                bytecodeCompiler.emit(1);
                             } else {
                                 bytecodeCompiler.throwCompilerException("Hash slice assignment requires identifier or reference");
                                 return;
