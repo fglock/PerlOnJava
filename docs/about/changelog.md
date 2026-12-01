@@ -7,6 +7,7 @@ priorities and future plans.
 ## Work in progress
 
 - Parse Object::Pad `:strict(params)` and `ADJUST :params`, and add MOP class name and superclass introspection for Device::Chip consumers (#2112).
+- Use hash-backed instances for fieldless classes without BUILD or ADJUST blocks, so subclasses with fields can initialize them (#22169).
 - Keep compact lexical initializers valid in constant closures, prevent `strict` imported through nested evals in `BEGIN` from leaking into caller compilation, and continue comment lines through bare carriage returns (#2255, #2242, #2240).
 - Preserve CODE referents in `B::SV::object_2svref`, scalar context for lvalue-call assignments, tied aggregate increments, unsigned 64-bit `hex` values, undef hash-key warnings, and Perl-compatible deep-recursion warnings (#2260, #2259, #2225, #2192, #1645, #1222).
 - Honor a `JPERL_OPTS` value that a Perl program sets before running a nested `$^X` child, so the child gets the requested JVM options such as a larger stack.

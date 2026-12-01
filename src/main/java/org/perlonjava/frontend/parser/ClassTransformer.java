@@ -533,8 +533,12 @@ public class ClassTransformer {
             // Now create the method call: $class->SUPER::new(%args)
             selfValue = new BinaryOperatorNode("->", classVar, superNewWithArgs, 0);
         } else {
-            // Fieldless classes commonly initialise their instance storage in BUILD.
-            Node emptyInstance = fields.isEmpty()
+            // Fieldless classes with BUILD or ADJUST blocks may initialise their
+            // own instance storage; otherwise use hash storage for subclasses.
+            boolean usesBuildStorage = !buildNodes.isEmpty()
+                    || !adjustNodes.isEmpty()
+                    || !adjustParamsNodes.isEmpty();
+            Node emptyInstance = fields.isEmpty() && usesBuildStorage
                     && !FieldRegistry.hasHashRepresentation(className)
                     && !FieldRegistry.hasKeyRepresentation(className)
                     ? new ArrayLiteralNode(List.of(), 0)
