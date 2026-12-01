@@ -177,7 +177,7 @@ public class Internals extends PerlModuleBase {
     public static RuntimeList jperlClosedOver(RuntimeArray args, int ctx) {
         RuntimeHash result = new RuntimeHash();
         if (args.size() != 1 || args.get(0).type != RuntimeScalarType.CODE) {
-            return result.createReference().getList();
+            return result.createAnonymousReference().getList();
         }
 
         RuntimeCode code = (RuntimeCode) args.get(0).value;
@@ -188,7 +188,7 @@ public class Internals extends PerlModuleBase {
                     result.put(entry.getKey(), captured.createReference());
                 }
             }
-            return result.createReference().getList();
+            return result.createAnonymousReference().getList();
         }
         if (code instanceof InterpretedCode interpreted) {
             if (interpreted.capturedVars != null) {
@@ -202,7 +202,7 @@ public class Internals extends PerlModuleBase {
                     }
                 }
             }
-            return result.createReference().getList();
+            return result.createAnonymousReference().getList();
         }
 
         Object closure = code.codeObject != null ? code.codeObject : code.subroutine;
@@ -224,7 +224,7 @@ public class Internals extends PerlModuleBase {
                 }
             }
         }
-        return result.createReference().getList();
+        return result.createAnonymousReference().getList();
     }
 
     /** Return the lexicals known to a CV, using live refs for captures. */
