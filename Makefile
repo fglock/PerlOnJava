@@ -141,8 +141,9 @@ help:
 	@echo "  make deb                    Build the Debian package"
 	@echo ""
 	@echo "Upstream Perl sources"
-	@echo "  make perl5-update           Refresh the local perl5 checkout and import tests"
-	@echo "  make perl5-sync             Re-import files listed in dev/import-perl5/config.yaml"
+	@echo "  make perl5-update           Fast-forward the local perl5 checkout (imports nothing)"
+	@echo "  make perl5-sync             Update perl5, then import files listed in dev/import-perl5/config.yaml"
+	@echo "  make perl5-sync-check       Same as perl5-sync, and fail if a second import pass changes output"
 	@echo ""
 	@echo "Run builds with low priority on shared hosts: nice -n 19 make"
 

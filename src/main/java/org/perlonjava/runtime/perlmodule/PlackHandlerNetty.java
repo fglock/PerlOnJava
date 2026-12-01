@@ -4,7 +4,8 @@ import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.*;
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.*;
@@ -373,8 +374,9 @@ public class PlackHandlerNetty extends PerlModuleBase {
         // Pooling is opt-in. Without it, retain the historical single-runtime,
         // single-worker boundary. With it, every event-loop worker checks out
         // a distinct interpreter snapshot.
-        EventLoopGroup bossGroup = new NioEventLoopGroup(1);
-        EventLoopGroup workerGroup = new NioEventLoopGroup(Math.max(1, poolSize));
+        EventLoopGroup bossGroup = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
+        EventLoopGroup workerGroup = new MultiThreadIoEventLoopGroup(
+                Math.max(1, poolSize), NioIoHandler.newFactory());
 
         // Add shutdown hook for graceful shutdown on SIGTERM/SIGINT
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
