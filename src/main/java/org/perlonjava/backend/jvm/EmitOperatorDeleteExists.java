@@ -102,7 +102,14 @@ public class EmitOperatorDeleteExists {
                     switch (binop.operator) {
                         case "{" -> {
                             // Handle hash element operator.
-                            Dereference.handleHashElementOperator(emitterVisitor, binop, runtimeMethod);
+                            if (operator.equals("exists")) markExistsChain(binop.left, true);
+                            if (operator.equals("delete")) markDeleteChain(binop.left, true);
+                            try {
+                                Dereference.handleHashElementOperator(emitterVisitor, binop, runtimeMethod);
+                            } finally {
+                                if (operator.equals("exists")) markExistsChain(binop.left, false);
+                                if (operator.equals("delete")) markDeleteChain(binop.left, false);
+                            }
                             return;
                         }
                         case "[" -> {
@@ -148,7 +155,14 @@ public class EmitOperatorDeleteExists {
                         case "->" -> {
                             if (binop.right instanceof HashLiteralNode) { // ->{x}
                                 // Handle arrow hash dereference
-                                Dereference.handleArrowHashDeref(emitterVisitor, binop, runtimeMethod);
+                                if (operator.equals("exists")) markExistsChain(binop.left, true);
+                                if (operator.equals("delete")) markDeleteChain(binop.left, true);
+                                try {
+                                    Dereference.handleArrowHashDeref(emitterVisitor, binop, runtimeMethod);
+                                } finally {
+                                    if (operator.equals("exists")) markExistsChain(binop.left, false);
+                                    if (operator.equals("delete")) markDeleteChain(binop.left, false);
+                                }
                                 return;
                             }
                             if (binop.right instanceof ArrayLiteralNode) { // ->[x]
@@ -257,6 +271,20 @@ public class EmitOperatorDeleteExists {
                     "()Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
                     false);
             EmitOperator.handleVoidContext(emitterVisitor);
+        }
+    }
+
+    private static void markExistsChain(Node node, boolean value) {
+        if (node instanceof BinaryOperatorNode binary) {
+            binary.setAnnotation("existsChain", value);
+            markExistsChain(binary.left, value);
+        }
+    }
+
+    private static void markDeleteChain(Node node, boolean value) {
+        if (node instanceof BinaryOperatorNode binary) {
+            binary.setAnnotation("deleteChain", value);
+            markDeleteChain(binary.left, value);
         }
     }
 

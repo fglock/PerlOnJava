@@ -169,6 +169,8 @@ public class PerlScriptExecutionTest extends PerlRuntimeTestBase {
                     // slashes; we match against both '/' and '\' separators.
                     final List<String> HEAVY_TESTS = List.of(
                         "unit/code_too_large.t",
+                        // Starts a child interpreter through PerlOnJava::Process.
+                        "unit/zz_perlonjava_process.t",
                         // Compiler-integration fixtures are kept in the dedicated
                         // shard so adding them does not reshuffle every later test
                         // across the state-sensitive round-robin shards.

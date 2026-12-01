@@ -2055,14 +2055,13 @@ public class RuntimeIO extends RuntimeScalar {
 
     private RuntimeScalar write(String data, boolean perlPrint) {
         needFlush = true;
-        // Only flush lastAccessedHandle if it's a different handle AND doesn't share the same ioHandle
-        // (duplicated handles share the same ioHandle, so flushing would be redundant and could cause deadlocks)
-        if (getLastWrittenHandle() != null &&
-                getLastWrittenHandle() != this &&
-                getLastWrittenHandle().needFlush &&
-                getLastWrittenHandle().ioHandle != this.ioHandle) {
-            // Synchronize terminal output for stdout and stderr
-            getLastWrittenHandle().flush();
+        RuntimeIO previousHandle = getLastWrittenHandle();
+        // STDERR writes must not drain redirected STDOUT when both descriptors share a pipe.
+        boolean stdoutBeforeStderr = previousHandle == getStdout() && this == getStderr();
+        if (!stdoutBeforeStderr && previousHandle != null &&
+                previousHandle != this && previousHandle.needFlush &&
+                previousHandle.ioHandle != this.ioHandle) {
+            previousHandle.flush();
         }
         setLastWrittenHandle(this);
 
@@ -2102,7 +2101,7 @@ public class RuntimeIO extends RuntimeScalar {
                 System.err.flush();
             }
         }
-        if (autoFlush || data.endsWith("\n")) {
+        if (autoFlush) {
             ioHandle.flush();
         }
         return result;

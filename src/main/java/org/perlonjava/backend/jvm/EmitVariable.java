@@ -106,7 +106,8 @@ public class EmitVariable {
                     || name.equals("INC")
                     || name.equals("+")
                     || name.equals("-")
-                    || name.equals("_");
+                    || name.equals("_")
+                    || name.equals("~");
         }
         if ("@".equals(sigil)) {
             return name.equals("ARGV")
@@ -657,7 +658,17 @@ public class EmitVariable {
             case "%":
                 // `%$a`
                 if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("GETVAR `%$a`");
-                if (emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(HINT_STRICT_REFS)) {
+                if (node.getBooleanAnnotation("autovivificationHashSliceSource")) {
+                    node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                    emitterVisitor.pushCurrentPackage();
+                    mv.visitInsn(node.getBooleanAnnotation("autovivificationHashSliceStore")
+                            ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                            "hashDerefForSlice",
+                            "(Ljava/lang/String;Z)Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;",
+                            false);
+                } else if (emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(HINT_STRICT_REFS)) {
                     node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
                     mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar", "hashDeref", "()Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;", false);
                 } else {
@@ -944,6 +955,7 @@ public class EmitVariable {
             handleAssignOperator(emitterVisitor, normalized);
             return;
         }
+        Dereference.markStoreTargetDereferences(node.left);
         EmitterContext ctx = emitterVisitor.ctx;
 
         var readOnlyCandidate = ctx.javaClassInfo.readOnlyArgumentCandidate;

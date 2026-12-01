@@ -1853,6 +1853,7 @@ public class CompileOperator {
     private static void visitKeys(BytecodeCompiler bc, OperatorNode node) {
         if (node.operand == null) bc.throwCompilerException("keys requires a hash argument");
         rejectKeyValueHashSliceAggregate(bc, node, "keys");
+        markHashDereferenceForRead(node.operand);
         bc.compileNode(node.operand, -1, RuntimeContextType.LIST);
         int hashReg = bc.lastResultReg;
         int rd = bc.allocateOutputRegister();
@@ -1910,6 +1911,7 @@ public class CompileOperator {
     private static void visitValues(BytecodeCompiler bc, OperatorNode node) {
         if (node.operand == null) bc.throwCompilerException("values requires a hash argument");
         rejectKeyValueHashSliceAggregate(bc, node, "values");
+        markHashDereferenceForRead(node.operand);
         bc.compileNode(node.operand, -1, RuntimeContextType.LIST);
         int hashReg = bc.lastResultReg;
         int rd = bc.allocateOutputRegister();
@@ -2096,6 +2098,7 @@ public class CompileOperator {
     private static void visitEach(BytecodeCompiler bc, OperatorNode node) {
         if (node.operand == null) bc.throwCompilerException("each requires an argument");
         rejectKeyValueHashSliceAggregate(bc, node, "each");
+        markHashDereferenceForRead(node.operand);
         bc.compileNode(node.operand, -1, RuntimeContextType.LIST);
         int containerReg = bc.lastResultReg;
         int rd = bc.allocateOutputRegister();
@@ -2106,6 +2109,13 @@ public class CompileOperator {
     private static void rejectKeyValueHashSliceAggregate(BytecodeCompiler bc, OperatorNode node, String operator) {
         if (BytecodeCompiler.isKeyValueHashSlice(node.operand)) {
             bc.throwCompilerException("Experimental " + operator + " on scalar is now forbidden");
+        }
+    }
+
+    private static void markHashDereferenceForRead(Node operand) {
+        if (operand instanceof OperatorNode hashDeref && hashDeref.operator.equals("%")) {
+            hashDeref.setAnnotation("autovivificationHashSliceSource", true);
+            hashDeref.setAnnotation("autovivificationHashSliceStore", false);
         }
     }
 
