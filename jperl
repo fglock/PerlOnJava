@@ -73,9 +73,12 @@ fi
 # Perl recursion reach ecosystem guard limits (Catalyst defaults to 1000 calls)
 # before HotSpot raises StackOverflowError.  A later -Xss in JPERL_OPTS still
 # overrides this default for callers with different constraints.
-# Allow C2 to compile large interpreter dispatch methods. HotSpot otherwise
-# leaves BytecodeInterpreter.execute interpreted/C1-only, which materially
-# slows eval STRING execution (23.8 KB method on the current bytecode build).
+# Allow C2 to compile methods above HotSpot's 8000-byte huge-method limit.
+# BytecodeInterpreter's dispatch loop stays below that limit (see
+# BytecodeInterpreterMethodSizeTest), but eval STRING compilation still
+# benefits from C2 on the large frontend methods
+# CompileAssignment.compileAssignmentOperator, CompileOperator.visitOperator
+# and StatementResolver.parseStatement.
 JVM_OPTS="-Xss16m --enable-native-access=ALL-UNNAMED -XX:-DontCompileHugeMethods"
 
 # Note on JVM heap settings: do NOT set -XX:SoftMaxHeapSize below -Xmx.
