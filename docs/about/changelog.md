@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Parse Object::Pad `:strict(params)` and `ADJUST :params`, and add MOP class name and superclass introspection for Device::Chip consumers (#2112).
 - Keep compact lexical initializers valid in constant closures, prevent `strict` imported through nested evals in `BEGIN` from leaking into caller compilation, and continue comment lines through bare carriage returns (#2255, #2242, #2240).
 - Honor a `JPERL_OPTS` value that a Perl program sets before running a nested `$^X` child, so the child gets the requested JVM options such as a larger stack.
 - Give every referenced runtime value a unique address token so `refaddr` and `Data::Dumper` no longer report distinct scalars as aliases in large object graphs, and make array element ownership lookups local instead of linear so building or assigning large arrays of references is no longer quadratic (#2238, #2239).
@@ -74,7 +75,7 @@ priorities and future plans.
 - Preserve the `Can't use a hash as a reference` diagnostic for `%$hashref->{key}` and hash slices (#2132).
 - Preserve file contents on `sysopen` without `O_TRUNC`, fail `open` on undefined paths, avoid duplicate `closedir` warnings, and match Socket lookup flags and return values (#2128, #2125, #2095).
 - Register pure-Perl Encode codecs, preserve Unicode input in `decode_utf8`, implement `Unicode::Normalize::getComposite`, and provide Java-backed URI::Fast support (#2124, #2121, #2104, #2079, #2117).
-- Add parser compatibility providers for `Syntax::Keyword::Try` and method syntax; support the Object::Pad 0.800 class, role, `:experimental(init_expr)` field blocks, hash representation, `:Struct(readonly)`, MOP method subset, imported functions in methods, lexical parameters shadowing fields, and strict `ADJUST`/`BUILD` `$self` binding (#2112, #2089, #2056).
+- Add parser compatibility providers for `Syntax::Keyword::Try` and method syntax; support Object::Pad 0.800 classes and roles, `:repr(keys)`, `:strict(params)`, `ADJUST :params`, `ADJUSTPARAMS`, positional arguments to `BUILD` and `BUILDARGS`, `:experimental(init_expr)` field blocks, `:Struct(readonly)`, MOP introspection, imported functions in methods, lexical parameters shadowing fields, and strict `ADJUST`/`BUILD` `$self` binding (#2112, #2089, #2056).
 - Preserve Function::Parameters' required named-argument arity diagnostic when unknown keys are also supplied (#1361).
 - Register dynamically delegated Function::Parameters imports made in `BEGIN` blocks so configured keywords are available to the parser (#1361).
 - Release temporary compile-time Function::Parameters installer CVs at the `BEGIN` boundary, and warn on malformed lexical config using its warning category (#1361).

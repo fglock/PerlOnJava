@@ -398,7 +398,7 @@ These are loaded automatically or via `use`:
 
 | Module | Implementation | Notes |
 |--------|---------------|-------|
-| `Object::Pad` | Perl/compiler | Core `class`, `field` (and legacy `has`), `method`, `:param`, `:reader`, `:writer`, `:accessor` (scalar), and `:isa` syntax uses PerlOnJava's native class compiler; Object::Pad MOP extensions are not included |
+| `Object::Pad` | Perl/compiler | Core `class`, `field` (and legacy `has`), `method`, named `ADJUST :params`, `:strict(params)`, `:param`, `:reader`, `:writer`, `:accessor` (scalar), and `:isa` syntax uses PerlOnJava's native class compiler; MOP class lookup, `name`, `superclasses`, and `add_method` are supported |
 | `Scalar::Util` | Java | |
 | `Sub::Name` | Java | |
 | `Sub::Util` | Java | |

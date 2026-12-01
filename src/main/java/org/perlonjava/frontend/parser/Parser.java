@@ -336,6 +336,9 @@ public class Parser {
 
     // Object::Pad BUILD blocks run after generated field initialization.
     public List<Node> classBuildBlocks = new ArrayList<>();
+    // Legacy Object::Pad ADJUSTPARAMS blocks mutate constructor parameters
+    // before strict parameter validation and field initialization.
+    public List<Node> classAdjustParamsBlocks = new ArrayList<>();
     // Fields declared after a unit-class declaration (`class Name;`).  Unlike
     // a braced class, those declarations arrive as subsequent statements.
     public final Map<String, List<OperatorNode>> unitClassFields = new LinkedHashMap<>();
