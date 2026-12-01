@@ -75,7 +75,7 @@ if ($compiled) {
     is($mop_superclass, 'Test::ObjectPad::MOPBase', 'MOP class metadata reports its direct superclass');
 }
 
-if (eval { require Future::AsyncAwait; 1 }) {
+if (eval { require Future; require Future::AsyncAwait; 1 }) {
     my $async_method_compiles = eval q{
         use strict;
         use Object::Pad 0.800;
