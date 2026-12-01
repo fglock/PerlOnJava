@@ -6485,7 +6485,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     private static boolean pushEvalCompilationCallerFrame() {
         ArrayList<ArrayList<String>> callers =
-                ExceptionFormatter.formatExceptionDetailed(new Throwable()).frames();
+                ExceptionFormatter.formatStackDetailed(
+                        ExceptionFormatter.captureCurrentStack()).frames();
         if (callers.isEmpty()) return false;
         ArrayList<String> site = callers.getFirst();
         pushSyntheticCallerFrame(site.get(0), site.get(1),
@@ -9651,10 +9652,34 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         // the top corresponds to the Nth caller() frame.
         int originalFrame = frame;
 
-        Throwable t = new Throwable();
-        ExceptionFormatter.StackTraceResult result = ExceptionFormatter.formatExceptionDetailed(t);
-        ArrayList<ArrayList<String>> stackTrace = result.frames();
         ArrayDeque<ArrayList<String>> syntheticFrames = syntheticCallerFrames();
+        boolean insideDieHandler = PerlRuntime.current().executionState().insideDieHandler;
+        StackTraceElement[] t = null;
+        ExceptionFormatter.StackTraceResult result = null;
+        java.util.ArrayList<String> javaClassNames = null;
+        // caller(N) reads formatted entries up to frame + 2 (own-frame skip
+        // plus one entry of lookahead). A partial stack walk reproduces that
+        // prefix exactly when no synthetic frames are spliced in and the
+        // prefix is followed by a safety margin, so deep stacks need not be
+        // walked in full for shallow caller() queries.
+        if (syntheticFrames.isEmpty() && !insideDieHandler && frame < 64) {
+            StackTraceElement[] partial = ExceptionFormatter.captureCurrentStack(16 + 4 * frame);
+            ExceptionFormatter.StackTraceResult partialResult =
+                    ExceptionFormatter.formatStackDetailed(partial);
+            java.util.ArrayList<String> partialClassNames = extractJavaClassNames(partial);
+            if (partialResult.frames().size() > frame + 4
+                    && partialClassNames.size() > frame + 4) {
+                t = partial;
+                result = partialResult;
+                javaClassNames = partialClassNames;
+            }
+        }
+        if (result == null) {
+            t = ExceptionFormatter.captureCurrentStack();
+            result = ExceptionFormatter.formatStackDetailed(t);
+            javaClassNames = extractJavaClassNames(t);
+        }
+        ArrayList<ArrayList<String>> stackTrace = result.frames();
         if (!syntheticFrames.isEmpty()) {
             int baseSkip = result.firstFrameFromInterpreter() ? 0 : 1;
             int insertAt = Math.min(baseSkip + 1, stackTrace.size());
@@ -9676,10 +9701,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
             stackTrace.addAll(insertAt, framesToInsert);
         }
-        if (PerlRuntime.current().executionState().insideDieHandler) {
+        if (insideDieHandler) {
             remapEvalStringFramesToCallSites(stackTrace);
         }
-        java.util.ArrayList<String> javaClassNames = extractJavaClassNames(t);
         int stackTraceSize = stackTrace.size();
         // Skip the first frame for JVM-compiled code, where the first frame represents
         // the sub's own location (not the call site). For interpreter code, the first
@@ -11050,7 +11074,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * @param t The Throwable containing the stack trace
      * @return List of class-name tokens, one per Perl frame in same order as formatException
      */
-    private static java.util.ArrayList<String> extractJavaClassNames(Throwable t) {
+    private static java.util.ArrayList<String> extractJavaClassNames(StackTraceElement[] stack) {
         java.util.ArrayList<String> classNames = new java.util.ArrayList<>();
         java.util.HashSet<String> seenLocations = new java.util.HashSet<>();
         
@@ -11059,7 +11083,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         int interpreterFrameIndex = 0;
         boolean addedFrameForCurrentLevel = false;
         
-        for (var element : t.getStackTrace()) {
+        for (var element : stack) {
             if (element.getClassName().equals("org.perlonjava.frontend.parser.StatementParser") &&
                     element.getMethodName().equals("parseUseDeclaration")) {
                 // Use statement - no class name for warning bits lookup
