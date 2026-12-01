@@ -379,7 +379,6 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         // A proxy may carry tie magic independently of the aggregate itself.
         // Keep the proxy view and its handler owner until this argument frame
         // exits, even if untie replaces the aggregate's current storage.
-        @SuppressWarnings("unused")
         private final RuntimeBaseProxy magicProxy;
         private final RuntimeScalar handlerOwner;
         private boolean active = true;
@@ -596,9 +595,25 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return null;
     }
 
+    /**
+     * Whether the most recently retained owner already holds {@code container}.
+     * Owners of one argument frame are only released together, so one owner per
+     * container is enough; checking the last entry keeps {@code f(@list)} from
+     * retaining the same array once per element.
+     */
+    private static boolean lastOwnerHolds(List<ArgumentContainerOwner> owners, RuntimeBase container) {
+        if (container == null || owners.isEmpty()) return false;
+        ArgumentContainerOwner last = owners.get(owners.size() - 1);
+        return last.container == container && last.magicProxy == null;
+    }
+
     private static void retainArgumentContainerOwners(
             RuntimeBase value, List<ArgumentContainerOwner> owners) {
         if (value instanceof RuntimeScalar) {
+            if (argumentAliasMagicProxy(value) == null
+                    && lastOwnerHolds(owners, argumentAliasContainer(value))) {
+                return;
+            }
             ArgumentContainerOwner owner = retainArgumentContainerOwner(value);
             if (owner != null) owners.add(owner);
         } else if (value instanceof RuntimeList list) {
@@ -609,7 +624,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             for (RuntimeScalar element : array.elements) {
                 if (element != null) {
                     retainArgumentContainerOwners(element, owners);
-                } else {
+                } else if (!lastOwnerHolds(owners, array)) {
                     RuntimeScalar ownerValue = RuntimeScalar.retainArgumentContainerValue(array);
                     if (ownerValue != null) {
                         owners.add(new ArgumentContainerOwner(array, ownerValue, null, null));
@@ -2973,6 +2988,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeArray args, List<ArgumentContainerOwner> owners) {
         for (RuntimeScalar scalar : args.elements) {
             if (scalar == null) continue;
+            if (argumentAliasMagicProxy(scalar) == null
+                    && lastOwnerHolds(owners, argumentAliasContainer(scalar))) {
+                continue;
+            }
             ArgumentContainerOwner owner = retainArgumentContainerOwner(scalar);
             if (owner != null) owners.add(owner);
         }
