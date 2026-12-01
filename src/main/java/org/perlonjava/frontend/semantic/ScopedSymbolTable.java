@@ -1588,6 +1588,20 @@ public class ScopedSymbolTable {
     }
 
     /**
+     * Copies eval flags while keeping strict options scoped to the eval source.
+     *
+     * @param source The eval parse symbol table from which to copy flags.
+     */
+    public void copyFlagsFromPreservingStrictOptions(ScopedSymbolTable source) {
+        int strictOptions = strictOptionsStack.peek();
+        int explicitStrictOptions = explicitStrictOptionsStack.peek();
+        copyFlagsFrom(source);
+        strictOptionsStack.set(strictOptionsStack.size() - 1, strictOptions);
+        explicitStrictOptionsStack.set(
+                explicitStrictOptionsStack.size() - 1, explicitStrictOptions);
+    }
+
+    /**
      * Copies flags from a specific source scope depth into this table's current scope.
      *
      * BEGIN/eval execution can temporarily leave the execution symbol table inside a
