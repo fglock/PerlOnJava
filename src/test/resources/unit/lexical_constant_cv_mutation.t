@@ -23,6 +23,15 @@ is(&$optimized, 5, 'an optimized statement before a lexical constant is inlinabl
 ok(defined &Local::MooStyleConstantClosure::in_global_destruction,
     'a Moo-style BEGIN constant closure permits its lexical initializer');
 
+my @loop_constants;
+foreach (@{[qw(foo bar)]}) {
+    my $atom=$_;
+    my $name=$atom;
+    push @loop_constants, sub () { $atom };
+}
+is(join(' ', map { $_->() } @loop_constants), 'foo bar',
+    'a compact lexical initializer in a loop permits its constant closure');
+
 my $mutation_generator = sub {
     my $value = 5;
     my $constant = sub () { $value };

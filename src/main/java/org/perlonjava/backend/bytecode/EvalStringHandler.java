@@ -698,7 +698,7 @@ public class EvalStringHandler {
             // compiler is admitted. Ordinary eval execution runs unlocked.
             deactivateEvalSeedAliases(seedAliases);
             if (compileTimeMutationScope != savedCurrentScope) {
-                savedCurrentScope.copyFlagsFrom(compileTimeMutationScope);
+                savedCurrentScope.copyFlagsFromPreservingStrictOptions(compileTimeMutationScope);
             }
             SpecialBlockParser.setCurrentScope(savedCurrentScope);
             compilationLock.close();
@@ -771,7 +771,7 @@ public class EvalStringHandler {
             try {
                 deactivateEvalSeedAliases(seedAliases);
                 if (compileTimeMutationScope != savedCurrentScope) {
-                    savedCurrentScope.copyFlagsFrom(compileTimeMutationScope);
+                    savedCurrentScope.copyFlagsFromPreservingStrictOptions(compileTimeMutationScope);
                 }
                 // eval STRING inherits lexical source-decoding policy, but a
                 // nested module compiled by that eval must not replace the
@@ -931,7 +931,7 @@ public class EvalStringHandler {
             compiledEvalCode.clearPadConstantWeakRefs();
 
             if (compileTimeMutationScope != savedCurrentScope) {
-                savedCurrentScope.copyFlagsFrom(compileTimeMutationScope);
+                savedCurrentScope.copyFlagsFromPreservingStrictOptions(compileTimeMutationScope);
             }
             SpecialBlockParser.setCurrentScope(savedCurrentScope);
             compilationLock.close();
@@ -966,7 +966,7 @@ public class EvalStringHandler {
             PerlLanguageProvider.COMPILE_LOCK.lock();
             try {
                 if (compileTimeMutationScope != savedCurrentScope) {
-                    savedCurrentScope.copyFlagsFrom(compileTimeMutationScope);
+                    savedCurrentScope.copyFlagsFromPreservingStrictOptions(compileTimeMutationScope);
                 }
                 SpecialBlockParser.setCurrentScope(savedCurrentScope);
             } finally {

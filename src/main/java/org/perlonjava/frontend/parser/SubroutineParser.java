@@ -3507,16 +3507,26 @@ public class SubroutineParser {
     /** Return the last token in a comment line so a for-loop advances to newline. */
     private static int skipCommentLine(Parser parser, int start, int limit) {
         int i = start + 1;
-        while (i < limit && parser.tokens.get(i).type != LexerTokenType.NEWLINE) {
+        while (i < limit && !isCommentLineEnd(parser.tokens.get(i))) {
             i++;
         }
         return i - 1;
     }
 
     private static boolean isLexicalInitializer(Parser parser, int variableIndex) {
-        if (variableIndex == 0) return false;
-        String declaration = parser.tokens.get(variableIndex - 1).text;
+        int declarationIndex = variableIndex - 1;
+        while (declarationIndex >= 0
+                && (parser.tokens.get(declarationIndex).type == LexerTokenType.WHITESPACE
+                || parser.tokens.get(declarationIndex).type == LexerTokenType.NEWLINE)) {
+            declarationIndex--;
+        }
+        if (declarationIndex < 0) return false;
+        String declaration = parser.tokens.get(declarationIndex).text;
         return "my".equals(declaration) || "state".equals(declaration);
+    }
+
+    private static boolean isCommentLineEnd(LexerToken token) {
+        return token.type == LexerTokenType.NEWLINE && "\n".equals(token.text);
     }
 
     private static boolean variableAt(Parser parser, int index, String captured) {

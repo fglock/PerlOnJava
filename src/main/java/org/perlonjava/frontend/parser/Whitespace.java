@@ -75,7 +75,9 @@ public class Whitespace {
                             tokenIndex = parseLineDirective(parser, tokenIndex, tokens);
                         }
                         // Skip comment until end of line
-                        while (tokenIndex < tokens.size() && tokens.get(tokenIndex).type != LexerTokenType.NEWLINE) {
+                        while (tokenIndex < tokens.size()
+                                && !(tokens.get(tokenIndex).type == LexerTokenType.NEWLINE
+                                && "\n".equals(tokens.get(tokenIndex).text))) {
                             tokenIndex++;
                         }
                     } else if (token.text == "="
