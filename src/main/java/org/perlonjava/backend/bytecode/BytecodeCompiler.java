@@ -6696,17 +6696,7 @@ public class BytecodeCompiler implements Visitor {
                 refOp.accept(this);
                 int scalarReg = lastResultReg;
                 int hashReg = allocateRegister();
-                if (isStrictRefsEnabled()) {
-                    emitWithToken(Opcodes.DEREF_HASH_STRICT_EXPLICIT, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                } else {
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                    emit(pkgIdx);
-                }
+                emitHashDereference(node, hashReg, scalarReg);
                 if (currentCallContext == RuntimeContextType.SCALAR) {
                     int rd = allocateOutputRegister();
                     emit(Opcodes.ARRAY_SIZE);
@@ -6721,17 +6711,7 @@ public class BytecodeCompiler implements Visitor {
                 compileNode(blockNode, -1, RuntimeContextType.SCALAR);
                 int scalarReg = lastResultReg;
                 int hashReg = allocateRegister();
-                if (isStrictRefsEnabled()) {
-                    emitWithToken(Opcodes.DEREF_HASH_STRICT_EXPLICIT, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                } else {
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                    emit(pkgIdx);
-                }
+                emitHashDereference(node, hashReg, scalarReg);
                 lastResultReg = hashReg;
             } else if (node.operand instanceof StringNode strNode) {
                 // Symbolic ref: %{'name'} or 'name'->%* — load global hash by string name
@@ -6748,17 +6728,7 @@ public class BytecodeCompiler implements Visitor {
                 compileNode(node.operand, -1, RuntimeContextType.SCALAR);
                 int scalarReg = lastResultReg;
                 int hashReg = allocateRegister();
-                if (isStrictRefsEnabled()) {
-                    emitWithToken(Opcodes.DEREF_HASH_STRICT_EXPLICIT, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                } else {
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
-                    emitReg(hashReg);
-                    emitReg(scalarReg);
-                    emit(pkgIdx);
-                }
+                emitHashDereference(node, hashReg, scalarReg);
                 if (currentCallContext == RuntimeContextType.SCALAR) {
                     int rd = allocateOutputRegister();
                     emit(Opcodes.ARRAY_SIZE);
@@ -7117,6 +7087,27 @@ public class BytecodeCompiler implements Visitor {
             } else {
                 throwCompilerException("Reference operator requires operand");
             }
+        }
+    }
+
+    private void emitHashDereference(OperatorNode node, int hashReg, int scalarReg) {
+        if (node.getBooleanAnnotation("autovivificationHashSliceSource")) {
+            int packageIdx = addToStringPool(getCurrentPackage());
+            emitWithToken(Opcodes.DEREF_HASH_FOR_SLICE, node.getIndex());
+            emitReg(hashReg);
+            emitReg(scalarReg);
+            emit(packageIdx);
+            emit(node.getBooleanAnnotation("autovivificationHashSliceStore") ? 1 : 0);
+        } else if (isStrictRefsEnabled()) {
+            emitWithToken(Opcodes.DEREF_HASH_STRICT_EXPLICIT, node.getIndex());
+            emitReg(hashReg);
+            emitReg(scalarReg);
+        } else {
+            int packageIdx = addToStringPool(getCurrentPackage());
+            emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, node.getIndex());
+            emitReg(hashReg);
+            emitReg(scalarReg);
+            emit(packageIdx);
         }
     }
 
