@@ -477,6 +477,10 @@ public class HashSpecialVariable extends AbstractMap<String, RuntimeScalar> {
      * @return True if a matching key is found, false otherwise.
      */
     private boolean containsNamespace(Map<String, ?> map, String prefix) {
+        if (!prefix.endsWith("::")) {
+            // Leaf glob names match exactly; avoid scanning every global.
+            return map.containsKey(prefix);
+        }
         for (String key : map.keySet()) {
             if (matchesStashPrefix(key, prefix)) {
                 return true;
@@ -533,14 +537,19 @@ public class HashSpecialVariable extends AbstractMap<String, RuntimeScalar> {
     }
 
     private boolean containsVisibleCodeWithPrefix(String prefix) {
+        if (!prefix.endsWith("::")) {
+            // Leaf glob names match exactly; avoid scanning every global.
+            return isVisibleCode(GlobalVariable.globalCodeRefs.get(prefix))
+                    || (GlobalVariable.globAliases.containsKey(prefix)
+                        && RuntimeCode.isCodeDefined(GlobalVariable.globalCodeRefs.get(
+                                GlobalVariable.resolveGlobAlias(prefix))))
+                    || GlobalVariable.inheritedStashCodeAliases.containsKey(prefix);
+        }
         for (Map.Entry<String, RuntimeScalar> entry : GlobalVariable.globalCodeRefs.entrySet()) {
             if (!matchesStashPrefix(entry.getKey(), prefix)) {
                 continue;
             }
-            RuntimeScalar scalar = entry.getValue();
-            if (scalar != null && scalar.type == RuntimeScalarType.CODE
-                    && scalar.value instanceof RuntimeCode code
-                    && (code.defined() || code.isDeclared)) {
+            if (isVisibleCode(entry.getValue())) {
                 return true;
             }
         }
@@ -555,6 +564,12 @@ public class HashSpecialVariable extends AbstractMap<String, RuntimeScalar> {
             if (matchesStashPrefix(alias, prefix)) return true;
         }
         return false;
+    }
+
+    private static boolean isVisibleCode(RuntimeScalar scalar) {
+        return scalar != null && scalar.type == RuntimeScalarType.CODE
+                && scalar.value instanceof RuntimeCode code
+                && (code.defined() || code.isDeclared);
     }
 
     private boolean matchesStashPrefix(String key, String prefix) {

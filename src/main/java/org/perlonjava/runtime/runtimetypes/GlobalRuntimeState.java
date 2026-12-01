@@ -475,6 +475,52 @@ public final class GlobalRuntimeState {
         stashEnumerationVersion++;
     }
 
+    private java.util.Set<String> overloadOperatorPackages;
+    private long overloadOperatorPackagesVersion;
+
+    /**
+     * Packages with at least one code-slot key of the form {@code Pkg::(op}
+     * other than the {@code ((} and {@code ()} markers. Every change to the
+     * code-ref key set advances {@link #stashEnumerationVersion}, so the index
+     * is rebuilt only after such a change.
+     */
+    java.util.Set<String> overloadOperatorPackages() {
+        java.util.Set<String> packages = overloadOperatorPackages;
+        if (packages != null && overloadOperatorPackagesVersion == stashEnumerationVersion) {
+            return packages;
+        }
+        packages = new java.util.HashSet<>();
+        for (String key : codeRefs().keySet()) {
+            addOverloadOperatorPackages(packages, key);
+        }
+        overloadOperatorPackages = packages;
+        overloadOperatorPackagesVersion = stashEnumerationVersion;
+        return packages;
+    }
+
+    /**
+     * Keep the overload-operator index current across one code-ref key
+     * insertion, so that defining subroutines does not force a full rebuild.
+     * Call immediately after the insertion advanced the enumeration version.
+     */
+    void noteCodeRefKeyAdded(String key) {
+        java.util.Set<String> packages = overloadOperatorPackages;
+        if (packages != null && overloadOperatorPackagesVersion == stashEnumerationVersion - 1) {
+            addOverloadOperatorPackages(packages, key);
+            overloadOperatorPackagesVersion = stashEnumerationVersion;
+        }
+    }
+
+    private static void addOverloadOperatorPackages(java.util.Set<String> packages, String key) {
+        if (key == null) return;
+        for (int i = key.indexOf("::("); i >= 0; i = key.indexOf("::(", i + 1)) {
+            String op = key.substring(i + 2);
+            if (!"((".equals(op) && !"()".equals(op)) {
+                packages.add(key.substring(0, i));
+            }
+        }
+    }
+
     long codeRefVersion() {
         return codeRefVersion;
     }

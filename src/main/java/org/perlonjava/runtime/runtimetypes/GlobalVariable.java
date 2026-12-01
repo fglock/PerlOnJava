@@ -119,6 +119,11 @@ public class GlobalVariable {
         return globalState().stashEnumerationVersion();
     }
 
+    /** Whether {@code Pkg::(op} names a code slot for an overload operator in this package. */
+    static boolean hasOverloadOperatorCodeKey(String packageName) {
+        return globalState().overloadOperatorPackages().contains(packageName);
+    }
+
     static void invalidateStashEnumerationCache() {
         globalState().invalidateStashEnumeration();
     }
@@ -674,6 +679,7 @@ public class GlobalVariable {
             }
             if (newKey) {
                 invalidateStashEnumerationCache();
+                globalState().noteCodeRefKeyAdded(key);
             }
             if (old != null && old != stashValue) {
                 old.globalCodeRefFqn = null;
@@ -1576,11 +1582,13 @@ public class GlobalVariable {
                 }
             }
         }
+        if (!prefix.endsWith("::")) {
+            // Leaf glob names match exactly; avoid scanning every IO slot.
+            return globalIORefs.containsKey(prefix)
+                    && !hiddenIORefsAfterStashDelete().contains(prefix);
+        }
         for (String key : globalIORefs.keySet()) {
-            boolean matches = prefix.endsWith("::")
-                    ? key.startsWith(prefix)
-                    : key.equals(prefix);
-            if (matches && !hiddenIORefsAfterStashDelete().contains(key)) {
+            if (key.startsWith(prefix) && !hiddenIORefsAfterStashDelete().contains(key)) {
                 return true;
             }
         }

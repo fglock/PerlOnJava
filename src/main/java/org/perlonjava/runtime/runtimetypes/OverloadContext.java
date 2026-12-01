@@ -304,21 +304,12 @@ public class OverloadContext {
         boolean hasAnyOperatorMethod = false;
         if (methodOverloaded != null) {
             java.util.List<String> mroClasses = InheritanceResolver.linearizeHierarchy(perlClassName);
-            outer:
             for (String mroClass : mroClasses) {
                 String effectiveClass = GlobalVariable.resolveStashAlias(mroClass);
-                // Prefix used for all overload methods in this class, e.g. "Foo::("
-                String keyPrefix = effectiveClass + "::(";
-                // Walk globalCodeRefs to find any (x method that is not (( or ()
-                for (String key : GlobalVariable.globalCodeRefs.keySet()) {
-                    if (key.startsWith(keyPrefix)) {
-                        // Extract the method-name part (everything after "::")
-                        String op = key.substring(effectiveClass.length() + 2);
-                        if (!"((".equals(op) && !"()".equals(op)) {
-                            hasAnyOperatorMethod = true;
-                            break outer;
-                        }
-                    }
+                // Any "Class::(x" code slot other than "((" or "()".
+                if (GlobalVariable.hasOverloadOperatorCodeKey(effectiveClass)) {
+                    hasAnyOperatorMethod = true;
+                    break;
                 }
             }
         }
