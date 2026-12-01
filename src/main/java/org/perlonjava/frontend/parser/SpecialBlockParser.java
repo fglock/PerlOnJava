@@ -6,6 +6,7 @@ import org.perlonjava.backend.bytecode.VariableCollectorVisitor;
 import org.perlonjava.backend.bytecode.InterpreterState;
 import org.perlonjava.backend.jvm.EmitterMethodCreator;
 import org.perlonjava.frontend.astnode.*;
+import org.perlonjava.frontend.lexer.LexerToken;
 import org.perlonjava.frontend.lexer.LexerTokenType;
 import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.frontend.semantic.SymbolTable;
@@ -185,9 +186,10 @@ public class SpecialBlockParser {
             TokenUtils.consume(parser, LexerTokenType.IDENTIFIER, "params");
             adjustSignature = SignatureParser.parseSignature(parser, "ADJUST", false);
             if ((Integer) adjustSignature.getAnnotation("signaturePositionalCount") != 0
-                    || adjustSignature.getAnnotation("signatureSlurpySigil") != null) {
+                    || "@".equals(adjustSignature.getAnnotation("signatureSlurpySigil"))) {
                 throw new PerlCompilerException(parser.tokenIndex,
-                        "Object::Pad ADJUST :params supports named parameters only", parser.ctx.errorUtil);
+                        "Object::Pad ADJUST :params supports named parameters and a slurpy hash only",
+                        parser.ctx.errorUtil);
             }
             @SuppressWarnings("unchecked")
             List<String> parameterNames = (List<String>) adjustSignature.getAnnotation("signatureNamedParams");
@@ -198,6 +200,7 @@ public class SpecialBlockParser {
 
         // Consume the opening brace '{'
         TokenUtils.consume(parser, LexerTokenType.OPERATOR, "{");
+        int blockBodyStart = parser.tokenIndex;
 
         // Special blocks introduce a lexical compile-time scope for %^H just
         // like ordinary blocks.  In particular, modules can install a guard
@@ -208,6 +211,9 @@ public class SpecialBlockParser {
         try {
             // Parse the block content
             block = ParseBlock.parseBlock(parser);
+            if ("ADJUST".equals(blockName)) {
+                warnReturnFromAdjust(parser, blockBodyStart, parser.tokenIndex);
+            }
 
             // Restore the isInMethod flag and exit ADJUST scope
             if (adjustScopeIndex >= 0) {
@@ -266,6 +272,12 @@ public class SpecialBlockParser {
                 @SuppressWarnings("unchecked")
                 List<String> parameterNames = (List<String>) adjustSignature.getAnnotation("signatureNamedParams");
                 adjustSub.setAnnotation("classAdjustParams", parameterNames);
+                @SuppressWarnings("unchecked")
+                List<String> requiredParameterNames =
+                        (List<String>) adjustSignature.getAnnotation("signatureRequiredNamedParams");
+                adjustSub.setAnnotation("classAdjustRequiredParams", requiredParameterNames);
+                adjustSub.setAnnotation("classAdjustSlurpyHash",
+                        "%".equals(adjustSignature.getAnnotation("signatureSlurpySigil")));
             }
 
             // The class transformer invokes BUILD/ADJUST with the instance as
@@ -383,6 +395,18 @@ public class SpecialBlockParser {
         OperatorNode result = new OperatorNode("undef", null, parser.tokenIndex);
         result.setAnnotation("compileTimeOnly", true);
         return result;
+    }
+
+    private static void warnReturnFromAdjust(Parser parser, int startIndex, int endIndex) {
+        for (int index = startIndex; index < endIndex && index < parser.tokens.size(); index++) {
+            LexerToken token = parser.tokens.get(index);
+            if (token.type == LexerTokenType.IDENTIFIER && "return".equals(token.text)) {
+                String warning = "Using return to leave an ADJUST phaser is discouraged and will be removed in a later version";
+                WarnDie.warn(new RuntimeScalar(warning),
+                        new RuntimeScalar(parser.ctx.errorUtil.warningLocation(index)));
+                return;
+            }
+        }
     }
 
     /**

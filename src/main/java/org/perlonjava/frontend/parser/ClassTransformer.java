@@ -352,6 +352,40 @@ public class ClassTransformer {
         transformMethod(method, List.of());
     }
 
+    /** Generate field accessors as each field is added to a unit class. */
+    static List<SubroutineNode> generateUnitClassFieldAccessors(
+            OperatorNode field, String className, Parser parser) {
+        List<SubroutineNode> accessors = new ArrayList<>();
+        if (field.getAnnotation("attr:reader") != null) {
+            String readerName = (String) field.getAnnotation("attr:reader");
+            validateGeneratedMethodName(parser, field,
+                    readerName == null || readerName.isEmpty()
+                            ? defaultAccessorName((String) field.getAnnotation("name")) : readerName);
+            accessors.add(generateReaderMethod(field, className, parser));
+        }
+        if (field.getAnnotation("attr:writer") != null) {
+            if (!"$".equals(field.getAnnotation("sigil"))) {
+                throw PerlCompilerException.withSourceLocation(field.getIndex(),
+                        "Cannot apply a :writer attribute to a non-scalar field", parser.ctx.errorUtil);
+            }
+            validateGeneratedMethodName(parser, field, (String) field.getAnnotation("attr:writer"));
+            accessors.add(generateWriterMethod(field, className, parser));
+        }
+        if (field.getAnnotation("attr:accessor") != null) {
+            if (!"$".equals(field.getAnnotation("sigil"))) {
+                throw PerlCompilerException.withSourceLocation(field.getIndex(),
+                        "Cannot apply a :accessor attribute to a non-scalar field", parser.ctx.errorUtil);
+            }
+            String accessorName = (String) field.getAnnotation("attr:accessor");
+            if (accessorName == null || accessorName.isEmpty()) {
+                accessorName = defaultAccessorName((String) field.getAnnotation("name"));
+            }
+            validateGeneratedMethodName(parser, field, accessorName);
+            accessors.add(generateCombinedAccessorMethod(field, className, parser, accessorName));
+        }
+        return accessors;
+    }
+
     private static SubroutineNode generateConstructor(
             List<OperatorNode> fields, String className, List<Node> buildNodes, List<Node> adjustNodes) {
         List<Node> bodyElements = new ArrayList<>();
@@ -382,9 +416,13 @@ public class ClassTransformer {
                 new OperatorNode("@", new IdentifierNode("_", 0), 0), 0);
         body.elements.add(argsAssign);
 
-        Node validateParameters = generateUnknownParameterValidation(className);
-        if (validateParameters != null) {
-            body.elements.add(validateParameters);
+        boolean adjustConsumesUnknownParameters = adjustNodes.stream()
+                .anyMatch(adjustNode -> Boolean.TRUE.equals(adjustNode.getAnnotation("classAdjustSlurpyHash")));
+        if (!adjustConsumesUnknownParameters) {
+            Node validateParameters = generateUnknownParameterValidation(className);
+            if (validateParameters != null) {
+                body.elements.add(validateParameters);
+            }
         }
 
         // Step 3: Create $self - either by calling SUPER::new or blessing empty hash
@@ -505,14 +543,29 @@ public class ClassTransformer {
         // ADJUST blocks are anonymous subs that need to be called with $self
         // They run in the order they appear in the class
         for (Node adjustNode : adjustNodes) {
+            if (adjustNode.getAnnotation("classAdjustRequiredParams") instanceof List<?> requiredParameters) {
+                for (Object parameter : requiredParameters) {
+                    String parameterName = (String) parameter;
+                    OperatorNode argsVariable = new OperatorNode("$", new IdentifierNode("args", 0), 0);
+                    HashLiteralNode parameterKey = new HashLiteralNode(
+                            List.of(new StringNode(parameterName, 0)), 0);
+                    OperatorNode parameterExists = new OperatorNode("exists",
+                            new ListNode(List.of(new BinaryOperatorNode("{", argsVariable, parameterKey, 0)), 0), 0);
+                    String message = "Required parameter '" + parameterName + "' is missing for "
+                            + className + " constructor";
+                    OperatorNode die = new OperatorNode("die",
+                            new ListNode(List.of(new StringNode(message, 0)), 0), 0);
+                    body.elements.add(new IfNode("if", new OperatorNode("!", parameterExists, 0),
+                            new BlockNode(new ArrayList<>(List.of(die)), 0), null, 0));
+                }
+            }
             // Each ADJUST block is an anonymous sub that needs to be called with $self
             // Generate: $adjustSub->($self)
 
             // Create the argument list: ($self)
             ListNode args = new ListNode(0);
             args.elements.add(new OperatorNode("$", new IdentifierNode("self", 0), 0));
-            if (adjustNode.getAnnotation("classAdjustParams") instanceof List<?> parameterNames
-                    && !parameterNames.isEmpty()) {
+            if (adjustNode.getAnnotation("classAdjustParams") instanceof List<?>) {
                 // ADJUST :params consumes named constructor arguments after
                 // its implicit invocant.
                 args.elements.add(new OperatorNode("%", new IdentifierNode("args", 0), 0));
@@ -610,7 +663,7 @@ public class ClassTransformer {
     }
 
     /** Return the external constructor parameter name for a :param field. */
-    private static String parameterName(OperatorNode field) {
+    static String parameterName(OperatorNode field) {
         String explicitName = (String) field.getAnnotation("attr:param");
         if (explicitName != null && !explicitName.isEmpty()) {
             return explicitName;
