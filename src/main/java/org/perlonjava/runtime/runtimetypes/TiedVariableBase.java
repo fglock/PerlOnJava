@@ -29,6 +29,43 @@ public abstract class TiedVariableBase extends RuntimeBaseProxy {
 
     private boolean tiedObjectReleased = false;
 
+    private RuntimeScalar autoIncrement(boolean postfix, boolean integer) {
+        RuntimeScalar current = new RuntimeScalar(tiedFetch());
+        RuntimeScalar result;
+        if (integer) {
+            result = postfix ? current.integerPostAutoIncrement()
+                    : current.integerPreAutoIncrement();
+        } else {
+            result = postfix ? current.postAutoIncrement()
+                    : current.preAutoIncrement();
+        }
+        tiedStore(current);
+        this.type = current.type;
+        this.value = current.value;
+        this.blessId = current.blessId;
+        return result;
+    }
+
+    @Override
+    public RuntimeScalar preAutoIncrement() {
+        return autoIncrement(false, false);
+    }
+
+    @Override
+    public RuntimeScalar postAutoIncrement() {
+        return autoIncrement(true, false);
+    }
+
+    @Override
+    public RuntimeScalar integerPreAutoIncrement() {
+        return autoIncrement(false, true);
+    }
+
+    @Override
+    public RuntimeScalar integerPostAutoIncrement() {
+        return autoIncrement(true, true);
+    }
+
     /**
      * Creates a new TiedVariableBase instance.
      *

@@ -2983,8 +2983,10 @@ public class CompileAssignment {
                     if (listWidth > 0 && rhsContext == RuntimeContextType.LIST) {
                         compileFixedListAssignmentRhs(bytecodeCompiler, node.right, listWidth);
                     } else {
-                        bytecodeCompiler.compileNode(node.right, -1,
-                                isLvalueCallTarget(node.left) ? RuntimeContextType.LIST : rhsContext);
+                        int assignmentRhsContext = isLvalueCallTarget(node.left)
+                                && !(node.left instanceof ListNode)
+                                        ? RuntimeContextType.SCALAR : rhsContext;
+                        bytecodeCompiler.compileNode(node.right, -1, assignmentRhsContext);
                     }
                 }
             }

@@ -32,6 +32,8 @@ public final class BObjectRegistry {
             referent = PerlRuntime.current().resolveReferenceAddress(address);
             if (referent == null) return new RuntimeScalar();
         }
-        return referent.createReference();
+        return referent instanceof RuntimeCode code
+                ? code.scalar()
+                : referent.createReference();
     }
 }

@@ -451,6 +451,14 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         RuntimeCode.pushArgs(args);
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
+        try {
+            enterCall();
+        } catch (RuntimeException e) {
+            exitCall();
+            RuntimeCode.popActiveCode(this);
+            RuntimeCode.popArgs();
+            throw e;
+        }
         boolean signatureCall = enterSignatureCall();
         // Push warning bits for FATAL warnings support
         // This allows runtime code to check current warning context
@@ -526,6 +534,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             if (warningBitsString != null) {
                 WarningBitsRegistry.popCurrent();
             }
+            exitCall();
             RuntimeCode.popActiveCode(this);
             RuntimeCode.popArgs();
         }
@@ -556,6 +565,14 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         RuntimeCode.pushArgs(args);
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
+        try {
+            enterCall();
+        } catch (RuntimeException e) {
+            exitCall();
+            RuntimeCode.popActiveCode(this);
+            RuntimeCode.popArgs();
+            throw e;
+        }
         boolean signatureCall = enterSignatureCall();
         // Push warning bits for FATAL warnings support
         if (warningBitsString != null) {
@@ -603,6 +620,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             if (warningBitsString != null) {
                 WarningBitsRegistry.popCurrent();
             }
+            exitCall();
             RuntimeCode.popActiveCode(this);
             RuntimeCode.popArgs();
         }

@@ -1213,7 +1213,21 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
                 try {
                     Iterator<RuntimeScalar> iterator = value.iterator();
                     while (iterator.hasNext()) {
-                        materializedList.elements.add(new RuntimeScalar(iterator.next()));
+                        RuntimeScalar item = iterator.next();
+                        if ((materializedList.elements.size() & 1) == 0
+                                && item.type == RuntimeScalarType.UNDEF) {
+                            String lexicalName = RuntimeCode.findActiveLexicalName(item);
+                            if (lexicalName == null) {
+                                lexicalName = GlobalVariable.findGlobalScalarName(item);
+                            }
+                            WarnDie.warnWithCategory(
+                                    new RuntimeScalar("Use of uninitialized value"
+                                            + (lexicalName == null ? "" : " " + lexicalName)
+                                            + " in list assignment"),
+                                    RuntimeScalarCache.scalarEmptyString,
+                                    "uninitialized");
+                        }
+                        materializedList.elements.add(new RuntimeScalar(item));
                     }
 
                     validateRequireHookAssignments(materializedList);

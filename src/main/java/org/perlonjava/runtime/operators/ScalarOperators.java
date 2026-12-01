@@ -3,6 +3,7 @@ package org.perlonjava.runtime.operators;
 import org.perlonjava.frontend.parser.StringParser;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.ScalarSpecialVariable;
+import org.perlonjava.runtime.runtimetypes.UnsignedWordValue;
 
 import java.nio.charset.StandardCharsets;
 
@@ -104,11 +105,12 @@ public class ScalarOperators {
         if (useDouble) {
             return new RuntimeScalar(doubleResult);
         }
-        // If result is negative as signed long, it represents an unsigned value >= 2^63
-        // Return as double since Java doesn't have unsigned long type
+        // oct() preserves the unsigned interpretation when the high bit is set.
         if (result < 0) {
             return new RuntimeScalar(unsignedLongToDouble(result));
         }
+        // If result is negative as signed long, it represents an unsigned value >= 2^63
+        // Return as double since Java doesn't have unsigned long type
         return getScalarInt(result);
     }
 
@@ -218,10 +220,9 @@ public class ScalarOperators {
         if (useDouble) {
             return new RuntimeScalar(doubleResult);
         }
-        if (result < 0) {
-            return new RuntimeScalar(unsignedLongToDouble(result));
-        }
-        return getScalarInt(result);
+        return result < 0
+                ? new RuntimeScalar(new UnsignedWordValue(result))
+                : getScalarInt(result);
     }
 
     /**

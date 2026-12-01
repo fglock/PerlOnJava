@@ -1369,7 +1369,7 @@ public class EmitVariable {
                         && node.right instanceof OperatorNode arrayRhs
                         && arrayRhs.operator.equals("@");
                 boolean lvalueCall = isLvalueCall(node.left);
-                node.right.accept(emitterVisitor.with(directArrayToGlob || lvalueCall
+                node.right.accept(emitterVisitor.with(directArrayToGlob
                         ? RuntimeContextType.LIST : RuntimeContextType.SCALAR));
                 if (node.left instanceof OperatorNode target
                         && target.operator.equals("!")) {
