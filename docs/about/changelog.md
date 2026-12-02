@@ -24,6 +24,11 @@ priorities and future plans.
 - Allocate owner-kind counters only for values that acquire an owner, reducing allocation in call-heavy workloads (#2239, #1541).
 - Avoid allocating an empty container-owner index when no parents need updating (#2239, #1541).
 - Use the direct integer addition assignment path for plain operands (#1863, #1196).
+- Preserve reference counts for scalar assignments restored by eval cleanup, including Math::BigRat updates.
+- Parse Object::Pad `:strict(params)` and `ADJUST :params`, and add MOP class name and superclass introspection for Device::Chip consumers (#2112).
+- Use hash-backed instances for fieldless classes without BUILD or ADJUST blocks, so subclasses with fields can initialize them (#22169).
+- Keep compact lexical initializers valid in constant closures, prevent `strict` imported through nested evals in `BEGIN` from leaking into caller compilation, and continue comment lines through bare carriage returns (#2255, #2242, #2240).
+- Preserve CODE referents in `B::SV::object_2svref`, scalar context for lvalue-call assignments, tied aggregate increments, unsigned 64-bit `hex` values, undef hash-key warnings, and Perl-compatible deep-recursion warnings (#2260, #2259, #2225, #2192, #1645, #1222).
 - Avoid retaining temporary dereference arguments when overloaded classes lack a matching dereference handler, preventing owner history from growing with repeated array, hash, or scalar dereferences (#2278).
 - Reduce integer assignment overhead when a scalar has no detached-glob owner (#1863, #1196).
 - Skip the synchronized argument-alias owner refresh for unshared scalars that hold no owner slots (#1863, #1196).

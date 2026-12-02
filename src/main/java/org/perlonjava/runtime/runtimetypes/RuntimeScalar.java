@@ -5119,13 +5119,13 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // displaced edge token so this release cannot retire or infer
                 // ownership from the scalar's newer value.
                 if (!oldOwnerTraceReleasedDuringReplacement
-                        && (!newOwned || oldBase != newReferent)) {
-                    oldBase.releaseOwner(this, "setLargeRefCounted overwrite");
+                        && (!newOwned || oldCountedOwnerBase != newReferent)) {
+                    oldCountedOwnerBase.releaseOwner(this, "setLargeRefCounted overwrite");
                 }
                 if (staleCountedOwner && oldCountedOwnerBase.refCount <= 0) {
                     oldCountedOwnerRelease.complete();
                 } else {
-                    MortalList.releaseCountedOwnerSlotImmediately(oldBase,
+                    MortalList.releaseCountedOwnerSlotImmediately(oldCountedOwnerBase,
                             oldCountedOwnerRelease,
                             "RuntimeScalar.setLargeRefCounted overwrite");
                 }
