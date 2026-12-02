@@ -2622,14 +2622,16 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeBase cell, RuntimeCode currentCode) {
         if (cell == null) return false;
         PerlRuntime runtime = PerlRuntime.current();
+        ExecutionRuntimeState executionState = runtime.executionState();
         boolean skippedCurrentFrame = false;
-        for (ActiveLexicalFrame frame : activeLexicalFrames(runtime.executionState())) {
+        for (ActiveLexicalFrame frame : activeLexicalFrames(executionState)) {
             if (!skippedCurrentFrame && sameLogicalCode(frame.code(), currentCode)) {
                 skippedCurrentFrame = true;
                 continue;
             }
             boolean containsCell = false;
             for (RuntimeBase activeCell : frame.cells().values()) {
+                if (executionState.countCallerLexicalVisits) executionState.callerLexicalVisits++;
                 if (activeCell == cell) {
                     containsCell = true;
                     break;
@@ -2637,7 +2639,20 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
             if (containsCell) return true;
         }
-        if (runtime.executionState().topLevelLexicals.containsValue(cell)) {
+        boolean topLevelContainsCell;
+        if (executionState.countCallerLexicalVisits) {
+            topLevelContainsCell = false;
+            for (RuntimeBase topLevelCell : executionState.topLevelLexicals.values()) {
+                executionState.callerLexicalVisits++;
+                if (java.util.Objects.equals(cell, topLevelCell)) {
+                    topLevelContainsCell = true;
+                    break;
+                }
+            }
+        } else {
+            topLevelContainsCell = executionState.topLevelLexicals.containsValue(cell);
+        }
+        if (topLevelContainsCell) {
             boolean currentIsTopLevel = currentCode != null
                     && "main".equals(currentCode.packageName)
                     && (currentCode.subName == null || currentCode.subName.isBlank()

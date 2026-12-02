@@ -163,6 +163,9 @@ The raw reports are `/tmp/poj-detached-integer-parent-full.json`,
 
 ### Completed in this increment
 
+- Added a deterministic interpreter alias-scan counter test: 1,000 aliases of
+  unregistered cells examine zero caller lexical cells with the guard in place;
+  removing the guard makes the same test examine 200,000 cells.
 - Added a persistent worker protocol for seven deterministic workload groups.
 - Added warmup stabilization, balanced randomized process-pair order, checksum checks,
   paired ratios, confidence intervals, metadata, and atomic JSON output.
