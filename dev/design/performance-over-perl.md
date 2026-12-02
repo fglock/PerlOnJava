@@ -256,6 +256,19 @@ from pure arithmetic and comparison statements. It is a code-generation change
 with a narrower blast radius than the two items above, and it needs a proof
 that no omitted statement can leave pending releases for a later boundary.
 
+The direct integer-addition assignment path now accepts plain integer operands;
+the previous blessing check could never pass for those operands. Against its
+exact `fc6ea6c07` parent, a seven-pair repeat measured method 1.013x (95%
+interval 1.002–1.023) and Life 1.012x (0.972–1.057). The prior seven-pair
+run measured method 1.065x (1.016–1.129; six eligible pairs), closure 0.998x
+(0.966–1.025), and Life 1.019x (0.967–1.077). The Life effect is inconclusive.
+Against optimized blead at `83a6c8b26a8823eb966652414864eb07a3d2c6d4`, an
+acceptance-eligible seven-pair run measured method 0.487x (0.479–0.494),
+closure 1.196x (1.172–1.217), and Life 0.878x (0.850–0.895). Method and Life
+remain below parity. Raw data on the measurement host is in
+`/tmp/poj-add-into-parent-full.json`, `/tmp/poj-add-into-parent-repeat.json`,
+and `/tmp/poj-add-into-blead.json`.
+
 The integer-assignment candidate skips empty detached-glob ownership refreshes
 while retaining both refreshes when an owner exists. Against its exact
 `c53a9c917` parent, seven paired runs measured method 1.027x (95% interval
