@@ -163,6 +163,31 @@ The raw reports are `/tmp/poj-detached-integer-parent-full.json`,
 
 ### Completed in this increment
 
+- Skipped empty untracked container-owner synchronization when neither a new
+  parent nor an old reverse index exists. On 2026-12-02, five alternating
+  fresh-process pairs ran `dev/bench/benchmark_datetime_recurrence.pl` on the
+  interpreter using `dev/bench/PerlAllocationProbe.java`, with 100 recurrence
+  calls per process. Main-thread allocated bytes, including startup, were:
+
+  | Pair | Parent | Candidate | Reduction |
+  |---|---:|---:|---:|
+  | 1 | 5,894,955,416 | 5,682,076,288 | 3.61% |
+  | 2 | 5,857,573,712 | 5,670,768,512 | 3.19% |
+  | 3 | 5,943,610,144 | 5,691,191,480 | 4.25% |
+  | 4 | 5,858,400,080 | 5,652,676,576 | 3.51% |
+  | 5 | 5,899,821,144 | 5,643,952,496 | 4.34% |
+
+  Every process printed `initial=5` and `final=5` for the locale reference
+  count. The parent was `ed17cd30e`, JAR SHA-256
+  `8114f813341d75c6712507e25ef96d4f8b5b3f2a3a4c87fa08a1e14439ffac58`;
+  the candidate JAR SHA-256 was
+  `8a8702634390b24a90f548163edeb2b0739288e4b9296f3464fd50e9466d9d67`.
+  The host used Temurin 24.0.2 on Apple M4 Max and was heavily loaded; these
+  are allocation measurements, not throughput evidence. A separate fixed-work
+  Java probe measured 328 bytes per empty synchronization before the change
+  and zero after it. The full holiday test and pinned-Perl performance targets
+  remain to be measured under suitable host load.
+
 - Added a deterministic interpreter alias-scan counter test: 1,000 aliases of
   unregistered cells examine zero caller lexical cells with the guard in place;
   removing the guard makes the same test examine 200,000 cells.

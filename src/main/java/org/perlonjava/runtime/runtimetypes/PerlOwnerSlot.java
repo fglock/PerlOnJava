@@ -255,6 +255,7 @@ public final class PerlOwnerSlot {
             throw new IllegalStateException(
                     "container owner association requires an untracked-reference slot");
         }
+        if (parents.isEmpty() && untrackedContainerParents == null) return;
         Set<RuntimeBase> nextParents =
                 Collections.newSetFromMap(new IdentityHashMap<>());
         if (referent != null && registeredInOwnerLedger) {
