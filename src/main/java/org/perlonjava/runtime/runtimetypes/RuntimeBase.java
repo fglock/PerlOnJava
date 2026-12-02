@@ -733,6 +733,18 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
     void recheckUntrackedScalarValueOwnersIfUnowned(boolean checkReferentOwners) {
         if (threadShared || (!checkReferentOwners
                 && !(this instanceof RuntimeArray || this instanceof RuntimeHash))) return;
+        // Do not allocate a recursion guard when the locked snapshot proves
+        // there is no work, including no pending referent recheck to clear.
+        synchronized (this) {
+            boolean mayRecheckReferentOwners = checkReferentOwners
+                    && !(this instanceof RuntimeArray || this instanceof RuntimeHash)
+                    && untrackedReferentOwnersNeedRecheck
+                    && refCount <= pendingCountedOwnerReleases;
+            if (!mayRecheckReferentOwners
+                    && (untrackedScalarContainerOwnerSlots == null
+                        || untrackedScalarContainerOwnerSlots.isEmpty())
+                    && (proxyValueOwnerSlots == null || proxyValueOwnerSlots.isEmpty())) return;
+        }
         java.util.Set<RuntimeBase> active = ACTIVE_VALUE_OWNER_RECHECKS.get();
         if (!active.add(this)) return;
         try {

@@ -163,6 +163,39 @@ The raw reports are `/tmp/poj-detached-integer-parent-full.json`,
 
 ### Completed in this increment
 
+- Skip the recursion-guard allocation when an untracked-owner recheck has no
+  relevant indexes or pending referent recheck. Five alternating fixed-work
+  interpreter pairs of `benchmark_datetime_recurrence.pl` measured these
+  main-thread allocated bytes, including startup:
+
+  | Pair | Parent bytes | Candidate bytes | Reduction |
+  |---|---:|---:|---:|
+  | 1 | 5,058,899,064 | 4,836,582,248 | 4.40% |
+  | 2 | 5,076,747,984 | 4,853,678,200 | 4.39% |
+  | 3 | 5,050,597,496 | 4,812,919,688 | 4.71% |
+  | 4 | 5,044,589,784 | 4,819,851,088 | 4.46% |
+  | 5 | 5,075,567,608 | 4,818,274,032 | 5.07% |
+
+  Every process printed `initial=5` and `final=5`. The parent was `4750a0370`
+  with JAR SHA-256
+  `e118b8ddbe38448ad0be11cd9c7dc1bbe5b75c3b1112655c3034d369a25c0f61`;
+  candidate JAR SHA-256 was
+  `b114ee8e44263859adf2670cc37cbacfbe8407cc0ee5b2049d8661956ab1874a`.
+  Host: Apple M4 Max, Temurin 24.0.2. These figures exclude other threads
+  and peak memory. Two alternating full Holiday-US interpreter pairs passed
+  all 224 assertions: parent 255.74 and 257.74 seconds, candidate 231.79 and
+  272.05 seconds. The wall-time effect is inconclusive.
+
+  A seven-requested-pair portfolio comparison against the parent JAR had only
+  four complete portfolio pairs; the individual intervals were too wide to
+  establish a throughput change. The pinned optimized blead comparison had
+  four complete portfolio pairs, with six eligible method pairs at 0.486x
+  (95% interval 0.431–0.531), five closure pairs at 1.188x (1.127–1.239),
+  and six Life pairs at 0.890x (0.833–0.966). These incomplete results do not
+  establish portfolio parity. Raw reports are
+  `/tmp/poj-recheck-empty-parent-full.json` and
+  `/tmp/poj-recheck-empty-blead.json` on the measurement host.
+
 - Allocate per-kind owner-slot counts on first ownership, under the same
   referent lock used for ledger updates. In five alternating fixed-work
   interpreter pairs of `benchmark_datetime_recurrence.pl`, main-thread
