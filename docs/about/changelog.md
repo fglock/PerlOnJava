@@ -12,6 +12,7 @@ priorities and future plans.
 - Keep compact lexical initializers valid in constant closures, prevent `strict` imported through nested evals in `BEGIN` from leaking into caller compilation, and continue comment lines through bare carriage returns (#2255, #2242, #2240).
 - Preserve CODE referents in `B::SV::object_2svref`, scalar context for lvalue-call assignments, tied aggregate increments, unsigned 64-bit `hex` values, undef hash-key warnings, and Perl-compatible deep-recursion warnings (#2260, #2259, #2225, #2192, #1645, #1222).
 - Speed up call-heavy and module-loading workloads: walk only the needed Java frames for `caller()`, avoid first-time identity hashes in ownership indexes, look up leaf stash entries directly, index overload-operator packages, retain one argument-container owner per container, and cache the calling thread's runtime binding (#2239, #2245, #1541, #1370, #1331).
+- Allocate owner-kind counters only for values that acquire an owner, reducing allocation in call-heavy workloads (#2239, #1541).
 - Avoid allocating an empty container-owner index when no parents need updating (#2239, #1541).
 - Use the direct integer addition assignment path for plain operands (#1863, #1196).
 - Avoid retaining temporary dereference arguments when overloaded classes lack a matching dereference handler, preventing owner history from growing with repeated array, hash, or scalar dereferences (#2278).

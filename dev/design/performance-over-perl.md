@@ -163,6 +163,42 @@ The raw reports are `/tmp/poj-detached-integer-parent-full.json`,
 
 ### Completed in this increment
 
+- Allocate per-kind owner-slot counts on first ownership, under the same
+  referent lock used for ledger updates. In five alternating fixed-work
+  interpreter pairs of `benchmark_datetime_recurrence.pl`, main-thread
+  allocations including startup were:
+
+  | Pair | Parent bytes | Candidate bytes | Reduction |
+  |---|---:|---:|---:|
+  | 1 | 5,659,029,688 | 5,066,881,232 | 10.46% |
+  | 2 | 5,663,397,376 | 5,036,926,704 | 11.06% |
+  | 3 | 5,687,861,272 | 5,074,669,424 | 10.78% |
+  | 4 | 5,684,167,424 | 5,051,270,912 | 11.13% |
+  | 5 | 5,698,866,704 | 5,071,431,248 | 11.01% |
+
+  All runs printed `initial=5` and `final=5`. The parent JAR was built at
+  `f46329a6c` (SHA-256
+  `e772ff788fecf1fbf0b6266b56bf18f44e8b87fbbf6af85a5177a7ddec4002e2`);
+  its only difference from the candidate's parent `58f65f24c` was a Markdown
+  measurement update. The candidate JAR SHA-256 was
+  `1523a35976bac97a418b263573dde45d9fd5c8af23963fe88112a3d950988bc0`.
+  Host: Apple M4 Max, Temurin 24.0.2. These figures do not include allocations
+  by other threads or peak memory.
+
+  Two sequential alternating pairs of the full Holiday-US interpreter test
+  passed all 224 assertions: parent 239.21 and 251.77 seconds, candidate
+  207.99 and 297.60 seconds. The wall-time effect is inconclusive. Two
+  seven-requested-pair portfolio comparisons against the parent JAR had only
+  one and two complete portfolio pairs respectively because warmups failed
+  stability checks; neither establishes a throughput change. The pinned blead
+  run requested seven pairs but had only five eligible for method and closure
+  and seven for Life: method 0.500x (95% interval 0.487–0.524), closure
+  1.230x (1.203–1.258), Life 0.895x (0.868–0.921). The incomplete portfolio
+  does not establish parity. Raw reports are
+  `/tmp/poj-lazy-owner-count-parent-full.json`,
+  `/tmp/poj-lazy-owner-count-parent-repeat.json`, and
+  `/tmp/poj-lazy-owner-count-blead.json` on the measurement host.
+
 - Skipped empty untracked container-owner synchronization when neither a new
   parent nor an old reverse index exists. On 2026-12-02, five alternating
   fresh-process pairs ran `dev/bench/benchmark_datetime_recurrence.pl` on the
