@@ -4775,6 +4775,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && (displacedCountedOwnerSlot.kind() == PerlOwnerSlot.Kind.ARRAY_ELEMENT
                     || displacedCountedOwnerSlot.kind() == PerlOwnerSlot.Kind.HASH_ELEMENT)
                 && !isCurrentAggregateElementOwner(oldCountedOwnerBase, displacedCountedOwnerSlot);
+        boolean staleDestroyedCountedOwner = oldIdentifiedOwner
+                && oldCountedOwnerBase.refCount <= 0
+                && oldCountedOwnerBase.isPerlDestroyed();
+        boolean staleCountedOwner = staleAggregateOwner || staleDestroyedCountedOwner;
         // A live scalar-reference contents slot is the ownership proof for an
         // uncounted scalar cell's current referent. Assigning through $$ref
         // retargets those exact slots below; the historical referencedByScalarReference
@@ -4842,11 +4846,11 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                     : System.identityHashCode(
                                         countedOwnerSlot.countedScalarOwner())) + ")");
             }
-            if (staleAggregateOwner && oldCountedOwnerBase.refCount <= 0) {
-                // A detached aggregate slot is no longer a Perl edge. Its
-                // identity can outlive the storage mutation in compatibility
-                // paths; retire that token without decrementing a count that
-                // has already reached zero or the referent is destroyed.
+            if (staleCountedOwner && oldCountedOwnerBase.refCount <= 0) {
+                // A detached aggregate slot or a slot left on an already
+                // destroyed referent is no longer a Perl edge. Retire its
+                // identity without decrementing a count that already reached
+                // zero or dispatching destruction a second time.
                 retireOldCountedOwnerAfterPublish = true;
                 if (newOwned) {
                     // Keep the stale slot intact until the replacement value
@@ -5100,7 +5104,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                         && (!newOwned || oldBase != newReferent)) {
                     oldBase.releaseOwner(this, "setLargeRefCounted overwrite");
                 }
-                if (staleAggregateOwner && oldBase.refCount <= 0) {
+                if (staleCountedOwner && oldCountedOwnerBase.refCount <= 0) {
                     oldCountedOwnerRelease.complete();
                 } else {
                     MortalList.releaseCountedOwnerSlotImmediately(oldBase,
