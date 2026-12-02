@@ -133,7 +133,7 @@ remain separate correctness gates. See issue #1196 for its diagnostic matrix.
 
 ## Progress tracking
 
-### Current status: The PR candidate meets the local blead 1:1 portfolio criterion; CI validation is pending
+### Current status: Closure meets the blead criterion; method anchor and Life are below 1.0 on the 2026-12-02 branch run
 
 ### Completed in this increment
 
@@ -434,6 +434,50 @@ remain separate correctness gates. See issue #1196 for its diagnostic matrix.
   `dev/bench/reports/issue-1863-pr-port-full-14pair-blead.json` and its
   `-logs` directory.
 
+### Re-measurement on perf/runtime-hangs-cluster (PR #2267, 2026-12-02)
+
+Pinned optimized blead 5.45.5 (`83a6c8b26a8823eb966652414864eb07a3d2c6d4`, built per
+[perl-reference-builds.md](../bench/perl-reference-builds.md)), candidate JAR from
+`312fa7820`, seven pairs, acceptance-protocol eligible, host load about 9:
+
+| Workload | jperl / blead | 95% interval |
+|---|---:|---|
+| closure_anchor | 1.146 | 1.119-1.175 |
+| life | 0.838 | 0.831-0.845 |
+| method_anchor | 0.482 | 0.470-0.493 |
+
+The method anchor was 1.059x when PR #1870 merged. Against the exact `b95425df2`
+master JAR the same candidate measures 1.91x on the method anchor, so master was
+about 0.25x blead and the branch recovers about half of the regression.
+
+Call-path profile (async-profiler, main thread, self time) for 10M calls of
+`f($i)`, `$c->($i)` and `$o->m($i)`: the dominant entries in all three are
+ownership bookkeeping, not dispatch. `MyVarCleanupStack.unregister` (8-13%),
+`RuntimeBase.identityToken` and `IdentityTokenMap.findNode` (7-13% together),
+first-use `pthread_jit_write_protect_np` (5-7%), `ArrayList.<init>` (4-5%) and
+`RuntimeScalar.refreshArgumentAliasOwnerSlots` (3-5%). For the method call,
+`acquireMethodInvocantHold` plus its release is about 35% inclusive. Every
+blessed object is refcount-tracked (`ReferenceOperators.bless`), so the hold is
+taken for every method call; removing it changes DESTROY timing and needs a
+lifetime-semantics decision. A scan-avoiding early exit in
+`MyVarCleanupStack.unregister` produced no measurable change and was not kept.
+
+Memory, `-Xmx512m -Xms512m -XX:+UseG1GC`, master `b95425df2` versus the
+candidate: the method workload (6M calls) needed 170 instead of 247 collections
+and 318 instead of 619 ms of pause with equal peak RSS (502 and 499 MB); the
+closure workload 111 instead of 142 collections; the reference-building workload
+169 instead of 272 collections and 501 instead of 1200 ms of pause. The method
+workload's largest post-collection heap was 43 MB instead of 33 MB.
+
+Argument-array retention: 500,000 and 2,000,000 calls passing fresh arrays, strings and
+hashes under `-Xmx256m` kept the post-collection heap at 13-14 MB. The
+`argument_array_pool_retention.t` unit test checks release through weak
+references for plain, shifting, nested, `&sub`, and eval-wrapped calls, and that a
+kept `@_` or `\$_[0]` alias is not overwritten by later calls. Two differences from
+Perl remain on master and the branch and are not covered by the test: a value
+reachable only through a lexical that a callee kept via `\@_`, or only through a
+temporary that a kept `@_` holds, is freed instead of retained.
+
 ### Next steps
 
 1. Commit and push this validated candidate to PR #1870, then check CI once.
@@ -441,8 +485,9 @@ remain separate correctness gates. See issue #1196 for its diagnostic matrix.
    stable hash mutation method path.
 3. Compare the accepted candidate against the exact `origin/master` JAR and
    stable Perl 5.42.2; keep those results separate from the blead criterion.
-4. Quantify allocation per operation, live heap, GC, and peak RSS under the
-   fixed heap budget.
+4. Decide how to remove the per-call invocant hold for blessed objects without
+   changing DESTROY timing; the method anchor is 0.48x blead until then.
+5. Re-run the Life workload profile; it is 0.84x blead.
 
 ### Open questions
 
