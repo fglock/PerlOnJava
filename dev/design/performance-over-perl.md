@@ -185,8 +185,20 @@ The raw reports are `/tmp/poj-detached-integer-parent-full.json`,
   The host used Temurin 24.0.2 on Apple M4 Max and was heavily loaded; these
   are allocation measurements, not throughput evidence. A separate fixed-work
   Java probe measured 328 bytes per empty synchronization before the change
-  and zero after it. The full holiday test and pinned-Perl performance targets
-  remain to be measured under suitable host load.
+  and zero after it. The full holiday test remains to be measured under
+  suitable host load.
+
+  A later seven-pair comparison of committed `f46329a6c` (JAR SHA-256
+  `e772ff788fecf1fbf0b6266b56bf18f44e8b87fbbf6af85a5177a7ddec4002e2`)
+  against the same parent measured method 1.010x (95% interval 0.982–1.040),
+  closure 1.052x (0.973–1.137), and Life 1.000x (0.991–1.009; six eligible
+  pairs). These intervals do not establish a throughput change. The
+  acceptance-eligible comparison against optimized blead
+  `83a6c8b26a8823eb966652414864eb07a3d2c6d4` measured method 0.490x
+  (0.468–0.515), closure 1.162x (1.106–1.204), and Life 0.873x
+  (0.852–0.901), with seven eligible pairs each. Method and Life remain below
+  parity. Raw results are `/tmp/poj-owner-empty-parent-full.json` and
+  `/tmp/poj-owner-empty-blead.json` on the measurement host.
 
 - Added a deterministic interpreter alias-scan counter test: 1,000 aliases of
   unregistered cells examine zero caller lexical cells with the guard in place;
