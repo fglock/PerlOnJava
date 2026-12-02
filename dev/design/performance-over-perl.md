@@ -135,6 +135,19 @@ remain separate correctness gates. See issue #1196 for its diagnostic matrix.
 
 ### Current status: Closure meets the blead criterion; method anchor and Life are below 1.0 on the 2026-12-02 branch run
 
+The integer-assignment candidate skips empty detached-glob ownership refreshes
+while retaining both refreshes when an owner exists. Against its exact
+`c53a9c917` parent, seven paired runs measured method 1.027x (95% interval
+1.005–1.047), closure 1.049x (1.038–1.062), and Life 1.043x (0.977–1.132).
+A separate seven-pair Life repeat measured 1.021x (0.985–1.050), so a Life
+improvement is not established. Against optimized blead at
+`83a6c8b26a8823eb966652414864eb07a3d2c6d4`, an acceptance-eligible seven-pair
+run measured method 0.486x (0.475–0.498), closure 1.238x (1.175–1.331), and
+Life 0.867x (0.863–0.870). Method and Life remain below the parity criterion.
+The raw reports are `/tmp/poj-detached-integer-parent-full.json`,
+`/tmp/poj-detached-integer-life-repeat.json`, and
+`/tmp/poj-detached-integer-blead.json` on the measurement host.
+
 ### Completed in this increment
 
 - Added a persistent worker protocol for seven deterministic workload groups.

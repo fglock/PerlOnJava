@@ -4248,11 +4248,15 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (isPackageGlobalRoot || containerOwner != null) {
             clearLastReadlineHandleIfGlobValue();
         }
-        prepareDetachedGlobValueOwner(value.type, value.value);
+        // This path is restricted to an exact RuntimeScalar and an integer
+        // source. Without an existing glob edge neither refresh can release a
+        // glob or run Perl code; keep both calls together for the owner case.
+        boolean refreshGlobOwner = detachedGlobValueOwnerSlot != null;
+        if (refreshGlobOwner) prepareDetachedGlobValueOwner(value.type, value.value);
         growingString = null;
         type = value.type;
         this.value = copyScalarPayload(value.type, value.value);
-        refreshDetachedGlobValueOwner();
+        if (refreshGlobOwner) refreshDetachedGlobValueOwner();
         refreshArgumentAliasOwnerSlots();
         utf8UncheckedOctets = value.utf8UncheckedOctets;
         utf8MalformedWarning = value.utf8MalformedWarning;
@@ -4288,7 +4292,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (isPackageGlobalRoot || containerOwner != null) {
             clearLastReadlineHandleIfGlobValue();
         }
-        prepareDetachedGlobValueOwner(RuntimeScalarType.INTEGER, null);
+        boolean refreshGlobOwner = getClass() != RuntimeScalar.class
+                || detachedGlobValueOwnerSlot != null;
+        if (refreshGlobOwner) prepareDetachedGlobValueOwner(RuntimeScalarType.INTEGER, null);
         growingString = null;
         transferableGrowingString = false;
         if (value instanceof MutableIntegerValue mutableInteger) {
@@ -4299,7 +4305,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             value = new MutableIntegerValue(result);
         }
         type = RuntimeScalarType.INTEGER;
-        refreshDetachedGlobValueOwner();
+        if (refreshGlobOwner) refreshDetachedGlobValueOwner();
         refreshArgumentAliasOwnerSlots();
         utf8UncheckedOctets = false;
         utf8MalformedWarning = null;
