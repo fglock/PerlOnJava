@@ -144,7 +144,13 @@ public class BytecodeInterpreter {
         if (createdClosures.isEmpty()) return null;
         java.util.ArrayList<RuntimeCode> closures = new java.util.ArrayList<>();
         java.util.IdentityHashMap<RuntimeBase, Boolean> visited = new java.util.IdentityHashMap<>();
-        collectReturnedClosures(value, createdClosures, closures, visited);
+        // Large frames must not rescan their created closures for every returned value.
+        java.util.IdentityHashMap<RuntimeCode, Boolean> remaining = null;
+        if (createdClosures.size() > 8) {
+            remaining = new java.util.IdentityHashMap<>();
+            for (RuntimeCode code : createdClosures) remaining.put(code, Boolean.TRUE);
+        }
+        collectReturnedClosures(value, createdClosures, closures, visited, remaining);
         return closures.isEmpty() ? null : closures;
     }
 
@@ -152,47 +158,49 @@ public class BytecodeInterpreter {
             RuntimeBase value,
             java.util.List<RuntimeCode> createdClosures,
             java.util.List<RuntimeCode> closures,
-            java.util.IdentityHashMap<RuntimeBase, Boolean> visited) {
-        if (closures.size() == createdClosures.size()) return true;
+            java.util.IdentityHashMap<RuntimeBase, Boolean> visited,
+            java.util.IdentityHashMap<RuntimeCode, Boolean> remaining) {
+        if (remaining != null ? remaining.isEmpty() : closures.size() == createdClosures.size()) return true;
         if (value == null || visited.put(value, Boolean.TRUE) != null) return false;
         if (value instanceof RuntimeScalar scalar) {
             if (scalar.type == RuntimeScalarType.CODE && scalar.value instanceof RuntimeCode code) {
-                if (containsClosureIdentity(createdClosures, code)
-                        && !containsClosureIdentity(closures, code)) {
+                if (remaining != null ? remaining.remove(code) != null
+                        : containsClosureIdentity(createdClosures, code)
+                            && !containsClosureIdentity(closures, code)) {
                     closures.add(code);
                 }
             } else if (RuntimeScalarType.isReference(scalar)
                     && scalar.value instanceof RuntimeBase referent
                     && !WeakRefRegistry.isweak(scalar)) {
                 return collectReturnedClosures(
-                        referent, createdClosures, closures, visited);
+                        referent, createdClosures, closures, visited, remaining);
             }
-            return closures.size() == createdClosures.size();
+            return remaining != null ? remaining.isEmpty() : closures.size() == createdClosures.size();
         }
         if (value instanceof RuntimeControlFlowList flow && flow.returnValue != null) {
             return collectReturnedClosures(
-                    flow.returnValue, createdClosures, closures, visited);
+                    flow.returnValue, createdClosures, closures, visited, remaining);
         }
         if (value instanceof RuntimeList list) {
             for (RuntimeBase element : list.elements) {
-                if (collectReturnedClosures(element, createdClosures, closures, visited)) {
+                if (collectReturnedClosures(element, createdClosures, closures, visited, remaining)) {
                     return true;
                 }
             }
         } else if (value instanceof RuntimeArray array) {
             for (RuntimeScalar element : array.elements) {
-                if (collectReturnedClosures(element, createdClosures, closures, visited)) {
+                if (collectReturnedClosures(element, createdClosures, closures, visited, remaining)) {
                     return true;
                 }
             }
         } else if (value instanceof RuntimeHash hash) {
             for (RuntimeScalar element : hash.elements.values()) {
-                if (collectReturnedClosures(element, createdClosures, closures, visited)) {
+                if (collectReturnedClosures(element, createdClosures, closures, visited, remaining)) {
                     return true;
                 }
             }
         }
-        return closures.size() == createdClosures.size();
+        return remaining != null ? remaining.isEmpty() : closures.size() == createdClosures.size();
     }
 
     private static boolean containsClosureIdentity(
