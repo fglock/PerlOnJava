@@ -10038,6 +10038,22 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 }
 
                 RuntimeCode activeCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
+                if (currentFrameIsInterpreter && (frameSubName == null || frameSubName.isEmpty())
+                        && !currentFrameIsVirtualEval && !currentFrameIsEvalString
+                        && isAnonymousCallerCode(activeCode)) {
+                    // Around eval callbacks, the formatted interpreter stack
+                    // can name the frame using the preceding helper's package
+                    // and subroutine. The active CV identifies the anonymous
+                    // callback at this logical caller depth.
+                    String activeName = callerSubNameForCode(activeCode);
+                    if (activeName == null && activeCode.packageName != null
+                            && !activeCode.packageName.isBlank()) {
+                        activeName = normalizeCallerPackage(activeCode.packageName) + "::__ANON__";
+                    }
+                    if (activeName != null && activeName.endsWith("::__ANON__")) {
+                        subName = activeName;
+                    }
+                }
                 // A lexical sub deliberately has no package-CV identity, so
                 // its declaration metadata is more specific than a name
                 // synthesized from either backend's frame representation.
