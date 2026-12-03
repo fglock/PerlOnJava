@@ -2010,9 +2010,14 @@ public class CompileOperator {
             bc.lastResultReg = rd;
             return;
         }
-        int sizeReg = bc.allocateRegister(); bc.emit(Opcodes.ARRAY_SIZE); bc.emitReg(sizeReg); bc.emitReg(arrayReg);
-        int oneReg = bc.allocateRegister(); bc.emit(Opcodes.LOAD_INT); bc.emitReg(oneReg); bc.emitInt(1);
-        int rd = bc.allocateOutputRegister(); bc.emit(Opcodes.SUB_SCALAR); bc.emitReg(rd); bc.emitReg(sizeReg); bc.emitReg(oneReg);
+        // Reading $#array is still an lvalue-capable array operation. In
+        // particular, for $#{$undef}, acquiring the size cell completes the
+        // pending array autovivification; ARRAY_SIZE would reject the pending
+        // rvalue dereference before it can become a real array.
+        int rd = bc.allocateOutputRegister();
+        bc.emit(Opcodes.ARRAY_LAST_INDEX_LVALUE);
+        bc.emitReg(rd);
+        bc.emitReg(arrayReg);
         bc.lastResultReg = rd;
     }
 
