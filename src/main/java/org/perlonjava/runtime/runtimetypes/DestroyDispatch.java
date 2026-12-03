@@ -170,12 +170,28 @@ public class DestroyDispatch {
             code.deferFinalReleaseToActiveCode();
             return;
         }
-
-        // Shared canonical objects carry a published class name across
-        // runtimes, but numeric bless IDs are runtime-local. Destruction may
-        // be the parent's first observation of an object created and blessed
-        // in a child, so resolve the published name before method lookup.
+        // Resolve a shared glob's published class name before deciding whether
+        // the IO holder should defer destruction. A blessed handle's DESTROY
+        // method may be responsible for closing the handle, so dispatch that
+        // method while the IO holder is still active.
         referent.synchronizePublishedSharedBlessing();
+        if (referent instanceof RuntimeGlob glob && glob.ioHolderCount() > 0) {
+            String className = NameNormalizer.getBlessStr(glob.blessId);
+            boolean hasDestroy = className != null
+                    && classHasDestroy(glob.blessId, className);
+            RuntimeScalar ioSlot = glob.getIO();
+            boolean isSocket = ioSlot != null && ioSlot.value instanceof RuntimeIO io
+                    && RuntimeScalar.isSocketIOHandle(io.ioHandle);
+            if (!hasDestroy || !isSocket) {
+                // An open anonymous IO handle is a lifecycle root even though
+                // its resource holder is not a Perl-visible reference. Retry
+                // cleanup when the final holder is released.
+                glob.deferDestructionUntilIoOwnersRelease();
+                return;
+            }
+            // A socket class such as IO::Handle can close its OS resource from
+            // DESTROY. Dispatch it before deferring to the last holder release.
+        }
 
         // A shared aggregate may have runtime-local fetch views. Canonical
         // deletion waits for those views; an otherwise-unowned fetch proxy

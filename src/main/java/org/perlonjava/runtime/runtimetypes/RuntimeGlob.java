@@ -178,6 +178,22 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         return ownerSlotCount(PerlOwnerSlot.Kind.IO_RESOURCE_HOLDER);
     }
 
+    private boolean ioDestructionDeferred;
+
+    synchronized void deferDestructionUntilIoOwnersRelease() {
+        ioDestructionDeferred = true;
+    }
+
+    synchronized boolean takeDeferredIoDestruction() {
+        boolean deferred = ioDestructionDeferred;
+        ioDestructionDeferred = false;
+        return deferred;
+    }
+
+    synchronized void clearDeferredIoDestruction() {
+        ioDestructionDeferred = false;
+    }
+
     /** True when this glob's current IO was created by accept(). */
     public boolean acceptedSocket;
 
@@ -1827,6 +1843,10 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
     }
 
     public RuntimeGlob openIO(RuntimeIO io) {
+        // Reopening an anonymous scalar handle reuses its glob identity. Any
+        // destruction deferred for the previous IO generation is superseded
+        // by the new open handle.
+        clearDeferredIoDestruction();
         if (this.IO != null
                 && this.IO.type != RuntimeScalarType.TIED_SCALAR
                 && this.IO.value instanceof RuntimeIO existingIO

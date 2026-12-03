@@ -41,7 +41,15 @@ public class IOOperator {
     private static final int O_NONBLOCK = NativeUtils.IS_MAC ? 4 : 04000;
 
     private static void retainLiveIoGlobOwners(RuntimeGlob glob, RuntimeScalar handle) {
-        MyVarCleanupStack.retainLiveIoGlobOwners(glob, handle);
+        RuntimeScalar storage = handle instanceof RuntimeBaseProxy proxy
+                ? proxy.resolveLvalue() : handle;
+        MyVarCleanupStack.retainLiveIoGlobOwners(glob, storage);
+        if (storage != handle) {
+            // The proxy is the active open() argument, while storage is the
+            // scalar cell that survives its call frame. Keep both lifetimes
+            // covered until the proxy alias is retired.
+            MyVarCleanupStack.retainLiveIoGlobOwners(glob, handle);
+        }
     }
 
     // File descriptor to RuntimeIO mapping for duplication support
@@ -1081,6 +1089,15 @@ public class IOOperator {
             RuntimeIO targetIO = fileHandle.getRuntimeIO();
             if (targetIO != null && targetIO.globName != null) {
                 targetGlob = GlobalVariable.getGlobalIO(targetIO.globName);
+            }
+        }
+
+        if (targetGlob != null) {
+            if (targetGlob.globName == null && targetGlob.isPerlDestroyed()) {
+                // A lexical handle slot may be reused after its previous
+                // anonymous glob left scope. Reopening must install a fresh
+                // glob rather than reviving the destroyed referent.
+                targetGlob = null;
             }
         }
 
