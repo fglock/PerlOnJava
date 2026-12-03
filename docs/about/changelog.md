@@ -24,6 +24,7 @@ priorities and future plans.
 - Allocate owner-kind counters only for values that acquire an owner, reducing allocation in call-heavy workloads (#2239, #1541).
 - Avoid allocating an empty container-owner index when no parents need updating (#2239, #1541).
 - Use the direct integer addition assignment path for plain operands (#1863, #1196).
+- Resolve named CODE references against the current glob after runtime redefinition while preserving saved references after undef.
 - Preserve reference counts for scalar assignments restored by eval cleanup, including Math::BigRat updates.
 - Parse Object::Pad `:strict(params)` and `ADJUST :params`, and add MOP class name and superclass introspection for Device::Chip consumers (#2112).
 - Use hash-backed instances for fieldless classes without BUILD or ADJUST blocks, so subclasses with fields can initialize them (#22169).

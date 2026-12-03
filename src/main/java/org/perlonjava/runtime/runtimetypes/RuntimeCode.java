@@ -13025,6 +13025,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     // Return a reference to the subroutine with this name: \&$a
     public static RuntimeScalar createCodeReference(RuntimeScalar runtimeScalar, String packageName) {
+        return createCodeReference(runtimeScalar, packageName, null);
+    }
+
+    /** Resolve a named code reference against the current stash, with its compiled CV as fallback. */
+    public static RuntimeScalar createCodeReference(RuntimeScalar runtimeScalar,
+                                                    String packageName,
+                                                    RuntimeScalar compiledFallback) {
         // Special case: if the scalar already contains a CODE reference (lexical sub hidden variable),
         // just return it directly
         if (runtimeScalar.type == RuntimeScalarType.CODE) {
@@ -13169,14 +13176,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
         }
         // System.out.println("Creating code reference: " + name + " got: " + GlobalContext.getGlobalCodeRef(name));
-        RuntimeScalar pseudoConstantCodeRef = GlobalVariable.createPseudoConstantCodeRef(name);
+        RuntimeScalar pseudoConstantCodeRef = compiledFallback == null
+                ? GlobalVariable.createPseudoConstantCodeRef(name)
+                : GlobalVariable.getGlobalCodeRefForNamedReference(name, compiledFallback);
         if (pseudoConstantCodeRef != null) {
             if (pseudoConstantCodeRef.value instanceof RuntimeCode pseudoConstantCode) {
                 pseudoConstantCode.referenceOriginFqn = name;
             }
             return pseudoConstantCodeRef;
         }
-        RuntimeScalar codeRef = GlobalVariable.getGlobalCodeRefForNamedReference(name);
+        RuntimeScalar codeRef = compiledFallback == null
+                ? GlobalVariable.getGlobalCodeRefForNamedReference(name)
+                : pseudoConstantCodeRef;
 
         // Lazily generate CORE:: subroutine wrappers on first reference
         if (name.startsWith("CORE::") && codeRef.type == RuntimeScalarType.CODE

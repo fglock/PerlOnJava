@@ -1903,8 +1903,10 @@ public class Disassemble {
                     case Opcodes.NAMED_CODE_REFERENCE:
                         rd = interpretedCode.bytecode[pc++];
                         nameIdx = interpretedCode.bytecode[pc++];
+                        int fallbackReg = interpretedCode.bytecode[pc++];
                         sb.append("NAMED_CODE_REFERENCE r").append(rd).append(" = \\&")
-                                .append(interpretedCode.stringPool[nameIdx]).append("\n");
+                                .append(interpretedCode.stringPool[nameIdx])
+                                .append(" fallback=r").append(fallbackReg).append("\n");
                         break;
                     case Opcodes.RETRIEVE_BEGIN_SCALAR:
                         rd = interpretedCode.bytecode[pc++];

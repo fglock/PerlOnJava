@@ -6954,29 +6954,27 @@ public class BytecodeCompiler implements Visitor {
                 if (node.operand instanceof OperatorNode operandOp
                         && operandOp.operator.equals("&")) {
                     if (operandOp.operand instanceof IdentifierNode idNode) {
-                        if (operandOp.getAnnotation("parseTimeCodeRef") instanceof RuntimeScalar codeRef
-                                && !(codeRef.value instanceof RuntimeCode code
-                                        && (code.isConstantCv || code.constantValue != null))) {
+                        int fallbackReg = -1;
+                        if (operandOp.getAnnotation("parseTimeCodeRef") instanceof RuntimeScalar codeRef) {
                             RuntimeScalar codeSnapshot = new RuntimeScalar();
                             codeSnapshot.type = codeRef.type;
                             codeSnapshot.value = codeRef.value;
-                            int rd = allocateOutputRegister();
+                            fallbackReg = allocateRegister();
                             int constIdx = addToConstantPool(codeSnapshot);
                             emit(Opcodes.LOAD_CONST);
-                            emitReg(rd);
+                            emitReg(fallbackReg);
                             emit(constIdx);
-                            lastResultReg = rd;
-                            return;
                         }
-                        // If no CV existed when this expression was parsed,
-                        // resolve \&name at runtime. A parse-time CV is retained
-                        // above, as Perl coderefs survive later stash cleanup.
+                        // Resolve the visible CV at execution time. If the
+                        // name was removed after compilation, retain the CV
+                        // captured at the reference site as Perl does.
                         String subName = NameNormalizer.normalizeVariableName(
                                 idNode.name, getCurrentPackage());
                         int rd = allocateOutputRegister();
                         emit(Opcodes.NAMED_CODE_REFERENCE);
                         emitReg(rd);
                         emit(addToStringPool(subName));
+                        emit(fallbackReg);
                         lastResultReg = rd;
                         return;
                     }
