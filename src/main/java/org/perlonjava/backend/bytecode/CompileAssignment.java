@@ -2713,6 +2713,27 @@ public class CompileAssignment {
                                 return;
                             }
 
+                            if (leftOp.operator.equals("state")) {
+                                int persistId = sigilOp.id;
+                                int nameIdx = bytecodeCompiler.addToStringPool(varName);
+                                int hashReg = bytecodeCompiler.allocateStateVariableRegister();
+                                bytecodeCompiler.compileNode(
+                                        node.right, -1, RuntimeContextType.LIST);
+                                int listReg = bytecodeCompiler.lastResultReg;
+                                bytecodeCompiler.emitWithToken(
+                                        Opcodes.STATE_INIT_HASH, node.getIndex());
+                                bytecodeCompiler.emitReg(hashReg);
+                                bytecodeCompiler.emitReg(listReg);
+                                bytecodeCompiler.emit(nameIdx);
+                                bytecodeCompiler.emit(persistId);
+                                bytecodeCompiler.emitActiveLexicalBinding(hashReg, varName);
+                                bytecodeCompiler.registerStateHashVariable(
+                                        varName, hashReg, persistId);
+                                bytecodeCompiler.emitVarAttrsIfNeeded(leftOp, hashReg, "%");
+                                bytecodeCompiler.lastResultReg = hashReg;
+                                return;
+                            }
+
                             // Regular lexical hash (not captured)
                             // Allocate register but don't add to scope yet,
                             // so that `my %h = %h` reads the outer %h on the RHS
