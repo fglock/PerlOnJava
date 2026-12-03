@@ -49,6 +49,8 @@ jobs:
         run: make ci
         env:
           GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+          JAVA_HOME: ${{ steps.setup-java.outputs.path }}
+          PATH: '${{ steps.setup-java.outputs.path }}\bin;${{ env.PATH }}'
           # Windows timeout.exe only sleeps; Git for Windows supplies GNU timeout.exe.
           PERLONJAVA_TIMEOUT_COMMAND: 'C:\Program Files\Git\usr\bin\timeout.exe'
 
@@ -60,6 +62,8 @@ jobs:
         run: make test-threads-windows
         env:
           GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+          JAVA_HOME: ${{ steps.setup-java.outputs.path }}
+          PATH: '${{ steps.setup-java.outputs.path }}\bin;${{ env.PATH }}'
 
       - name: Build with Make (Linux)
         id: build-linux

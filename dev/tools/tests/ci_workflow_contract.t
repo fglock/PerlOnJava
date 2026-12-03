@@ -206,6 +206,11 @@ sub validate_contract {
             unless ($step->{shell} // '') eq 'cmd'
                 && ref($step->{env}) eq 'HASH'
                 && ($step->{env}{GRADLE_OPTS} // '') eq '-Dorg.gradle.daemon=false';
+        push @error, "$id Java 24 environment contract changed"
+            unless ($step->{env}{JAVA_HOME} // '')
+                    eq '${{ steps.setup-java.outputs.path }}'
+                && ($step->{env}{PATH} // '')
+                    eq '${{ steps.setup-java.outputs.path }}\\bin;${{ env.PATH }}';
     }
 
     my $perl5 = first_step($steps, 'checkout-perl5');
