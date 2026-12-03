@@ -182,7 +182,7 @@ make  # Rebuild to include driver
 
 **Update configuration:**
 ```bash
-./Configure.pl -D version=5.44.1
+./Configure.pl -D version=5.44.2
 ```
 
 **Upgrade all dependencies:**

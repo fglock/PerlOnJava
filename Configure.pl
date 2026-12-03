@@ -16,7 +16,7 @@ use URI::Escape;
 # USAGE:
 #
 #   ./Configure.pl                      # Show current configuration
-#   ./Configure.pl -D version=5.44.1    # Update version everywhere
+#   ./Configure.pl -D version=5.44.2    # Update version everywhere
 #   ./Configure.pl --upgrade            # Upgrade dependencies to latest versions
 #
 # VERSION UPDATE BEHAVIOR:
@@ -96,7 +96,7 @@ Configuration Options:
     -D key=value                    Set configuration value
 
     Supported configuration keys:
-      version     - PerlOnJava version (e.g., 5.44.1)
+      version     - PerlOnJava version (e.g., 5.44.2)
                     Updates Configuration.java.in, build files, and all JAR references
 
     Read-only keys (managed by build system):
@@ -112,7 +112,7 @@ Dependency Management Options:
 
 Examples:
     ./Configure.pl                              # Show current configuration
-    ./Configure.pl -D version=5.44.1            # Update version everywhere
+    ./Configure.pl -D version=5.44.2            # Update version everywhere
     ./Configure.pl --search org.h2.Driver       # Search for JDBC driver
     ./Configure.pl --direct com.h2database:h2:2.2.224
     ./Configure.pl --upgrade                    # Upgrade all dependencies

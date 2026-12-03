@@ -61,7 +61,7 @@ library overrides so the executable uses the pinned build's own libraries:
 env -u PERL5LIB -u PERL5OPT python3 dev/bench/performance_over_perl.py \
   --perl /path/to/blead-prefix/bin/perl5.45.5 \
   --perl-source-revision 83a6c8b26a8823eb966652414864eb07a3d2c6d4 \
-  --jperl-jar target/perlonjava-5.44.1.jar \
+  --jperl-jar target/perlonjava-5.44.2.jar \
   --workloads method_anchor closure_anchor life \
   --output /tmp/performance-over-perl-blead.json
 ```
