@@ -1084,8 +1084,13 @@ public class OpcodeHandlerExtended {
             capturedVars[i] = registers[captureReg];
         }
 
-        // Create a new InterpretedCode with the captured variables
-        InterpretedCode closureCode = template.withCapturedVars(capturedVars);
+        // A noncapturing anonymous CV is the optree's template itself. Perl
+        // reuses that CV when the same anonymous-sub expression executes
+        // repeatedly, and the containing optree owns it until teardown.
+        // Capturing closures still need a distinct CV with their own pad.
+        InterpretedCode closureCode = numCaptures == 0 && template.isOptreeCodeTemplate
+                && (template.attributes == null || !template.attributes.contains("const"))
+                ? template : template.withCapturedVars(capturedVars);
 
         // A side-effect-free `sub () { $lexical }` is a Perl constant CV.  Its
         // captured scalar is now available, so freeze the value exactly once
