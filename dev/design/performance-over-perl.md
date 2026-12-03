@@ -207,6 +207,17 @@ results from six pairs: method 1.062x (95% interval 1.025-1.107) and Life 1.002x
 `77669a95491978d1ca17f40dd43bfa4fc84739aed94a372cf50ffc14e6e964d9`. Raw data is
 `/tmp/poj-lazyrelease-vs-ownerref.json` on the measurement host.
 
+An acceptance-protocol seven-pair run of the resulting JAR (SHA-256
+`77669a95491978d1ca17f40dd43bfa4fc84739aed94a372cf50ffc14e6e964d9`) against optimized blead
+`83a6c8b26a8823eb966652414864eb07a3d2c6d4` measured method 0.646x (95% interval
+0.636-0.657), closure 1.330x (1.265-1.396), and Life 0.961x (0.936-0.984), with
+a portfolio of 0.939x (0.917-0.958). All seven pairs per workload were eligible.
+Method improved from 0.574x; the Life interval overlaps the previous
+0.947-1.014 and shows no improvement. Only closure meets the #1863 per-workload
+criterion. Raw data is `/tmp/poj-final-blead-7pair.json` on the measurement
+host. The remaining method-call profile is led by `pushJvmFrame`, `MortalList`
+flush and release work, and `PerlRuntime.currentOrNull`.
+
 ### Completed in this increment
 
 - Share immutable one-owner per-kind count arrays, copying to the existing
