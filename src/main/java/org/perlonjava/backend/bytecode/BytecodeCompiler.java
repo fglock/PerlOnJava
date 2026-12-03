@@ -8040,6 +8040,14 @@ public class BytecodeCompiler implements Visitor {
         // Step 4: Compile the subroutine body
         // Sub-compiler will use parentRegistry to resolve captured variables
         InterpretedCode subCode = subCompiler.compile(node.block);
+        VariableCollectorVisitor codeMetadata = new VariableCollectorVisitor(new HashSet<>());
+        if (node.block != null) {
+            node.block.accept(codeMetadata);
+        }
+        subCode.canReuseAnonymousCodeRefIdentity = !subCompiler.hasStateVariableDeclarations
+                && !codeMetadata.hasStateVariableDeclarations()
+                && !codeMetadata.hasEvalString()
+                && subCompiler.padConstants.isEmpty();
         subCode.lexicalHints = definitionLexicalHints;
         subCode.futureAsyncAwaitSub = node.getBooleanAnnotation("futureAsyncAwaitSub");
         subCode.futureAsyncAwaitFutureClass =

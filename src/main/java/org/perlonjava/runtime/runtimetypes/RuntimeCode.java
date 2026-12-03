@@ -4570,6 +4570,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     public boolean isClosurePrototype = false;
     /** This anonymous CV is a noncapturing code template owned by its optree. */
     public boolean isOptreeCodeTemplate;
+    /** Whether repeated evaluation may reuse this template's CV identity. */
+    public boolean canReuseAnonymousCodeRefIdentity = true;
     // Anonymous CODE attributes are dispatched before backend compilation.
     // These flags carry built-in effects until the executable definition and
     // (for closures) captured environment are available.
@@ -5417,7 +5419,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     /** Noncapturing anonymous CV templates held by their containing optree. */
     private final Map<Object, PerlOwnerSlot> codeTemplateOwnerSlots = new LinkedHashMap<>();
     /** One callable CV per noncapturing anonymous optree on the JVM backend. */
-    private final Map<Class<?>, RuntimeScalar> noncapturingAnonymousCodeRefs =
+    private final Map<Class<?>, java.lang.ref.WeakReference<RuntimeCode>> noncapturingAnonymousCodeRefs =
             new IdentityHashMap<>();
     /** Strong CV edges owned by this optree's compiled direct named-call sites. */
     private final List<CompiledDirectCallSite> compiledDirectCallSiteOwners = new ArrayList<>();
@@ -5761,19 +5763,25 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     /** Bind an anonymous code literal to the currently executing optree. */
-    public static RuntimeScalar retainActiveOptreeCodeTemplate(RuntimeScalar codeReference) {
+    public static RuntimeScalar retainActiveOptreeCodeTemplate(
+            RuntimeScalar codeReference, boolean reuseIdentity) {
         if (codeReference != null && codeReference.value instanceof RuntimeCode template) {
             template.isOptreeCodeTemplate = true;
+            template.canReuseAnonymousCodeRefIdentity = reuseIdentity;
             RuntimeCode owner = getActiveCodeAt(0);
-            if (owner != null && template.subroutine != null
+            if (reuseIdentity && owner != null && template.subroutine != null
                     && (template.capturedScalars == null || template.capturedScalars.length == 0)
                     && (template.capturedAggregates == null
                         || template.capturedAggregates.length == 0)
                     && (template.attributes == null || !template.attributes.contains("const"))) {
                 Class<?> key = template.subroutine.getClass();
-                RuntimeScalar existing = owner.noncapturingAnonymousCodeRefs.get(key);
-                if (existing != null) return existing;
-                owner.noncapturingAnonymousCodeRefs.put(key, codeReference);
+                java.lang.ref.WeakReference<RuntimeCode> existingReference =
+                        owner.noncapturingAnonymousCodeRefs.get(key);
+                RuntimeCode existing = existingReference == null
+                        ? null : existingReference.get();
+                if (existing != null) return new RuntimeScalar(existing);
+                owner.noncapturingAnonymousCodeRefs.put(
+                        key, new java.lang.ref.WeakReference<>(template));
             }
             retainOptreeCodeTemplate(owner, template);
         }

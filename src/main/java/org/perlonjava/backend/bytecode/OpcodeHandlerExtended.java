@@ -1089,6 +1089,7 @@ public class OpcodeHandlerExtended {
         // repeatedly, and the containing optree owns it until teardown.
         // Capturing closures still need a distinct CV with their own pad.
         InterpretedCode closureCode = numCaptures == 0 && template.isOptreeCodeTemplate
+                && template.canReuseAnonymousCodeRefIdentity
                 && (template.attributes == null || !template.attributes.contains("const"))
                 ? template : template.withCapturedVars(capturedVars);
 
