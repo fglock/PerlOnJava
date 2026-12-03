@@ -473,6 +473,12 @@ test-cpan-release-acceptance: build
 		echo "cgroup pids.current: $$(cat /sys/fs/cgroup/pids.current)" >> "$$log"; \
 		echo "cgroup pids.max: $$(cat /sys/fs/cgroup/pids.max)" >> "$$log"; \
 	fi; \
+	echo "Carp eval-callback acceptance (JVM)" >> "$$log"; \
+	timeout 120 ./jperl src/test/resources/unit/issue_1548_carp_eval_callback_args.t >> "$$log" 2>&1; \
+	status=$$?; if [ $$status -ne 0 ]; then cat "$$log"; exit $$status; fi; \
+	echo "Carp eval-callback acceptance (interpreter)" >> "$$log"; \
+	timeout 120 ./jperl --interpreter src/test/resources/unit/issue_1548_carp_eval_callback_args.t >> "$$log" 2>&1; \
+	status=$$?; if [ $$status -ne 0 ]; then cat "$$log"; exit $$status; fi; \
 	timeout 28800 perl dev/tools/cpan_random_tester.pl \
 		--modules "$$modules" --jobs 1 --strict-exit \
 		--process-snapshots --progress-interval 10 \
