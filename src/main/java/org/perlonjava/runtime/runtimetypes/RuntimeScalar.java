@@ -1711,20 +1711,31 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         ownerSlot.release();
     }
 
-    synchronized void refreshArgumentAliasOwnerSlots() {
-        if (argumentAliasOwnerSlots != null) {
-            RuntimeBase referent = null;
-            if (((type & RuntimeScalarType.REFERENCE_BIT) != 0 || type == RuntimeScalarType.GLOB)
-                    && value instanceof RuntimeBase base
-                    && !WeakRefRegistry.isweak(this)) {
-                referent = base;
-            }
-            for (PerlOwnerSlot ownerSlot : argumentAliasOwnerSlots) {
-                if (referent == null) ownerSlot.release();
-                else ownerSlot.acquireArgumentAliasIdentity(referent);
-            }
+    void refreshArgumentAliasOwnerSlots() {
+        // Ordinary scalar cells are confined to one interpreter thread until
+        // they are published as shared. Avoid acquiring the monitor on the
+        // common path where no argument or suspended-frame owner can need a
+        // refresh. Shared cells and tracked cells retain the synchronized path.
+        if (!threadShared
+                && argumentAliasOwnerSlots == null
+                && suspendedFrameOwnerSlots == null) {
+            return;
         }
-        refreshSuspendedFrameOwnerSlots();
+        synchronized (this) {
+            if (argumentAliasOwnerSlots != null) {
+                RuntimeBase referent = null;
+                if (((type & RuntimeScalarType.REFERENCE_BIT) != 0 || type == RuntimeScalarType.GLOB)
+                        && value instanceof RuntimeBase base
+                        && !WeakRefRegistry.isweak(this)) {
+                    referent = base;
+                }
+                for (PerlOwnerSlot ownerSlot : argumentAliasOwnerSlots) {
+                    if (referent == null) ownerSlot.release();
+                    else ownerSlot.acquireArgumentAliasIdentity(referent);
+                }
+            }
+            refreshSuspendedFrameOwnerSlots();
+        }
     }
 
     private synchronized boolean hasActiveArgumentAliasOwner(RuntimeBase referent) {

@@ -170,6 +170,19 @@ improvement. The parent and experimental JAR SHA-256 values were
 Raw diagnostic data is `/tmp/poj-multiply-life-smoke.json` on the measurement
 host; it is not acceptance evidence.
 
+A later experiment bypassed the argument-alias owner-refresh monitor for
+scalars that are not thread-shared and hold no owner slots. Against its exact
+parent (`cf037a56defc5b23bbac8983c5dbcf10172c293122ee390bdf534759be9419d3`),
+five eligible Life pairs measured 1.058x (95% interval 1.009-1.093); the
+change was retained. A direct-store helper for warned multiplication into
+`my`/`state` lexicals, measured against that retained candidate, gave 1.028x
+(0.974-1.099, five eligible pairs); the interval includes 1.0, so the helper
+was discarded. The retained and compared JAR SHA-256 values were
+`e7807c082036d82e6ec84dfdfa135b5abdd83e96fcaa60c2dc21b6f4d685cf4c` and
+`467468251c9a11091276d997e92732180eecd8e175bb5a3e450200a367f0c263`. Raw data
+is `/tmp/poj-life-fastpath-parent-candidate.json` and
+`/tmp/poj-life-multiply-vs-fastpath.json` on the measurement host.
+
 ### Completed in this increment
 
 - Share immutable one-owner per-kind count arrays, copying to the existing
