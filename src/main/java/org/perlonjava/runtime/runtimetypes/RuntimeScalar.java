@@ -1413,7 +1413,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     private synchronized List<RuntimeBase> containerOwnerSnapshot() {
-        return containerOwners == null ? List.of() : new ArrayList<>(containerOwners);
+        return containerOwners == null || containerOwners.isEmpty()
+                ? List.of() : new ArrayList<>(containerOwners);
     }
 
     String debugContainerOwners() {

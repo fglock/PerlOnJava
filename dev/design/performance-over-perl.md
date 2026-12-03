@@ -156,6 +156,32 @@ host; it is not acceptance evidence.
 
 ### Completed in this increment
 
+- Reuse an immutable empty container-owner snapshot when the private owner
+  list exists but is empty. The snapshot is read only by every caller; the
+  nonempty snapshot and synchronization are unchanged. Three alternating
+  fresh-process pairs ran the full Syntax::Kamelon 0.26 `t/01-Kamelon.t` on
+  the JVM through `dev/bench/PerlAllocationProbe.java` with identical inputs;
+  every process passed all 291 assertions. Main-thread allocated bytes,
+  including startup, were:
+
+  | Pair | Parent | Candidate | Reduction |
+  | --- | ---: | ---: | ---: |
+  | 1 | 66,527,435,056 | 65,426,836,408 | 1.65% |
+  | 2 | 66,467,763,264 | 65,428,989,536 | 1.56% |
+  | 3 | 66,454,829,184 | 65,416,926,016 | 1.56% |
+
+  Parent/candidate elapsed seconds were 43.09/36.62, 38.44/34.82, and
+  40.95/41.78; these runs do not establish a throughput gain. The parent
+  source was `6bb2d06cd`; parent and candidate JAR SHA-256 values were
+  `7fe7f1c685b44082dc203cccea6f36ea73c1cd5d3b1265c415c109dd64e6dfb4`
+  and `1a803484b17ad7f446c158bac60d3478980b345385c848a4959b8628a269662c`.
+  The host used Apple M4 Max and Temurin 24.0.2 with `-Xss16m`,
+  `--enable-native-access=ALL-UNNAMED`, `-XX:-DontCompileHugeMethods`, and
+  `--sun-misc-unsafe-memory-access=allow`. These figures exclude other
+  threads, live heap, and peak RSS. The candidate also passed all 291
+  assertions on the interpreter. Raw local logs are
+  `/tmp/poj-empty-snapshot-{parent,candidate}[1-3].log`.
+
 - Replace the stream used to find the first remaining scalar container owner
   with an ordered scan of the same snapshot. The selection, lock boundaries,
   and owner lifetime operations remain unchanged. Three alternating
