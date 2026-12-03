@@ -218,6 +218,30 @@ criterion. Raw data is `/tmp/poj-final-blead-7pair.json` on the measurement
 host. The remaining method-call profile is led by `pushJvmFrame`, `MortalList`
 flush and release work, and `PerlRuntime.currentOrNull`.
 
+Profile of the method benchmark on the head before the last two changes
+(async-profiler, CPU, 1 ms; 6,876 samples, 2,806 of them JIT compilation, so
+4,070 steady-state samples) attributes inclusive steady-state CPU as follows:
+statement-boundary flush (`MortalList.flushAboveMark`) 21.7%, release of the
+method-invocant hold about 15%, `pushJvmFrame` 9.2%, and `PerlRuntime.current`
+plus `currentOrNull` about 13%. The run is short and mostly warmup, so a long
+warmed profile should confirm these shares before work starts.
+
+A candidate that replaced the per-call `JvmFrameSnapshot` allocation with an
+array-backed stack of primitives measured method 0.965x (95% interval
+0.942-0.983) and Life 1.000x (0.989-1.014) against the exact parent over seven
+pairs, and was discarded; the JIT may already remove that short-lived record.
+The candidate JAR SHA-256 was `38f6f9f02300baed3877c2a0eb74ca9ddd9546b3673b53144493b1c5e3e9016a`. Raw data is
+`/tmp/poj-framestack-vs-lazyrelease.json` on the measurement host.
+
+Two structural follow-ups remain; both change more than constant factors:
+
+- Pass the runtime or execution state down the call path instead of repeating
+  ThreadLocal lookups several times per call, as `pushJvmFrame(state, ...)`
+  already does for its callers.
+- Skip the invocant hold for methods whose `$self` is never stored, captured,
+  or returned, using a static escape analysis. This is the largest candidate
+  and changes lifetime machinery, so it needs its own design and tests.
+
 ### Completed in this increment
 
 - Share immutable one-owner per-kind count arrays, copying to the existing
