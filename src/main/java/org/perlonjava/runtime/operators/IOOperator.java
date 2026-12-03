@@ -41,6 +41,10 @@ public class IOOperator {
     private static final int O_NONBLOCK = NativeUtils.IS_MAC ? 4 : 04000;
 
     private static void retainLiveIoGlobOwners(RuntimeGlob glob, RuntimeScalar handle) {
+        // A literal passed as a symbolic handle name is immutable and does not
+        // own the glob. The named package glob is the durable IO owner.
+        if (handle instanceof RuntimeScalarReadOnly
+                || handle.type == RuntimeScalarType.READONLY_SCALAR) return;
         RuntimeScalar storage = handle instanceof RuntimeBaseProxy proxy
                 ? proxy.resolveLvalue() : handle;
         MyVarCleanupStack.retainLiveIoGlobOwners(glob, storage);
@@ -1089,7 +1093,13 @@ public class IOOperator {
                 RuntimeScalar newGlob = new RuntimeScalar();
                 newGlob.type = RuntimeScalarType.GLOBREFERENCE;
                 newGlob.value = targetGlob;
-                fileHandle.set(newGlob);
+                // A literal passed through CORE::open is the filehandle name,
+                // not an assignable scalar. The named glob already carries the
+                // open IO slot, so only replace a writable scalar argument.
+                if (!(fileHandle instanceof RuntimeScalarReadOnly)
+                        && fileHandle.type != RuntimeScalarType.READONLY_SCALAR) {
+                    fileHandle.set(newGlob);
+                }
             }
         } else {
             // *FH{IO} exposes the IO slot itself rather than the typeglob.

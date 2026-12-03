@@ -179,18 +179,16 @@ public class DestroyDispatch {
             String className = NameNormalizer.getBlessStr(glob.blessId);
             boolean hasDestroy = className != null
                     && classHasDestroy(glob.blessId, className);
-            RuntimeScalar ioSlot = glob.getIO();
-            boolean isSocket = ioSlot != null && ioSlot.value instanceof RuntimeIO io
-                    && RuntimeScalar.isSocketIOHandle(io.ioHandle);
-            if (!hasDestroy || !isSocket) {
+            if (!hasDestroy) {
                 // An open anonymous IO handle is a lifecycle root even though
-                // its resource holder is not a Perl-visible reference. Retry
-                // cleanup when the final holder is released.
+                // its resource holder is not a Perl-visible reference. If the
+                // class has DESTROY, run it while the handle remains usable;
+                // otherwise retry cleanup after the final holder is released.
                 glob.deferDestructionUntilIoOwnersRelease();
                 return;
             }
-            // A socket class such as IO::Handle can close its OS resource from
-            // DESTROY. Dispatch it before deferring to the last holder release.
+            // Classes such as IO::Handle and File::Temp close or unlink their
+            // resources from DESTROY, so dispatch while the holder is active.
         }
 
         // A shared aggregate may have runtime-local fetch views. Canonical
