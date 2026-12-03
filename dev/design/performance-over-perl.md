@@ -133,33 +133,26 @@ remain separate correctness gates. See issue #1196 for its diagnostic matrix.
 
 ## Progress tracking
 
-### Current status: Closure meets the blead criterion; method anchor and Life are below 1.0 on the 2026-12-02 branch run
+### Current status: method and Life remain below the blead criterion
 
-The direct integer-addition assignment path now accepts plain integer operands;
-the previous blessing check could never pass for those operands. Against its
-exact `fc6ea6c07` parent, a seven-pair repeat measured method 1.013x (95%
-interval 1.002–1.023) and Life 1.012x (0.972–1.057). The prior seven-pair
-run measured method 1.065x (1.016–1.129; six eligible pairs), closure 0.998x
-(0.966–1.025), and Life 1.019x (0.967–1.077). The Life effect is inconclusive.
-Against optimized blead at `83a6c8b26a8823eb966652414864eb07a3d2c6d4`, an
-acceptance-eligible seven-pair run measured method 0.487x (0.479–0.494),
-closure 1.196x (1.172–1.217), and Life 0.878x (0.850–0.895). Method and Life
-remain below parity. Raw data on the measurement host is in
-`/tmp/poj-add-into-parent-full.json`, `/tmp/poj-add-into-parent-repeat.json`,
-and `/tmp/poj-add-into-blead.json`.
+PR #2267 is based on `master` at `9b743d6f9` through merge commit
+`cf251cb68`. Before that merge, the latest seven-pair optimized-blead run on
+`af5f94db9` measured method 0.557x (95% interval 0.547–0.569), closure
+1.182x (1.155–1.212), and Life 0.896x (0.882–0.910). Only closure met the
+#1863 per-workload criterion. These results have not been remeasured on the
+merged source.
 
-The integer-assignment candidate skips empty detached-glob ownership refreshes
-while retaining both refreshes when an owner exists. Against its exact
-`c53a9c917` parent, seven paired runs measured method 1.027x (95% interval
-1.005–1.047), closure 1.049x (1.038–1.062), and Life 1.043x (0.977–1.132).
-A separate seven-pair Life repeat measured 1.021x (0.985–1.050), so a Life
-improvement is not established. Against optimized blead at
-`83a6c8b26a8823eb966652414864eb07a3d2c6d4`, an acceptance-eligible seven-pair
-run measured method 0.486x (0.475–0.498), closure 1.238x (1.175–1.331), and
-Life 0.867x (0.863–0.870). Method and Life remain below the parity criterion.
-The raw reports are `/tmp/poj-detached-integer-parent-full.json`,
-`/tmp/poj-detached-integer-life-repeat.json`, and
-`/tmp/poj-detached-integer-blead.json` on the measurement host.
+The 50-second JFR profile of Life on `cf251cb68` sampled scalar assignment and
+argument-alias owner refresh frequently, along with allocations for integer
+and unsigned bitwise results. A diagnostic four-pair Life comparison of a
+direct multiplication-assignment experiment against the exact `cf251cb68`
+parent measured 0.963x (95% interval 0.904–1.025); host load averages were
+13.9–18.0. The experiment was discarded because it did not demonstrate an
+improvement. The parent and experimental JAR SHA-256 values were
+`55d729a9842ae1c95164389f046a030b5a843afe7aa1b850aa9177db68d5cae8` and
+`55ed9a4d7e576828b523eeba114e250fe9cac1001d31f3865a6c5ded9089c2c7`.
+Raw diagnostic data is `/tmp/poj-multiply-life-smoke.json` on the measurement
+host; it is not acceptance evidence.
 
 ### Completed in this increment
 
@@ -647,14 +640,18 @@ temporary that a kept `@_` holds, is freed instead of retained.
 
 ### Next steps
 
-1. Commit and push this validated candidate to PR #1870, then check CI once.
-2. Extend ordinary invocation and fallback-transition coverage beyond the
-   stable hash mutation method path.
-3. Compare the accepted candidate against the exact `origin/master` JAR and
-   stable Perl 5.42.2; keep those results separate from the blead criterion.
-4. Decide how to remove the per-call invocant hold for blessed objects without
-   changing DESTROY timing; the method anchor is 0.48x blead until then.
-5. Re-run the Life workload profile; it is 0.84x blead.
+1. Re-profile the merged PR source and measure candidates against its exact
+   parent, then against pinned optimized blead and stable Perl when host load
+   permits the full protocol.
+2. Reduce Life and ordinary-call overhead while preserving Perl lifetime,
+   aliasing, warnings, and destruction timing; retain the method invocant
+   owner through its existing release boundary.
+3. Reassess Holiday-US and Syntax::Kamelon against their issue reproductions on
+   both backends. The existing bounded-work tests cover unregistered alias
+   scans and returned-closure identity matching and traversal; they do not
+   establish the remaining end-to-end throughput targets.
+4. Quantify allocation, live heap, GC, and peak RSS on the final candidate and
+   publish the raw acceptance reports as durable review artifacts.
 
 ### Open questions
 
