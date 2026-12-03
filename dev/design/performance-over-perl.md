@@ -136,11 +136,27 @@ remain separate correctness gates. See issue #1196 for its diagnostic matrix.
 ### Current status: method and Life remain below the blead criterion
 
 PR #2267 is based on `master` at `9b743d6f9` through merge commit
-`cf251cb68`. Before that merge, the latest seven-pair optimized-blead run on
-`af5f94db9` measured method 0.557x (95% interval 0.547–0.569), closure
-1.182x (1.155–1.212), and Life 0.896x (0.882–0.910). Only closure met the
-#1863 per-workload criterion. These results have not been remeasured on the
-merged source.
+`cf251cb68`. An acceptance-protocol seven-pair run of `9b0e1b42c` against
+optimized blead `83a6c8b26a8823eb966652414864eb07a3d2c6d4` measured method
+0.559x (95% interval 0.549–0.569), closure 1.191x (1.102–1.268), and Life
+0.913x (0.909–0.917). All seven pairs per workload were eligible. Only closure
+met the #1863 per-workload criterion. The candidate JAR SHA-256 was
+`6fe6bd709750f798450d6a9cd7f44221a3497654b6a674fd2b6b61cc9ddae668`;
+raw windows and metadata are in `/tmp/poj-shared-owner-blead.json` on the
+measurement host. Load averages declined from 9.20/80.70/124.30 to
+6.22/9.02/38.82 during the run.
+
+A diagnostic candidate replaced the deferred-release completion flag object
+with an atomic field updater while preserving the compare-and-set transition.
+Five fixed-work method pairs showed 2.30–2.31% less main-thread allocation,
+but seven eligible method-throughput pairs measured 0.972x the exact parent
+(95% interval 0.956–0.989). The candidate was discarded. Its parent and
+candidate JAR SHA-256 values were
+`accda7e3f3afb9348dcf572f4922f2f2008832b43a2d29824bee0d827cad16ce` and
+`e7f91f15f634fd99ec1b808e861a595575ac085d321b68ef5340e8f3f0c135ed`.
+Raw measurements are in `/tmp/poj-pending-flag-parent-full.json` and
+`/tmp/poj-pending-flag-allocation-{parent,candidate}[1-5].log` on the
+measurement host.
 
 The 50-second JFR profile of Life on `cf251cb68` sampled scalar assignment and
 argument-alias owner refresh frequently, along with allocations for integer
