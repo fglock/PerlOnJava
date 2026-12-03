@@ -44,6 +44,15 @@ public class IOOperator {
         RuntimeScalar storage = handle instanceof RuntimeBaseProxy proxy
                 ? proxy.resolveLvalue() : handle;
         MyVarCleanupStack.retainLiveIoGlobOwners(glob, storage);
+        if (storage == handle && !MyVarCleanupStack.isRegistered(storage)
+                && storage.lexicalDisplayName != null) {
+            RuntimeCode activeCode = RuntimeCode.getActiveCodeAt(0);
+            RuntimeBase lexicalCell = RuntimeCode.findActiveLexical(
+                    activeCode, storage.lexicalDisplayName);
+            if (lexicalCell instanceof RuntimeScalar scalarCell && scalarCell != storage) {
+                MyVarCleanupStack.retainLiveIoGlobOwners(glob, scalarCell);
+            }
+        }
         if (storage != handle) {
             // The proxy is the active open() argument, while storage is the
             // scalar cell that survives its call frame. Keep both lifetimes
