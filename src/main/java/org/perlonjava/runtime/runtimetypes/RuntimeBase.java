@@ -562,6 +562,21 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
     private java.util.Set<PerlOwnerSlot> ownerSlots = null;
     private static final PerlOwnerSlot[] EMPTY_OWNER_SLOT_ARRAY = new PerlOwnerSlot[0];
     private static final int OWNER_SLOT_KIND_COUNT = PerlOwnerSlot.Kind.values().length;
+    /** Immutable one-owner count arrays, distinguished by one extra element. */
+    private static final class SingleOwnerCounts {
+        static final int[][] VALUES = create();
+
+        private static int[][] create() {
+            int[][] values = new int[OWNER_SLOT_KIND_COUNT][];
+            for (int i = 0; i < values.length; i++) {
+                int[] counts = new int[OWNER_SLOT_KIND_COUNT + 1];
+                counts[i] = 1;
+                values[i] = counts;
+            }
+            return values;
+        }
+    }
+
     private int[] ownerSlotCounts;
     private int countedOwnerSlots;
     private int transientUntrackedReferenceOwnerSlots;
@@ -876,11 +891,22 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
         int[] counts = ownerSlotCounts;
         if (counts == null) {
             if (delta < 0) throw new IllegalStateException("owner-slot count underflow for " + kind);
+            if (delta == 1) {
+                ownerSlotCounts = SingleOwnerCounts.VALUES[index];
+                return;
+            }
             ownerSlotCounts = counts = new int[OWNER_SLOT_KIND_COUNT];
         }
         int next = counts[index] + delta;
         if (next < 0) {
             throw new IllegalStateException("owner-slot count underflow for " + kind);
+        }
+        if (counts.length != OWNER_SLOT_KIND_COUNT) {
+            if (next == 0) {
+                ownerSlotCounts = null;
+                return;
+            }
+            ownerSlotCounts = counts = java.util.Arrays.copyOf(counts, OWNER_SLOT_KIND_COUNT);
         }
         counts[index] = next;
     }

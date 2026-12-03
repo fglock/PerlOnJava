@@ -156,6 +156,41 @@ host; it is not acceptance evidence.
 
 ### Completed in this increment
 
+- Share immutable one-owner per-kind count arrays, copying to the existing
+  mutable representation before a second owner is added. Releasing the sole
+  owner clears the shared reference; owner identities, count checks, and
+  acquisition and release paths remain unchanged. The shared arrays contain
+  only integer counts and are bounded by the owner-kind enum. The structural
+  test fails on parent `690e11e46` and passes with the candidate; existing
+  owner-ledger tests exercise reclassification and release.
+
+  Three alternating fresh-process pairs ran the full Syntax::Kamelon 0.26
+  `t/01-Kamelon.t` on the JVM through `dev/bench/PerlAllocationProbe.java`;
+  all runs passed all 291 assertions. Main-thread allocated bytes, including
+  startup, were:
+
+  | Pair | Parent | Candidate | Reduction |
+  | --- | ---: | ---: | ---: |
+  | 1 | 65,411,975,304 | 63,273,785,408 | 3.27% |
+  | 2 | 65,412,829,448 | 63,218,940,304 | 3.35% |
+  | 3 | 65,430,459,904 | 63,207,828,112 | 3.40% |
+
+  Parent/candidate elapsed seconds were 94.30/93.62, 107.30/105.09, and
+  105.81/88.81. Host load varied and these pairs do not establish a throughput
+  gain. Parent/candidate peak RSS bytes were 2,390,392,832/2,047,131,648,
+  2,017,001,472/2,369,323,008, and 2,326,200,320/2,319,728,640; this does
+  not establish a peak RSS difference. A Java instrumentation agent measured
+  identical shallow sizes on both builds: scalar 344, array 232, hash 168
+  bytes. Parent and candidate JAR SHA-256 values were
+  `9baa251632833be67ee4ff5fc72bb8fedbfcbbd1e279b187f1c20e87708d9539`
+  and `3b79de9a3c367f24cc850141b0d1c4d7d0d9fe38c9c74be0625340dccc3c156e`.
+  The host used Apple M4 Max and Temurin 24.0.2 with `-Xss16m`,
+  `--enable-native-access=ALL-UNNAMED`, `-XX:-DontCompileHugeMethods`, and
+  `--sun-misc-unsafe-memory-access=allow`. Allocation figures exclude other
+  threads; live heap was not measured. The candidate passed all 291 assertions
+  on the interpreter. Raw local logs are
+  `/tmp/poj-shared-owner-{parent,candidate}[1-3].log`.
+
 - Reuse an immutable empty container-owner snapshot when the private owner
   list exists but is empty. The snapshot is read only by every caller; the
   nonempty snapshot and synchronization are unchanged. Three alternating
