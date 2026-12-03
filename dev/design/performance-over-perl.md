@@ -156,6 +156,32 @@ host; it is not acceptance evidence.
 
 ### Completed in this increment
 
+- Replace the stream used to find the first remaining scalar container owner
+  with an ordered scan of the same snapshot. The selection, lock boundaries,
+  and owner lifetime operations remain unchanged. Three alternating
+  fresh-process pairs ran the full Syntax::Kamelon 0.26 `t/01-Kamelon.t` on
+  the JVM through `dev/bench/PerlAllocationProbe.java` with identical inputs;
+  every process passed all 291 assertions. Main-thread allocated bytes,
+  including startup, were:
+
+  | Pair | Parent | Candidate | Reduction |
+  | --- | ---: | ---: | ---: |
+  | 1 | 70,163,283,112 | 66,468,181,208 | 5.27% |
+  | 2 | 69,941,125,984 | 66,527,799,800 | 4.88% |
+  | 3 | 69,979,489,384 | 66,452,056,824 | 5.04% |
+
+  Parent/candidate elapsed seconds were 29.99/29.00, 30.62/30.11, and
+  29.52/29.99; these runs do not establish a throughput gain. The parent
+  source was `c5f62505d`; parent and candidate JAR SHA-256 values were
+  `358043454e6eff511d22428679dac5d6abc821c0afcad568e7d78ce81397e8c6`
+  and `ede89446dbd6617b7cbbe8183cce1ea152ce5a3bb971c3cae7508e9344ce34bf`.
+  The host used Apple M4 Max and Temurin 24.0.2 with `-Xss16m`,
+  `--enable-native-access=ALL-UNNAMED`, `-XX:-DontCompileHugeMethods`, and
+  `--sun-misc-unsafe-memory-access=allow`. These figures exclude other
+  threads, live heap, and peak RSS. The candidate also passed all 291
+  assertions on the interpreter. Raw local logs are
+  `/tmp/poj-owner-stream-{parent,candidate}[1-3].log`.
+
 - Index the two- and three-character Unicode full-fold mappings in their
   original order so reverse-fold compilation does not scan all 1,606 mappings
   for every class sequence. The index is immutable and derived from the

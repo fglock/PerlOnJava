@@ -834,9 +834,15 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             if (replaceCurrentOwner) containerOwner = null;
         }
         if (replaceCurrentOwner) {
-            RuntimeBase replacement = containerOwnerSnapshot().stream()
-                    .filter(this::isStoredInContainer)
-                    .findFirst().orElse(null);
+            List<RuntimeBase> owners = containerOwnerSnapshot();
+            RuntimeBase replacement = null;
+            for (int i = 0; i < owners.size(); i++) {
+                RuntimeBase candidate = owners.get(i);
+                if (isStoredInContainer(candidate)) {
+                    replacement = candidate;
+                    break;
+                }
+            }
             synchronized (this) {
                 // A concurrent store may already have installed a newer owner.
                 if (containerOwner == null) containerOwner = replacement;
