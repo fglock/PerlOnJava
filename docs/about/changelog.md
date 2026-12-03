@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Parse parenthesis-free single-argument `*` prototype calls before trailing logical operators, so `closedir PATH || carp(...)` treats `PATH` as the filehandle.
 - Parse Object::Pad `:strict(params)` and `ADJUST :params`, and add MOP class name and superclass introspection for Device::Chip consumers (#2112).
 - Use hash-backed instances for fieldless classes without BUILD or ADJUST blocks, so subclasses with fields can initialize them (#22169).
 - Keep compact lexical initializers valid in constant closures, prevent `strict` imported through nested evals in `BEGIN` from leaking into caller compilation, and continue comment lines through bare carriage returns (#2255, #2242, #2240).

@@ -129,7 +129,7 @@ sub validate_contract {
         push @error, 'steps are not an array';
         return @error;
     }
-    my @expected_order = qw(checkout-source setup-java setup-gradle build-windows
+    my @expected_order = qw(checkout-source setup-java setup-gradle prioritize-java-windows build-windows
         threads-windows build-linux checkout-perl5 threads-linux sbom-linux
         upload-sbom upload-failure);
     my %seen;
@@ -169,6 +169,7 @@ sub validate_contract {
         'checkout-source' => ['Checkout source', '', 'actions/checkout', ''],
         'setup-java' => ['Set up JDK 24', '', 'actions/setup-java', ''],
         'setup-gradle' => ['Setup Gradle', '', 'gradle/actions/setup-gradle', ''],
+        'prioritize-java-windows' => ['Prioritize JDK 24 on Windows PATH', q{runner.os == 'Windows'}, '', '"$env:JAVA_HOME\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append'],
         'build-windows' => ['Build with Make (Windows)', q{runner.os == 'Windows'}, '', 'make ci'],
         'threads-windows' => ['Run focused Perl thread gate (Windows)', q{runner.os == 'Windows'}, '', 'make test-threads-windows'],
         'build-linux' => ['Build with Make (Linux)', q{runner.os == 'Linux'}, '', 'make ci'],
@@ -206,6 +207,9 @@ sub validate_contract {
             unless ($step->{shell} // '') eq 'cmd'
                 && ref($step->{env}) eq 'HASH'
                 && ($step->{env}{GRADLE_OPTS} // '') eq '-Dorg.gradle.daemon=false';
+        push @error, "$id Java 24 environment contract changed"
+            unless ($step->{env}{JAVA_HOME} // '')
+                eq '${{ steps.setup-java.outputs.path }}';
     }
 
     my $perl5 = first_step($steps, 'checkout-perl5');
