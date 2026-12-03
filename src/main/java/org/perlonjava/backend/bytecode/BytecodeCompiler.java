@@ -7045,7 +7045,21 @@ public class BytecodeCompiler implements Visitor {
                         ? RuntimeContextType.SCALAR
                         : RuntimeContextType.LIST;
                 int valueReg;
-                if (node.operand instanceof IdentifierNode identifierNode) {
+                if (node.operand instanceof BinaryOperatorNode slice
+                        && slice.operator.equals("{")
+                        && slice.left instanceof OperatorNode sliceKind
+                        && sliceKind.operator.equals("@")) {
+                    // Refgen over an array hash slice distributes across the
+                    // selected hash entries. Preserve the slice's lvalue
+                    // cells when converting its result to a RuntimeList so
+                    // CREATE_REF creates one scalar reference per key.
+                    compileNode(node.operand, -1, RuntimeContextType.LIST);
+                    int sliceReg = lastResultReg;
+                    valueReg = allocateRegister();
+                    emit(Opcodes.ARRAY_LVALUE_LIST);
+                    emitReg(valueReg);
+                    emitReg(sliceReg);
+                } else if (node.operand instanceof IdentifierNode identifierNode) {
                     // A bare identifier under refgen is a bareword literal:
                     // \_ means a reference to the scalar string "_", not a
                     // reference to @_ merely because the caller frame owns
