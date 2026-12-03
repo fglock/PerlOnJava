@@ -102,7 +102,7 @@ public final class ExecutionRuntimeState {
     final ArrayList<RuntimeCode.CallArguments> callArgumentFrames =
             new ArrayList<>();
     /** Temporary chained-method invocant owners active in the generated caller. */
-    final ArrayList<RuntimeBase> methodInvocantHolds = new ArrayList<>();
+    final ArrayList<RuntimeCode.MethodInvocantLease> methodInvocantHolds = new ArrayList<>();
     public final Deque<RuntimeCode> activeCodeStack = new ArrayDeque<>();
     /** Perl source callsites aligned with the active Perl code frames. */
     public final Deque<CallerStack.CallerInfo> activeCodeCallSites = new ArrayDeque<>();

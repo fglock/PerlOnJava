@@ -163,6 +163,38 @@ The raw reports are `/tmp/poj-detached-integer-parent-full.json`,
 
 ### Completed in this increment
 
+- Use a compact internal holder for cached method dispatch while retaining the
+  same per-call owner slot, count, trace, eval-unwind order, and deferred final
+  release. The public runtime-value hold remains available to other call paths.
+  Nested and repeated-release tests cover both holder types and final weak
+  observer timing. Against parent `9b503affe`, seven eligible pairs measured
+  method 1.072x (95% interval 1.047–1.096), closure 0.991x (0.953–1.038), and
+  Life 1.006x (0.988–1.027). The seven-pair pinned optimized blead run at
+  `83a6c8b26a8823eb966652414864eb07a3d2c6d4` measured method 0.557x
+  (0.547–0.569), closure 1.182x (1.155–1.212), and Life 0.896x
+  (0.882–0.910). Method and Life remain below parity.
+
+  Five alternating fresh-process pairs ran
+  `dev/bench/benchmark_method_allocation.pl` through
+  `dev/bench/PerlAllocationProbe.java`. Main-thread allocated bytes, including
+  startup, were:
+
+  | Pair | Parent | Candidate | Reduction |
+  |---|---:|---:|---:|
+  | 1 | 2,044,032,624 | 1,388,096,904 | 32.09% |
+  | 2 | 2,044,088,464 | 1,388,077,976 | 32.09% |
+  | 3 | 2,044,061,072 | 1,388,081,904 | 32.09% |
+  | 4 | 2,044,026,224 | 1,388,098,432 | 32.09% |
+  | 5 | 2,044,055,776 | 1,388,078,000 | 32.09% |
+
+  Each process reported `result=400080000`. The parent JAR SHA-256 was
+  `bab98c90d44133eba95f7734778f55e7cf9033ff8b408c386c93293b85ece4e5`;
+  the candidate JAR SHA-256 was
+  `7b6ecf92a5deaa38d84399c40c7e1325cc15a4631b8f3c4869df9f01ddbc7681`.
+  Host: Apple M4 Max, Temurin 24.0.2. These figures exclude other threads and
+  peak memory. Raw throughput reports are `/tmp/poj-compact-method-parent-full.json`
+  and `/tmp/poj-compact-method-blead.json` on the measurement host.
+
 - Skip the recursion-guard allocation when an untracked-owner recheck has no
   relevant indexes or pending referent recheck. Five alternating fixed-work
   interpreter pairs of `benchmark_datetime_recurrence.pl` measured these

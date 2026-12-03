@@ -22,6 +22,10 @@ allocation and reference-count output. This probe does not replace the paired
 throughput protocol below. Programs that terminate the JVM with `exit` cannot
 return an allocation result to the wrapper.
 
+`benchmark_method_allocation.pl` uses the same allocation wrapper for 100
+fixed batches of the method anchor. Run it from the repository root and retain
+the printed `result` alongside the allocation count.
+
 ## Purpose
 
 These scripts measure the runtime performance of specific Perl operations
