@@ -5408,6 +5408,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     private final List<PerlOwnerSlot> padConstantOwnerSlots = new ArrayList<>();
     /** Noncapturing anonymous CV templates held by their containing optree. */
     private final Map<Object, PerlOwnerSlot> codeTemplateOwnerSlots = new LinkedHashMap<>();
+    /** One callable CV per noncapturing anonymous optree on the JVM backend. */
+    private final Map<Class<?>, RuntimeScalar> noncapturingAnonymousCodeRefs =
+            new IdentityHashMap<>();
     /** Strong CV edges owned by this optree's compiled direct named-call sites. */
     private final List<CompiledDirectCallSite> compiledDirectCallSiteOwners = new ArrayList<>();
     private final Map<String, Map<Integer, CompiledDirectCallSite>>
@@ -5685,6 +5688,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     entry.getKey(), entry.getValue());
             if (previous != null) entry.getValue().release();
         }
+        target.noncapturingAnonymousCodeRefs.putAll(noncapturingAnonymousCodeRefs);
+        noncapturingAnonymousCodeRefs.clear();
         codeTemplateOwnerSlots.clear();
         clearPadConstantWeakRefs();
     }
@@ -5703,6 +5708,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         padConstantRegistryClassNames.clear();
         padConstantOwnerSlots.clear();
         codeTemplateOwnerSlots.clear();
+        noncapturingAnonymousCodeRefs.clear();
         compiledDirectCallSiteOwners.clear();
         compiledDirectCallSitesByClassName.clear();
         for (CompiledDirectCallSite callSite : callSites) callSite.release();
@@ -5750,7 +5756,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     public static RuntimeScalar retainActiveOptreeCodeTemplate(RuntimeScalar codeReference) {
         if (codeReference != null && codeReference.value instanceof RuntimeCode template) {
             template.isOptreeCodeTemplate = true;
-            retainOptreeCodeTemplate(getActiveCodeAt(0), codeReference);
+            RuntimeCode owner = getActiveCodeAt(0);
+            if (owner != null && template.subroutine != null
+                    && (template.capturedScalars == null || template.capturedScalars.length == 0)
+                    && (template.capturedAggregates == null
+                        || template.capturedAggregates.length == 0)
+                    && (template.attributes == null || !template.attributes.contains("const"))) {
+                Class<?> key = template.subroutine.getClass();
+                RuntimeScalar existing = owner.noncapturingAnonymousCodeRefs.get(key);
+                if (existing != null) return existing;
+                owner.noncapturingAnonymousCodeRefs.put(key, codeReference);
+            }
+            retainOptreeCodeTemplate(owner, template);
         }
         return codeReference;
     }

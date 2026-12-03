@@ -976,14 +976,12 @@ public class EmitSubroutine {
         if ((node.name == null || node.name.equals("<anon>"))
                 && (visibleVariables.size() <= skipVariables
                     || node.getBooleanAnnotation("lexicalLiteralConstantCv"))) {
-            mv.visitInsn(Opcodes.DUP);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/RuntimeCode",
                     "retainActiveOptreeCodeTemplate",
                     "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)"
                             + "Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
                     false);
-            mv.visitInsn(Opcodes.POP);
         }
 
         // 6. Clean up the stack if context is VOID
