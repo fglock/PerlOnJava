@@ -448,7 +448,8 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
                 : RuntimeCode.effectiveCallContext(this, callContext);
         // Push args for getCallerArgs() support (used by List::Util::any/all/etc.)
         // This matches what RuntimeCode.apply() does for JVM-compiled subs
-        RuntimeCode.pushArgs(args);
+        if (isMapGrepBlock) RuntimeCode.pushMapGrepBlockArgs(args);
+        else RuntimeCode.pushArgs(args);
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
         try {
@@ -562,7 +563,8 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
                 ? RuntimeContextType.LIST
                 : RuntimeCode.effectiveCallContext(this, callContext);
         // Push args for getCallerArgs() support (used by List::Util::any/all/etc.)
-        RuntimeCode.pushArgs(args);
+        if (isMapGrepBlock) RuntimeCode.pushMapGrepBlockArgs(args);
+        else RuntimeCode.pushArgs(args);
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
         try {

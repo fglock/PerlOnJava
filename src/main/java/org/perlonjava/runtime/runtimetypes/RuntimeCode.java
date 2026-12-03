@@ -2834,15 +2834,22 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * Public so BytecodeInterpreter can use it when calling InterpretedCode directly.
      */
     public static void pushArgs(RuntimeArray args) {
-        pushArgs(args, true);
+        pushArgs(args, true, false);
     }
 
-    private static void pushArgs(RuntimeArray args, boolean snapshotRequired) {
-        pushArgs(args, snapshotRequired, PerlRuntime.current().executionState());
+    /** Push the current caller's argument frame for a map/grep block invocation. */
+    public static void pushMapGrepBlockArgs(RuntimeArray args) {
+        pushArgs(args, true, true);
+    }
+
+    private static void pushArgs(RuntimeArray args, boolean snapshotRequired,
+            boolean shareCurrentArgumentFrame) {
+        pushArgs(args, snapshotRequired, shareCurrentArgumentFrame,
+                PerlRuntime.current().executionState());
     }
 
     private static void pushArgs(
-            RuntimeArray args, boolean snapshotRequired,
+            RuntimeArray args, boolean snapshotRequired, boolean shareCurrentArgumentFrame,
             ExecutionRuntimeState executionState) {
         Objects.requireNonNull(args, "args");
         TailCallArgumentOwners tailCallOwners = null;
@@ -2860,8 +2867,17 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
         }
         try {
+            // Some runtime operators invoke a block repeatedly with the
+            // caller's exact @_ array. Its active frame already retains every
+            // cell and referent for this synchronous invocation, so adding a
+            // second owner frame would repeat an O(n) scan on each iteration.
+            boolean borrowedCurrentArguments = tailCallOwners == null
+                    && shareCurrentArgumentFrame
+                    && !executionState.argsStack.isEmpty()
+                    && executionState.argsStack.peek() == args
+                    && !executionState.pristineArgsStack.isEmpty();
             if (tailCallOwners == null) {
-                retainArgumentAliasOwners(args, argumentOwners);
+                if (!borrowedCurrentArguments) retainArgumentAliasOwners(args, argumentOwners);
             } else {
                 argumentOwners.addAll(tailCallOwners.takeMatching(args));
                 retainMissingArgumentAliasOwners(args, argumentOwners);
@@ -2870,16 +2886,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     takeStagedArgumentContainerOwners(args, executionState);
             if (stagedContainerOwners != null) {
                 containerOwners = stagedContainerOwners;
-            } else {
+            } else if (!borrowedCurrentArguments) {
                 retainArgumentContainerOwners(args, containerOwners);
             }
             // Snapshot the args list so @DB::args stays pristine even if the
             // sub later shifts/pops from @_.
-            List<RuntimeScalar> pristineArguments = args.elements.isEmpty()
-                    ? EMPTY_ARGUMENT_SNAPSHOT
-                    : snapshotRequired
-                            ? new java.util.ArrayList<>(args.elements)
-                            : args.elements;
+            List<RuntimeScalar> pristineArguments = borrowedCurrentArguments
+                    ? executionState.pristineArgsStack.peek()
+                    : args.elements.isEmpty()
+                            ? EMPTY_ARGUMENT_SNAPSHOT
+                            : snapshotRequired
+                                    ? new java.util.ArrayList<>(args.elements)
+                                    : args.elements;
             if (tailCallOwners != null) tailCallOwners.releaseRemaining();
 
             executionState.argsStack.push(args);
@@ -2892,7 +2910,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             pristineArgsPushed = true;
         } catch (Throwable setupFailure) {
             Throwable failure = setupFailure;
-            if (pristineArgsPushed) executionState.pristineArgsStack.pop();
+            if (pristineArgsPushed) popPristineArgs(executionState);
             if (containerOwnersPushed) executionState.argumentContainerOwnerFrames.pop();
             if (aliasOwnersPushed) executionState.argumentAliasOwnerFrames.pop();
             if (argsPushed) executionState.argsStack.pop();
@@ -2911,6 +2929,20 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             if (scalar == null || !hasPersistentArgumentCell(scalar)) continue;
             owners.add(scalar.retainArgumentAliasOwner());
         }
+    }
+
+    private static void popPristineArgs(ExecutionRuntimeState executionState) {
+        Deque<List<RuntimeScalar>> stack = executionState.pristineArgsStack;
+        if (stack.isEmpty()) return;
+        List<RuntimeScalar> frame = stack.pop();
+        boolean stillActive = false;
+        for (List<RuntimeScalar> activeFrame : stack) {
+            if (activeFrame == frame) {
+                stillActive = true;
+                break;
+            }
+        }
+        if (!stillActive) executionState.pristineArgsIdentityIndex.remove(frame);
     }
 
     private static boolean holdsStrongArgumentValue(RuntimeScalar scalar) {
@@ -3155,9 +3187,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
         }
         RuntimeArray argumentsToRelease = exitedArgs;
-        Deque<java.util.List<RuntimeScalar>> pStack = executionState.pristineArgsStack;
-        if (!pStack.isEmpty()) {
-            failure = attemptCleanup(failure, pStack::pop);
+        if (!executionState.pristineArgsStack.isEmpty()) {
+            failure = attemptCleanup(failure, () -> popPristineArgs(executionState));
         }
         failure = attemptCleanup(failure, MortalList::drainDeferredArgumentOwnerReleases);
         failure = attemptCleanup(
@@ -3223,24 +3254,35 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     public static boolean isCurrentArgumentAlias(RuntimeScalar scalar) {
         if (scalar == null) return false;
         if (PerlRuntime.currentOrNull() == null) return false;
-        Deque<java.util.List<RuntimeScalar>> stack = pristineArgsStack();
+        ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
+        Deque<List<RuntimeScalar>> stack = executionState.pristineArgsStack;
         if (stack.isEmpty()) return false;
-        for (RuntimeScalar argument : stack.peek()) {
-            if (argument == scalar) return true;
-        }
-        return false;
+        List<RuntimeScalar> frame = stack.peek();
+        return currentArgumentAliases(executionState, frame).contains(scalar);
     }
 
     /** Identity token for the active argument frame containing {@code scalar}. */
     static Object currentArgumentAliasFrame(RuntimeScalar scalar) {
         if (scalar == null || PerlRuntime.currentOrNull() == null) return null;
-        Deque<java.util.List<RuntimeScalar>> stack = pristineArgsStack();
+        ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
+        Deque<List<RuntimeScalar>> stack = executionState.pristineArgsStack;
         if (stack.isEmpty()) return null;
         java.util.List<RuntimeScalar> frame = stack.peek();
+        return currentArgumentAliases(executionState, frame).contains(scalar) ? frame : null;
+    }
+
+    /** Build the identity index only when a caller actually asks about aliases. */
+    private static Set<RuntimeScalar> currentArgumentAliases(
+            ExecutionRuntimeState executionState, List<RuntimeScalar> frame) {
+        Set<RuntimeScalar> aliases = executionState.pristineArgsIdentityIndex.get(frame);
+        if (aliases != null) return aliases;
+        if (frame.isEmpty()) return Set.of();
+        aliases = Collections.newSetFromMap(new IdentityHashMap<>());
         for (RuntimeScalar argument : frame) {
-            if (argument == scalar) return frame;
+            if (argument != null) aliases.add(argument);
         }
-        return null;
+        executionState.pristineArgsIdentityIndex.put(frame, aliases);
+        return aliases;
     }
 
     /** Resolve the explicit source frame associated with a queued scalar owner. */
@@ -13708,7 +13750,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             org.perlonjava.runtime.CompilationRuntimeState compilationState =
                     runtime.compilationState;
             // Always push args for getCurrentArgs() support (used by List::Util::any/all/etc.)
-            pushArgs(a, pristineArgsSnapshotRequired, executionState);
+            pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock, executionState);
             pushCallContext(callContext, executionState);
             pushActiveCode(this, executionState);
 
@@ -13911,7 +13953,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 DebugHooks.enterSubroutine(debugSubName);
             }
             // Always push args for getCurrentArgs() support (used by List::Util::any/all/etc.)
-            pushArgs(a, pristineArgsSnapshotRequired);
+            pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock);
             pushCallContext(callContext);
             pushActiveCode(this);
 

@@ -256,6 +256,20 @@ public final class PerlOwnerSlot {
                     "container owner association requires an untracked-reference slot");
         }
         if (parents.isEmpty() && untrackedContainerParents == null) return;
+        // This method is reached whenever a scalar value is refreshed, even
+        // when its container membership has not changed. Avoid rebuilding the
+        // identity set and reverse indexes on that hot path.
+        if (untrackedContainerParents != null
+                && untrackedContainerParents.size() == parents.size()) {
+            boolean unchanged = true;
+            for (RuntimeBase parent : parents) {
+                if (parent == null || !untrackedContainerParents.contains(parent)) {
+                    unchanged = false;
+                    break;
+                }
+            }
+            if (unchanged) return;
+        }
         Set<RuntimeBase> nextParents =
                 Collections.newSetFromMap(new IdentityHashMap<>());
         if (referent != null && registeredInOwnerLedger) {
@@ -266,7 +280,7 @@ public final class PerlOwnerSlot {
             }
         }
         if (untrackedContainerParents != null) {
-            for (RuntimeBase previous : new ArrayList<>(untrackedContainerParents)) {
+            for (RuntimeBase previous : untrackedContainerParents) {
                 if (!nextParents.contains(previous)) {
                     previous.removeUntrackedScalarContainerOwnerSlot(this);
                 }
