@@ -24,6 +24,7 @@ priorities and future plans.
 - Reduce integer assignment overhead when a scalar has no detached-glob owner (#1863, #1196).
 - Skip the synchronized argument-alias owner refresh for unshared scalars that hold no owner slots (#1863, #1196).
 - Maintain the diagnostic per-referent owner count only when assertions are enabled, removing a synchronized identity-map update from every retained call edge (#1863, #1196).
+- Build a pending release for a method invocant's call edge only when its final count is carried past the call, avoiding an allocation on most method calls (#1863, #1196).
 - Retire stale counted scalar slots after their referent has been destroyed so repeated Math::BigRat assignment does not release or destroy it twice (#2278).
 - Release overloaded objects on time when dereference or comparison falls back to another handler, avoiding accumulated references during recurrence expansion (#2239).
 - Avoid quadratic identity scans when the interpreter returns closures from frames that created many closures (#2239).

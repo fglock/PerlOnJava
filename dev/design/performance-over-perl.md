@@ -196,6 +196,17 @@ not been attributed. Parent and candidate JAR SHA-256 values were
 `1ebc28b1bce1286069abd82abf620df3efd4782bb3dd766a18648c0cb75875f0`. Raw data is
 `/tmp/poj-ownerref-vs-parent.json` on the measurement host.
 
+In the same profile, releasing a method invocant's call edge built a
+`PendingRelease` for every call although three of the four release paths
+completed it at once. The release now reserves its sequence number, retires the
+edge, and builds the object only when the final count is carried to a later
+boundary. Seven pairs against the previous candidate gave eligible method
+results from six pairs: method 1.062x (95% interval 1.025-1.107) and Life 1.002x
+(0.995-1.011, seven pairs). Parent and candidate JAR SHA-256 values were
+`1ebc28b1bce1286069abd82abf620df3efd4782bb3dd766a18648c0cb75875f0` and
+`77669a95491978d1ca17f40dd43bfa4fc84739aed94a372cf50ffc14e6e964d9`. Raw data is
+`/tmp/poj-lazyrelease-vs-ownerref.json` on the measurement host.
+
 ### Completed in this increment
 
 - Share immutable one-owner per-kind count arrays, copying to the existing

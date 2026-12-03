@@ -1276,6 +1276,36 @@ public final class PerlOwnerSlot {
         return pending;
     }
 
+    /**
+     * Retire this edge like {@link #releaseCountedIdentity()} but defer building
+     * its {@link PendingRelease} until the caller knows the release must be
+     * carried to a later boundary; most releases complete immediately and then
+     * need no object. The release sequence is reserved here so ordering matches
+     * the eager form.
+     *
+     * @return the reserved sequence (always positive), 0 when the slot is
+     *         already inactive, or -1 without changing anything when a scalar
+     *         I/O owner must be detached, which requires the eager form
+     */
+    synchronized long retireCountedIdentityLazily() {
+        if (referent == null) return 0;
+        if (nativeOwner || legacyCaptureCount != 0) {
+            throw new IllegalStateException("counted release requires a counted identity");
+        }
+        RuntimeBase releasedReferent = referent;
+        RuntimeScalar owner = countedScalarOwner();
+        if (owner != null && owner.ioOwnerSlot != null) return -1;
+        traceBaseResultSetOwnerRelease(releasedReferent, owner);
+        long sequence = ++nextReleaseSequence;
+        release();
+        return sequence;
+    }
+
+    /** Build the pending release for an edge retired by {@link #retireCountedIdentityLazily()}. */
+    PendingRelease pendingReleaseForRetiredIdentity(long sequence, RuntimeBase releasedReferent) {
+        return new PendingRelease(identity, sequence, kind, releasedReferent, null, null);
+    }
+
     private void traceBaseResultSetOwnerRelease(RuntimeBase target, RuntimeScalar owner) {
         if (!RuntimeBase.refCountTraceEnabled() || !(target instanceof RuntimeHash)
                 || target.refCount > 2
