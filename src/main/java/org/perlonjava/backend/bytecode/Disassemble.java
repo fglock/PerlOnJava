@@ -1646,6 +1646,10 @@ public class Disassemble {
                         rs = interpretedCode.bytecode[pc++];
                         sb.append("FOREACH_SOURCE_RELEASE r").append(rs).append("\n");
                         break;
+                    case Opcodes.FETCH_TIED_SCALAR_VOID:
+                        rs = interpretedCode.bytecode[pc++];
+                        sb.append("FETCH_TIED_SCALAR_VOID r").append(rs).append("\n");
+                        break;
                     case Opcodes.FOREACH_NEXT_OR_EXIT: {
                         rd = interpretedCode.bytecode[pc++];
                         int iterReg = interpretedCode.bytecode[pc++];

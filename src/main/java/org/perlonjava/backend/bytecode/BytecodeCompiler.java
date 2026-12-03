@@ -2941,6 +2941,7 @@ public class BytecodeCompiler implements Visitor {
             emitReg(arrayReg);
             emitReg(indexReg);
 
+            emitVoidContextTiedFetch(rd);
             lastResultReg = rd;
         } else {
             throwCompilerException("Multi-element array access not yet implemented");
@@ -3195,6 +3196,7 @@ public class BytecodeCompiler implements Visitor {
                 int rd = allocateOutputRegister();
                 emitHashElementGet(node, rd, hashReg, keyReg);
 
+                emitVoidContextTiedFetch(rd);
                 lastResultReg = rd;
             } else {
                 // Expression key - compile it in SCALAR context to ensure we get RuntimeScalar
@@ -3209,13 +3211,22 @@ public class BytecodeCompiler implements Visitor {
                 int rd = allocateOutputRegister();
                 emitHashElementGet(node, rd, hashReg, keyReg);
 
+                emitVoidContextTiedFetch(rd);
                 lastResultReg = rd;
             }
         } else {
             int keyReg = compileMultidimensionalHashKey(keyNode);
             int rd = allocateOutputRegister();
             emitHashElementGet(node, rd, hashReg, keyReg);
+            emitVoidContextTiedFetch(rd);
             lastResultReg = rd;
+        }
+    }
+
+    private void emitVoidContextTiedFetch(int valueReg) {
+        if (currentCallContext == RuntimeContextType.VOID) {
+            emit(Opcodes.FETCH_TIED_SCALAR_VOID);
+            emitReg(valueReg);
         }
     }
 
@@ -4102,6 +4113,7 @@ public class BytecodeCompiler implements Visitor {
             Node indexExpr = indexNode.elements.get(0);
             // Use superoperator helper - handles both constant and variable indices
             lastResultReg = emitArrayDerefGet(baseReg, indexExpr, node.getIndex());
+            emitVoidContextTiedFetch(lastResultReg);
         } else {
             throwCompilerException("Multi-element array access not yet implemented");
         }
@@ -4170,11 +4182,13 @@ public class BytecodeCompiler implements Visitor {
                 emitReg(baseReg);
                 emitReg(keyReg);
 
+                emitVoidContextTiedFetch(rd);
                 lastResultReg = rd;
             } else {
                 // Normal hash access: use superoperator helper
                 // The helper handles both RuntimeHash and RuntimeScalar with hashref
                 lastResultReg = emitHashDerefGet(baseReg, keyExpr, node.getIndex());
+                emitVoidContextTiedFetch(lastResultReg);
             }
         } else {
             int keyReg = compileMultidimensionalHashKey(keyNode);
@@ -4194,6 +4208,7 @@ public class BytecodeCompiler implements Visitor {
             emitReg(rd);
             emitReg(hashReg);
             emitReg(keyReg);
+            emitVoidContextTiedFetch(rd);
             lastResultReg = rd;
         }
     }

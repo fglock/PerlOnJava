@@ -2843,6 +2843,9 @@ public class Opcodes {
     /** Return-value register alias that retains readonly literal identity. */
     public static final short ALIAS_PRESERVE_READONLY = 647;
 
+    /** Resolve tied-scalar magic for a discarded expression result. Format: register. */
+    public static final short FETCH_TIED_SCALAR_VOID = 664;
+
     private Opcodes() {
     } // Utility class - no instantiation
 }
