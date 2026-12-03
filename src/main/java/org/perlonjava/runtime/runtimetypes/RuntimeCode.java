@@ -2876,8 +2876,15 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     && !executionState.argsStack.isEmpty()
                     && executionState.argsStack.peek() == args
                     && !executionState.pristineArgsStack.isEmpty();
+            if (borrowedCurrentArguments) {
+                // A map/grep block shares its containing sub's @_ in Perl. The
+                // active frame already owns those cells, so keep that frame
+                // visible instead of pushing a duplicate argument/owner frame.
+                executionState.inheritedArgumentFrames.push(true);
+                return;
+            }
             if (tailCallOwners == null) {
-                if (!borrowedCurrentArguments) retainArgumentAliasOwners(args, argumentOwners);
+                retainArgumentAliasOwners(args, argumentOwners);
             } else {
                 argumentOwners.addAll(tailCallOwners.takeMatching(args));
                 retainMissingArgumentAliasOwners(args, argumentOwners);
@@ -2886,14 +2893,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     takeStagedArgumentContainerOwners(args, executionState);
             if (stagedContainerOwners != null) {
                 containerOwners = stagedContainerOwners;
-            } else if (!borrowedCurrentArguments) {
+            } else {
                 retainArgumentContainerOwners(args, containerOwners);
             }
             // Snapshot the args list so @DB::args stays pristine even if the
             // sub later shifts/pops from @_.
-            List<RuntimeScalar> pristineArguments = borrowedCurrentArguments
-                    ? executionState.pristineArgsStack.peek()
-                    : args.elements.isEmpty()
+            List<RuntimeScalar> pristineArguments = args.elements.isEmpty()
                             ? EMPTY_ARGUMENT_SNAPSHOT
                             : snapshotRequired
                                     ? new java.util.ArrayList<>(args.elements)
@@ -2908,6 +2913,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             containerOwnersPushed = true;
             executionState.pristineArgsStack.push(pristineArguments);
             pristineArgsPushed = true;
+            executionState.inheritedArgumentFrames.push(false);
         } catch (Throwable setupFailure) {
             Throwable failure = setupFailure;
             if (pristineArgsPushed) popPristineArgs(executionState);
@@ -3163,9 +3169,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     private static void popArgs(ExecutionRuntimeState executionState) {
         Deque<RuntimeArray> stack = executionState.argsStack;
+        boolean inheritedArgumentFrame = !executionState.inheritedArgumentFrames.isEmpty()
+                && executionState.inheritedArgumentFrames.pop();
         RuntimeArray exitedArgs = null;
         Throwable failure = null;
-        if (!stack.isEmpty()) {
+        if (!inheritedArgumentFrame && !stack.isEmpty()) {
             exitedArgs = stack.pop();
             if (!executionState.argumentAliasOwnerFrames.isEmpty()) {
                 failure = releaseArgumentAliasOwners(
@@ -3187,7 +3195,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
         }
         RuntimeArray argumentsToRelease = exitedArgs;
-        if (!executionState.pristineArgsStack.isEmpty()) {
+        if (!inheritedArgumentFrame && !executionState.pristineArgsStack.isEmpty()) {
             failure = attemptCleanup(failure, () -> popPristineArgs(executionState));
         }
         failure = attemptCleanup(failure, MortalList::drainDeferredArgumentOwnerReleases);

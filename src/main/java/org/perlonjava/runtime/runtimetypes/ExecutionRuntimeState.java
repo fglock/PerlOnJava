@@ -90,6 +90,8 @@ public final class ExecutionRuntimeState {
     public final Deque<RuntimeCode.EvalSourceFrame> activeEvalSources = new ArrayDeque<>();
     public final ArrayDeque<ArrayList<String>> syntheticCallerFrames = new ArrayDeque<>();
     public final Deque<RuntimeArray> argsStack = new ArrayDeque<>();
+    /** Whether each call frame inherited its caller's argument frame without pushing a duplicate. */
+    final Deque<Boolean> inheritedArgumentFrames = new ArrayDeque<>();
     final Deque<List<RuntimeScalar.ArgumentAliasOwner>> argumentAliasOwnerFrames =
             new ArrayDeque<>();
     /** Source-frame alias owners awaiting adoption by a tail-call target frame. */
