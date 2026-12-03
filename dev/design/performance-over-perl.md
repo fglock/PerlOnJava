@@ -156,6 +156,37 @@ host; it is not acceptance evidence.
 
 ### Completed in this increment
 
+- Index the two- and three-character Unicode full-fold mappings in their
+  original order so reverse-fold compilation does not scan all 1,606 mappings
+  for every class sequence. The index is immutable and derived from the
+  existing generated tables. Focused Perl and direct Joni tests cover table
+  membership, ordering, positive and negative matches, and ASCII-strict mode.
+
+  On Apple M4 Max with Temurin 24.0.2, seven alternating fresh-process pairs
+  compiled 20,000 instances each of three regex shapes using
+  `dev/bench/benchmark_multifold_compile.pl` (`POJ_FOLD_ITERATIONS=20000`).
+  Every process reported `matches=60000 expected=60000`. Parent versus
+  candidate user CPU seconds (including startup) were 10.45/5.39, 10.57/5.59,
+  9.49/5.43, 10.31/5.37, 10.42/5.44, 9.58/5.38, and 9.63/5.38. The paired
+  geometric mean parent/candidate CPU-time ratio was 1.853 (bootstrap 95%
+  interval 1.799–1.906). Parent and candidate JAR SHA-256 values were
+  `55d729a9842ae1c95164389f046a030b5a843afe7aa1b850aa9177db68d5cae8`
+  and `8ed0f8fe06d5c94c031fc22c6be00848cf06d960674566f775ea6cf610f653bc`;
+  the parent source was `ad34a84a8`. The results include startup and are not
+  the #1863 acceptance portfolio.
+
+  Seven alternating pairs of the complete Syntax::Kamelon 0.26
+  `t/01-Kamelon.t` passed all 291 assertions on both JARs. Parent/candidate
+  elapsed seconds were 121.90/103.02, 124.96/111.96, 116.27/109.19,
+  112.82/109.22, 115.06/88.68, 103.55/30.48, and 32.52/31.19; user CPU
+  seconds were 106.11/95.81, 107.90/100.98, 100.25/99.25, 102.36/99.00,
+  103.79/96.82, 101.31/63.35, and 68.13/64.02. The sharp change during
+  pair six makes the aggregate estimate sensitive to host conditions; all
+  pairs favored the candidate but these runs do not establish parity with
+  Perl. Per-run load was not recorded. The interpreter also passed all 291
+  assertions with the candidate. Full local logs are under
+  `/tmp/poj-multifold-kamelon-*`.
+
 - Use a compact internal holder for cached method dispatch while retaining the
   same per-call owner slot, count, trace, eval-unwind order, and deferred final
   release. The public runtime-value hold remains available to other call paths.
