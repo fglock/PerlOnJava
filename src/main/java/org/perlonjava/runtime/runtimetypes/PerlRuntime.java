@@ -230,7 +230,17 @@ public final class PerlRuntime implements AutoCloseable {
         return runtime;
     }
 
+    /**
+     * The per-referent count behind {@link #positiveOwnerSlotReferentCount} is
+     * read only by diagnostics and tests, so it is maintained only when Java
+     * assertions are enabled, as in the test JVMs. Production runs skip the
+     * synchronized identity-map update on every retained call edge.
+     */
+    private static final boolean TRACK_POSITIVE_OWNER_REFERENTS =
+            PerlRuntime.class.desiredAssertionStatus();
+
     LifecycleRuntimeState retainOwnerSlotReferent(RuntimeBase referent) {
+        if (!TRACK_POSITIVE_OWNER_REFERENTS) return null;
         LifecycleRuntimeState state = lifecycleState;
         synchronized (state) {
             state.positiveOwnerReferents.merge(referent, 1, Integer::sum);

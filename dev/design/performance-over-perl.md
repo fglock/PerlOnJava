@@ -183,6 +183,19 @@ was discarded. The retained and compared JAR SHA-256 values were
 is `/tmp/poj-life-fastpath-parent-candidate.json` and
 `/tmp/poj-life-multiply-vs-fastpath.json` on the measurement host.
 
+The profile of the method benchmark (async-profiler, CPU, 1 ms) showed the
+per-referent owner count kept in `LifecycleRuntimeState.positiveOwnerReferents`
+costing a synchronized identity-map update on every retained call edge, in
+`PerlRuntime.releaseOwnerSlotReferent` and its retain-side counterpart. Only
+tests read that count. It is now maintained only when Java assertions are
+enabled, as in the Gradle and Maven test JVMs. Seven eligible pairs against the
+exact parent measured method 1.100x (95% interval 1.087-1.115) and Life 0.989x
+(0.983-0.994). The Life slowdown was consistent across the seven pairs and has
+not been attributed. Parent and candidate JAR SHA-256 values were
+`3f03347cf95bcf6505dd2798ba086f58568de13afa95b15142efb35e8312e781` and
+`1ebc28b1bce1286069abd82abf620df3efd4782bb3dd766a18648c0cb75875f0`. Raw data is
+`/tmp/poj-ownerref-vs-parent.json` on the measurement host.
+
 ### Completed in this increment
 
 - Share immutable one-owner per-kind count arrays, copying to the existing
