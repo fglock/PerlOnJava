@@ -11,6 +11,25 @@ priorities and future plans.
 - Use hash-backed instances for fieldless classes without BUILD or ADJUST blocks, so subclasses with fields can initialize them (#22169).
 - Keep compact lexical initializers valid in constant closures, prevent `strict` imported through nested evals in `BEGIN` from leaking into caller compilation, and continue comment lines through bare carriage returns (#2255, #2242, #2240).
 - Preserve CODE referents in `B::SV::object_2svref`, scalar context for lvalue-call assignments, tied aggregate increments, unsigned 64-bit `hex` values, undef hash-key warnings, and Perl-compatible deep-recursion warnings (#2260, #2259, #2225, #2192, #1645, #1222).
+- Share immutable per-kind counts for values with a single owner (#1370, #2239).
+- Reuse empty scalar container-owner snapshots to reduce allocation (#1370, #2239).
+- Reduce temporary allocation when choosing a remaining scalar container owner (#1370, #2239).
+- Reduce case-insensitive regex compilation work for multi-character Unicode folds (#1370).
+- Reduce cached method-dispatch allocation while retaining each invocant owner until its existing release boundary (#1863, #1196).
+- Avoid allocating a recursion guard for owner rechecks with no work (#2239, #1541).
+- Allocate owner-kind counters only for values that acquire an owner, reducing allocation in call-heavy workloads (#2239, #1541).
+- Avoid allocating an empty container-owner index when no parents need updating (#2239, #1541).
+- Use the direct integer addition assignment path for plain operands (#1863, #1196).
+- Avoid retaining temporary dereference arguments when overloaded classes lack a matching dereference handler, preventing owner history from growing with repeated array, hash, or scalar dereferences (#2278).
+- Reduce integer assignment overhead when a scalar has no detached-glob owner (#1863, #1196).
+- Skip the synchronized argument-alias owner refresh for unshared scalars that hold no owner slots (#1863, #1196).
+- Maintain the diagnostic per-referent owner count only when assertions are enabled, removing a synchronized identity-map update from every retained call edge (#1863, #1196).
+- Build a pending release for a method invocant's call edge only when its final count is carried past the call, avoiding an allocation on most method calls (#1863, #1196).
+- Retire stale counted scalar slots after their referent has been destroyed so repeated Math::BigRat assignment does not release or destroy it twice (#2278).
+- Release overloaded objects on time when dereference or comparison falls back to another handler, avoiding accumulated references during recurrence expansion (#2239).
+- Avoid quadratic identity scans when the interpreter returns closures from frames that created many closures (#2239).
+- Speed up call-heavy and module-loading workloads: walk only the needed Java frames for `caller()`, avoid first-time identity hashes in ownership indexes, look up leaf stash entries directly, index overload-operator packages, retain one argument-container owner per container, cache the calling thread's runtime binding, keep the interpreter dispatch loop below HotSpot's huge-method limit, retire the staged argument frame of interpreter `&$code` calls, and register compiled call sites in constant time so loops that call closures or `Benchmark::timethis` no longer slow down quadratically (#2239, #2245, #1541, #1370, #1331, #2093).
+- Pass an undefined hash dereference such as `f(%{ $args{parameters} })` as an empty list in interpreter call arguments instead of dying, which let MooseX::Role::Parameterized and Markdent load on the interpreter backend (#2245).
 - Honor a `JPERL_OPTS` value that a Perl program sets before running a nested `$^X` child, so the child gets the requested JVM options such as a larger stack.
 - Give every referenced runtime value a unique address token so `refaddr` and `Data::Dumper` no longer report distinct scalars as aliases in large object graphs, and make array element ownership lookups local instead of linear so building or assigning large arrays of references is no longer quadratic (#2238, #2239).
 - Preserve Set::Scalar overload parsing and shared arguments, HTML comment classification and legacy extraction trees across platforms, `%~` under strict vars, falsey constant calls in `when`, and hash results from decoded Unicode evals (#2074, #2156, #2224, #2226, #2228).

@@ -258,6 +258,15 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
 
     @Override
     public int hashCode() {
+        return identityToken();
+    }
+
+    /**
+     * Counter-assigned identity token, also used as this object's hash by
+     * identity indexes. Unlike {@link #hashCode()}, subclasses never override
+     * it.
+     */
+    final int identityToken() {
         int token = addressToken;
         if (token == 0) {
             int fresh;
@@ -552,8 +561,23 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
      * lifecycle bridge while owner families move to this API. */
     private java.util.Set<PerlOwnerSlot> ownerSlots = null;
     private static final PerlOwnerSlot[] EMPTY_OWNER_SLOT_ARRAY = new PerlOwnerSlot[0];
-    private final int[] ownerSlotCounts =
-            new int[PerlOwnerSlot.Kind.values().length];
+    private static final int OWNER_SLOT_KIND_COUNT = PerlOwnerSlot.Kind.values().length;
+    /** Immutable one-owner count arrays, distinguished by one extra element. */
+    private static final class SingleOwnerCounts {
+        static final int[][] VALUES = create();
+
+        private static int[][] create() {
+            int[][] values = new int[OWNER_SLOT_KIND_COUNT][];
+            for (int i = 0; i < values.length; i++) {
+                int[] counts = new int[OWNER_SLOT_KIND_COUNT + 1];
+                counts[i] = 1;
+                values[i] = counts;
+            }
+            return values;
+        }
+    }
+
+    private int[] ownerSlotCounts;
     private int countedOwnerSlots;
     private int transientUntrackedReferenceOwnerSlots;
     private java.util.Set<PerlOwnerSlot> untrackedReferenceOwnerSlots = null;
@@ -565,8 +589,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
     /** Untracked proxy value edges whose lvalue parent is this aggregate. */
     private java.util.Set<PerlOwnerSlot> proxyValueOwnerSlots = null;
     private static final ThreadLocal<java.util.Set<RuntimeBase>> ACTIVE_VALUE_OWNER_RECHECKS =
-            ThreadLocal.withInitial(() -> java.util.Collections.newSetFromMap(
-                    new java.util.IdentityHashMap<>()));
+            ThreadLocal.withInitial(IdentityTokenMap::newSet);
     /** Active semantic Perl owner identities; excludes temporary roots and IO leases. */
     private volatile int perlStrongOwnerSlots;
     private int pendingReturnOwners;
@@ -621,8 +644,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
 
     synchronized void addOwnerSlot(PerlOwnerSlot slot) {
         if (ownerSlots == null) {
-            ownerSlots = java.util.Collections.newSetFromMap(
-                    new java.util.IdentityHashMap<>());
+            ownerSlots = IdentityTokenMap.newSet();
         }
         if (ownerSlots.add(slot)) {
             PerlOwnerSlot.Kind kind = slot.kind();
@@ -726,6 +748,18 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
     void recheckUntrackedScalarValueOwnersIfUnowned(boolean checkReferentOwners) {
         if (threadShared || (!checkReferentOwners
                 && !(this instanceof RuntimeArray || this instanceof RuntimeHash))) return;
+        // Do not allocate a recursion guard when the locked snapshot proves
+        // there is no work, including no pending referent recheck to clear.
+        synchronized (this) {
+            boolean mayRecheckReferentOwners = checkReferentOwners
+                    && !(this instanceof RuntimeArray || this instanceof RuntimeHash)
+                    && untrackedReferentOwnersNeedRecheck
+                    && refCount <= pendingCountedOwnerReleases;
+            if (!mayRecheckReferentOwners
+                    && (untrackedScalarContainerOwnerSlots == null
+                        || untrackedScalarContainerOwnerSlots.isEmpty())
+                    && (proxyValueOwnerSlots == null || proxyValueOwnerSlots.isEmpty())) return;
+        }
         java.util.Set<RuntimeBase> active = ACTIVE_VALUE_OWNER_RECHECKS.get();
         if (!active.add(this)) return;
         try {
@@ -854,15 +888,32 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
 
     private void adjustIndexedOwnerSlotCount(PerlOwnerSlot.Kind kind, int delta) {
         int index = kind.ordinal();
-        int next = ownerSlotCounts[index] + delta;
+        int[] counts = ownerSlotCounts;
+        if (counts == null) {
+            if (delta < 0) throw new IllegalStateException("owner-slot count underflow for " + kind);
+            if (delta == 1) {
+                ownerSlotCounts = SingleOwnerCounts.VALUES[index];
+                return;
+            }
+            ownerSlotCounts = counts = new int[OWNER_SLOT_KIND_COUNT];
+        }
+        int next = counts[index] + delta;
         if (next < 0) {
             throw new IllegalStateException("owner-slot count underflow for " + kind);
         }
-        ownerSlotCounts[index] = next;
+        if (counts.length != OWNER_SLOT_KIND_COUNT) {
+            if (next == 0) {
+                ownerSlotCounts = null;
+                return;
+            }
+            ownerSlotCounts = counts = java.util.Arrays.copyOf(counts, OWNER_SLOT_KIND_COUNT);
+        }
+        counts[index] = next;
     }
 
     private int indexedOwnerSlotCount(PerlOwnerSlot.Kind kind) {
-        return ownerSlotCounts[kind.ordinal()];
+        int[] counts = ownerSlotCounts;
+        return counts == null ? 0 : counts[kind.ordinal()];
     }
 
     boolean hasOwnerSlots() {
@@ -1660,7 +1711,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
         }
         if (!refCountTrace || !REFCOUNT_TRACE_ENV) {
             return new PendingOwnerRelease(
-                    System.identityHashCode(owner), 0, "counted owner-slot", queueSite, slotRelease);
+                    owner.identityToken(), 0, "counted owner-slot", queueSite, slotRelease);
         }
         return queueTracedOwnerRelease(owner, queueSite, slotRelease);
     }

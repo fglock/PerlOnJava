@@ -2,6 +2,30 @@
 
 Performance benchmark scripts for PerlOnJava.
 
+## DateTime recurrence allocation probe
+
+`benchmark_datetime_recurrence.pl` runs 100 fixed recurrence lookups and reports
+the locale reference count before and after. It requires `DateTime` and
+`DateTime::Event::Recurrence` on `PERL5LIB`. `PerlAllocationProbe.java` reports
+the Java main thread's allocated bytes for the complete invocation, including
+startup; it does not measure other threads or peak memory. For example, after
+building the development JAR and setting `PERL5LIB` to the dependencies:
+
+```sh
+mkdir -p /tmp/perlonjava-allocation-probe
+javac -cp target/perlonjava-5.44.1.jar -d /tmp/perlonjava-allocation-probe dev/bench/PerlAllocationProbe.java
+nice -n 19 timeout 600 java -Xss16m --enable-native-access=ALL-UNNAMED -XX:-DontCompileHugeMethods -cp /tmp/perlonjava-allocation-probe:target/perlonjava-5.44.1.jar PerlAllocationProbe --interpreter dev/bench/benchmark_datetime_recurrence.pl
+```
+
+For comparisons, pin the JARs, alternate process order, and retain each run's
+allocation and reference-count output. This probe does not replace the paired
+throughput protocol below. Programs that terminate the JVM with `exit` cannot
+return an allocation result to the wrapper.
+
+`benchmark_method_allocation.pl` uses the same allocation wrapper for 100
+fixed batches of the method anchor. Run it from the repository root and retain
+the printed `result` alongside the allocation count.
+
 ## Purpose
 
 These scripts measure the runtime performance of specific Perl operations

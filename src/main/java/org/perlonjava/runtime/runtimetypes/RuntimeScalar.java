@@ -253,10 +253,6 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     // INTEGER_PATTERN replaced with isIntegerString() for better performance
     private static final Pattern DECIMAL_PATTERN = Pattern.compile("^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$");
 
-    private RuntimeArray unaryDerefOverloadArgs() {
-        return new RuntimeArray(this, scalarUndef, scalarFalse);
-    }
-
     private boolean overloadReturnedDifferentObject(RuntimeScalar result) {
         return result != null && result != this && result.value != this.value;
     }
@@ -838,9 +834,15 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             if (replaceCurrentOwner) containerOwner = null;
         }
         if (replaceCurrentOwner) {
-            RuntimeBase replacement = containerOwnerSnapshot().stream()
-                    .filter(this::isStoredInContainer)
-                    .findFirst().orElse(null);
+            List<RuntimeBase> owners = containerOwnerSnapshot();
+            RuntimeBase replacement = null;
+            for (int i = 0; i < owners.size(); i++) {
+                RuntimeBase candidate = owners.get(i);
+                if (isStoredInContainer(candidate)) {
+                    replacement = candidate;
+                    break;
+                }
+            }
             synchronized (this) {
                 // A concurrent store may already have installed a newer owner.
                 if (containerOwner == null) containerOwner = replacement;
@@ -1411,7 +1413,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     private synchronized List<RuntimeBase> containerOwnerSnapshot() {
-        return containerOwners == null ? List.of() : new ArrayList<>(containerOwners);
+        return containerOwners == null || containerOwners.isEmpty()
+                ? List.of() : new ArrayList<>(containerOwners);
     }
 
     String debugContainerOwners() {
@@ -1576,32 +1579,36 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && countedOwnerSlot != null
                 && countedOwnerSlot.isActive()
                 && countedOwnerSlot.referent() == referent;
-        boolean packageScalarValueOwner =
-                ownerSlotCount(PerlOwnerSlot.Kind.PACKAGE_SCALAR_SLOT) != 0;
-        boolean packageAggregateValueOwner = referent != null
-                && prepopulatedPackageAggregateOwnerSnapshot().stream().anyMatch(owner ->
-                    isStoredInContainer(owner)
-                    && GlobalVariable.isPackageRootedAggregate(owner));
-        boolean localAggregateValueOwner = hasLocalAggregateContainerOwner();
-        boolean liveAggregateValueOwner = localAggregateValueOwner
-                && hasLiveDurableStrongValueSlot();
-        boolean untrackedStrongValue = !weakValue
-                && referent != null
+        // The value-owner proof also prunes stale container identities, so it
+        // is always evaluated. The aggregate-owner proofs below are pure and
+        // only consulted when the cheaper conditions leave the result open.
+        boolean hasValueOwner = requireCurrentValueOwner
+                ? hasLiveCurrentStrongValueSlot() : hasDurableStrongValueSlot();
+        boolean untrackedStrongValue = hasValueOwner
+                && !weakValue
+                && !countedOwnerActive
                 && !referent.isPerlDestroyed()
                 && (!referent.isRefCountTracked()
                     || existingOwnerForReferent
-                    || packageScalarValueOwner
-                    || packageAggregateValueOwner
-                    || liveAggregateValueOwner)
-                && !countedOwnerActive;
-        boolean hasValueOwner = requireCurrentValueOwner
-                ? hasLiveCurrentStrongValueSlot() : hasDurableStrongValueSlot();
-        if (hasValueOwner && untrackedStrongValue) {
+                    || ownerSlotCount(PerlOwnerSlot.Kind.PACKAGE_SCALAR_SLOT) != 0
+                    || hasPackageAggregateValueOwner()
+                    || (hasLocalAggregateContainerOwner()
+                        && hasLiveDurableStrongValueSlot()));
+        if (untrackedStrongValue) {
             retainUntrackedReferenceOwner(referent);
         } else if (untrackedReferenceOwnerSlot != null) {
             releaseUntrackedReferenceOwner(untrackedReferenceOwnerSlot.referent());
         }
         refreshTransientUntrackedOwnerClassification();
+    }
+
+    private boolean hasPackageAggregateValueOwner() {
+        for (RuntimeBase owner : prepopulatedPackageAggregateOwnerSnapshot()) {
+            if (isStoredInContainer(owner) && GlobalVariable.isPackageRootedAggregate(owner)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void refreshTransientUntrackedOwnerClassification() {
@@ -1704,20 +1711,31 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         ownerSlot.release();
     }
 
-    synchronized void refreshArgumentAliasOwnerSlots() {
-        if (argumentAliasOwnerSlots != null) {
-            RuntimeBase referent = null;
-            if (((type & RuntimeScalarType.REFERENCE_BIT) != 0 || type == RuntimeScalarType.GLOB)
-                    && value instanceof RuntimeBase base
-                    && !WeakRefRegistry.isweak(this)) {
-                referent = base;
-            }
-            for (PerlOwnerSlot ownerSlot : argumentAliasOwnerSlots) {
-                if (referent == null) ownerSlot.release();
-                else ownerSlot.acquireArgumentAliasIdentity(referent);
-            }
+    void refreshArgumentAliasOwnerSlots() {
+        // Ordinary scalar cells are confined to one interpreter thread until
+        // they are published as shared. Avoid acquiring the monitor on the
+        // common path where no argument or suspended-frame owner can need a
+        // refresh. Shared cells and tracked cells retain the synchronized path.
+        if (!threadShared
+                && argumentAliasOwnerSlots == null
+                && suspendedFrameOwnerSlots == null) {
+            return;
         }
-        refreshSuspendedFrameOwnerSlots();
+        synchronized (this) {
+            if (argumentAliasOwnerSlots != null) {
+                RuntimeBase referent = null;
+                if (((type & RuntimeScalarType.REFERENCE_BIT) != 0 || type == RuntimeScalarType.GLOB)
+                        && value instanceof RuntimeBase base
+                        && !WeakRefRegistry.isweak(this)) {
+                    referent = base;
+                }
+                for (PerlOwnerSlot ownerSlot : argumentAliasOwnerSlots) {
+                    if (referent == null) ownerSlot.release();
+                    else ownerSlot.acquireArgumentAliasIdentity(referent);
+                }
+            }
+            refreshSuspendedFrameOwnerSlots();
+        }
     }
 
     private synchronized boolean hasActiveArgumentAliasOwner(RuntimeBase referent) {
@@ -4006,7 +4024,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             RuntimeBase aggregateOwner,
             Runnable publish,
             Consumer<Collection<RuntimeScalar>> releaseDisplaced) {
-        Set<RuntimeScalar> retained = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<RuntimeScalar> retained = IdentityTokenMap.newSet();
         // Keep storage order for the association pass: array membership lookups
         // are cheap for neighbouring elements and linear for scattered ones.
         List<RuntimeScalar> retainedInOrder = new ArrayList<>();
@@ -4027,7 +4045,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         if (displaced == null || displaced.isEmpty() || releaseDisplaced == null) return;
 
-        Set<RuntimeScalar> alreadyReleased = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<RuntimeScalar> alreadyReleased = IdentityTokenMap.newSet();
         List<RuntimeScalar> retired = new ArrayList<>();
         for (RuntimeScalar scalar : displaced) {
             if (scalar != null && !retained.contains(scalar) && alreadyReleased.add(scalar)) {
@@ -4248,11 +4266,15 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (isPackageGlobalRoot || containerOwner != null) {
             clearLastReadlineHandleIfGlobValue();
         }
-        prepareDetachedGlobValueOwner(value.type, value.value);
+        // This path is restricted to an exact RuntimeScalar and an integer
+        // source. Without an existing glob edge neither refresh can release a
+        // glob or run Perl code; keep both calls together for the owner case.
+        boolean refreshGlobOwner = detachedGlobValueOwnerSlot != null;
+        if (refreshGlobOwner) prepareDetachedGlobValueOwner(value.type, value.value);
         growingString = null;
         type = value.type;
         this.value = copyScalarPayload(value.type, value.value);
-        refreshDetachedGlobValueOwner();
+        if (refreshGlobOwner) refreshDetachedGlobValueOwner();
         refreshArgumentAliasOwnerSlots();
         utf8UncheckedOctets = value.utf8UncheckedOctets;
         utf8MalformedWarning = value.utf8MalformedWarning;
@@ -4288,7 +4310,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (isPackageGlobalRoot || containerOwner != null) {
             clearLastReadlineHandleIfGlobValue();
         }
-        prepareDetachedGlobValueOwner(RuntimeScalarType.INTEGER, null);
+        boolean refreshGlobOwner = getClass() != RuntimeScalar.class
+                || detachedGlobValueOwnerSlot != null;
+        if (refreshGlobOwner) prepareDetachedGlobValueOwner(RuntimeScalarType.INTEGER, null);
         growingString = null;
         transferableGrowingString = false;
         if (value instanceof MutableIntegerValue mutableInteger) {
@@ -4299,7 +4323,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             value = new MutableIntegerValue(result);
         }
         type = RuntimeScalarType.INTEGER;
-        refreshDetachedGlobValueOwner();
+        if (refreshGlobOwner) refreshDetachedGlobValueOwner();
         refreshArgumentAliasOwnerSlots();
         utf8UncheckedOctets = false;
         utf8MalformedWarning = null;
@@ -4769,6 +4793,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && (displacedCountedOwnerSlot.kind() == PerlOwnerSlot.Kind.ARRAY_ELEMENT
                     || displacedCountedOwnerSlot.kind() == PerlOwnerSlot.Kind.HASH_ELEMENT)
                 && !isCurrentAggregateElementOwner(oldCountedOwnerBase, displacedCountedOwnerSlot);
+        boolean staleDestroyedCountedOwner = oldIdentifiedOwner
+                && oldCountedOwnerBase.refCount <= 0
+                && oldCountedOwnerBase.isPerlDestroyed();
+        boolean staleCountedOwner = staleAggregateOwner || staleDestroyedCountedOwner;
         // A live scalar-reference contents slot is the ownership proof for an
         // uncounted scalar cell's current referent. Assigning through $$ref
         // retargets those exact slots below; the historical referencedByScalarReference
@@ -4836,11 +4864,11 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                     : System.identityHashCode(
                                         countedOwnerSlot.countedScalarOwner())) + ")");
             }
-            if (staleAggregateOwner && oldCountedOwnerBase.refCount <= 0) {
-                // A detached aggregate slot is no longer a Perl edge. Its
-                // identity can outlive the storage mutation in compatibility
-                // paths; retire that token without decrementing a count that
-                // has already reached zero or the referent is destroyed.
+            if (staleCountedOwner && oldCountedOwnerBase.refCount <= 0) {
+                // A detached aggregate slot or a slot left on an already
+                // destroyed referent is no longer a Perl edge. Retire its
+                // identity without decrementing a count that already reached
+                // zero or dispatching destruction a second time.
                 retireOldCountedOwnerAfterPublish = true;
                 if (newOwned) {
                     // Keep the stale slot intact until the replacement value
@@ -5094,7 +5122,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                         && (!newOwned || oldBase != newReferent)) {
                     oldBase.releaseOwner(this, "setLargeRefCounted overwrite");
                 }
-                if (staleAggregateOwner && oldBase.refCount <= 0) {
+                if (staleCountedOwner && oldCountedOwnerBase.refCount <= 0) {
                     oldCountedOwnerRelease.complete();
                 } else {
                     MortalList.releaseCountedOwnerSlotImmediately(oldBase,
@@ -6190,7 +6218,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             OverloadContext ctx = OverloadContext.prepare(blessId);
             if (ctx != null) {
                 // Try overload method
-                RuntimeScalar result = ctx.tryOverload("(@{}", unaryDerefOverloadArgs());
+                RuntimeScalar result = ctx.tryUnaryDerefOverload("(@{}", this);
                 // If the subroutine returns the object itself then it will not be called again
                 if (overloadReturnedDifferentObject(result)) {
                     return result.arrayDeref();
@@ -6307,7 +6335,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             OverloadContext ctx = OverloadContext.prepare(blessId);
             if (ctx != null) {
                 // Try to call the overloaded hash dereference method `(%{}`
-                RuntimeScalar result = ctx.tryOverload("(%{}", unaryDerefOverloadArgs());
+                RuntimeScalar result = ctx.tryUnaryDerefOverload("(%{}", this);
                 // If the overload method returns a different object (not self),
                 // recursively dereference the returned value
                 // This prevents infinite recursion when the overload returns the same object
@@ -6406,7 +6434,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             OverloadContext ctx = OverloadContext.prepare(blessId);
             if (ctx != null) {
                 // Try overload method
-                RuntimeScalar result = ctx.tryOverload("(${}", unaryDerefOverloadArgs());
+                RuntimeScalar result = ctx.tryUnaryDerefOverload("(${}", this);
                 // If the subroutine returns the object itself then it will not be called again
                 if (overloadReturnedDifferentObject(result)) {
                     return result.scalarDeref();
@@ -6534,7 +6562,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             OverloadContext ctx = OverloadContext.prepare(blessId);
             if (ctx != null) {
                 // Try overload method
-                RuntimeScalar result = ctx.tryOverload("(${}", unaryDerefOverloadArgs());
+                RuntimeScalar result = ctx.tryUnaryDerefOverload("(${}", this);
                 // If the subroutine returns the object itself then it will not be called again
                 if (overloadReturnedDifferentObject(result)) {
                     return result.scalarDerefNonStrict(packageName);
@@ -6664,7 +6692,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             OverloadContext ctx = OverloadContext.prepare(blessId);
             if (ctx != null) {
                 // Try overload method
-                RuntimeScalar result = ctx.tryOverload("(%{}", unaryDerefOverloadArgs());
+                RuntimeScalar result = ctx.tryUnaryDerefOverload("(%{}", this);
                 // If the subroutine returns the object itself then it will not be called again
                 if (overloadReturnedDifferentObject(result)) {
                     return result.hashDerefNonStrict(packageName);
@@ -6737,7 +6765,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             OverloadContext ctx = OverloadContext.prepare(blessId);
             if (ctx != null) {
                 // Try overload method
-                RuntimeScalar result = ctx.tryOverload("(@{}", unaryDerefOverloadArgs());
+                RuntimeScalar result = ctx.tryUnaryDerefOverload("(@{}", this);
                 // If the subroutine returns the object itself then it will not be called again
                 if (overloadReturnedDifferentObject(result)) {
                     return result.arrayDerefNonStrict(packageName);
@@ -6810,7 +6838,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             OverloadContext ctx = OverloadContext.prepare(blessId);
             if (ctx != null) {
                 // Try overload method
-                RuntimeScalar result = ctx.tryOverload("(*{}", unaryDerefOverloadArgs());
+                RuntimeScalar result = ctx.tryUnaryDerefOverload("(*{}", this);
                 // If the subroutine returns the object itself then it will not be called again
                 if (overloadReturnedDifferentObject(result)) {
                     return result.globDeref();
@@ -6895,7 +6923,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             OverloadContext ctx = OverloadContext.prepare(blessId);
             if (ctx != null) {
                 // Try overload method
-                RuntimeScalar result = ctx.tryOverload("(*{}", unaryDerefOverloadArgs());
+                RuntimeScalar result = ctx.tryUnaryDerefOverload("(*{}", this);
                 // If the subroutine returns the object itself then it will not be called again
                 if (overloadReturnedDifferentObject(result)) {
                     return result.globDerefNonStrict(packageName);
@@ -6995,7 +7023,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     // Try overload method
                     int originalType = type;
                     Object originalValue = value;
-                    RuntimeScalar result = ctx.tryOverload("(&{}", unaryDerefOverloadArgs());
+                    RuntimeScalar result = ctx.tryUnaryDerefOverload("(&{}", this);
                     // If the subroutine returns the object itself then it will not be called again
                     if ((result != null && result.type == CODE)
                             || overloadReturnedDifferentObject(result)
@@ -7073,7 +7101,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 if (ctx != null) {
                     int originalType = type;
                     Object originalValue = value;
-                    RuntimeScalar result = ctx.tryOverload("(&{}", unaryDerefOverloadArgs());
+                    RuntimeScalar result = ctx.tryUnaryDerefOverload("(&{}", this);
                     if ((result != null && result.type == CODE)
                             || overloadReturnedDifferentObject(result)
                             || (result == this && (type != originalType || value != originalValue))) {

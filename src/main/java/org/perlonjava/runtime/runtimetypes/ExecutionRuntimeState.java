@@ -102,7 +102,7 @@ public final class ExecutionRuntimeState {
     final ArrayList<RuntimeCode.CallArguments> callArgumentFrames =
             new ArrayList<>();
     /** Temporary chained-method invocant owners active in the generated caller. */
-    final ArrayList<RuntimeBase> methodInvocantHolds = new ArrayList<>();
+    final ArrayList<RuntimeCode.MethodInvocantLease> methodInvocantHolds = new ArrayList<>();
     public final Deque<RuntimeCode> activeCodeStack = new ArrayDeque<>();
     /** Perl source callsites aligned with the active Perl code frames. */
     public final Deque<CallerStack.CallerInfo> activeCodeCallSites = new ArrayDeque<>();
@@ -170,7 +170,10 @@ public final class ExecutionRuntimeState {
     ControlFlowMarker controlFlowMarker;
 
     final ArrayList<Object> myVarCleanupStack = new ArrayList<>();
-    final IdentityHashMap<Object, Integer> registeredMyVarCounts = new IdentityHashMap<>();
+    final java.util.Map<Object, Integer> registeredMyVarCounts = new IdentityTokenMap<>();
+    /** Optional diagnostic count of lexical cells examined by caller-frame checks. */
+    boolean countCallerLexicalVisits;
+    long callerLexicalVisits;
 
     private final IdentityHashMap<RuntimeCode, CallDepthState> callDepths = new IdentityHashMap<>();
     private RuntimeCode lastCallDepthCode;

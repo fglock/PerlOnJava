@@ -379,7 +379,6 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         // A proxy may carry tie magic independently of the aggregate itself.
         // Keep the proxy view and its handler owner until this argument frame
         // exits, even if untie replaces the aggregate's current storage.
-        @SuppressWarnings("unused")
         private final RuntimeBaseProxy magicProxy;
         private final RuntimeScalar handlerOwner;
         private boolean active = true;
@@ -596,9 +595,25 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return null;
     }
 
+    /**
+     * Whether the most recently retained owner already holds {@code container}.
+     * Owners of one argument frame are only released together, so one owner per
+     * container is enough; checking the last entry keeps {@code f(@list)} from
+     * retaining the same array once per element.
+     */
+    private static boolean lastOwnerHolds(List<ArgumentContainerOwner> owners, RuntimeBase container) {
+        if (container == null || owners.isEmpty()) return false;
+        ArgumentContainerOwner last = owners.get(owners.size() - 1);
+        return last.container == container && last.magicProxy == null;
+    }
+
     private static void retainArgumentContainerOwners(
             RuntimeBase value, List<ArgumentContainerOwner> owners) {
         if (value instanceof RuntimeScalar) {
+            if (argumentAliasMagicProxy(value) == null
+                    && lastOwnerHolds(owners, argumentAliasContainer(value))) {
+                return;
+            }
             ArgumentContainerOwner owner = retainArgumentContainerOwner(value);
             if (owner != null) owners.add(owner);
         } else if (value instanceof RuntimeList list) {
@@ -609,7 +624,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             for (RuntimeScalar element : array.elements) {
                 if (element != null) {
                     retainArgumentContainerOwners(element, owners);
-                } else {
+                } else if (!lastOwnerHolds(owners, array)) {
                     RuntimeScalar ownerValue = RuntimeScalar.retainArgumentContainerValue(array);
                     if (ownerValue != null) {
                         owners.add(new ArgumentContainerOwner(array, ownerValue, null, null));
@@ -2607,14 +2622,16 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeBase cell, RuntimeCode currentCode) {
         if (cell == null) return false;
         PerlRuntime runtime = PerlRuntime.current();
+        ExecutionRuntimeState executionState = runtime.executionState();
         boolean skippedCurrentFrame = false;
-        for (ActiveLexicalFrame frame : activeLexicalFrames(runtime.executionState())) {
+        for (ActiveLexicalFrame frame : activeLexicalFrames(executionState)) {
             if (!skippedCurrentFrame && sameLogicalCode(frame.code(), currentCode)) {
                 skippedCurrentFrame = true;
                 continue;
             }
             boolean containsCell = false;
             for (RuntimeBase activeCell : frame.cells().values()) {
+                if (executionState.countCallerLexicalVisits) executionState.callerLexicalVisits++;
                 if (activeCell == cell) {
                     containsCell = true;
                     break;
@@ -2622,7 +2639,20 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
             if (containsCell) return true;
         }
-        if (runtime.executionState().topLevelLexicals.containsValue(cell)) {
+        boolean topLevelContainsCell;
+        if (executionState.countCallerLexicalVisits) {
+            topLevelContainsCell = false;
+            for (RuntimeBase topLevelCell : executionState.topLevelLexicals.values()) {
+                executionState.callerLexicalVisits++;
+                if (java.util.Objects.equals(cell, topLevelCell)) {
+                    topLevelContainsCell = true;
+                    break;
+                }
+            }
+        } else {
+            topLevelContainsCell = executionState.topLevelLexicals.containsValue(cell);
+        }
+        if (topLevelContainsCell) {
             boolean currentIsTopLevel = currentCode != null
                     && "main".equals(currentCode.packageName)
                     && (currentCode.subName == null || currentCode.subName.isBlank()
@@ -2973,6 +3003,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeArray args, List<ArgumentContainerOwner> owners) {
         for (RuntimeScalar scalar : args.elements) {
             if (scalar == null) continue;
+            if (argumentAliasMagicProxy(scalar) == null
+                    && lastOwnerHolds(owners, argumentAliasContainer(scalar))) {
+                continue;
+            }
             ArgumentContainerOwner owner = retainArgumentContainerOwner(scalar);
             if (owner != null) owners.add(owner);
         }
@@ -4012,6 +4046,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * holding the intermediate result (DBIx::Simple).
      */
     public static RuntimeBase acquireMethodInvocantHold(RuntimeScalar runtimeScalar) {
+        RuntimeBase referent = methodInvocantHoldReferent(runtimeScalar);
+        return referent == null ? null
+                : new MethodInvocantHold(referent, PerlRuntime.current().executionState());
+    }
+
+    private static RuntimeBase methodInvocantHoldReferent(RuntimeScalar runtimeScalar) {
         RuntimeScalar v = runtimeScalar;
         while (v != null && v.type == RuntimeScalarType.READONLY_SCALAR) {
             v = (RuntimeScalar) v.value;
@@ -4031,11 +4071,34 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         if (!base.isRefCountTracked()) {
             return null;
         }
-        return new MethodInvocantHold(base, PerlRuntime.current().executionState());
+        return base;
+    }
+
+    interface MethodInvocantLease {
+        void release(boolean abandoned);
+    }
+
+    private static void acquireMethodInvocantLease(
+            MethodInvocantLease lease, RuntimeBase referent,
+            ExecutionRuntimeState ownerState, PerlOwnerSlot owner) {
+        owner.acquireCountedMethodInvocantOwner(
+                referent, "RuntimeCode.method invocant hold (+1)");
+        referent.acquireTransientTraceOwner("method invocant hold", "RuntimeCode.acquireMethodInvocantHold");
+        ownerState.methodInvocantHolds.add(lease);
+    }
+
+    private static void releaseMethodInvocantLease(
+            MethodInvocantLease lease, RuntimeBase referent,
+            ExecutionRuntimeState ownerState, PerlOwnerSlot owner, boolean abandoned) {
+        if (!owner.isActive()) return;
+        ownerState.methodInvocantHolds.remove(lease);
+        referent.releaseTransientTraceOwner("method invocant hold", "RuntimeCode.MethodInvocantHold.release");
+        MortalList.releaseCountedMethodInvocantOwner(referent, owner,
+                "RuntimeCode.method invocant hold release (-1)", abandoned);
     }
 
     /** One call's invocant edge, kept separate from every other hold of the same value. */
-    private static final class MethodInvocantHold extends RuntimeScalar {
+    private static final class MethodInvocantHold extends RuntimeScalar implements MethodInvocantLease {
         private final RuntimeBase referent;
         private final ExecutionRuntimeState ownerState;
         private final PerlOwnerSlot owner = new PerlOwnerSlot(PerlOwnerSlot.Kind.ARGUMENT_VALUE);
@@ -4043,21 +4106,35 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         MethodInvocantHold(RuntimeBase referent, ExecutionRuntimeState ownerState) {
             this.referent = referent;
             this.ownerState = ownerState;
-            owner.acquireCountedMethodInvocantOwner(
-                    referent, "RuntimeCode.method invocant hold (+1)");
-            referent.acquireTransientTraceOwner("method invocant hold", "RuntimeCode.acquireMethodInvocantHold");
-            ownerState.methodInvocantHolds.add(this);
+            acquireMethodInvocantLease(this, referent, ownerState, owner);
         }
 
-        void release(boolean abandoned) {
-            if (!owner.isActive()) return;
-            ownerState.methodInvocantHolds.remove(this);
-            referent.releaseTransientTraceOwner("method invocant hold", "RuntimeCode.MethodInvocantHold.release");
-            // Normal returns keep the final decrement pending until the
-            // receiver has acquired the result; abandoned calls drain it now.
-            MortalList.releaseCountedMethodInvocantOwner(referent, owner,
-                    "RuntimeCode.method invocant hold release (-1)", abandoned);
+        public void release(boolean abandoned) {
+            releaseMethodInvocantLease(this, referent, ownerState, owner, abandoned);
         }
+    }
+
+    /** Internal dispatch does not expose its hold as a Perl runtime value. */
+    private static final class CompactMethodInvocantHold implements MethodInvocantLease {
+        private final RuntimeBase referent;
+        private final ExecutionRuntimeState ownerState;
+        private final PerlOwnerSlot owner = new PerlOwnerSlot(PerlOwnerSlot.Kind.ARGUMENT_VALUE);
+
+        CompactMethodInvocantHold(RuntimeBase referent, ExecutionRuntimeState ownerState) {
+            this.referent = referent;
+            this.ownerState = ownerState;
+            acquireMethodInvocantLease(this, referent, ownerState, owner);
+        }
+
+        public void release(boolean abandoned) {
+            releaseMethodInvocantLease(this, referent, ownerState, owner, abandoned);
+        }
+    }
+
+    static MethodInvocantLease acquireInternalMethodInvocantHold(RuntimeScalar invocant) {
+        RuntimeBase referent = methodInvocantHoldReferent(invocant);
+        return referent == null ? null
+                : new CompactMethodInvocantHold(referent, PerlRuntime.current().executionState());
     }
 
     /** Release a hold returned by {@link #acquireMethodInvocantHold(RuntimeScalar)}. */
@@ -4116,9 +4193,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             releasedArguments = true;
         }
         while (executionState.methodInvocantHolds.size() > holdDepth) {
-            RuntimeBase hold = executionState.methodInvocantHolds
+            MethodInvocantLease hold = executionState.methodInvocantHolds
                     .get(executionState.methodInvocantHolds.size() - 1);
-            releaseAbandonedMethodInvocantHold(hold);
+            hold.release(true);
         }
         if (releasedArguments) {
             // Argument-frame cleanup may queue releases above an outer mark.
@@ -6485,7 +6562,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     private static boolean pushEvalCompilationCallerFrame() {
         ArrayList<ArrayList<String>> callers =
-                ExceptionFormatter.formatExceptionDetailed(new Throwable()).frames();
+                ExceptionFormatter.formatStackDetailed(
+                        ExceptionFormatter.captureCurrentStack()).frames();
         if (callers.isEmpty()) return false;
         ArrayList<String> site = callers.getFirst();
         pushSyntheticCallerFrame(site.get(0), site.get(1),
@@ -8891,9 +8969,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             return callCached(callsiteId, runtimeScalar.tiedFetch(), method,
                     currentSub, methodArgs, autoboxBindings, callContext);
         }
-        RuntimeBase pjMethodInvHold = acquireMethodInvocantHold(runtimeScalar);
+        MethodInvocantLease pjMethodInvHold = acquireInternalMethodInvocantHold(runtimeScalar);
         RuntimeScalar.ArgumentAliasOwner argumentAliasHold =
-                acquireUntrackedMethodInvocantAlias(runtimeScalar, pjMethodInvHold);
+                pjMethodInvHold == null ? acquireUntrackedMethodInvocantAlias(runtimeScalar, null) : null;
         try {
             int blessId = methodInvocantBlessId(runtimeScalar, method);
             int methodHash = 0;
@@ -8914,7 +8992,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     runtimeCodeState, methodRuntime, autoboxBindings);
         } finally {
             try {
-                releaseMethodInvocantHold(pjMethodInvHold);
+                if (pjMethodInvHold != null) pjMethodInvHold.release(false);
             } finally {
                 releaseMethodInvocantAlias(argumentAliasHold);
             }
@@ -9651,10 +9729,34 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         // the top corresponds to the Nth caller() frame.
         int originalFrame = frame;
 
-        Throwable t = new Throwable();
-        ExceptionFormatter.StackTraceResult result = ExceptionFormatter.formatExceptionDetailed(t);
-        ArrayList<ArrayList<String>> stackTrace = result.frames();
         ArrayDeque<ArrayList<String>> syntheticFrames = syntheticCallerFrames();
+        boolean insideDieHandler = PerlRuntime.current().executionState().insideDieHandler;
+        StackTraceElement[] t = null;
+        ExceptionFormatter.StackTraceResult result = null;
+        java.util.ArrayList<String> javaClassNames = null;
+        // caller(N) reads formatted entries up to frame + 2 (own-frame skip
+        // plus one entry of lookahead). A partial stack walk reproduces that
+        // prefix exactly when no synthetic frames are spliced in and the
+        // prefix is followed by a safety margin, so deep stacks need not be
+        // walked in full for shallow caller() queries.
+        if (syntheticFrames.isEmpty() && !insideDieHandler && frame < 64) {
+            StackTraceElement[] partial = ExceptionFormatter.captureCurrentStack(16 + 4 * frame);
+            ExceptionFormatter.StackTraceResult partialResult =
+                    ExceptionFormatter.formatStackDetailed(partial);
+            java.util.ArrayList<String> partialClassNames = extractJavaClassNames(partial);
+            if (partialResult.frames().size() > frame + 4
+                    && partialClassNames.size() > frame + 4) {
+                t = partial;
+                result = partialResult;
+                javaClassNames = partialClassNames;
+            }
+        }
+        if (result == null) {
+            t = ExceptionFormatter.captureCurrentStack();
+            result = ExceptionFormatter.formatStackDetailed(t);
+            javaClassNames = extractJavaClassNames(t);
+        }
+        ArrayList<ArrayList<String>> stackTrace = result.frames();
         if (!syntheticFrames.isEmpty()) {
             int baseSkip = result.firstFrameFromInterpreter() ? 0 : 1;
             int insertAt = Math.min(baseSkip + 1, stackTrace.size());
@@ -9676,10 +9778,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
             stackTrace.addAll(insertAt, framesToInsert);
         }
-        if (PerlRuntime.current().executionState().insideDieHandler) {
+        if (insideDieHandler) {
             remapEvalStringFramesToCallSites(stackTrace);
         }
-        java.util.ArrayList<String> javaClassNames = extractJavaClassNames(t);
         int stackTraceSize = stackTrace.size();
         // Skip the first frame for JVM-compiled code, where the first frame represents
         // the sub's own location (not the call site). For interpreter code, the first
@@ -11050,7 +11151,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * @param t The Throwable containing the stack trace
      * @return List of class-name tokens, one per Perl frame in same order as formatException
      */
-    private static java.util.ArrayList<String> extractJavaClassNames(Throwable t) {
+    private static java.util.ArrayList<String> extractJavaClassNames(StackTraceElement[] stack) {
         java.util.ArrayList<String> classNames = new java.util.ArrayList<>();
         java.util.HashSet<String> seenLocations = new java.util.HashSet<>();
         
@@ -11059,7 +11160,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         int interpreterFrameIndex = 0;
         boolean addedFrameForCurrentLevel = false;
         
-        for (var element : t.getStackTrace()) {
+        for (var element : stack) {
             if (element.getClassName().equals("org.perlonjava.frontend.parser.StatementParser") &&
                     element.getMethodName().equals("parseUseDeclaration")) {
                 // Use statement - no class name for warning bits lookup

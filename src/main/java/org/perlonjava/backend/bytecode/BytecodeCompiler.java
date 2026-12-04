@@ -7098,6 +7098,10 @@ public class BytecodeCompiler implements Visitor {
             emitReg(scalarReg);
             emit(packageIdx);
             emit(node.getBooleanAnnotation("autovivificationHashSliceStore") ? 1 : 0);
+        } else if (isStrictRefsEnabled() && node.getBooleanAnnotation("callArgumentHashDereference")) {
+            emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
+            emitReg(hashReg);
+            emitReg(scalarReg);
         } else if (isStrictRefsEnabled()) {
             emitWithToken(Opcodes.DEREF_HASH_STRICT_EXPLICIT, node.getIndex());
             emitReg(hashReg);
@@ -7259,6 +7263,14 @@ public class BytecodeCompiler implements Visitor {
                     && slice.operator.equals("[")
                     && slice.left instanceof OperatorNode sigil
                     && sigil.operator.equals("@");
+            if (lvalueArgument instanceof OperatorNode hashDereference
+                    && hashDereference.operator.equals("%")
+                    && !(hashDereference.operand instanceof IdentifierNode)) {
+                // Call arguments are lvalue context: %$undef passes an empty
+                // hash and later stores vivify it, instead of dying as an
+                // rvalue dereference does under strict refs.
+                hashDereference.setAnnotation("callArgumentHashDereference", true);
+            }
             if (sliceArgument) {
                 BinaryOperatorNode slice = (BinaryOperatorNode) argument;
                 handleArraySliceCallArgument(slice, (OperatorNode) slice.left);

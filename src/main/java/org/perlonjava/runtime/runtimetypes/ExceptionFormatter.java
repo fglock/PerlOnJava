@@ -57,6 +57,89 @@ public class ExceptionFormatter {
     }
 
     /**
+     * Formats a stack captured by {@link #captureCurrentStack()}.
+     */
+    public static StackTraceResult formatStackDetailed(StackTraceElement[] stack) {
+        return formatFrames(stack);
+    }
+
+    private static final StackWalker STACK_WALKER = StackWalker.getInstance(
+            java.util.Set.of(StackWalker.Option.SHOW_REFLECT_FRAMES,
+                    StackWalker.Option.RETAIN_CLASS_REFERENCE));
+
+    private static final StackTraceElement IRRELEVANT_FRAMES =
+            new StackTraceElement("?", "?", null, -1);
+
+    /** Frame relevance by class: 0 = never, 1 = always, otherwise the required method name. */
+    private static final ClassValue<Object> FRAME_RELEVANCE = new ClassValue<>() {
+        @Override
+        protected Object computeValue(Class<?> type) {
+            String className = type.getName();
+            switch (className) {
+                case "org.perlonjava.frontend.parser.SpecialBlockParser":
+                    return "runSpecialBlock";
+                case "org.perlonjava.frontend.parser.StatementParser":
+                    return "parseUseDeclaration";
+                case "org.perlonjava.backend.bytecode.InterpretedCode":
+                    return "apply";
+                case "org.perlonjava.backend.bytecode.BytecodeInterpreter":
+                    return "execute";
+                default:
+                    return className.contains("org.perlonjava.anon")
+                            || className.contains("org.perlonjava.runtime.perlmodule")
+                            ? Boolean.TRUE : Boolean.FALSE;
+            }
+        }
+    };
+
+    /**
+     * Captures the current thread's stack for caller-frame formatting.
+     *
+     * <p>Materializing a full {@code Throwable} stack resolves a source line
+     * and interns class and method names for every Java frame, which
+     * dominates frequent {@code caller()} calls. Relevance is decided from
+     * the frame's class object, and only frames that {@link #formatFrames}
+     * and {@code RuntimeCode.extractJavaClassNames} inspect are materialized.
+     * Each run of other frames becomes a single placeholder so that the
+     * adjacency checks on {@code runSpecialBlock} frames see the same
+     * neighbours as with a full stack trace.
+     */
+    public static StackTraceElement[] captureCurrentStack() {
+        return captureCurrentStack(Integer.MAX_VALUE);
+    }
+
+    /**
+     * Like {@link #captureCurrentStack()}, but stops after
+     * {@code maxRelevantFrames} materialized frames. The formatted prefix of a
+     * truncated stack matches the full stack's, except that its final entry
+     * may lack a correction applied by a later {@code runSpecialBlock} frame
+     * and an outermost compile-time entry may be appended; callers must only
+     * read entries well before the end.
+     */
+    public static StackTraceElement[] captureCurrentStack(int maxRelevantFrames) {
+        return STACK_WALKER.walk(frames -> {
+            ArrayList<StackTraceElement> out = new ArrayList<>();
+            boolean lastIrrelevant = false;
+            int relevantFrames = 0;
+            for (var it = frames.iterator(); it.hasNext() && relevantFrames < maxRelevantFrames; ) {
+                StackWalker.StackFrame f = it.next();
+                Object relevance = FRAME_RELEVANCE.get(f.getDeclaringClass());
+                boolean relevant = relevance == Boolean.TRUE
+                        || (relevance instanceof String method && method.equals(f.getMethodName()));
+                if (relevant) {
+                    out.add(f.toStackTraceElement());
+                    lastIrrelevant = false;
+                    relevantFrames++;
+                } else if (!lastIrrelevant) {
+                    out.add(IRRELEVANT_FRAMES);
+                    lastIrrelevant = true;
+                }
+            }
+            return out.toArray(new StackTraceElement[0]);
+        });
+    }
+
+    /**
      * Finds the innermost cause in the exception chain of the given Throwable.
      *
      * @param t The Throwable to inspect.
@@ -77,6 +160,10 @@ public class ExceptionFormatter {
      * @return A list of lists, where each inner list represents a stack trace element with package name, source file, and line number.
      */
     private static StackTraceResult formatThrowable(Throwable t) {
+        return formatFrames(t.getStackTrace());
+    }
+
+    private static StackTraceResult formatFrames(StackTraceElement[] elements) {
         var stackTrace = new ArrayList<ArrayList<String>>();
         int callerStackIndex = 0;
         String lastFileName = "";
@@ -106,7 +193,7 @@ public class ExceptionFormatter {
         // twice for the overloaded 3-arg/4-arg method pair.
         boolean lastWasRunSpecialBlock = false;
 
-        for (var element : t.getStackTrace()) {
+        for (var element : elements) {
             boolean isRunSpecialBlock = element.getClassName().equals("org.perlonjava.frontend.parser.SpecialBlockParser") &&
                     element.getMethodName().equals("runSpecialBlock");
             

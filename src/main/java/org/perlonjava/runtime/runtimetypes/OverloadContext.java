@@ -233,8 +233,8 @@ public class OverloadContext {
                 && ((RuntimeBase) lvalue.value).refCount <= 1) {
             return;
         }
-        RuntimeScalar copy = tryOverload("(=", new RuntimeArray(
-                lvalue, scalarUndef, new RuntimeScalar("")));
+        RuntimeScalar copy = tryOverloadWithValues("(=",
+                lvalue, scalarUndef, new RuntimeScalar(""));
         if (copy != null) {
             lvalue.set(copy);
         }
@@ -304,21 +304,12 @@ public class OverloadContext {
         boolean hasAnyOperatorMethod = false;
         if (methodOverloaded != null) {
             java.util.List<String> mroClasses = InheritanceResolver.linearizeHierarchy(perlClassName);
-            outer:
             for (String mroClass : mroClasses) {
                 String effectiveClass = GlobalVariable.resolveStashAlias(mroClass);
-                // Prefix used for all overload methods in this class, e.g. "Foo::("
-                String keyPrefix = effectiveClass + "::(";
-                // Walk globalCodeRefs to find any (x method that is not (( or ()
-                for (String key : GlobalVariable.globalCodeRefs.keySet()) {
-                    if (key.startsWith(keyPrefix)) {
-                        // Extract the method-name part (everything after "::")
-                        String op = key.substring(effectiveClass.length() + 2);
-                        if (!"((".equals(op) && !"()".equals(op)) {
-                            hasAnyOperatorMethod = true;
-                            break outer;
-                        }
-                    }
+                // Any "Class::(x" code slot other than "((" or "()".
+                if (GlobalVariable.hasOverloadOperatorCodeKey(effectiveClass)) {
+                    hasAnyOperatorMethod = true;
+                    break;
                 }
             }
         }
@@ -352,9 +343,9 @@ public class OverloadContext {
         // Prepare overload context and check if object is eligible for overloading
         OverloadContext ctx = OverloadContext.prepare(blessId);
         if (ctx == null) return null;
-        RuntimeArray unaryArgs = new RuntimeArray(runtimeScalar, scalarUndef, new RuntimeScalar(""));
         // Try primary overload method
-        RuntimeScalar result = ctx.tryOverload(operator, unaryArgs);
+        RuntimeScalar result = ctx.tryOverloadWithValues(operator,
+                runtimeScalar, scalarUndef, new RuntimeScalar(""));
         if (result != null) return result;
         // Perl autogenerates unary negation from binary subtraction when a
         // class supplies '-' but not the distinct 'neg' overload key. It
@@ -362,10 +353,9 @@ public class OverloadContext {
         // first argument, while the other operand is zero and the swapped flag
         // is true.
         if (autogenOperators != null) {
-            RuntimeArray autogenArgs = new RuntimeArray(
-                    runtimeScalar, new RuntimeScalar(0), new RuntimeScalar(1));
             for (String autogenOperator : autogenOperators) {
-                result = ctx.tryOverload(autogenOperator, autogenArgs);
+                result = ctx.tryOverloadWithValues(autogenOperator,
+                        runtimeScalar, new RuntimeScalar(0), new RuntimeScalar(1));
                 if (result != null) return result;
             }
         }
@@ -394,14 +384,14 @@ public class OverloadContext {
         if (blessId < 0) {
             OverloadContext ctx1 = prepare(blessId);
             if (ctx1 != null) {
-                RuntimeScalar result = ctx1.tryOverload(overloadName, new RuntimeArray(arg1, arg2, scalarFalse));
+                RuntimeScalar result = ctx1.tryOverloadWithValues(overloadName, arg1, arg2, scalarFalse);
                 if (result != null) return result;
             }
         }
         if (blessId2 < 0) {
             OverloadContext ctx2 = prepare(blessId2);
             if (ctx2 != null) {
-                RuntimeScalar result = ctx2.tryOverload(overloadName, new RuntimeArray(arg2, arg1, scalarTrue));
+                RuntimeScalar result = ctx2.tryOverloadWithValues(overloadName, arg2, arg1, scalarTrue);
                 if (result != null) return result;
             }
         }
@@ -447,11 +437,11 @@ public class OverloadContext {
         OverloadContext ctx2 = blessId2 < 0 ? prepare(blessId2) : null;
 
         if (ctx1 != null) {
-            RuntimeScalar result = ctx1.tryOverload("(nomethod", new RuntimeArray(arg1, arg2, scalarFalse, new RuntimeScalar(methodName)));
+            RuntimeScalar result = ctx1.tryOverloadWithValues("(nomethod", arg1, arg2, scalarFalse, new RuntimeScalar(methodName));
             if (result != null) return result;
         }
         if (ctx2 != null) {
-            RuntimeScalar result = ctx2.tryOverload("(nomethod", new RuntimeArray(arg2, arg1, scalarTrue, new RuntimeScalar(methodName)));
+            RuntimeScalar result = ctx2.tryOverloadWithValues("(nomethod", arg2, arg1, scalarTrue, new RuntimeScalar(methodName));
             if (result != null) return result;
         }
 
@@ -480,7 +470,7 @@ public class OverloadContext {
                 if (overloadName.endsWith("=") && ctx1.hasOverload(overloadName)) {
                     ctx1.copyForMutator(arg1);
                 }
-                RuntimeScalar result = ctx1.tryOverload(overloadName, new RuntimeArray(arg1, arg2, scalarFalse));
+                RuntimeScalar result = ctx1.tryOverloadWithValues(overloadName, arg1, arg2, scalarFalse);
                 if (result != null) return result;
             }
         }
@@ -491,7 +481,7 @@ public class OverloadContext {
             // binary overload through autogeneration instead.
             ctx2 = prepare(blessId2);
             if (ctx2 != null && !isCompoundAssignment(overloadName)) {
-                RuntimeScalar result = ctx2.tryOverload(overloadName, new RuntimeArray(arg2, arg1, scalarTrue));
+                RuntimeScalar result = ctx2.tryOverloadWithValues(overloadName, arg2, arg1, scalarTrue);
                 if (result != null) return result;
             }
         }
@@ -507,11 +497,11 @@ public class OverloadContext {
             for (String autogenName : autogenNames) {
                 if (autogenName == null) continue;
                 if (ctx1 != null) {
-                    RuntimeScalar result = ctx1.tryOverload(autogenName, new RuntimeArray(arg1, arg2, scalarFalse));
+                    RuntimeScalar result = ctx1.tryOverloadWithValues(autogenName, arg1, arg2, scalarFalse);
                     if (result != null) return result;
                 }
                 if (ctx2 != null) {
-                    RuntimeScalar result = ctx2.tryOverload(autogenName, new RuntimeArray(arg2, arg1, scalarTrue));
+                    RuntimeScalar result = ctx2.tryOverloadWithValues(autogenName, arg2, arg1, scalarTrue);
                     if (result != null) return result;
                 }
             }
@@ -522,12 +512,12 @@ public class OverloadContext {
             if (overloadName.endsWith("=") && ctx1.hasOverload("(nomethod")) {
                 ctx1.copyForMutator(arg1);
             }
-            RuntimeScalar result = ctx1.tryOverload("(nomethod", new RuntimeArray(arg1, arg2, scalarFalse, new RuntimeScalar(methodName)));
+            RuntimeScalar result = ctx1.tryOverloadWithValues("(nomethod", arg1, arg2, scalarFalse, new RuntimeScalar(methodName));
             if (result != null) return result;
         }
         if (ctx2 != null) {
             // Try swapped nomethod
-            RuntimeScalar result = ctx2.tryOverload("(nomethod", new RuntimeArray(arg2, arg1, scalarTrue, new RuntimeScalar(methodName)));
+            RuntimeScalar result = ctx2.tryOverloadWithValues("(nomethod", arg2, arg1, scalarTrue, new RuntimeScalar(methodName));
             if (result != null) return result;
         }
 
@@ -553,7 +543,8 @@ public class OverloadContext {
     }
 
     public RuntimeScalar tryOverloadNomethod(RuntimeScalar runtimeScalar, String methodName) {
-        return tryOverload("(nomethod", new RuntimeArray(runtimeScalar, scalarUndef, new RuntimeScalar(""), new RuntimeScalar(methodName)));
+        return tryOverloadWithValues("(nomethod", runtimeScalar, scalarUndef,
+                new RuntimeScalar(""), new RuntimeScalar(methodName));
     }
 
     /**
@@ -577,8 +568,8 @@ public class OverloadContext {
         // All other cases: try autogeneration
         // (no glob found, fallback=undef, fallback=1)
         for (String fallbackMethod : fallbackMethods) {
-            RuntimeScalar result = this.tryOverload(fallbackMethod,
-                    new RuntimeArray(runtimeScalar, scalarUndef, new RuntimeScalar("")));
+            RuntimeScalar result = this.tryOverloadWithValues(fallbackMethod,
+                    runtimeScalar, scalarUndef, new RuntimeScalar(""));
             if (result != null) return result;
         }
         return null;
@@ -610,10 +601,24 @@ public class OverloadContext {
     public RuntimeList tryOverloadList(String methodName, RuntimeArray perlMethodArgs, int context) {
         // Look for method in class hierarchy
         RuntimeScalar perlMethod = InheritanceResolver.findMethodInHierarchy(methodName, perlClassName, null, 0);
-        if (perlMethod == null) {
-            return null;
-        }
-        
+        if (perlMethod == null) return null;
+        return invokeOverload(methodName, perlMethodArgs, context, perlMethod);
+    }
+
+    /** Resolve the handler before constructing an argument array that owns its cells. */
+    RuntimeScalar tryOverloadWithValues(String methodName, RuntimeBase... values) {
+        RuntimeScalar perlMethod = InheritanceResolver.findMethodInHierarchy(methodName, perlClassName, null, 0);
+        if (perlMethod == null) return null;
+        RuntimeList result = invokeOverload(methodName, new RuntimeArray(values), SCALAR, perlMethod);
+        return result == null ? null : result.getFirst();
+    }
+
+    RuntimeScalar tryUnaryDerefOverload(String methodName, RuntimeScalar receiver) {
+        return tryOverloadWithValues(methodName, receiver, scalarUndef, scalarFalse);
+    }
+
+    private RuntimeList invokeOverload(String methodName, RuntimeArray perlMethodArgs,
+            int context, RuntimeScalar perlMethod) {
         // Check if this is overload::nil (indicates method name is in SCALAR slot)
         // Perl's overload.pm stores method names in the SCALAR slot when a string is passed:
         //   use overload '""' => '_stringify';  # stores "_stringify" in SCALAR, \&nil in CODE

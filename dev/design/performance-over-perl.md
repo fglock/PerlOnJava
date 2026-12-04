@@ -133,10 +133,390 @@ remain separate correctness gates. See issue #1196 for its diagnostic matrix.
 
 ## Progress tracking
 
-### Current status: The PR candidate meets the local blead 1:1 portfolio criterion; CI validation is pending
+### Current status: method and Life remain below the blead criterion
+
+PR #2267 is based on `master` at `9b743d6f9` through merge commit
+`cf251cb68`. An acceptance-protocol seven-pair run of `9b0e1b42c` against
+optimized blead `83a6c8b26a8823eb966652414864eb07a3d2c6d4` measured method
+0.559x (95% interval 0.549–0.569), closure 1.191x (1.102–1.268), and Life
+0.913x (0.909–0.917). All seven pairs per workload were eligible. Only closure
+met the #1863 per-workload criterion. The candidate JAR SHA-256 was
+`6fe6bd709750f798450d6a9cd7f44221a3497654b6a674fd2b6b61cc9ddae668`;
+raw windows and metadata are in `/tmp/poj-shared-owner-blead.json` on the
+measurement host. Load averages declined from 9.20/80.70/124.30 to
+6.22/9.02/38.82 during the run.
+
+A diagnostic candidate replaced the deferred-release completion flag object
+with an atomic field updater while preserving the compare-and-set transition.
+Five fixed-work method pairs showed 2.30–2.31% less main-thread allocation,
+but seven eligible method-throughput pairs measured 0.972x the exact parent
+(95% interval 0.956–0.989). The candidate was discarded. Its parent and
+candidate JAR SHA-256 values were
+`accda7e3f3afb9348dcf572f4922f2f2008832b43a2d29824bee0d827cad16ce` and
+`e7f91f15f634fd99ec1b808e861a595575ac085d321b68ef5340e8f3f0c135ed`.
+Raw measurements are in `/tmp/poj-pending-flag-parent-full.json` and
+`/tmp/poj-pending-flag-allocation-{parent,candidate}[1-5].log` on the
+measurement host.
+
+The 50-second JFR profile of Life on `cf251cb68` sampled scalar assignment and
+argument-alias owner refresh frequently, along with allocations for integer
+and unsigned bitwise results. A diagnostic four-pair Life comparison of a
+direct multiplication-assignment experiment against the exact `cf251cb68`
+parent measured 0.963x (95% interval 0.904–1.025); host load averages were
+13.9–18.0. The experiment was discarded because it did not demonstrate an
+improvement. The parent and experimental JAR SHA-256 values were
+`55d729a9842ae1c95164389f046a030b5a843afe7aa1b850aa9177db68d5cae8` and
+`55ed9a4d7e576828b523eeba114e250fe9cac1001d31f3865a6c5ded9089c2c7`.
+Raw diagnostic data is `/tmp/poj-multiply-life-smoke.json` on the measurement
+host; it is not acceptance evidence.
+
+A later experiment bypassed the argument-alias owner-refresh monitor for
+scalars that are not thread-shared and hold no owner slots. Against its exact
+parent (`cf037a56defc5b23bbac8983c5dbcf10172c293122ee390bdf534759be9419d3`),
+five eligible Life pairs measured 1.058x (95% interval 1.009-1.093); the
+change was retained. A direct-store helper for warned multiplication into
+`my`/`state` lexicals, measured against that retained candidate, gave 1.028x
+(0.974-1.099, five eligible pairs); the interval includes 1.0, so the helper
+was discarded. The retained and compared JAR SHA-256 values were
+`e7807c082036d82e6ec84dfdfa135b5abdd83e96fcaa60c2dc21b6f4d685cf4c` and
+`467468251c9a11091276d997e92732180eecd8e175bb5a3e450200a367f0c263`. Raw data
+is `/tmp/poj-life-fastpath-parent-candidate.json` and
+`/tmp/poj-life-multiply-vs-fastpath.json` on the measurement host.
+
+The profile of the method benchmark (async-profiler, CPU, 1 ms) showed the
+per-referent owner count kept in `LifecycleRuntimeState.positiveOwnerReferents`
+costing a synchronized identity-map update on every retained call edge, in
+`PerlRuntime.releaseOwnerSlotReferent` and its retain-side counterpart. Only
+tests read that count. It is now maintained only when Java assertions are
+enabled, as in the Gradle and Maven test JVMs. Seven eligible pairs against the
+exact parent measured method 1.100x (95% interval 1.087-1.115) and Life 0.989x
+(0.983-0.994). The Life slowdown was consistent across the seven pairs and has
+not been attributed. Parent and candidate JAR SHA-256 values were
+`3f03347cf95bcf6505dd2798ba086f58568de13afa95b15142efb35e8312e781` and
+`1ebc28b1bce1286069abd82abf620df3efd4782bb3dd766a18648c0cb75875f0`. Raw data is
+`/tmp/poj-ownerref-vs-parent.json` on the measurement host.
+
+In the same profile, releasing a method invocant's call edge built a
+`PendingRelease` for every call although three of the four release paths
+completed it at once. The release now reserves its sequence number, retires the
+edge, and builds the object only when the final count is carried to a later
+boundary. Seven pairs against the previous candidate gave eligible method
+results from six pairs: method 1.062x (95% interval 1.025-1.107) and Life 1.002x
+(0.995-1.011, seven pairs). Parent and candidate JAR SHA-256 values were
+`1ebc28b1bce1286069abd82abf620df3efd4782bb3dd766a18648c0cb75875f0` and
+`77669a95491978d1ca17f40dd43bfa4fc84739aed94a372cf50ffc14e6e964d9`. Raw data is
+`/tmp/poj-lazyrelease-vs-ownerref.json` on the measurement host.
+
+An acceptance-protocol seven-pair run of the resulting JAR (SHA-256
+`77669a95491978d1ca17f40dd43bfa4fc84739aed94a372cf50ffc14e6e964d9`) against optimized blead
+`83a6c8b26a8823eb966652414864eb07a3d2c6d4` measured method 0.646x (95% interval
+0.636-0.657), closure 1.330x (1.265-1.396), and Life 0.961x (0.936-0.984), with
+a portfolio of 0.939x (0.917-0.958). All seven pairs per workload were eligible.
+Method improved from 0.574x; the Life interval overlaps the previous
+0.947-1.014 and shows no improvement. Only closure meets the #1863 per-workload
+criterion. Raw data is `/tmp/poj-final-blead-7pair.json` on the measurement
+host. The remaining method-call profile is led by `pushJvmFrame`, `MortalList`
+flush and release work, and `PerlRuntime.currentOrNull`.
+
+Profile of the method benchmark on the head before the last two changes
+(async-profiler, CPU, 1 ms; 6,876 samples, 2,806 of them JIT compilation, so
+4,070 steady-state samples) attributes inclusive steady-state CPU as follows:
+statement-boundary flush (`MortalList.flushAboveMark`) 21.7%, release of the
+method-invocant hold about 15%, `pushJvmFrame` 9.2%, and `PerlRuntime.current`
+plus `currentOrNull` about 13%. The run is short and mostly warmup, so a long
+warmed profile should confirm these shares before work starts.
+
+A candidate that replaced the per-call `JvmFrameSnapshot` allocation with an
+array-backed stack of primitives measured method 0.965x (95% interval
+0.942-0.983) and Life 1.000x (0.989-1.014) against the exact parent over seven
+pairs, and was discarded; the JIT may already remove that short-lived record.
+The candidate JAR SHA-256 was `38f6f9f02300baed3877c2a0eb74ca9ddd9546b3673b53144493b1c5e3e9016a`. Raw data is
+`/tmp/poj-framestack-vs-lazyrelease.json` on the measurement host.
+
+Two structural follow-ups remain; both change more than constant factors:
+
+- Pass the runtime or execution state down the call path instead of repeating
+  ThreadLocal lookups several times per call, as `pushJvmFrame(state, ...)`
+  already does for its callers.
+- Skip the invocant hold for methods whose `$self` is never stored, captured,
+  or returned, using a static escape analysis. This is the largest candidate
+  and changes lifetime machinery, so it needs its own design and tests.
+
+A long warmed profile of the final JAR (async-profiler, CPU, 1 ms; 30 repeats of
+`dev/bench/benchmark_method.pl`; 115,255 samples, 8.7% JIT compilation)
+attributes inclusive steady-state CPU as follows: `MortalList.flushAboveMark`
+25.2% (9.0% self), `pushJvmFrame` 8.0% (7.6% self), `PerlRuntime.current` plus
+`currentOrNull` 11.5%, and release of the method-invocant lease 8.0%. The
+invocant release was about 15% before the two retained changes above, and
+`PerlOwnerSlot` release no longer appears in the profile. A third candidate
+follows from the flush share: `flushStatementBoundary` runs after every
+statement, including statements such as `$i++` that cannot create a mortal.
+Emitting the call only after statements that can create one would remove it
+from pure arithmetic and comparison statements. It is a code-generation change
+with a narrower blast radius than the two items above, and it needs a proof
+that no omitted statement can leave pending releases for a later boundary.
 
 ### Completed in this increment
 
+- Share immutable one-owner per-kind count arrays, copying to the existing
+  mutable representation before a second owner is added. Releasing the sole
+  owner clears the shared reference; owner identities, count checks, and
+  acquisition and release paths remain unchanged. The shared arrays contain
+  only integer counts and are bounded by the owner-kind enum. The structural
+  test fails on parent `690e11e46` and passes with the candidate; existing
+  owner-ledger tests exercise reclassification and release.
+
+  Three alternating fresh-process pairs ran the full Syntax::Kamelon 0.26
+  `t/01-Kamelon.t` on the JVM through `dev/bench/PerlAllocationProbe.java`;
+  all runs passed all 291 assertions. Main-thread allocated bytes, including
+  startup, were:
+
+  | Pair | Parent | Candidate | Reduction |
+  | --- | ---: | ---: | ---: |
+  | 1 | 65,411,975,304 | 63,273,785,408 | 3.27% |
+  | 2 | 65,412,829,448 | 63,218,940,304 | 3.35% |
+  | 3 | 65,430,459,904 | 63,207,828,112 | 3.40% |
+
+  Parent/candidate elapsed seconds were 94.30/93.62, 107.30/105.09, and
+  105.81/88.81. Host load varied and these pairs do not establish a throughput
+  gain. Parent/candidate peak RSS bytes were 2,390,392,832/2,047,131,648,
+  2,017,001,472/2,369,323,008, and 2,326,200,320/2,319,728,640; this does
+  not establish a peak RSS difference. A Java instrumentation agent measured
+  identical shallow sizes on both builds: scalar 344, array 232, hash 168
+  bytes. Parent and candidate JAR SHA-256 values were
+  `9baa251632833be67ee4ff5fc72bb8fedbfcbbd1e279b187f1c20e87708d9539`
+  and `3b79de9a3c367f24cc850141b0d1c4d7d0d9fe38c9c74be0625340dccc3c156e`.
+  The host used Apple M4 Max and Temurin 24.0.2 with `-Xss16m`,
+  `--enable-native-access=ALL-UNNAMED`, `-XX:-DontCompileHugeMethods`, and
+  `--sun-misc-unsafe-memory-access=allow`. Allocation figures exclude other
+  threads; live heap was not measured. The candidate passed all 291 assertions
+  on the interpreter. Raw local logs are
+  `/tmp/poj-shared-owner-{parent,candidate}[1-3].log`.
+
+- Reuse an immutable empty container-owner snapshot when the private owner
+  list exists but is empty. The snapshot is read only by every caller; the
+  nonempty snapshot and synchronization are unchanged. Three alternating
+  fresh-process pairs ran the full Syntax::Kamelon 0.26 `t/01-Kamelon.t` on
+  the JVM through `dev/bench/PerlAllocationProbe.java` with identical inputs;
+  every process passed all 291 assertions. Main-thread allocated bytes,
+  including startup, were:
+
+  | Pair | Parent | Candidate | Reduction |
+  | --- | ---: | ---: | ---: |
+  | 1 | 66,527,435,056 | 65,426,836,408 | 1.65% |
+  | 2 | 66,467,763,264 | 65,428,989,536 | 1.56% |
+  | 3 | 66,454,829,184 | 65,416,926,016 | 1.56% |
+
+  Parent/candidate elapsed seconds were 43.09/36.62, 38.44/34.82, and
+  40.95/41.78; these runs do not establish a throughput gain. The parent
+  source was `6bb2d06cd`; parent and candidate JAR SHA-256 values were
+  `7fe7f1c685b44082dc203cccea6f36ea73c1cd5d3b1265c415c109dd64e6dfb4`
+  and `1a803484b17ad7f446c158bac60d3478980b345385c848a4959b8628a269662c`.
+  The host used Apple M4 Max and Temurin 24.0.2 with `-Xss16m`,
+  `--enable-native-access=ALL-UNNAMED`, `-XX:-DontCompileHugeMethods`, and
+  `--sun-misc-unsafe-memory-access=allow`. These figures exclude other
+  threads, live heap, and peak RSS. The candidate also passed all 291
+  assertions on the interpreter. Raw local logs are
+  `/tmp/poj-empty-snapshot-{parent,candidate}[1-3].log`.
+
+- Replace the stream used to find the first remaining scalar container owner
+  with an ordered scan of the same snapshot. The selection, lock boundaries,
+  and owner lifetime operations remain unchanged. Three alternating
+  fresh-process pairs ran the full Syntax::Kamelon 0.26 `t/01-Kamelon.t` on
+  the JVM through `dev/bench/PerlAllocationProbe.java` with identical inputs;
+  every process passed all 291 assertions. Main-thread allocated bytes,
+  including startup, were:
+
+  | Pair | Parent | Candidate | Reduction |
+  | --- | ---: | ---: | ---: |
+  | 1 | 70,163,283,112 | 66,468,181,208 | 5.27% |
+  | 2 | 69,941,125,984 | 66,527,799,800 | 4.88% |
+  | 3 | 69,979,489,384 | 66,452,056,824 | 5.04% |
+
+  Parent/candidate elapsed seconds were 29.99/29.00, 30.62/30.11, and
+  29.52/29.99; these runs do not establish a throughput gain. The parent
+  source was `c5f62505d`; parent and candidate JAR SHA-256 values were
+  `358043454e6eff511d22428679dac5d6abc821c0afcad568e7d78ce81397e8c6`
+  and `ede89446dbd6617b7cbbe8183cce1ea152ce5a3bb971c3cae7508e9344ce34bf`.
+  The host used Apple M4 Max and Temurin 24.0.2 with `-Xss16m`,
+  `--enable-native-access=ALL-UNNAMED`, `-XX:-DontCompileHugeMethods`, and
+  `--sun-misc-unsafe-memory-access=allow`. These figures exclude other
+  threads, live heap, and peak RSS. The candidate also passed all 291
+  assertions on the interpreter. Raw local logs are
+  `/tmp/poj-owner-stream-{parent,candidate}[1-3].log`.
+
+- Index the two- and three-character Unicode full-fold mappings in their
+  original order so reverse-fold compilation does not scan all 1,606 mappings
+  for every class sequence. The index is immutable and derived from the
+  existing generated tables. Focused Perl and direct Joni tests cover table
+  membership, ordering, positive and negative matches, and ASCII-strict mode.
+
+  On Apple M4 Max with Temurin 24.0.2, seven alternating fresh-process pairs
+  compiled 20,000 instances each of three regex shapes using
+  `dev/bench/benchmark_multifold_compile.pl` (`POJ_FOLD_ITERATIONS=20000`).
+  Every process reported `matches=60000 expected=60000`. Parent versus
+  candidate user CPU seconds (including startup) were 10.45/5.39, 10.57/5.59,
+  9.49/5.43, 10.31/5.37, 10.42/5.44, 9.58/5.38, and 9.63/5.38. The paired
+  geometric mean parent/candidate CPU-time ratio was 1.853 (bootstrap 95%
+  interval 1.799–1.906). Parent and candidate JAR SHA-256 values were
+  `55d729a9842ae1c95164389f046a030b5a843afe7aa1b850aa9177db68d5cae8`
+  and `8ed0f8fe06d5c94c031fc22c6be00848cf06d960674566f775ea6cf610f653bc`;
+  the parent source was `ad34a84a8`. The results include startup and are not
+  the #1863 acceptance portfolio.
+
+  Seven alternating pairs of the complete Syntax::Kamelon 0.26
+  `t/01-Kamelon.t` passed all 291 assertions on both JARs. Parent/candidate
+  elapsed seconds were 121.90/103.02, 124.96/111.96, 116.27/109.19,
+  112.82/109.22, 115.06/88.68, 103.55/30.48, and 32.52/31.19; user CPU
+  seconds were 106.11/95.81, 107.90/100.98, 100.25/99.25, 102.36/99.00,
+  103.79/96.82, 101.31/63.35, and 68.13/64.02. The sharp change during
+  pair six makes the aggregate estimate sensitive to host conditions; all
+  pairs favored the candidate but these runs do not establish parity with
+  Perl. Per-run load was not recorded. The interpreter also passed all 291
+  assertions with the candidate. Full local logs are under
+  `/tmp/poj-multifold-kamelon-*`.
+
+- Use a compact internal holder for cached method dispatch while retaining the
+  same per-call owner slot, count, trace, eval-unwind order, and deferred final
+  release. The public runtime-value hold remains available to other call paths.
+  Nested and repeated-release tests cover both holder types and final weak
+  observer timing. Against parent `9b503affe`, seven eligible pairs measured
+  method 1.072x (95% interval 1.047–1.096), closure 0.991x (0.953–1.038), and
+  Life 1.006x (0.988–1.027). The seven-pair pinned optimized blead run at
+  `83a6c8b26a8823eb966652414864eb07a3d2c6d4` measured method 0.557x
+  (0.547–0.569), closure 1.182x (1.155–1.212), and Life 0.896x
+  (0.882–0.910). Method and Life remain below parity.
+
+  Five alternating fresh-process pairs ran
+  `dev/bench/benchmark_method_allocation.pl` through
+  `dev/bench/PerlAllocationProbe.java`. Main-thread allocated bytes, including
+  startup, were:
+
+  | Pair | Parent | Candidate | Reduction |
+  |---|---:|---:|---:|
+  | 1 | 2,044,032,624 | 1,388,096,904 | 32.09% |
+  | 2 | 2,044,088,464 | 1,388,077,976 | 32.09% |
+  | 3 | 2,044,061,072 | 1,388,081,904 | 32.09% |
+  | 4 | 2,044,026,224 | 1,388,098,432 | 32.09% |
+  | 5 | 2,044,055,776 | 1,388,078,000 | 32.09% |
+
+  Each process reported `result=400080000`. The parent JAR SHA-256 was
+  `bab98c90d44133eba95f7734778f55e7cf9033ff8b408c386c93293b85ece4e5`;
+  the candidate JAR SHA-256 was
+  `7b6ecf92a5deaa38d84399c40c7e1325cc15a4631b8f3c4869df9f01ddbc7681`.
+  Host: Apple M4 Max, Temurin 24.0.2. These figures exclude other threads and
+  peak memory. Raw throughput reports are `/tmp/poj-compact-method-parent-full.json`
+  and `/tmp/poj-compact-method-blead.json` on the measurement host.
+
+- Skip the recursion-guard allocation when an untracked-owner recheck has no
+  relevant indexes or pending referent recheck. Five alternating fixed-work
+  interpreter pairs of `benchmark_datetime_recurrence.pl` measured these
+  main-thread allocated bytes, including startup:
+
+  | Pair | Parent bytes | Candidate bytes | Reduction |
+  |---|---:|---:|---:|
+  | 1 | 5,058,899,064 | 4,836,582,248 | 4.40% |
+  | 2 | 5,076,747,984 | 4,853,678,200 | 4.39% |
+  | 3 | 5,050,597,496 | 4,812,919,688 | 4.71% |
+  | 4 | 5,044,589,784 | 4,819,851,088 | 4.46% |
+  | 5 | 5,075,567,608 | 4,818,274,032 | 5.07% |
+
+  Every process printed `initial=5` and `final=5`. The parent was `4750a0370`
+  with JAR SHA-256
+  `e118b8ddbe38448ad0be11cd9c7dc1bbe5b75c3b1112655c3034d369a25c0f61`;
+  candidate JAR SHA-256 was
+  `b114ee8e44263859adf2670cc37cbacfbe8407cc0ee5b2049d8661956ab1874a`.
+  Host: Apple M4 Max, Temurin 24.0.2. These figures exclude other threads
+  and peak memory. Two alternating full Holiday-US interpreter pairs passed
+  all 224 assertions: parent 255.74 and 257.74 seconds, candidate 231.79 and
+  272.05 seconds. The wall-time effect is inconclusive.
+
+  A seven-requested-pair portfolio comparison against the parent JAR had only
+  four complete portfolio pairs; the individual intervals were too wide to
+  establish a throughput change. The pinned optimized blead comparison had
+  four complete portfolio pairs, with six eligible method pairs at 0.486x
+  (95% interval 0.431–0.531), five closure pairs at 1.188x (1.127–1.239),
+  and six Life pairs at 0.890x (0.833–0.966). These incomplete results do not
+  establish portfolio parity. Raw reports are
+  `/tmp/poj-recheck-empty-parent-full.json` and
+  `/tmp/poj-recheck-empty-blead.json` on the measurement host.
+
+- Allocate per-kind owner-slot counts on first ownership, under the same
+  referent lock used for ledger updates. In five alternating fixed-work
+  interpreter pairs of `benchmark_datetime_recurrence.pl`, main-thread
+  allocations including startup were:
+
+  | Pair | Parent bytes | Candidate bytes | Reduction |
+  |---|---:|---:|---:|
+  | 1 | 5,659,029,688 | 5,066,881,232 | 10.46% |
+  | 2 | 5,663,397,376 | 5,036,926,704 | 11.06% |
+  | 3 | 5,687,861,272 | 5,074,669,424 | 10.78% |
+  | 4 | 5,684,167,424 | 5,051,270,912 | 11.13% |
+  | 5 | 5,698,866,704 | 5,071,431,248 | 11.01% |
+
+  All runs printed `initial=5` and `final=5`. The parent JAR was built at
+  `f46329a6c` (SHA-256
+  `e772ff788fecf1fbf0b6266b56bf18f44e8b87fbbf6af85a5177a7ddec4002e2`);
+  its only difference from the candidate's parent `58f65f24c` was a Markdown
+  measurement update. The candidate JAR SHA-256 was
+  `1523a35976bac97a418b263573dde45d9fd5c8af23963fe88112a3d950988bc0`.
+  Host: Apple M4 Max, Temurin 24.0.2. These figures do not include allocations
+  by other threads or peak memory.
+
+  Two sequential alternating pairs of the full Holiday-US interpreter test
+  passed all 224 assertions: parent 239.21 and 251.77 seconds, candidate
+  207.99 and 297.60 seconds. The wall-time effect is inconclusive. Two
+  seven-requested-pair portfolio comparisons against the parent JAR had only
+  one and two complete portfolio pairs respectively because warmups failed
+  stability checks; neither establishes a throughput change. The pinned blead
+  run requested seven pairs but had only five eligible for method and closure
+  and seven for Life: method 0.500x (95% interval 0.487–0.524), closure
+  1.230x (1.203–1.258), Life 0.895x (0.868–0.921). The incomplete portfolio
+  does not establish parity. Raw reports are
+  `/tmp/poj-lazy-owner-count-parent-full.json`,
+  `/tmp/poj-lazy-owner-count-parent-repeat.json`, and
+  `/tmp/poj-lazy-owner-count-blead.json` on the measurement host.
+
+- Skipped empty untracked container-owner synchronization when neither a new
+  parent nor an old reverse index exists. On 2026-12-02, five alternating
+  fresh-process pairs ran `dev/bench/benchmark_datetime_recurrence.pl` on the
+  interpreter using `dev/bench/PerlAllocationProbe.java`, with 100 recurrence
+  calls per process. Main-thread allocated bytes, including startup, were:
+
+  | Pair | Parent | Candidate | Reduction |
+  |---|---:|---:|---:|
+  | 1 | 5,894,955,416 | 5,682,076,288 | 3.61% |
+  | 2 | 5,857,573,712 | 5,670,768,512 | 3.19% |
+  | 3 | 5,943,610,144 | 5,691,191,480 | 4.25% |
+  | 4 | 5,858,400,080 | 5,652,676,576 | 3.51% |
+  | 5 | 5,899,821,144 | 5,643,952,496 | 4.34% |
+
+  Every process printed `initial=5` and `final=5` for the locale reference
+  count. The parent was `ed17cd30e`, JAR SHA-256
+  `8114f813341d75c6712507e25ef96d4f8b5b3f2a3a4c87fa08a1e14439ffac58`;
+  the candidate JAR SHA-256 was
+  `8a8702634390b24a90f548163edeb2b0739288e4b9296f3464fd50e9466d9d67`.
+  The host used Temurin 24.0.2 on Apple M4 Max and was heavily loaded; these
+  are allocation measurements, not throughput evidence. A separate fixed-work
+  Java probe measured 328 bytes per empty synchronization before the change
+  and zero after it. The full holiday test remains to be measured under
+  suitable host load.
+
+  A later seven-pair comparison of committed `f46329a6c` (JAR SHA-256
+  `e772ff788fecf1fbf0b6266b56bf18f44e8b87fbbf6af85a5177a7ddec4002e2`)
+  against the same parent measured method 1.010x (95% interval 0.982–1.040),
+  closure 1.052x (0.973–1.137), and Life 1.000x (0.991–1.009; six eligible
+  pairs). These intervals do not establish a throughput change. The
+  acceptance-eligible comparison against optimized blead
+  `83a6c8b26a8823eb966652414864eb07a3d2c6d4` measured method 0.490x
+  (0.468–0.515), closure 1.162x (1.106–1.204), and Life 0.873x
+  (0.852–0.901), with seven eligible pairs each. Method and Life remain below
+  parity. Raw results are `/tmp/poj-owner-empty-parent-full.json` and
+  `/tmp/poj-owner-empty-blead.json` on the measurement host.
+
+- Added a deterministic interpreter alias-scan counter test: 1,000 aliases of
+  unregistered cells examine zero caller lexical cells with the guard in place;
+  removing the guard makes the same test examine 200,000 cells.
 - Added a persistent worker protocol for seven deterministic workload groups.
 - Added warmup stabilization, balanced randomized process-pair order, checksum checks,
   paired ratios, confidence intervals, metadata, and atomic JSON output.
@@ -434,15 +814,64 @@ remain separate correctness gates. See issue #1196 for its diagnostic matrix.
   `dev/bench/reports/issue-1863-pr-port-full-14pair-blead.json` and its
   `-logs` directory.
 
+### Re-measurement on perf/runtime-hangs-cluster (PR #2267, 2026-12-02)
+
+Pinned optimized blead 5.45.5 (`83a6c8b26a8823eb966652414864eb07a3d2c6d4`, built per
+[perl-reference-builds.md](../bench/perl-reference-builds.md)), candidate JAR from
+`312fa7820`, seven pairs, acceptance-protocol eligible, host load about 9:
+
+| Workload | jperl / blead | 95% interval |
+|---|---:|---|
+| closure_anchor | 1.146 | 1.119-1.175 |
+| life | 0.838 | 0.831-0.845 |
+| method_anchor | 0.482 | 0.470-0.493 |
+
+The method anchor was 1.059x when PR #1870 merged. Against the exact `b95425df2`
+master JAR the same candidate measures 1.91x on the method anchor, so master was
+about 0.25x blead and the branch recovers about half of the regression.
+
+Call-path profile (async-profiler, main thread, self time) for 10M calls of
+`f($i)`, `$c->($i)` and `$o->m($i)`: the dominant entries in all three are
+ownership bookkeeping, not dispatch. `MyVarCleanupStack.unregister` (8-13%),
+`RuntimeBase.identityToken` and `IdentityTokenMap.findNode` (7-13% together),
+first-use `pthread_jit_write_protect_np` (5-7%), `ArrayList.<init>` (4-5%) and
+`RuntimeScalar.refreshArgumentAliasOwnerSlots` (3-5%). For the method call,
+`acquireMethodInvocantHold` plus its release is about 35% inclusive. Every
+blessed object is refcount-tracked (`ReferenceOperators.bless`), so the hold is
+taken for every method call; removing it changes DESTROY timing and needs a
+lifetime-semantics decision. A scan-avoiding early exit in
+`MyVarCleanupStack.unregister` produced no measurable change and was not kept.
+
+Memory, `-Xmx512m -Xms512m -XX:+UseG1GC`, master `b95425df2` versus the
+candidate: the method workload (6M calls) needed 170 instead of 247 collections
+and 318 instead of 619 ms of pause with equal peak RSS (502 and 499 MB); the
+closure workload 111 instead of 142 collections; the reference-building workload
+169 instead of 272 collections and 501 instead of 1200 ms of pause. The method
+workload's largest post-collection heap was 43 MB instead of 33 MB.
+
+Argument-array retention: 500,000 and 2,000,000 calls passing fresh arrays, strings and
+hashes under `-Xmx256m` kept the post-collection heap at 13-14 MB. The
+`argument_array_pool_retention.t` unit test checks release through weak
+references for plain, shifting, nested, `&sub`, and eval-wrapped calls, and that a
+kept `@_` or `\$_[0]` alias is not overwritten by later calls. Two differences from
+Perl remain on master and the branch and are not covered by the test: a value
+reachable only through a lexical that a callee kept via `\@_`, or only through a
+temporary that a kept `@_` holds, is freed instead of retained.
+
 ### Next steps
 
-1. Commit and push this validated candidate to PR #1870, then check CI once.
-2. Extend ordinary invocation and fallback-transition coverage beyond the
-   stable hash mutation method path.
-3. Compare the accepted candidate against the exact `origin/master` JAR and
-   stable Perl 5.42.2; keep those results separate from the blead criterion.
-4. Quantify allocation per operation, live heap, GC, and peak RSS under the
-   fixed heap budget.
+1. Re-profile the merged PR source and measure candidates against its exact
+   parent, then against pinned optimized blead and stable Perl when host load
+   permits the full protocol.
+2. Reduce Life and ordinary-call overhead while preserving Perl lifetime,
+   aliasing, warnings, and destruction timing; retain the method invocant
+   owner through its existing release boundary.
+3. Reassess Holiday-US and Syntax::Kamelon against their issue reproductions on
+   both backends. The existing bounded-work tests cover unregistered alias
+   scans and returned-closure identity matching and traversal; they do not
+   establish the remaining end-to-end throughput targets.
+4. Quantify allocation, live heap, GC, and peak RSS on the final candidate and
+   publish the raw acceptance reports as durable review artifacts.
 
 ### Open questions
 
