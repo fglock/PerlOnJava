@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Preserve tied-array list-assignment lvalues without invoking `DELETE`, and compile postfix dereferences on list and array-reference expressions.
 - Parse parenthesis-free single-argument `*` prototype calls before trailing logical operators, so `closedir PATH || carp(...)` treats `PATH` as the filehandle.
 - Parse Object::Pad `:strict(params)` and `ADJUST :params`, and add MOP class name and superclass introspection for Device::Chip consumers (#2112).
 - Use hash-backed instances for fieldless classes without BUILD or ADJUST blocks, so subclasses with fields can initialize them (#22169).

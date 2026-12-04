@@ -2876,7 +2876,12 @@ public class BytecodeCompiler implements Visitor {
                 ? Opcodes.ARRAY_GET_FOR_LOCAL_DEREFERENCE
                 : node.getBooleanAnnotation("definedProbeArrayAccess")
                         ? Opcodes.ARRAY_GET_FOR_DEFINED_PROBE
-                        : shouldEmitHashFetchForLocal() ? Opcodes.ARRAY_GET_FOR_LOCAL : Opcodes.ARRAY_GET;
+                        : (currentCallContext == RuntimeContextType.LVALUE
+                                || currentCallContext == RuntimeContextType.LVALUE_LIST)
+                                && localHashLvalueCompileDepth == 0
+                                        ? Opcodes.ARRAY_GET
+                                        : shouldEmitHashFetchForLocal()
+                                                ? Opcodes.ARRAY_GET_FOR_LOCAL : Opcodes.ARRAY_GET;
         handleArrayElementAccess(node, leftOp, opcode);
     }
 
@@ -3059,8 +3064,22 @@ public class BytecodeCompiler implements Visitor {
                 emit(pkgIdx);
             }
         } else {
-            throwCompilerException("Array slice requires identifier or reference");
-            return;
+            // Postfix dereference slices can use any expression that yields
+            // an array reference, such as $refs[$index]->@[0].
+            compileNode(leftOp.operand, -1, RuntimeContextType.SCALAR);
+            int refReg = lastResultReg;
+            arrayReg = allocateRegister();
+            if (isStrictRefsEnabled()) {
+                emitWithToken(Opcodes.DEREF_ARRAY, node.getIndex());
+                emitReg(arrayReg);
+                emitReg(refReg);
+            } else {
+                int pkgIdx = addToStringPool(getCurrentPackage());
+                emitWithToken(Opcodes.DEREF_ARRAY_NONSTRICT, node.getIndex());
+                emitReg(arrayReg);
+                emitReg(refReg);
+                emit(pkgIdx);
+            }
         }
 
         // Compile the indices (right side) - this is an ArrayLiteralNode
@@ -6517,6 +6536,24 @@ public class BytecodeCompiler implements Visitor {
                 emit(Opcodes.LOAD_GLOBAL_SCALAR);
                 emitReg(rd);
                 emit(nameIdx);
+                lastResultReg = rd;
+            } else if (node.operand instanceof ListNode) {
+                // Postfix scalar dereference may retain a one-item list node
+                // from its left expression (for example `qw(name)->$*`).
+                compileNode(node.operand, -1, RuntimeContextType.SCALAR);
+                int refReg = lastResultReg;
+                int rd = allocateOutputRegister();
+                if (isStrictRefsEnabled()) {
+                    emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
+                    emitReg(rd);
+                    emitReg(refReg);
+                } else {
+                    int pkgIdx = addToStringPool(getCurrentPackage());
+                    emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
+                    emitReg(rd);
+                    emitReg(refReg);
+                    emit(pkgIdx);
+                }
                 lastResultReg = rd;
             } else {
                 throwCompilerException("Unsupported $ operand: " + node.operand.getClass().getSimpleName());
