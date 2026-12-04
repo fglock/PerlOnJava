@@ -44,6 +44,6 @@ zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 [plugins]
 cyclonedx = "org.cyclonedx.bom:2.3.0"
-ospackage = "com.netflix.nebula.ospackage:12.3.0"
+ospackage = "com.netflix.nebula.ospackage:14.0.2"
 shadow = "com.gradleup.shadow:9.3.1"
 version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
