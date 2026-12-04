@@ -11,6 +11,7 @@ import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
+import org.perlonjava.runtime.runtimetypes.PerlCompilerException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -4103,6 +4104,20 @@ public class CompileAssignment {
                     if (leftOp.operator.equals("chop") || leftOp.operator.equals("chomp")
                             || leftOp.operator.equals("substr")) {
                         bytecodeCompiler.throwCompilerException("Can't modify " + leftOp.operator + " in scalar assignment");
+                    }
+                    if (leftOp.operator.equals("undef")) {
+                        if (bytecodeCompiler.errorUtil != null) {
+                            var location = bytecodeCompiler.errorUtil.getSourceLocationAccurate(
+                                    node.right.getIndex());
+                            String rhsExcerpt = node.right instanceof NumberNode number
+                                    ? number.value : node.right.toString();
+                            String message = "Can't modify undef operator in scalar assignment at "
+                                    + location.fileName() + " line " + location.lineNumber()
+                                    + ", near \"" + rhsExcerpt + " }\"\n";
+                            throw new PerlCompilerException(message);
+                        }
+                        bytecodeCompiler.throwCompilerException(
+                                "Can't modify undef operator in scalar assignment");
                     }
                     if (leftOp.operator.equals("!")) {
                         bytecodeCompiler.throwCompilerException("Can't modify not in scalar assignment");
