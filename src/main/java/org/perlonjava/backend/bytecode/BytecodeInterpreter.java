@@ -2681,13 +2681,29 @@ public class BytecodeInterpreter {
                                 // RuntimeFormat object rather than replacing it.
                                 RuntimeFormat target = GlobalVariable.getGlobalFormatRef(format.formatName);
                                 target.replaceDefinition(format);
-                                target.setLexicalDeclaringCode(RuntimeCode.getActiveCodeAt(0));
+                                RuntimeCode declaringCode = RuntimeCode.getActiveCodeAt(0);
+                                target.setLexicalDeclaringCode(declaringCode);
                                 int captureCount = bytecode[pc++];
                                 for (int capture = 0; capture < captureCount; capture++) {
                                     String name = code.stringPool[bytecode[pc++]];
-                                    RuntimeBase value = registers[bytecode[pc++]];
-                                    target.bindLexicalVariable(name, value);
-                                    RuntimeCode.registerCurrentActiveLexical(name, value);
+                                    int register = bytecode[pc++];
+                                    RuntimeBase value = register >= 0 && register < registers.length
+                                            ? registers[register] : null;
+                                    // Parser lexical slots and bytecode registers
+                                    // are not always the same for signature
+                                    // parameters. Resolve those captures from
+                                    // the live pad by name rather than indexing
+                                    // beyond this invocation's register frame.
+                                    if (value == null) {
+                                        value = RuntimeCode.findActiveLexical(declaringCode, name);
+                                    }
+                                    if (value == null) {
+                                        value = RuntimeCode.snapshotTopLevelLexicals().get(name);
+                                    }
+                                    if (value != null) {
+                                        target.bindLexicalVariable(name, value);
+                                        RuntimeCode.registerCurrentActiveLexical(name, value);
+                                    }
                                 }
                             }
 
