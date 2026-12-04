@@ -445,7 +445,11 @@ public class CompileBinaryOperatorHelper {
                 bytecodeCompiler.emit(Opcodes.READLINE);
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(rs1);
-                bytecodeCompiler.emit(bytecodeCompiler.currentCallContext);
+                int context = bytecodeCompiler.currentCallContext;
+                if (node.getBooleanAnnotation("implicitArgvReadline")) {
+                    context |= 0x100;
+                }
+                bytecodeCompiler.emit(context);
             }
             case "=~" -> {
                 // $string =~ /pattern/ - regex match
