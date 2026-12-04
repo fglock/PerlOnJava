@@ -186,6 +186,9 @@ public class TieArray extends ArrayList<RuntimeScalar> {
      * Checks if an index exists in a tied array (delegates to EXISTS).
      */
     public static RuntimeScalar tiedExists(RuntimeArray array, RuntimeScalar index) {
+        // EXISTS is optional for tied arrays. Perl treats every index as
+        // present when the tie class does not provide the method.
+        if (!tiedHasMethod(array, "EXISTS")) return RuntimeScalarCache.scalarTrue;
         return tieCall(array, "EXISTS", index).getFirst();
     }
 
