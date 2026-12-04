@@ -7,7 +7,7 @@ priorities and future plans.
 ## Work in progress
 
 - Give the Gradle build JVM a 2 GB heap in `gradle.properties` so `make` no longer loses the Gradle daemon on large test output.
-- Provide an `XML::LibXML::Devel` node identity bridge for HTML::HTML5::Parser while rejecting unsupported native refcount and owner operations (#2325).
+- Bridge `XML::LibXML::Devel` node identity for HTML5 parsing, accept namespace declarations from HTML parsers, and serialize fragments without an added terminal newline (#2325).
 - Parse parenthesis-free single-argument `*` prototype calls before trailing logical operators, so `closedir PATH || carp(...)` treats `PATH` as the filehandle.
 - Parse Object::Pad `:strict(params)` and `ADJUST :params`, and add MOP class name and superclass introspection for Device::Chip consumers (#2112).
 - Use hash-backed instances for fieldless classes without BUILD or ADJUST blocks, so subclasses with fields can initialize them (#22169).

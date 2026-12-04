@@ -51,6 +51,7 @@ public class XMLLibXML extends PerlModuleBase {
     private static final String XPC_KEY  = "_xpc_state";
     private static final String READER_KEY = "_reader_state";
     private static final String RELAXNG_KEY = "_relaxng_schema";
+    private static final String XMLNS_NAMESPACE_URI = "http://www.w3.org/2000/xmlns/";
     private static final String DEVEL_NODE_TOKEN_KEY = "org.perlonjava.XMLLibXML.nodeToken";
     private static final AtomicLong NEXT_DEVEL_NODE_TOKEN = new AtomicLong(1);
     private static final ReferenceQueue<Node> DEVEL_NODE_QUEUE = new ReferenceQueue<>();
@@ -3218,7 +3219,16 @@ public class XMLLibXML extends PerlModuleBase {
             return WarnDie.die(new RuntimeScalar("createAttributeNS: no root element in document\n"),
                 new RuntimeScalar("\n")).getList();
         }
-        Attr attr = doc.createAttributeNS(ns, qualName);
+        Attr attr;
+        try {
+            attr = doc.createAttributeNS(ns, qualName);
+        } catch (DOMException e) {
+            // XML::LibXML accepts HTML-parser namespace declarations even
+            // when the caller supplies the element namespace for the xmlns
+            // qualified name. The JDK DOM requires the reserved XMLNS URI.
+            if (!"xmlns".equals(qualName) && !qualName.startsWith("xmlns:")) throw e;
+            attr = doc.createAttributeNS(XMLNS_NAMESPACE_URI, qualName);
+        }
         if (args.size() > 3) attr.setValue(args.get(3).toString());
         return wrapNode(attr).getList();
     }
