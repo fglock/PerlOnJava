@@ -229,6 +229,10 @@ public class Warnings extends PerlModuleBase {
         if (WarningFlags.isWarningSuppressedAtRuntime(category)) {
             return false;
         }
+        String callSiteBits = WarningBitsRegistry.getCallSiteBits();
+        if (callSiteBits != null && WarningFlags.isEnabledInBits(callSiteBits, category)) {
+            return true;
+        }
         String bits = WarningFlags.isCustomCategory(category)
                 ? findExternalCallerBits()
                 : getWarningBitsForJavaNativeXs();
