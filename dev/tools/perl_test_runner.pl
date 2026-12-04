@@ -620,7 +620,9 @@ NATIVE_LAUNCHER
     }
 
     chdir($local_test_dir) if $local_test_dir && -d $local_test_dir;
-    $test_name //= File::Spec->abs2rel($test_file, $local_test_dir || '.');
+    # Keep the script path valid if the test changes its own cwd. The runner
+    # still selects the test-specific cwd above for relative fixture paths.
+    $test_name //= File::Spec->rel2abs($test_file, $old_dir);
 
     # stat.t checks -t and opens /dev/tty. The isolated runner session has no
     # controlling terminal, so run this test under script's pseudo-terminal.

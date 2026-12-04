@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 
+use Cwd qw(getcwd);
 use File::Path qw(make_path);
 use File::Spec;
 use File::Temp qw(tempdir);
@@ -16,6 +17,7 @@ my $fake_jperl = File::Spec->catfile($temporary, 'fake-jperl');
 my $order_file = File::Spec->catfile($temporary, 'launch-order.txt');
 my $normal_test = File::Spec->catfile($temporary, 'unit', 'short.t');
 my $nonzero_exit_test = File::Spec->catfile($temporary, 'unit', 'nonzero-exit.t');
+my $chdir_test = File::Spec->catfile($temporary, 'unit', 'chdir.t');
 my $heavy_test = File::Spec->catfile(
     $temporary, 'perl5_t', 't', 're', 'pat_psycho.t');
 
@@ -23,16 +25,32 @@ make_path(File::Spec->catdir($temporary, 'unit'));
 make_path(File::Spec->catdir($temporary, 'perl5_t', 't', 're'));
 write_file($normal_test, "# fake normal test\n");
 write_file($nonzero_exit_test, "# fake test exits unsuccessfully after TAP\n");
+write_file($chdir_test, "# fake test changes cwd before reopening its source\n");
 write_file($heavy_test, "# fake heavy test\n");
 write_file($fake_jperl, <<'FAKE_JPERL');
 #!/usr/bin/env perl
 use strict;
 use warnings;
+use File::Spec;
 
 open my $fh, '>>', $ENV{RUNNER_ORDER_FILE}
     or die "cannot open launch-order file: $!\n";
 print {$fh} "$ARGV[0]\n";
 close $fh;
+if ($ENV{RUNNER_VERIFY_CHDIR_PATH}) {
+    my $test_path = $ARGV[0];
+    my $absolute = File::Spec->file_name_is_absolute($test_path);
+    my $before_chdir = -f $test_path;
+    chdir $ENV{RUNNER_VERIFY_CHDIR_PATH} or die "cannot chdir: $!\n";
+    my $after_chdir = -f $test_path;
+    print "1..1\n";
+    if ($absolute && $before_chdir && $after_chdir) {
+        print "ok 1 - test script path remains valid after chdir\n";
+    } else {
+        print "not ok 1 - test script path remains valid after chdir\n";
+    }
+    exit 0;
+}
 print "1..1\nok 1 - fake semantic result\n";
 exit 2 if $ARGV[0] =~ /nonzero-exit/;
 FAKE_JPERL
@@ -61,6 +79,29 @@ like($launch_order[0], qr{pat_psycho\.t$},
     'known long-running file launches before earlier ordinary input');
 like($launch_order[1], qr{short\.t$},
     'ordinary file launches after the heavy file at budget one');
+
+my $relative_chdir_test = File::Spec->abs2rel($chdir_test, getcwd());
+{
+    local $ENV{RUNNER_VERIFY_CHDIR_PATH} = $temporary;
+    open my $chdir_command, '-|', $^X, $runner,
+        '--jperl', $fake_jperl,
+        '--strict-exit',
+        '--jobs', '1',
+        '--timeout', '10',
+        $relative_chdir_test
+        or die "cannot start chdir-path test runner: $!";
+    my $chdir_output = do { local $/; <$chdir_command> };
+    ok(close $chdir_command,
+        'runner keeps a relative test path valid after the test changes cwd')
+        or diag($chdir_output // '');
+    open my $path_order, '<', $order_file
+        or die "cannot read $order_file: $!";
+    my @path_launches = <$path_order>;
+    close $path_order;
+    chomp @path_launches;
+    ok(File::Spec->file_name_is_absolute($path_launches[-1]),
+        'runner passes an absolute test script path to the launcher');
+}
 
 open my $nonzero_command, '-|', $^X, $runner,
     '--jperl', $fake_jperl,
