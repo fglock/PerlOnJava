@@ -2191,6 +2191,11 @@ public class IOOperator {
         String formatName;
         RuntimeIO fh = RuntimeIO.getSelectedHandle();
         if (fh == null) fh = RuntimeIO.getStdout();
+        RuntimeCode callSiteCode = RuntimeCode.getActiveCodeAt(0);
+        String callSitePackage = callSiteCode == null || callSiteCode.packageName == null
+                || callSiteCode.packageName.isBlank()
+                ? RuntimeCode.getCurrentPackage() : callSiteCode.packageName;
+        boolean unopenedFileHandle = false;
 
         if (args.length == 0) {
             // No argument writes to the selected handle using its active format.
@@ -2198,17 +2203,20 @@ public class IOOperator {
         } else {
             // One argument: write FILEHANDLE uses that handle's active format.
             RuntimeScalar arg = args[0].scalar();
-            RuntimeIO argFh = arg.getRuntimeIO();
-
-            if (argFh != null) {
-                fh = argFh;
-                formatName = CurrentFormatVariable.currentFormatName(fh);
-            // A named bareword can still be a glob whose IO slot is not materialized.
-            } else if (arg.type == RuntimeScalarType.GLOBREFERENCE && arg.value instanceof RuntimeGlob glob) {
-                formatName = glob.globName;
-            } else {
-                formatName = arg.toString();
+            RuntimeIO argFh = getExistingRuntimeIO(arg);
+            if (argFh == null) {
+                getGlobalVariable("main::!").set(9);
+                String name = filehandleShortName(arg);
+                if (name == null || name.isEmpty()) name = arg.toString();
+                WarnDie.warnWithCategory(
+                        new RuntimeScalar("write() on unopened filehandle " + name),
+                        new RuntimeScalar(""), "unopened");
+                return scalarFalse;
             }
+            fh = argFh;
+            formatName = CurrentFormatVariable.currentFormatName(fh);
+            unopenedFileHandle = !(fh instanceof TieHandle)
+                    && (fh.ioHandle == null || fh.ioHandle instanceof ClosedIOHandle);
         }
 
         // A localized $^ selects the top-of-page format for this handle.  It
@@ -2222,7 +2230,7 @@ public class IOOperator {
             String topFormatName = requestedTopFormatName;
             if (topFormatName == null) topFormatName = "";
             if (!topFormatName.isEmpty()) {
-                topFormatName = NameNormalizer.normalizeVariableName(topFormatName, RuntimeCode.getCurrentPackage());
+                topFormatName = NameNormalizer.normalizeVariableName(topFormatName, callSitePackage);
             }
             topFormat = GlobalVariable.getGlobalFormatRef(topFormatName);
             if (topFormat == null || !topFormat.isFormatDefined()) {
@@ -2241,7 +2249,7 @@ public class IOOperator {
         // for Perl's "Undefined format \"\"" diagnostic.  Normalizing it
         // invents a package name (main::::) and changes the observable error.
         if (!formatName.isEmpty()) {
-            formatName = NameNormalizer.normalizeVariableName(formatName, RuntimeCode.getCurrentPackage());
+            formatName = NameNormalizer.normalizeVariableName(formatName, callSitePackage);
         }
 
         // Look up the format
@@ -2273,6 +2281,19 @@ public class IOOperator {
             accumulator.set("");
             String formattedOutput = pendingAccumulator + format.execute(formatArgs);
             if (format.didLastExecutionReturn()) {
+                return scalarFalse;
+            }
+
+            // Perl evaluates format arguments before reporting that the
+            // destination handle is unopened. Preserve those side effects,
+            // but do not send the rendered text to the selected handle.
+            if (unopenedFileHandle) {
+                getGlobalVariable("main::!").set(9);
+                String name = filehandleShortName(args[0].scalar());
+                if (name == null || name.isEmpty()) name = formatName;
+                WarnDie.warnWithCategory(
+                        new RuntimeScalar("write() on unopened filehandle " + name),
+                        new RuntimeScalar(""), "unopened");
                 return scalarFalse;
             }
 
