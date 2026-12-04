@@ -1536,7 +1536,8 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                 // the visible stash only; otherwise saved glob values keep methods alive
                 // after namespace::clean/autoclean removes them from the package.
                 if (this.globName == null) {
-                    yield this.codeSlot != null ? this.codeSlot : new RuntimeScalar();
+                    if (this.codeSlot == null) yield new RuntimeScalar();
+                    yield new RuntimeScalar(this.codeSlot);
                 }
                 // Only return CODE ref if it's in the stash (globalCodeRefs).
                 // We must NOT use getGlobalCodeRef() here because it returns pinned
@@ -1547,7 +1548,11 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                 RuntimeScalar codeRef = GlobalVariable.globalCodeRefs.get(this.globName);
                 if (codeRef != null && codeRef.type == RuntimeScalarType.CODE && codeRef.value instanceof RuntimeCode code) {
                     if (code.defined() || code.isDeclared) {
-                        yield codeRef;
+                        // *glob{CODE} returns the CV value, not its mutable
+                        // stash slot. Localizing the glob can replace that
+                        // slot while a saved code reference must keep the
+                        // original CV.
+                        yield new RuntimeScalar(codeRef);
                     }
                 }
                 yield new RuntimeScalar(); // Return undef if code doesn't exist
