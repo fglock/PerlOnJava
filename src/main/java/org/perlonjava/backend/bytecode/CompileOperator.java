@@ -1413,7 +1413,12 @@ public class CompileOperator {
                 // context.  In an :lvalue sub this must remain dynamic: nested
                 // lvalue calls are ordinary rvalues when the outer call is read,
                 // but must preserve their lvalue result for assignment.
-                int returnContext = RuntimeContextType.RUNTIME;
+                boolean inlineEvalReturn = bytecodeCompiler.shouldReturnFromInlineEvalBlock();
+                // Inline eval blocks inherit the context of the eval expression,
+                // which may differ from the enclosing subroutine's wantarray.
+                int returnContext = inlineEvalReturn
+                        ? bytecodeCompiler.currentCallContext
+                        : RuntimeContextType.RUNTIME;
                 if (!hasOperand) {
                     int listReg = bytecodeCompiler.allocateRegister();
                     bytecodeCompiler.emit(Opcodes.CREATE_LIST);
@@ -1444,7 +1449,7 @@ public class CompileOperator {
                     bytecodeCompiler.emit(Opcodes.MARK_MODULE_TRUE_RETURN);
                 }
 
-                if (bytecodeCompiler.shouldReturnFromInlineEvalBlock()) {
+                if (inlineEvalReturn) {
                     bytecodeCompiler.emitInlineEvalReturn(exprReg);
                     break;
                 }
