@@ -663,9 +663,20 @@ public class BytecodeInterpreter {
                                     return marker;
                                 }
                                 String labelName = target.toString();
-                                if (labelName.startsWith("\u0000invalid-goto-into-foreach:")) {
-                                    throw new PerlCompilerException(
-                                            "Can't \"goto\" into the middle of a foreach loop");
+                                String invalidForeachPrefix = "\u0000invalid-goto-into-foreach:";
+                                if (labelName.startsWith(invalidForeachPrefix)) {
+                                    String message = "Can't \"goto\" into the middle of a foreach loop";
+                                    try {
+                                        int targetTokenIndex = Integer.parseInt(
+                                                labelName.substring(invalidForeachPrefix.length()));
+                                        if (targetTokenIndex >= 0 && code.errorUtil != null) {
+                                            throw PerlCompilerException.withSourceLocation(
+                                                    targetTokenIndex, message, code.errorUtil);
+                                        }
+                                    } catch (NumberFormatException ignored) {
+                                        // Preserve the general diagnostic if a marker lacks source metadata.
+                                    }
+                                    throw new PerlCompilerException(message);
                                 }
                                 if (labelName.startsWith("\u0000invalid-goto-into-construct:")) {
                                     throw new PerlCompilerException(

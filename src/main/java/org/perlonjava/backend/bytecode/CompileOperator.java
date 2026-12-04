@@ -2376,7 +2376,9 @@ public class CompileOperator {
         if (staticTarget != null && staticTarget.loopBody && !bc.isInsideForeach()) {
             // Preserve the foreach-specific runtime diagnostic rather than
             // emitting a raw PC jump into an uninitialized iterator body.
-            labelStr = "\u0000invalid-goto-into-foreach:" + labelStr;
+            // The runtime marker also carries the destination token so the
+            // diagnostic points at the label, like the JVM backend does.
+            labelStr = "\u0000invalid-goto-into-foreach:" + staticTarget.tokenIndex;
             staticTarget = null;
         }
         if (staticTarget != null && staticTarget.owner != null
