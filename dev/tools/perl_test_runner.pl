@@ -446,12 +446,19 @@ sub run_single_test {
 
     local $ENV{PERL_CORE} = $thread_distribution_uses_core ? 1 : $ENV{PERL_CORE};
     local $ENV{PERL5LIB} = $ENV{PERL5LIB};
+    my @test_lib_dirs;
+    if ($test_file =~ m{(?:^|[\\/])src[\\/]test[\\/]resources[\\/]unit[\\/]}) {
+        push @test_lib_dirs, File::Spec->rel2abs('src/test/resources/unit/lib', $old_dir);
+    }
     if ($thread_distribution_root && !$thread_distribution_uses_core) {
-        my $distribution_lib = File::Spec->rel2abs("$thread_distribution_root/lib");
+        push @test_lib_dirs, File::Spec->rel2abs("$thread_distribution_root/lib", $old_dir);
+    }
+    if (@test_lib_dirs) {
         my $separator = $Config::Config{path_sep} || ':';
+        my $test_lib_path = join $separator, @test_lib_dirs;
         $ENV{PERL5LIB} = defined($ENV{PERL5LIB}) && length($ENV{PERL5LIB})
-            ? "$distribution_lib$separator$ENV{PERL5LIB}"
-            : $distribution_lib;
+            ? "$test_lib_path$separator$ENV{PERL5LIB}"
+            : $test_lib_path;
     }
 
     # A few subprocess- or CPU-heavy tests routinely use most of the default
