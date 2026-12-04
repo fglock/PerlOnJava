@@ -58,6 +58,15 @@ sub profile_for_test {
         };
     }
 
+    # examples.t launches nested Perl processes and has its own short watchdog.
+    # Run it alone so the outer UAT's parallel workers cannot starve the child.
+    if ($normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?test_pl/examples\.t$}) {
+        return {
+            class => 'heavy',
+            weight => 5,
+        };
+    }
+
     # These fixtures create sustained CPU, memory, or subprocess pressure.
     # Weight three permits three such files within a --jobs 10 budget while
     # leaving one unit available for an ordinary test.

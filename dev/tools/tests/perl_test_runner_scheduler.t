@@ -32,6 +32,8 @@ profile_is('perl5_t/t/re/pat_psycho.t', 'heavy', 3,
     'regex stress test consumes three units');
 profile_is('perl5_t/t/re/anyof.t', 'heavy', 4,
     'anyof leaves one unit available in the standard five-unit UAT budget');
+profile_is('perl5_t/t/test_pl/examples.t', 'heavy', 5,
+    'watchdog-sensitive test_pl examples run without competing UAT tests');
 profile_is('perl5_t/t/re/pat_psycho_thr.t', 'heavy', 3,
     'threaded regex stress wrapper consumes three units');
 profile_is('/checkout/perl5_t/t/op/gv.t', 'heavy', 3,
@@ -82,6 +84,12 @@ is(next_runnable_index(\@weighted_queue, 10, 9, 3, 0), 2,
 my $anyof = profile_for_test('perl5_t/t/re/anyof.t');
 ok(test_can_start($normal, 5, effective_weight($anyof, 5), 1, 0),
     'an ordinary test can overlap anyof in the standard five-unit UAT budget');
+
+my $examples = profile_for_test('perl5_t/t/test_pl/examples.t');
+ok(test_can_start($examples, 5, 0, 0),
+    'test_pl examples can start when the five-unit budget is free');
+ok(!test_can_start($examples, 5, 1, 1),
+    'test_pl examples wait until competing work finishes');
 
 my @initial_queue = map { +{ profile => $_ } }
     ($heavy, $heavy, $heavy, $heavy, $normal, $normal);

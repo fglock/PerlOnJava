@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Preserve tied-array list-assignment lvalues without invoking `DELETE`, and compile postfix dereferences on list and array-reference expressions.
 - Give the Gradle build JVM a 2 GB heap in `gradle.properties` so `make` no longer loses the Gradle daemon on large test output.
 - Bridge `XML::LibXML::Devel` node identity for HTML5 parsing, accept namespace declarations from HTML parsers, and serialize fragments without an added terminal newline (#2325).
 - Support expression-based postfix dereferences and localized multideref lvalues, and avoid requiring tied-array `EXISTS` for ordinary assignments.
