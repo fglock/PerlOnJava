@@ -2874,6 +2874,8 @@ public class BytecodeCompiler implements Visitor {
      * Example: $ARGV[0] or $array[$i]
      */
     void handleArrayElementAccess(BinaryOperatorNode node, OperatorNode leftOp) {
+        // Ordinary fetches already return the element's scalar cell. Only
+        // callers that need to replace or localize a slot request a proxy.
         short opcode = node.getBooleanAnnotation("localIntermediateArrayAccess")
                 ? Opcodes.ARRAY_GET_FOR_LOCAL_DEREFERENCE
                 : node.getBooleanAnnotation("definedProbeArrayAccess")
