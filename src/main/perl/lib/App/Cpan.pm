@@ -746,7 +746,8 @@ sub _get_cpanpm_last_line
 		}
 	}
 
-	$logger->debug( "Last interesting line of CPAN.pm output is:\n\t$lines[-1]" );
+	$logger->debug( "Last interesting line of CPAN.pm output is:\n\t$lines[-1]" )
+		if $logger;
 
 	$lines[-1];
 	}
