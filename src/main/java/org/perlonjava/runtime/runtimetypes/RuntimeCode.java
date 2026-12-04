@@ -3849,7 +3849,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     /** Validate the interpreter's mutable undef sentinel for an lvalue CV. */
     public static void requireInterpreterLvalueReturn(RuntimeCode code, RuntimeBase value, int callContext) {
-        if (!isLvalueCode(code) || callContext != RuntimeContextType.LVALUE
+        if (!isLvalueCode(code)) {
+            return;
+        }
+        requireWritableLvalueReturn(callContext, value);
+        if (callContext != RuntimeContextType.LVALUE
                 || !(value instanceof RuntimeScalar scalar)
                 || scalar.type != RuntimeScalarType.UNDEF
                 || scalar.hasDurableLvalueStorage()) {
