@@ -236,6 +236,12 @@ public final class GlobalRuntimeState {
         if (key == null || callSite == null) return;
         ArrayList<WeakReference<CompiledDirectCallSite>> sites =
                 compiledDirectCallSites.computeIfAbsent(key, ignored -> new ArrayList<>());
+        registerCompiledDirectCallSite(sites, callSite);
+    }
+
+    static <T> void registerCompiledDirectCallSite(
+            List<WeakReference<T>> sites, T callSite) {
+        if (callSite == null) return;
         // Each call site registers once per key, from its constructor, so only
         // an immediately repeated registration can be a duplicate. Scanning
         // the whole list made instantiating closures quadratic.
