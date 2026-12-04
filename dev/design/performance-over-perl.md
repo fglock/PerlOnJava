@@ -242,6 +242,20 @@ Two structural follow-ups remain; both change more than constant factors:
   or returned, using a static escape analysis. This is the largest candidate
   and changes lifetime machinery, so it needs its own design and tests.
 
+A long warmed profile of the final JAR (async-profiler, CPU, 1 ms; 30 repeats of
+`dev/bench/benchmark_method.pl`; 115,255 samples, 8.7% JIT compilation)
+attributes inclusive steady-state CPU as follows: `MortalList.flushAboveMark`
+25.2% (9.0% self), `pushJvmFrame` 8.0% (7.6% self), `PerlRuntime.current` plus
+`currentOrNull` 11.5%, and release of the method-invocant lease 8.0%. The
+invocant release was about 15% before the two retained changes above, and
+`PerlOwnerSlot` release no longer appears in the profile. A third candidate
+follows from the flush share: `flushStatementBoundary` runs after every
+statement, including statements such as `$i++` that cannot create a mortal.
+Emitting the call only after statements that can create one would remove it
+from pure arithmetic and comparison statements. It is a code-generation change
+with a narrower blast radius than the two items above, and it needs a proof
+that no omitted statement can leave pending releases for a later boundary.
+
 ### Completed in this increment
 
 - Share immutable one-owner per-kind count arrays, copying to the existing
