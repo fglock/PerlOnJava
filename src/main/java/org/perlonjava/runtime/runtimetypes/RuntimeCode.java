@@ -9937,8 +9937,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // current subroutine. That entry is already represented by the
             // active-code stack, so do not subtract it when selecting the
             // logical caller frame.
+            int interpreterEvalFramesBefore = currentFrameIsInterpreter
+                    ? countInterpreterVirtualEvalFramesBefore(stackTrace, originalFrame) : 0;
             int trackedActiveCodeFrame = activeCodeFrameForCaller(
-                    result.firstFrameFromInterpreter() ? originalFrame : trackedOriginalFrame);
+                    result.firstFrameFromInterpreter()
+                            ? Math.max(0, originalFrame - interpreterEvalFramesBefore)
+                            : trackedOriginalFrame);
             // Runtime stack trace
             if (scalarContext) {
                 String pkg = locationFrameInfo.getFirst();
