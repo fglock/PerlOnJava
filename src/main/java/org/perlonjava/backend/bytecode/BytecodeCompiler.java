@@ -2610,11 +2610,13 @@ public class BytecodeCompiler implements Visitor {
 
             if (isInteger) {
                 int intValue = Integer.parseInt(value);
-                // A number literal is never writable.  Keeping scalar-context
-                // literals mutable let an interpreter-backed :lvalue sub expose
-                // `3` as a writable return cell, unlike the JVM backend and Perl.
-                // Assignment consumers materialize their own mutable destination.
-                int constIdx = addToConstantPool(RuntimeScalarCache.getScalarInt(intValue));
+                // A number literal is never writable. The integer cache returns
+                // mutable scalars outside its range, so wrap those literals too;
+                // assignment consumers materialize their own mutable destination.
+                RuntimeScalar literal = RuntimeScalarCache.isCachedInt(intValue)
+                        ? RuntimeScalarCache.getScalarInt(intValue)
+                        : new RuntimeScalarReadOnly(intValue);
+                int constIdx = addToConstantPool(literal);
                 emit(Opcodes.LOAD_CONST);
                 emitReg(rd);
                 emit(constIdx);
