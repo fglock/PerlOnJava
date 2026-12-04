@@ -1238,6 +1238,17 @@ public class IOOperator {
             return TieHandle.tiedClose(tieHandle);
         }
 
+        if (fh.ioHandle == null || fh.ioHandle instanceof ClosedIOHandle) {
+            if (unopenedWarningsEnabled()) {
+                String name = filehandleShortName(handle);
+                String message = "close() on unopened filehandle"
+                        + (name == null || name.isEmpty() ? "" : " " + name);
+                WarnDie.warn(new RuntimeScalar(message), new RuntimeScalar(""));
+            }
+            GlobalVariable.getGlobalVariable("main::!").set(9);
+            return scalarFalse;
+        }
+
         return fh.close();
     }
 
