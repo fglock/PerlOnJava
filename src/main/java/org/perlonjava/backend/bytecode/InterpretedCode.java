@@ -55,6 +55,8 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
     }
     public int maxRegisters;               // Number of registers needed
     public RuntimeBase[] capturedVars;     // Closure support (captured from outer scope)
+    /** Compile-time CODE attribute CV whose identity must be retained by CREATE_CLOSURE. */
+    public RuntimeScalar compileTimeAttributeCodeRef;
     public final Map<String, Integer> variableRegistry; // Variable name → register index (for eval STRING)
     /** All lexical scalar names by register, including names from exited compiler scopes. */
     public Map<Integer, List<String>> myScalarNamesByRegister = Map.of();
@@ -688,6 +690,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         copy.installPadConstants(this.padConstants);
         copy.setMyScalarNamesByRegister(this.myScalarNamesByRegister);
         copy.prototype = this.prototype;
+        copy.compileTimeAttributeCodeRef = this.compileTimeAttributeCodeRef;
         copy.isConstantCv = this.isConstantCv;
         copy.isLexicalConstantCv = this.isLexicalConstantCv;
         copy.constantValue = this.constantValue == null ? null : new RuntimeList(this.constantValue);

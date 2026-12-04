@@ -8169,6 +8169,7 @@ public class BytecodeCompiler implements Visitor {
             if (compileTimeAttributeCodeRef != null
                     && compileTimeAttributeCodeRef.value instanceof RuntimeCode prototype) {
                 prototype.isClosurePrototype = true;
+                subCode.compileTimeAttributeCodeRef = compileTimeAttributeCodeRef;
                 Attributes.transferCompileTimeAttributes(subCode, prototype);
             }
             materializeScalarClosureCaptures(closureVarNames, closureVarIndices);

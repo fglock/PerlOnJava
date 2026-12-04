@@ -1143,7 +1143,11 @@ public class OpcodeHandlerExtended {
 
         // Dispatch MODIFY_CODE_ATTRIBUTES for anonymous subs with non-builtin attributes
         // Pass isClosure=true since CREATE_CLOSURE always creates a closure
-        if (closureCode.attributesDispatchedAtCompileTime) {
+        if (template.compileTimeAttributeCodeRef != null) {
+            codeRef = Attributes.adoptCompileTimeCodeRef(
+                    codeRef, template.compileTimeAttributeCodeRef);
+            registers[rd] = codeRef;
+        } else if (closureCode.attributesDispatchedAtCompileTime) {
             Attributes.finalizeCompileTimeAttributes(closureCode);
         } else if (closureCode.attributes != null && !closureCode.attributes.isEmpty()
                 && closureCode.packageName != null) {
