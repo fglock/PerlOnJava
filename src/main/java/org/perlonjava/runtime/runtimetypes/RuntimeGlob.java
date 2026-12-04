@@ -786,6 +786,13 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                                 GlobalVariable.getGlobalCodeRefForFreshLookup(sourceName);
                         if (sourceContainer.value instanceof RuntimeCode sourceCode) {
                             sourceCode.hasForwardGlobAlias = true;
+                            // A bytecode named-reference can carry the declared
+                            // forward CV captured at compile time. Rebinding it
+                            // to the current runtime slot must preserve that
+                            // declaration so a copied stub remains stash-visible.
+                            if (aliasedCode.isDeclared) {
+                                sourceCode.isDeclared = true;
+                            }
                             if (aliasedCode.requiresForwardGlobAliasGroup) {
                                 sourceCode.requiresForwardGlobAliasGroup = true;
                             }
