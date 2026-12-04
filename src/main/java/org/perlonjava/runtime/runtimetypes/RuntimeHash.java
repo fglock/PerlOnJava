@@ -2199,6 +2199,10 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
      * @return A RuntimeScalar representing the hash reference.
      */
     public RuntimeScalar createReference() {
+        // Refgen over an undefined scalar's hash dereference must bind the
+        // scalar immediately, even when no hash element is written yet.
+        AutovivificationHash.vivify(this);
+
         // Opt into refCount tracking when a reference to a named hash is created.
         // Named hashes begin untracked. When \%hash creates a reference, we
         // enter tracked mode with zero counted external refs.

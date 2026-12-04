@@ -7041,9 +7041,12 @@ public class BytecodeCompiler implements Visitor {
                 // not its size (which would happen in SCALAR context). Assignment
                 // expressions are the exception: \(my @a = ...) references the
                 // scalar assignment result, matching Perl's prototype refgen path.
+                boolean hashDereferenceTarget = node.operand instanceof OperatorNode hashOp
+                        && hashOp.operator.equals("%")
+                        && !(hashOp.operand instanceof IdentifierNode);
                 int refContext = node.operand instanceof BinaryOperatorNode binOp && binOp.operator.equals("=")
                         ? RuntimeContextType.SCALAR
-                        : RuntimeContextType.LIST;
+                        : hashDereferenceTarget ? RuntimeContextType.LVALUE_LIST : RuntimeContextType.LIST;
                 int valueReg;
                 if (node.operand instanceof BinaryOperatorNode slice
                         && slice.operator.equals("{")
@@ -7162,7 +7165,9 @@ public class BytecodeCompiler implements Visitor {
             emitReg(scalarReg);
             emit(packageIdx);
             emit(node.getBooleanAnnotation("autovivificationHashSliceStore") ? 1 : 0);
-        } else if (isStrictRefsEnabled() && node.getBooleanAnnotation("callArgumentHashDereference")) {
+        } else if (isStrictRefsEnabled() && (node.getBooleanAnnotation("callArgumentHashDereference")
+                || currentCallContext == RuntimeContextType.LVALUE
+                || currentCallContext == RuntimeContextType.LVALUE_LIST)) {
             emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
             emitReg(hashReg);
             emitReg(scalarReg);
