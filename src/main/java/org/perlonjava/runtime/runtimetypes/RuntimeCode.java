@@ -10045,6 +10045,16 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     locationFile = locationFrameInfo.get(6);
                     locationLine = locationFrameInfo.get(7);
                 }
+                if (isCarpStackActive() && isDestroyActiveOnStack()
+                        && hasInterpreterEvalEntryLocation) {
+                    CallerStack.CallerInfo carpCallSite = activeCallerSiteAt(
+                            trackedActiveCodeFrame + 1);
+                    if (carpCallSite != null && carpCallSite.filename() != null
+                            && carpCallSite.line() > 0) {
+                        locationFile = carpCallSite.filename();
+                        locationLine = Integer.toString(carpCallSite.line());
+                    }
+                }
                 int reportedLine;
                 try {
                     reportedLine = Integer.parseInt(locationLine);
