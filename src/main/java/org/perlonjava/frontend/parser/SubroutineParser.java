@@ -237,7 +237,15 @@ public class SubroutineParser {
                 // compiled from inside that localized scope.
                 if (!dynamicCoreGlobalCall) parseTimeCodeRef = codeRef;
                 if (codeRef.value instanceof RuntimeCode runtimeCode) {
-                    prototype = runtimeCode.prototype;
+                    // A lazily generated CORE CV can carry its prototype
+                    // through referenceOriginFqn before its RuntimeCode
+                    // prototype field is populated. Resolve it the same way
+                    // as the Perl prototype() operator so aliased CORE CVs
+                    // retain their argument parsing rules at compile time.
+                    RuntimeScalar resolvedPrototype = RuntimeCode.prototype(
+                            codeRef, parser.ctx.symbolTable.getCurrentPackage());
+                    prototype = resolvedPrototype.getDefinedBoolean()
+                            ? resolvedPrototype.toString() : null;
                     attributes = runtimeCode.attributes;
                     if (runtimeCode.packageName != null && runtimeCode.subName != null
                             && !runtimeCode.packageName.isEmpty() && !runtimeCode.subName.isEmpty()
