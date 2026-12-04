@@ -1096,7 +1096,8 @@ public class BytecodeInterpreter {
                                     pc = executeFrameStateOpcode(opcode, pc, bytecode, registers, code, callContext, pcHolder, frame, savedLocalLevel, currentPackageScalar, firstMyVarReg);
 
                             // Handlers that may return from the frame; see executeFrameExitOpcode.
-                            case Opcodes.RETURN_NONLOCAL, Opcodes.MAP, Opcodes.GREP -> {
+                            case Opcodes.RETURN_NONLOCAL, Opcodes.MAP, Opcodes.GREP,
+                                 Opcodes.ALL, Opcodes.ANY -> {
                                 Object outcome = executeFrameExitOpcode(opcode, pc, bytecode, registers, code, callContext, pcHolder, frame, savedLocalLevel, currentPackageScalar, firstMyVarReg);
                                 if (outcome instanceof Integer nextPc) {
                                     pc = nextPc;
@@ -5646,6 +5647,38 @@ public class BytecodeInterpreter {
                             }
                 return pc;
             }
+                            case Opcodes.ALL -> {
+                                int resultReg = bytecode[pc];
+                                int context = bytecode[pc + 3];
+                                if (context == RuntimeContextType.RUNTIME) {
+                                    context = ((RuntimeScalar) registers[2]).getInt();
+                                }
+                                pc = InlineOpcodeHandler.executeAll(bytecode, pc, registers);
+                                if (registers[resultReg] instanceof RuntimeControlFlowList flow) {
+                                    int targetPc = dispatchListOperatorControlFlow(flow, code, context,
+                                            resultReg, pc, registers, controlBlockStack,
+                                            labeledBlockStack);
+                                    if (targetPc < 0) return flow;
+                                    pc = targetPc;
+                                }
+                                return pc;
+                            }
+                            case Opcodes.ANY -> {
+                                int resultReg = bytecode[pc];
+                                int context = bytecode[pc + 3];
+                                if (context == RuntimeContextType.RUNTIME) {
+                                    context = ((RuntimeScalar) registers[2]).getInt();
+                                }
+                                pc = InlineOpcodeHandler.executeAny(bytecode, pc, registers);
+                                if (registers[resultReg] instanceof RuntimeControlFlowList flow) {
+                                    int targetPc = dispatchListOperatorControlFlow(flow, code, context,
+                                            resultReg, pc, registers, controlBlockStack,
+                                            labeledBlockStack);
+                                    if (targetPc < 0) return flow;
+                                    pc = targetPc;
+                                }
+                                return pc;
+                            }
             default -> throw new IllegalStateException("opcode " + opcode + " is not a frame-exit handler");
         }
     }

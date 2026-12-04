@@ -1279,6 +1279,32 @@ public class InlineOpcodeHandler {
         return pc;
     }
 
+    /** all block LIST. Format: ALL rd listReg closureReg ctx. */
+    public static int executeAll(int[] bytecode, int pc, RuntimeBase[] registers) {
+        int rd = bytecode[pc++];
+        int listReg = bytecode[pc++];
+        int closureReg = bytecode[pc++];
+        int ctx = bytecode[pc++];
+        if (ctx == RuntimeContextType.RUNTIME) ctx = ((RuntimeScalar) registers[2]).getInt();
+        RuntimeArray outerArgs = registers[1] instanceof RuntimeArray array ? array : null;
+        registers[rd] = ListOperators.all(registers[listReg].getList(),
+                (RuntimeScalar) registers[closureReg], outerArgs, ctx);
+        return pc;
+    }
+
+    /** any block LIST. Format: ANY rd listReg closureReg ctx. */
+    public static int executeAny(int[] bytecode, int pc, RuntimeBase[] registers) {
+        int rd = bytecode[pc++];
+        int listReg = bytecode[pc++];
+        int closureReg = bytecode[pc++];
+        int ctx = bytecode[pc++];
+        if (ctx == RuntimeContextType.RUNTIME) ctx = ((RuntimeScalar) registers[2]).getInt();
+        RuntimeArray outerArgs = registers[1] instanceof RuntimeArray array ? array : null;
+        registers[rd] = ListOperators.any(registers[listReg].getList(),
+                (RuntimeScalar) registers[closureReg], outerArgs, ctx);
+        return pc;
+    }
+
     /**
      * Sort operator: rd = ListOperators.sort(list, closure, package, context)
      * Needs InterpretedCode for string pool access.

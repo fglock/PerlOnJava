@@ -362,6 +362,13 @@ public class CompileBinaryOperatorHelper {
                 bytecodeCompiler.emitReg(rs1);       // Closure register
                 bytecodeCompiler.emit(bytecodeCompiler.currentCallContext);  // Use current context
             }
+            case "all", "any" -> {
+                bytecodeCompiler.emit(operator.equals("all") ? Opcodes.ALL : Opcodes.ANY);
+                bytecodeCompiler.emitReg(rd);
+                bytecodeCompiler.emitReg(rs2);
+                bytecodeCompiler.emitReg(rs1);
+                bytecodeCompiler.emit(bytecodeCompiler.currentCallContext);
+            }
             case "sort" -> {
                 // Sort operator: sort { block } list
                 // rs1 = closure (SubroutineNode compiled to code reference)

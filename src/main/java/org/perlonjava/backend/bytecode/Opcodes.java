@@ -2845,6 +2845,10 @@ public class Opcodes {
 
     /** Resolve tied-scalar magic for a discarded expression result. Format: register. */
     public static final short FETCH_TIED_SCALAR_VOID = 664;
+    /** all block LIST. Format: rd listReg closureReg ctx. */
+    public static final short ALL = 665;
+    /** any block LIST. Format: rd listReg closureReg ctx. */
+    public static final short ANY = 666;
 
     private Opcodes() {
     } // Utility class - no instantiation
