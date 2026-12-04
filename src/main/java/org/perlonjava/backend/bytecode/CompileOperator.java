@@ -1981,7 +1981,15 @@ public class CompileOperator {
             arrayReg = bc.allocateRegister();
             if (bc.isStrictRefsEnabled()) { bc.emitWithToken(Opcodes.DEREF_ARRAY, node.getIndex()); bc.emitReg(arrayReg); bc.emitReg(refReg); }
             else { int pkgIdx = bc.addToStringPool(bc.getCurrentPackage()); bc.emitWithToken(Opcodes.DEREF_ARRAY_NONSTRICT, node.getIndex()); bc.emitReg(arrayReg); bc.emitReg(refReg); bc.emit(pkgIdx); }
-        } else bc.throwCompilerException("$# requires array variable");
+        } else {
+            // Postfix `$#*` also accepts an arbitrary expression producing an
+            // array reference, including an anonymous array constructor.
+            bc.compileNode(node.operand, -1, RuntimeContextType.SCALAR);
+            int refReg = bc.lastResultReg;
+            arrayReg = bc.allocateRegister();
+            if (bc.isStrictRefsEnabled()) { bc.emitWithToken(Opcodes.DEREF_ARRAY, node.getIndex()); bc.emitReg(arrayReg); bc.emitReg(refReg); }
+            else { int pkgIdx = bc.addToStringPool(bc.getCurrentPackage()); bc.emitWithToken(Opcodes.DEREF_ARRAY_NONSTRICT, node.getIndex()); bc.emitReg(arrayReg); bc.emitReg(refReg); bc.emit(pkgIdx); }
+        }
         // In list context $#array remains an aliasable lvalue. This is required
         // by list repetition and foreach, e.g. for (($#array) x 2), where both
         // repeated values must write through to the array's last-index cell.

@@ -1549,6 +1549,13 @@ public class CompileAssignment {
     private static boolean handleLocalAssignment(BytecodeCompiler bc, BinaryOperatorNode node, OperatorNode leftOp, int rhsContext) {
         if (!leftOp.operator.equals("local")) return false;
         Node localOperand = leftOp.operand;
+        // A leading unary plus can disambiguate a complex local lvalue from
+        // the `local` operator's other grammar forms. In this target position
+        // Perl preserves the underlying lvalue, so localize the wrapped node.
+        if (localOperand instanceof OperatorNode plus
+                && plus.operator.equals("+") && plus.operand != null) {
+            localOperand = plus.operand;
+        }
         if (localOperand instanceof OperatorNode sigil
                 && sigil.operator.equals("$")
                 && sigil.operand instanceof IdentifierNode id

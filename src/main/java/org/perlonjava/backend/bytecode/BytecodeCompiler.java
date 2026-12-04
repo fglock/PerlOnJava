@@ -2876,7 +2876,8 @@ public class BytecodeCompiler implements Visitor {
                 ? Opcodes.ARRAY_GET_FOR_LOCAL_DEREFERENCE
                 : node.getBooleanAnnotation("definedProbeArrayAccess")
                         ? Opcodes.ARRAY_GET_FOR_DEFINED_PROBE
-                        : shouldEmitHashFetchForLocal() ? Opcodes.ARRAY_GET_FOR_LOCAL : Opcodes.ARRAY_GET;
+                        : localHashLvalueCompileDepth > 0
+                                ? Opcodes.ARRAY_GET_FOR_LOCAL : Opcodes.ARRAY_GET;
         handleArrayElementAccess(node, leftOp, opcode);
     }
 
@@ -3059,8 +3060,24 @@ public class BytecodeCompiler implements Visitor {
                 emit(pkgIdx);
             }
         } else {
-            throwCompilerException("Array slice requires identifier or reference");
-            return;
+            // A postfix slice may dereference the result of an indexed access
+            // or another expression, for example `$refs[2]->@[0]`. Evaluate
+            // that expression once as a scalar reference before dereferencing
+            // it, just as for the explicit block form above.
+            compileNode(leftOp.operand, -1, RuntimeContextType.SCALAR);
+            int refReg = lastResultReg;
+            arrayReg = allocateRegister();
+            if (isStrictRefsEnabled()) {
+                emitWithToken(Opcodes.DEREF_ARRAY, node.getIndex());
+                emitReg(arrayReg);
+                emitReg(refReg);
+            } else {
+                int pkgIdx = addToStringPool(getCurrentPackage());
+                emitWithToken(Opcodes.DEREF_ARRAY_NONSTRICT, node.getIndex());
+                emitReg(arrayReg);
+                emitReg(refReg);
+                emit(pkgIdx);
+            }
         }
 
         // Compile the indices (right side) - this is an ArrayLiteralNode
@@ -6519,7 +6536,24 @@ public class BytecodeCompiler implements Visitor {
                 emit(nameIdx);
                 lastResultReg = rd;
             } else {
-                throwCompilerException("Unsupported $ operand: " + node.operand.getClass().getSimpleName());
+                // Postfix scalar dereference can take any expression whose
+                // scalar value names or references the target, including a
+                // list expression such as `qw(name)->$*`.
+                compileNode(node.operand, -1, RuntimeContextType.SCALAR);
+                int refReg = lastResultReg;
+                int rd = allocateOutputRegister();
+                if (isStrictRefsEnabled()) {
+                    emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
+                    emitReg(rd);
+                    emitReg(refReg);
+                } else {
+                    int pkgIdx = addToStringPool(getCurrentPackage());
+                    emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
+                    emitReg(rd);
+                    emitReg(refReg);
+                    emit(pkgIdx);
+                }
+                lastResultReg = rd;
             }
         } else if (op.equals("@")) {
             // Array variable dereference: @x or @_ or @$arrayref
