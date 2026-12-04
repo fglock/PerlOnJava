@@ -9964,6 +9964,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 }
                 boolean carpTrustedFrame = isCarpStackActive() && reportedCode != null
                         && isCarpTrustedCallerPackage(reportedCode.packageName);
+                if (currentFrameIsVirtualEval && carpTrustedFrame) {
+                    // The interpreter's synthetic eval frame can be formatted
+                    // as main even though the active eval CV retains the
+                    // package Carp uses to decide whether to skip this frame.
+                    pkg = reportedCode.packageName;
+                }
                 if ((reportedCode != null && "DESTROY".equals(reportedCode.subName))
                         || (isCarpStackActive() && !carpTrustedFrame)) {
                     String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
