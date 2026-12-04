@@ -2969,7 +2969,10 @@ public class CompileAssignment {
                     bytecodeCompiler.emitReg(derefReg);
                     bytecodeCompiler.emitReg(valueReg);
 
-                    bytecodeCompiler.lastResultReg = valueReg;
+                    // Scalar assignment expressions return their destination
+                    // cell. Preserve that identity for lvalue subroutines
+                    // whose final expression assigns through a dereference.
+                    bytecodeCompiler.lastResultReg = derefReg;
                     return;
                 } else if (leftOp.operand instanceof OperatorNode) {
                     // $$var = value — mirrors JVM EmitVariable.java case "$"
@@ -2995,7 +2998,9 @@ public class CompileAssignment {
                     bytecodeCompiler.emitReg(derefReg);
                     bytecodeCompiler.emitReg(valueReg);
 
-                    bytecodeCompiler.lastResultReg = valueReg;
+                    // Keep the dereferenced cell as the assignment result so
+                    // an lvalue subroutine can return the cell it modified.
+                    bytecodeCompiler.lastResultReg = derefReg;
                     return;
                 }
             }
