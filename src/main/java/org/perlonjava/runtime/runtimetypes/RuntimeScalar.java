@@ -7098,7 +7098,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // Symbolic reference: treat the scalar's string value as a subroutine name
                 String varName = NameNormalizer.normalizeVariableName(this.toString(), packageName);
                 RuntimeScalar pseudoCode = GlobalVariable.createPseudoConstantCodeRef(varName);
-                yield pseudoCode != null ? pseudoCode : GlobalVariable.getGlobalCodeRef(varName);
+                yield pseudoCode != null ? pseudoCode
+                        : GlobalVariable.getGlobalCodeRefForNamedReference(varName);
             }
         };
     }
