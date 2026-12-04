@@ -1179,7 +1179,10 @@ public class InlineOpcodeHandler {
         RuntimeBase listBase = registers[listReg];
         RuntimeList list = (listBase instanceof RuntimeList rl)
                 ? rl : listBase.getList();
-        RuntimeScalar result = IOOperator.select(list, RuntimeContextType.SCALAR);
+        RuntimeScalar result = IOOperator.selectInPackage(
+                list,
+                RuntimeContextType.SCALAR,
+                InterpreterState.currentPackage.get().toString());
         registers[rd] = result;
         return pc;
     }
