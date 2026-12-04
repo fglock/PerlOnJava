@@ -100,7 +100,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     /** Nesting of comparator invocations currently owned by sort(). */
     private static final ThreadLocal<Integer> sortComparatorDepth = ThreadLocal.withInitial(() -> 0);
-    private record SortComparatorFrame(RuntimeCode comparator, int entryDepth) {}
+    private record SortComparatorFrame(RuntimeScalar comparator, int entryDepth) {
+        RuntimeCode currentComparatorCode() {
+            if (comparator == null || !(comparator.value instanceof RuntimeCode code)) {
+                return null;
+            }
+            // A lazily compiled named comparator keeps its original RuntimeCode
+            // placeholder and installs the active InterpretedCode as its
+            // subroutine. Match the executing frame after that installation.
+            return code.subroutine instanceof RuntimeCode interpretedCode
+                    ? interpretedCode : code;
+        }
+    }
     private static final ThreadLocal<ArrayDeque<SortComparatorFrame>> sortComparatorFrames =
             ThreadLocal.withInitial(ArrayDeque::new);
 
@@ -867,9 +878,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     public static void enterSortComparator(RuntimeScalar comparator) {
         sortComparatorDepth.set(sortComparatorDepth.get() + 1);
-        RuntimeCode comparatorCode = comparator != null && comparator.value instanceof RuntimeCode code
-                ? code : null;
-        sortComparatorFrames.get().push(new SortComparatorFrame(comparatorCode, activeCodeStack().size()));
+        sortComparatorFrames.get().push(new SortComparatorFrame(comparator, activeCodeStack().size()));
     }
 
     public static void leaveSortComparator() {
@@ -894,7 +903,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // A nested named subroutine (including AUTOLOAD) may tail-call
             // while the comparator is on the stack. Reject only a tail call
             // made by the comparator frame itself, not one from that helper.
-            return active == frame.comparator
+            return active == frame.currentComparatorCode()
                     || activeCodeStack().size() <= frame.entryDepth + 1;
         }
         return Boolean.TRUE.equals(
