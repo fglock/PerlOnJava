@@ -21,15 +21,13 @@ public class RuntimeStashEntry extends RuntimeGlob {
     public RuntimeStashEntry(String globName, boolean isDefined) {
         super(globName);
         RuntimeScalar codeSlot = GlobalVariable.globalCodeRefs.get(globName);
-        // A constant proxy deliberately has both a CODE slot and a compact
-        // stash representation.  It becomes a full glob only after that
-        // compact representation has been cleared by a real glob promotion.
-        boolean materializedCodeSlot = codeSlot != null
-                && codeSlot.type == CODE
-                && !GlobalVariable.hasGlobalPseudoConstant(globName);
+        // Only a constant CV keeps the compact scalar-reference stash view.
+        // Ordinary scalar-reference assignments also use the pseudo-constant
+        // registry for bareword lookup, but named-package entries remain full
+        // typeglobs. Perl keeps main:: entries compact as a special case.
         if (!isDefined) {
             type = RuntimeScalarType.UNDEF;
-        } else if (GlobalVariable.hasGlobalPseudoConstant(globName) && !materializedCodeSlot) {
+        } else if (hasCompactPseudoConstantView(globName, codeSlot)) {
             // The stash hash exposes a scalar-reference proxy constant as the
             // assigned reference even though globDeref() still provides the
             // symbol's complete typeglob.
@@ -48,6 +46,20 @@ public class RuntimeStashEntry extends RuntimeGlob {
             }
         }
         // System.out.println("Stash Entry create: " + globName + " " + isDefined);
+    }
+
+    private static boolean hasCompactPseudoConstantView(
+            String globName, RuntimeScalar codeSlot) {
+        if (globName == null || !GlobalVariable.hasGlobalPseudoConstant(globName)) {
+            return false;
+        }
+        if (globName.startsWith("main::")) return true;
+        return codeSlot != null
+                && codeSlot.type == CODE
+                && codeSlot.value instanceof RuntimeCode code
+                && (code.isConstantCv
+                        || ("constant".equals(code.packageName)
+                        && "__ANON__".equals(code.subName)));
     }
 
     /**
@@ -589,7 +601,8 @@ public class RuntimeStashEntry extends RuntimeGlob {
         if (GlobalVariable.isEvalPromotedCompactStashEntry(this.globName)) {
             return "*" + this.globName;
         }
-        if (GlobalVariable.hasGlobalPseudoConstant(this.globName)) {
+        if (hasCompactPseudoConstantView(
+                this.globName, GlobalVariable.globalCodeRefs.get(this.globName))) {
             // A pseudo constant remains compact in the stash until a coderef
             // promotes it to a full GV. Perl exposes that compact form as a
             // scalar reference when stringified.
