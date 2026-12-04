@@ -462,7 +462,11 @@ public class CompileOperator {
             bc.emitReg(argsReg);
             bc.emitReg(elemReg);
         }
-        int rd = bc.allocateOutputRegister();
+        // OPEN returns a Boolean status, separate from the lexical filehandle
+        // passed in argsReg. Do not reuse a caller's output register here: it
+        // can be that filehandle's lexical cell, and ALIAS would move its
+        // cleanup-stack registration onto the Boolean result.
+        int rd = bc.allocateRegister();
         bc.emit(Opcodes.OPEN);
         bc.emitReg(rd);
         bc.emit(bc.currentCallContext);
