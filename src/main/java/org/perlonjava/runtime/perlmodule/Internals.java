@@ -1233,6 +1233,11 @@ public class Internals extends PerlModuleBase {
         if (s.type != RuntimeScalarType.CODE || !(s.value instanceof RuntimeCode code)) {
             return new RuntimeList(new RuntimeScalar(defFile), new RuntimeScalar(0));
         }
+        // The interpreter retains source metadata on an undefined forward CV,
+        // but Perl's B::CV->START is NULL until that CV has a body.
+        if (code instanceof InterpretedCode && !code.hasBodyDefinition) {
+            return new RuntimeList(new RuntimeScalar(defFile), new RuntimeScalar(0));
+        }
         String file = code.cvStartFile;
         int line = code.cvStartLine;
         if ((line <= 0 || file == null || file.isEmpty())
