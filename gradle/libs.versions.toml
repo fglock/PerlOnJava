@@ -20,7 +20,7 @@ zxing = "3.5.4"
 asm = { module = "org.ow2.asm:asm", version.ref = "asm" }
 asm-util = { module = "org.ow2.asm:asm-util", version.ref = "asm" }
 bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
-bcprov = "org.bouncycastle:bcprov-jdk18on:1.85.2"
+bcprov = "org.bouncycastle:bcprov-jdk18on:1.87"
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
 commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
