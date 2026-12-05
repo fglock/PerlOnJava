@@ -1558,8 +1558,6 @@ sub toString {
             $retval .= $n->toString(@_);
         }
     }
-    # libxml2 always ends serialization with a trailing newline
-    $retval .= "\n" unless $retval =~ /\n\z/;
     return $retval;
 }
 
