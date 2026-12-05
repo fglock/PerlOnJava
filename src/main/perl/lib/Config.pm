@@ -203,7 +203,7 @@ my $startperl = $is_windows
     # with $^V and PerlOnJava's advertised compatibility version.
     PERL_REVISION => 5,
     PERL_VERSION => 44,
-    PERL_SUBVERSION => 1,
+    PERL_SUBVERSION => 2,
     d_fchdir => 'define',
     d_fchmod => 'define',
 

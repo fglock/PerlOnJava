@@ -1075,6 +1075,9 @@ public class IOOperator {
             fh = RuntimeIO.open(mode);
         }
         if (fh == null) {
+            if (existingHandle != null) {
+                existingHandle.failedOpen = true;
+            }
             return scalarUndef;
         }
 
@@ -1239,7 +1242,7 @@ public class IOOperator {
         }
 
         if (fh.ioHandle == null || fh.ioHandle instanceof ClosedIOHandle) {
-            if (unopenedWarningsEnabled()) {
+            if (!fh.failedOpen && unopenedWarningsEnabled()) {
                 String name = filehandleShortName(handle);
                 String message = "close() on unopened filehandle"
                         + (name == null || name.isEmpty() ? "" : " " + name);

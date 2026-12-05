@@ -39,6 +39,8 @@ priorities and future plans.
   Catalyst, and DBIx::Class.
 - Improve Perl parser and runtime compatibility for prototypes, callable `CORE`
   functions, formats, glob aliases, and control flow.
+- Match Perl's close behavior after a failed open and align `Config` version
+  fields with the advertised release version.
 - Preserve Perl source locations and caller metadata through nested `eval`,
   callbacks, and interpreter fallback.
 - Expose `B::GV::FILE` and `B::GV::LINE`, and improve debugger metadata for
