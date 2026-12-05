@@ -4,8 +4,6 @@ Release history of PerlOnJava. See the
 [Project Status and Roadmap](roadmap.md#current-project-status) for current
 priorities and future plans.
 
-## Work in progress
-
 ## v5.44.2: Perl 5.42.2, CPAN Modules, and Interpreter Compatibility
 
 - Synchronize Perl 5.42.2 core and dual-life modules, including imported syntax
