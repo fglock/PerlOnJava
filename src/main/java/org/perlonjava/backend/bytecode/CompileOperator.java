@@ -766,7 +766,7 @@ public class CompileOperator {
             }
         }
         // Default case: regular defined
-        emitSimpleUnary(bc, node, Opcodes.DEFINED);
+        emitSimpleUnaryScalar(bc, node, Opcodes.DEFINED);
     }
 
     /** Mark only intermediate array accesses: the final defined target remains a normal fetch. */
