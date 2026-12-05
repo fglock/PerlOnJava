@@ -13,8 +13,8 @@ building the development JAR and setting `PERL5LIB` to the dependencies:
 
 ```sh
 mkdir -p /tmp/perlonjava-allocation-probe
-javac -cp target/perlonjava-5.44.1.jar -d /tmp/perlonjava-allocation-probe dev/bench/PerlAllocationProbe.java
-nice -n 19 timeout 600 java -Xss16m --enable-native-access=ALL-UNNAMED -XX:-DontCompileHugeMethods -cp /tmp/perlonjava-allocation-probe:target/perlonjava-5.44.1.jar PerlAllocationProbe --interpreter dev/bench/benchmark_datetime_recurrence.pl
+javac -cp target/perlonjava-5.44.2.jar -d /tmp/perlonjava-allocation-probe dev/bench/PerlAllocationProbe.java
+nice -n 19 timeout 600 java -Xss16m --enable-native-access=ALL-UNNAMED -XX:-DontCompileHugeMethods -cp /tmp/perlonjava-allocation-probe:target/perlonjava-5.44.2.jar PerlAllocationProbe --interpreter dev/bench/benchmark_datetime_recurrence.pl
 ```
 
 For comparisons, pin the JARs, alternate process order, and retain each run's
@@ -131,8 +131,8 @@ diagnostic attribution evidence, not Perl parity evidence:
 ```bash
 python3 dev/bench/performance_over_perl.py \
   --workloads method_anchor closure_anchor life \
-  --jperl-jar target/perlonjava-5.44.1.jar \
-  --reference-jperl-jar /path/to/parent/perlonjava-5.44.1.jar \
+  --jperl-jar target/perlonjava-5.44.2.jar \
+  --reference-jperl-jar /path/to/parent/perlonjava-5.44.2.jar \
   --output /tmp/performance-over-perl-parent-candidate.json
 ```
 

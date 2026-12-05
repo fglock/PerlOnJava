@@ -441,13 +441,13 @@ sub generate_unicode_testprop {
     return 1;
 }
 
-# Generate the core Name.pl table in the checked-out perl5 source before its
-# ordinary manifest row copies it into the bundled library. Upstream does not
-# commit this build product, but _charnames.pm loads it as a normal core file.
-sub generate_unicode_name_source {
+# Generate Unicode core tables in the checked-out perl5 source before their
+# ordinary manifest rows copy them into the bundled library. Upstream generates
+# these build products, but does not commit them to the source checkout.
+sub generate_unicode_core_sources {
     my ($generator_relative, $target, $project_root) = @_;
     if ($^V lt v5.36.0) {
-        warn "  ERROR: Cannot generate Unicode Name.pl with $^X ($^V).\n"
+        warn "  ERROR: Cannot generate Unicode core tables with $^X ($^V).\n"
             . "  Current perl5/lib/unicore/mktables uses builtin, which requires "
             . "Perl 5.36 or newer. Re-run sync.pl with a compatible host Perl.\n\n";
         return 0;
@@ -459,7 +459,7 @@ sub generate_unicode_name_source {
                       File::Spec->catfile($unicode_source, 'version'),
                       File::Spec->catfile($unicode_source, 'UnicodeData.txt')) {
         unless (-f $required) {
-            warn "  ERROR: Cannot generate Unicode Name.pl; missing checkout "
+            warn "  ERROR: Cannot generate Unicode core tables; missing checkout "
                 . "generation prerequisite: $required\n\n";
             return 0;
         }
@@ -473,16 +473,16 @@ sub generate_unicode_name_source {
     };
     unless (copy_directory($unicode_source, $temporary_unicode,
                            $project_root, [], [])) {
-        warn "  ERROR: Cannot copy checked-out Unicode data for Name.pl generation.\n\n";
+        warn "  ERROR: Cannot copy checked-out Unicode data for core table generation.\n\n";
         return 0;
     }
 
     my $original_dir = getcwd();
     unless (chdir $project_root) {
-        warn "  ERROR: Cannot enter project root for Name.pl generation: $!\n\n";
+        warn "  ERROR: Cannot enter project root for Unicode core table generation: $!\n\n";
         return 0;
     }
-    print "  Generating Unicode Name.pl with $^X: $generator_relative\n";
+    print "  Generating Unicode core tables with $^X: $generator_relative\n";
     my $result = run_unicode_mktables(
         $generator_relative,
         '-C', $temporary_unicode,
@@ -498,48 +498,62 @@ sub generate_unicode_name_source {
             : ($result & 127)
                 ? "terminated by signal " . ($result & 127)
                 : "exit code " . ($result >> 8);
-        warn "  ERROR: Unicode Name.pl generation failed ($exit).\n"
+        warn "  ERROR: Unicode core table generation failed ($exit).\n"
             . "  Re-run sync.pl with a host Perl that can run the current "
             . "perl5/lib/unicore/mktables.\n\n";
         return 0;
     }
 
-    my $generated = File::Spec->catfile($temporary_unicode, 'Name.pl');
-    unless (-s $generated) {
-        warn "  ERROR: Unicode generator completed without producing Name.pl.\n\n";
-        return 0;
-    }
-    open my $generated_fh, '<', $generated or do {
-        warn "  ERROR: Cannot inspect generated Name.pl: $!\n\n";
-        return 0;
-    };
-    binmode $generated_fh;
-    local $/;
-    my $contents = <$generated_fh>;
-    close $generated_fh;
-    my $actual_sha = sha256_hex($contents);
     my $target_dir = dirname($target);
+    return publish_generated_unicode_core_tables($temporary_unicode,
+                                                  $target_dir);
+}
+
+# mktables creates these runtime resources during the Perl build. Recent
+# upstream source checkouts intentionally omit them, so publish them into the
+# checkout before the ordinary manifest rows copy them into PerlOnJava.
+sub publish_generated_unicode_core_tables {
+    my ($generated_dir, $target_dir) = @_;
+    my @names = qw(Name.pl UCD.pl Decomposition.pl);
     make_path($target_dir) unless -d $target_dir;
-    my ($target_fh, $staged) = tempfile('.Name-sync-XXXXXX', DIR => $target_dir,
-                                        UNLINK => 0);
-    binmode $target_fh;
-    print {$target_fh} $contents or do {
-        warn "  ERROR: Cannot stage generated Name.pl: $!\n\n";
-        close $target_fh;
-        unlink $staged;
-        return 0;
-    };
-    close $target_fh or do {
-        warn "  ERROR: Cannot close staged Name.pl: $!\n\n";
-        unlink $staged;
-        return 0;
-    };
-    rename $staged, $target or do {
-        warn "  ERROR: Cannot publish generated Name.pl: $!\n\n";
-        unlink $staged;
-        return 0;
-    };
-    print "  Generated Name.pl (SHA-256 $actual_sha)\n";
+
+    my @staged;
+    for my $name (@names) {
+        my $generated = File::Spec->catfile($generated_dir, $name);
+        unless (-s $generated) {
+            warn "  ERROR: Unicode generator did not produce $name.\n\n";
+            unlink $_->[0] for @staged;
+            return 0;
+        }
+
+        my $published = File::Spec->catfile($target_dir, $name);
+        my ($fh, $staged) = tempfile('.Unicode-sync-XXXXXX',
+                                      DIR => $target_dir, UNLINK => 0);
+        close $fh or do {
+            warn "  ERROR: Cannot close staged $name: $!\n\n";
+            unlink $staged;
+            unlink $_->[0] for @staged;
+            return 0;
+        };
+        unless (copy_file_preserving_mode($generated, $staged)) {
+            warn "  ERROR: Cannot stage generated $name: $!\n\n";
+            unlink $staged;
+            unlink $_->[0] for @staged;
+            return 0;
+        }
+        push @staged, [$staged, $published, $name,
+                       file_sha256($generated)];
+    }
+
+    for my $output (@staged) {
+        my ($staged, $published, $name, $sha) = @$output;
+        unless (rename $staged, $published) {
+            warn "  ERROR: Cannot publish generated $name: $!\n\n";
+            unlink $_->[0] for @staged;
+            return 0;
+        }
+        print "  Generated $name (SHA-256 $sha)\n";
+    }
     return 1;
 }
 
@@ -715,10 +729,13 @@ sub main {
 
     my $imports = $imports_all;
     if (defined $only_needle) {
+        my $unicode_core_table = $only_needle =~ /\A(?:Name|UCD|Decomposition)\.pl\z/;
         my @filtered = grep {
             my $s = $_->{source} // '';
             my $t = $_->{target} // '';
             index($s, $only_needle) >= 0 || index($t, $only_needle) >= 0
+                || ($unicode_core_table
+                    && ($_->{type} // '') eq 'generated_unicode_core_sources')
         } @$imports_all;
         unless (@filtered) {
             die "sync.pl: no imports matched --only '$only_needle' "
@@ -763,9 +780,9 @@ sub main {
                 next;
             }
         }
-        elsif ($type eq 'generated_unicode_name_source') {
-            unless (generate_unicode_name_source($import->{source}, $target,
-                                                 $project_root)) {
+        elsif ($type eq 'generated_unicode_core_sources') {
+            unless (generate_unicode_core_sources($import->{source}, $target,
+                                                  $project_root)) {
                 $error_count++;
                 next;
             }

@@ -1,0 +1,20 @@
+--- perl5/dist/Attribute-Handlers/lib/Attribute/Handlers.pm
++++ src/main/perl/lib/Attribute/Handlers.pm
+@@ -24,6 +24,19 @@
+             return $symcache{$pkg,$ref} = \$sym
+ 		if *{$sym}{$type} && *{$sym}{$type} == $ref;
+ 	}}
++	# PerlOnJava may dispatch attributes before a named package CV is visible
++	# in its stash.  Its CV name remains available, but lexical subs must stay
++	# anonymous here because they do not have a package glob.
++	my $lexical_probe = eval {
++		require Internals;
++		Internals->can('jperl_cv_is_lexical_sub');
++	};
++	if ($lexical_probe && !$lexical_probe->($ref)) {
++		my $full_name = eval { require Sub::Util; Sub::Util::subname($ref) };
++		if (defined $full_name && $full_name =~ /^\Q$pkg\E::[^:]+$/) {
++			return $symcache{$pkg,$ref} = \*{$full_name};
++		}
++	}
+ }

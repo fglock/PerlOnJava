@@ -2673,6 +2673,13 @@ public class GlobalVariable {
             codeReference.globalCodeRefFqn = resolvedKey;
             return codeReference;
         }
+        // A live non-constant CODE slot shadows any compact pseudo-constant
+        // entry left from an earlier definition. In particular, a runtime
+        // typeglob replacement must be visible to a later `\&name` lookup;
+        // falling through to the stale pseudo-constant would return the old CV.
+        if (installed != null) {
+            return null;
+        }
 
         RuntimeScalar scalar = globalPseudoConstants().get(key);
         if (scalar == null) {
@@ -2834,6 +2841,33 @@ public class GlobalVariable {
             runtimeCode.isDeclared = true;
         }
         return codeRef;
+    }
+
+    /**
+     * Resolve a named CODE reference at execution time, retaining the CV that
+     * was visible when the expression was compiled only when the stash no
+     * longer has a defined replacement. Perl observes runtime typeglob
+     * replacements through a later {@code \\&name}, while a saved source CV
+     * remains usable after the name is undefined.
+     */
+    public static RuntimeScalar getGlobalCodeRefForNamedReference(
+            String key, RuntimeScalar compiledFallback) {
+        if (key == null) return new RuntimeScalar();
+        String resolved = resolveGlobAlias(key);
+        RuntimeScalar current = globalCodeRefs.get(resolved);
+        if (current == null && !resolved.equals(key)) {
+            current = globalCodeRefs.get(key);
+        }
+        if (current != null && current.type == RuntimeScalarType.CODE
+                && current.value instanceof RuntimeCode code && code.defined()) {
+            return current;
+        }
+        if (compiledFallback != null
+                && compiledFallback.type == RuntimeScalarType.CODE
+                && compiledFallback.value instanceof RuntimeCode) {
+            return compiledFallback;
+        }
+        return getGlobalCodeRefForNamedReference(key);
     }
 
     /**

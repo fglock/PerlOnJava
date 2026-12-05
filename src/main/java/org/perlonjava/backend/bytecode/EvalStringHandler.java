@@ -468,7 +468,11 @@ public class EvalStringHandler {
                     String ourPackage = currentCode != null && currentCode.ourVariableRegistry != null
                             && varName.startsWith("$") && varName.length() > 1
                             ? currentCode.ourVariableRegistry.get(varName) : null;
-                    if (ourPackage != null) {
+                    // Synthetic _BEGIN_ packages are parse-time aliases for a
+                    // lexical cell. Their global alias is removed before the
+                    // eval body runs, so nested evals must retain the cell
+                    // already present in the caller's register.
+                    if (ourPackage != null && !ourPackage.startsWith("PerlOnJava::_BEGIN_")) {
                         value = GlobalVariable.getGlobalVariable(
                                 ourPackage + "::" + varName.substring(1));
                     }

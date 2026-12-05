@@ -1179,7 +1179,10 @@ public class InlineOpcodeHandler {
         RuntimeBase listBase = registers[listReg];
         RuntimeList list = (listBase instanceof RuntimeList rl)
                 ? rl : listBase.getList();
-        RuntimeScalar result = IOOperator.select(list, RuntimeContextType.SCALAR);
+        RuntimeScalar result = IOOperator.selectInPackage(
+                list,
+                RuntimeContextType.SCALAR,
+                InterpreterState.currentPackage.get().toString());
         registers[rd] = result;
         return pc;
     }
@@ -1276,6 +1279,32 @@ public class InlineOpcodeHandler {
         RuntimeArray outerArgs = (registers[1] instanceof RuntimeArray) ? (RuntimeArray) registers[1] : null;
         RuntimeList result = ListOperators.grep(list, closure, outerArgs, ctx);
         registers[rd] = result;
+        return pc;
+    }
+
+    /** all block LIST. Format: ALL rd listReg closureReg ctx. */
+    public static int executeAll(int[] bytecode, int pc, RuntimeBase[] registers) {
+        int rd = bytecode[pc++];
+        int listReg = bytecode[pc++];
+        int closureReg = bytecode[pc++];
+        int ctx = bytecode[pc++];
+        if (ctx == RuntimeContextType.RUNTIME) ctx = ((RuntimeScalar) registers[2]).getInt();
+        RuntimeArray outerArgs = registers[1] instanceof RuntimeArray array ? array : null;
+        registers[rd] = ListOperators.all(registers[listReg].getList(),
+                (RuntimeScalar) registers[closureReg], outerArgs, ctx);
+        return pc;
+    }
+
+    /** any block LIST. Format: ANY rd listReg closureReg ctx. */
+    public static int executeAny(int[] bytecode, int pc, RuntimeBase[] registers) {
+        int rd = bytecode[pc++];
+        int listReg = bytecode[pc++];
+        int closureReg = bytecode[pc++];
+        int ctx = bytecode[pc++];
+        if (ctx == RuntimeContextType.RUNTIME) ctx = ((RuntimeScalar) registers[2]).getInt();
+        RuntimeArray outerArgs = registers[1] instanceof RuntimeArray array ? array : null;
+        registers[rd] = ListOperators.any(registers[listReg].getList(),
+                (RuntimeScalar) registers[closureReg], outerArgs, ctx);
         return pc;
     }
 

@@ -462,7 +462,11 @@ public class CompileOperator {
             bc.emitReg(argsReg);
             bc.emitReg(elemReg);
         }
-        int rd = bc.allocateOutputRegister();
+        // OPEN returns a Boolean status, separate from the lexical filehandle
+        // passed in argsReg. Do not reuse a caller's output register here: it
+        // can be that filehandle's lexical cell, and ALIAS would move its
+        // cleanup-stack registration onto the Boolean result.
+        int rd = bc.allocateRegister();
         bc.emit(Opcodes.OPEN);
         bc.emitReg(rd);
         bc.emit(bc.currentCallContext);
@@ -762,7 +766,7 @@ public class CompileOperator {
             }
         }
         // Default case: regular defined
-        emitSimpleUnary(bc, node, Opcodes.DEFINED);
+        emitSimpleUnaryScalar(bc, node, Opcodes.DEFINED);
     }
 
     /** Mark only intermediate array accesses: the final defined target remains a normal fetch. */
@@ -1413,7 +1417,12 @@ public class CompileOperator {
                 // context.  In an :lvalue sub this must remain dynamic: nested
                 // lvalue calls are ordinary rvalues when the outer call is read,
                 // but must preserve their lvalue result for assignment.
-                int returnContext = RuntimeContextType.RUNTIME;
+                boolean inlineEvalReturn = bytecodeCompiler.shouldReturnFromInlineEvalBlock();
+                // Inline eval blocks inherit the context of the eval expression,
+                // which may differ from the enclosing subroutine's wantarray.
+                int returnContext = inlineEvalReturn
+                        ? bytecodeCompiler.currentCallContext
+                        : RuntimeContextType.RUNTIME;
                 if (!hasOperand) {
                     int listReg = bytecodeCompiler.allocateRegister();
                     bytecodeCompiler.emit(Opcodes.CREATE_LIST);
@@ -1444,7 +1453,7 @@ public class CompileOperator {
                     bytecodeCompiler.emit(Opcodes.MARK_MODULE_TRUE_RETURN);
                 }
 
-                if (bytecodeCompiler.shouldReturnFromInlineEvalBlock()) {
+                if (inlineEvalReturn) {
                     bytecodeCompiler.emitInlineEvalReturn(exprReg);
                     break;
                 }
@@ -2010,9 +2019,14 @@ public class CompileOperator {
             bc.lastResultReg = rd;
             return;
         }
-        int sizeReg = bc.allocateRegister(); bc.emit(Opcodes.ARRAY_SIZE); bc.emitReg(sizeReg); bc.emitReg(arrayReg);
-        int oneReg = bc.allocateRegister(); bc.emit(Opcodes.LOAD_INT); bc.emitReg(oneReg); bc.emitInt(1);
-        int rd = bc.allocateOutputRegister(); bc.emit(Opcodes.SUB_SCALAR); bc.emitReg(rd); bc.emitReg(sizeReg); bc.emitReg(oneReg);
+        // Reading $#array is still an lvalue-capable array operation. In
+        // particular, for $#{$undef}, acquiring the size cell completes the
+        // pending array autovivification; ARRAY_SIZE would reject the pending
+        // rvalue dereference before it can become a real array.
+        int rd = bc.allocateOutputRegister();
+        bc.emit(Opcodes.ARRAY_LAST_INDEX_LVALUE);
+        bc.emitReg(rd);
+        bc.emitReg(arrayReg);
         bc.lastResultReg = rd;
     }
 
@@ -2366,7 +2380,9 @@ public class CompileOperator {
         if (staticTarget != null && staticTarget.loopBody && !bc.isInsideForeach()) {
             // Preserve the foreach-specific runtime diagnostic rather than
             // emitting a raw PC jump into an uninitialized iterator body.
-            labelStr = "\u0000invalid-goto-into-foreach:" + labelStr;
+            // The runtime marker also carries the destination token so the
+            // diagnostic points at the label, like the JVM backend does.
+            labelStr = "\u0000invalid-goto-into-foreach:" + staticTarget.tokenIndex;
             staticTarget = null;
         }
         if (staticTarget != null && staticTarget.owner != null

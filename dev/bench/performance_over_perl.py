@@ -62,7 +62,7 @@ def jar_path(args: argparse.Namespace | None = None) -> Path | None:
         return Path(args.jperl_jar).resolve()
     if os.environ.get("PERLONJAVA_JAR"):
         return Path(os.environ["PERLONJAVA_JAR"]).resolve()
-    target_jar = ROOT / "target/perlonjava-5.44.1.jar"
+    target_jar = ROOT / "target/perlonjava-5.44.2.jar"
     if target_jar.is_file():
         return target_jar
     candidates = sorted((ROOT / "build/install/perlonjava/lib").glob("perlonjava-*.jar"))

@@ -375,9 +375,9 @@ public class ExceptionFormatter {
                                             frame.code().errorUtil.getSourceLocationAccurate(
                                                     evalEntry.getValue());
                                     evalEntryFilename = entryLocation.fileName();
-                                    // EVAL_TRY is mapped to the token before the eval
-                                    // expression's reported caller line.
-                                    evalEntryLine = Integer.toString(entryLocation.lineNumber() + 1);
+                                    // EVAL_TRY is mapped to the `eval` operator token,
+                                    // which is already the caller-visible source line.
+                                    evalEntryLine = Integer.toString(entryLocation.lineNumber());
                                     evalEntryHasHostSourceLocation = evalEntryFilename != null
                                             && !evalEntryFilename.startsWith("(eval");
                                 }

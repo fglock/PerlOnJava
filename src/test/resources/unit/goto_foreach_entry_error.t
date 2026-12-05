@@ -5,7 +5,7 @@ use Symbol qw(gensym);
 use Test::More;
 
 my $launcher = $^X eq 'jperl' ? './jperl' : $^X;
-if ($^X eq 'jperl' && !-f 'target/perlonjava-5.44.1.jar') {
+if ($^X eq 'jperl' && !-f 'target/perlonjava-5.44.2.jar') {
     plan skip_all => 'nested jperl launcher requires the development jar';
 }
 

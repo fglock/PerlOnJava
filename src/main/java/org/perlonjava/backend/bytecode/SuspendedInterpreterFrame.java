@@ -72,7 +72,8 @@ public final class SuspendedInterpreterFrame {
         this.subroutineName = subroutineName;
         // ACTIVE_CODE owns this invocation. Borrow its CV value independently
         // of a mutable glob slot, which Perl may undefine during the call.
-        this.selfReference = code.__SUB__ == null ? null : new RuntimeScalar(code.__SUB__);
+        this.selfReference = code.__SUB__ == null
+                ? null : RuntimeScalar.copyForRuntimeOwner(code.__SUB__);
     }
 
     /** Register this live continuation so runtime reset waits for its completion. */

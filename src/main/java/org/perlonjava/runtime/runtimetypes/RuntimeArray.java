@@ -2717,6 +2717,10 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
      * @return A RuntimeList representing the array.
      */
     public RuntimeList getList() {
+        if (type == AUTOVIVIFY_ARRAY && strictAutovivify) {
+            throw new PerlCompilerException("Can't use an undefined value as an ARRAY reference");
+        }
+
         // If this array has scalarContextSize set (e.g., from keys()), don't copy elements
         // Just wrap the array itself so the scalar context behavior is preserved
         if (this.scalarContextSize != null) {

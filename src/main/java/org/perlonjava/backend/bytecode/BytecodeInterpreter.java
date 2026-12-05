@@ -663,9 +663,20 @@ public class BytecodeInterpreter {
                                     return marker;
                                 }
                                 String labelName = target.toString();
-                                if (labelName.startsWith("\u0000invalid-goto-into-foreach:")) {
-                                    throw new PerlCompilerException(
-                                            "Can't \"goto\" into the middle of a foreach loop");
+                                String invalidForeachPrefix = "\u0000invalid-goto-into-foreach:";
+                                if (labelName.startsWith(invalidForeachPrefix)) {
+                                    String message = "Can't \"goto\" into the middle of a foreach loop";
+                                    try {
+                                        int targetTokenIndex = Integer.parseInt(
+                                                labelName.substring(invalidForeachPrefix.length()));
+                                        if (targetTokenIndex >= 0 && code.errorUtil != null) {
+                                            throw PerlCompilerException.withSourceLocation(
+                                                    targetTokenIndex, message, code.errorUtil);
+                                        }
+                                    } catch (NumberFormatException ignored) {
+                                        // Preserve the general diagnostic if a marker lacks source metadata.
+                                    }
+                                    throw new PerlCompilerException(message);
                                 }
                                 if (labelName.startsWith("\u0000invalid-goto-into-construct:")) {
                                     throw new PerlCompilerException(
@@ -1002,6 +1013,11 @@ public class BytecodeInterpreter {
                                 return new InterpreterSuspension(frame, awaited, rd, context);
                             }
 
+                            case Opcodes.FETCH_TIED_SCALAR_VOID -> {
+                                int valueReg = bytecode[pc++];
+                                RuntimeScalar.fetchTiedOnce((RuntimeScalar) registers[valueReg]);
+                            }
+
                             // Handlers that only read frame state; see executeOpcodeGroup0.
                             case Opcodes.NOP, Opcodes.MORTAL_FLUSH, Opcodes.MORTAL_STATEMENT_FLUSH, Opcodes.UNBIND_ACTIVE_LEXICAL, Opcodes.SNAPSHOT_SCOPE_RESULT, Opcodes.PREPARE_SCOPE_RETURN, Opcodes.RETURN_SCOPE_CLEANUP, Opcodes.RETURN_SCOPE_CLEANUP_HASH, Opcodes.RETURN_SCOPE_CLEANUP_ARRAY, Opcodes.GOTO, Opcodes.GOTO_IF_FALSE, Opcodes.GOTO_IF_TRUE, Opcodes.GOTO_IF_FALSE_NO_OVERLOAD, Opcodes.GOTO_IF_TRUE_NO_OVERLOAD, Opcodes.ALIAS, Opcodes.ALIAS_PRESERVE_READONLY, Opcodes.ALIAS_LVALUE_REFERENCE, Opcodes.ALIAS_AGGREGATE_LVALUE_REFERENCE, Opcodes.ALIAS_GLOBAL_SCALAR, Opcodes.ALIAS_GLOBAL_ARRAY, Opcodes.ALIAS_GLOBAL_HASH, Opcodes.LOAD_CONST, Opcodes.REGISTER_FORMAT, Opcodes.LOAD_INT, Opcodes.LOAD_STRING, Opcodes.LOAD_BYTE_STRING, Opcodes.LOAD_VSTRING, Opcodes.GLOB_OP, Opcodes.LOAD_UNDEF, Opcodes.LOAD_UNDEF_READONLY, Opcodes.MATERIALIZE_LEXICAL_SCALAR, Opcodes.INITIALIZE_LEXICAL_SCALAR, Opcodes.FOREACH_ALIAS_RETAIN, Opcodes.FOREACH_ALIAS_RELEASE, Opcodes.UNDEFINE_SCALAR, Opcodes.UNDEFINE_SCALAR_LVALUE, Opcodes.MY_SCALAR, Opcodes.REGISTER_MY_VAR, Opcodes.APPLY_LEXICAL_ALIAS, Opcodes.BIND_ACTIVE_LEXICAL, Opcodes.LOAD_GLOBAL_SCALAR, Opcodes.STORE_GLOBAL_SCALAR, Opcodes.RESTORE_FOREACH_GLOBAL_SCALAR, Opcodes.REJECT_READONLY_CAPTURE_ASSIGNMENT, Opcodes.STORE_GLOBAL_ARRAY, Opcodes.STORE_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_ARRAY, Opcodes.LOAD_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_CODE, Opcodes.STORE_GLOBAL_CODE, Opcodes.UNDEFINE_GLOBAL_CODE, Opcodes.UNDEFINE_CODE_REF, Opcodes.SET_SCALAR, Opcodes.COPY_DO_BLOCK_RESULT, Opcodes.REGEX_CALLBACK, Opcodes.REGEX_TEMPLATE, Opcodes.ASSIGN_LEXICAL_SCALAR, Opcodes.RELEASE_CONSUMED_TEMP, Opcodes.ADD_SCALAR, Opcodes.ADD_SCALAR_WARN, Opcodes.ADD_ASSIGN_SCALAR_WARN, Opcodes.SUB_SCALAR, Opcodes.MUL_SCALAR, Opcodes.DIV_SCALAR, Opcodes.MOD_SCALAR, Opcodes.POW_SCALAR, Opcodes.NEG_SCALAR, Opcodes.INTEGER_ADD, Opcodes.INTEGER_SUBTRACT, Opcodes.INTEGER_MULTIPLY,
                                  Opcodes.INTEGER_BITWISE_AND, Opcodes.INTEGER_BITWISE_OR,
@@ -1091,7 +1107,8 @@ public class BytecodeInterpreter {
                                     pc = executeFrameStateOpcode(opcode, pc, bytecode, registers, code, callContext, pcHolder, frame, savedLocalLevel, currentPackageScalar, firstMyVarReg);
 
                             // Handlers that may return from the frame; see executeFrameExitOpcode.
-                            case Opcodes.RETURN_NONLOCAL, Opcodes.MAP, Opcodes.GREP -> {
+                            case Opcodes.RETURN_NONLOCAL, Opcodes.MAP, Opcodes.GREP,
+                                 Opcodes.ALL, Opcodes.ANY -> {
                                 Object outcome = executeFrameExitOpcode(opcode, pc, bytecode, registers, code, callContext, pcHolder, frame, savedLocalLevel, currentPackageScalar, firstMyVarReg);
                                 if (outcome instanceof Integer nextPc) {
                                     pc = nextPc;
@@ -2676,13 +2693,29 @@ public class BytecodeInterpreter {
                                 // RuntimeFormat object rather than replacing it.
                                 RuntimeFormat target = GlobalVariable.getGlobalFormatRef(format.formatName);
                                 target.replaceDefinition(format);
-                                target.setLexicalDeclaringCode(RuntimeCode.getActiveCodeAt(0));
+                                RuntimeCode declaringCode = RuntimeCode.getActiveCodeAt(0);
+                                target.setLexicalDeclaringCode(declaringCode);
                                 int captureCount = bytecode[pc++];
                                 for (int capture = 0; capture < captureCount; capture++) {
                                     String name = code.stringPool[bytecode[pc++]];
-                                    RuntimeBase value = registers[bytecode[pc++]];
-                                    target.bindLexicalVariable(name, value);
-                                    RuntimeCode.registerCurrentActiveLexical(name, value);
+                                    int register = bytecode[pc++];
+                                    RuntimeBase value = register >= 0 && register < registers.length
+                                            ? registers[register] : null;
+                                    // Parser lexical slots and bytecode registers
+                                    // are not always the same for signature
+                                    // parameters. Resolve those captures from
+                                    // the live pad by name rather than indexing
+                                    // beyond this invocation's register frame.
+                                    if (value == null) {
+                                        value = RuntimeCode.findActiveLexical(declaringCode, name);
+                                    }
+                                    if (value == null) {
+                                        value = RuntimeCode.snapshotTopLevelLexicals().get(name);
+                                    }
+                                    if (value != null) {
+                                        target.bindLexicalVariable(name, value);
+                                        RuntimeCode.registerCurrentActiveLexical(name, value);
+                                    }
                                 }
                             }
 
@@ -5433,6 +5466,12 @@ public class BytecodeInterpreter {
                             }
 
                             case Opcodes.EVAL_END -> {
+                                // Finish deferred lexical releases while the
+                                // eval body's $@ is still visible to DESTROY.
+                                // The success result clears $@ only after those
+                                // callbacks have observed the active value.
+                                MortalList.flushAboveMark();
+
                                 // A successful eval clears errors from nested evals.
                                 // Operators that need eval to expose a failure throw and
                                 // take the exception path below.
@@ -5619,6 +5658,38 @@ public class BytecodeInterpreter {
                             }
                 return pc;
             }
+                            case Opcodes.ALL -> {
+                                int resultReg = bytecode[pc];
+                                int context = bytecode[pc + 3];
+                                if (context == RuntimeContextType.RUNTIME) {
+                                    context = ((RuntimeScalar) registers[2]).getInt();
+                                }
+                                pc = InlineOpcodeHandler.executeAll(bytecode, pc, registers);
+                                if (registers[resultReg] instanceof RuntimeControlFlowList flow) {
+                                    int targetPc = dispatchListOperatorControlFlow(flow, code, context,
+                                            resultReg, pc, registers, controlBlockStack,
+                                            labeledBlockStack);
+                                    if (targetPc < 0) return flow;
+                                    pc = targetPc;
+                                }
+                                return pc;
+                            }
+                            case Opcodes.ANY -> {
+                                int resultReg = bytecode[pc];
+                                int context = bytecode[pc + 3];
+                                if (context == RuntimeContextType.RUNTIME) {
+                                    context = ((RuntimeScalar) registers[2]).getInt();
+                                }
+                                pc = InlineOpcodeHandler.executeAny(bytecode, pc, registers);
+                                if (registers[resultReg] instanceof RuntimeControlFlowList flow) {
+                                    int targetPc = dispatchListOperatorControlFlow(flow, code, context,
+                                            resultReg, pc, registers, controlBlockStack,
+                                            labeledBlockStack);
+                                    if (targetPc < 0) return flow;
+                                    pc = targetPc;
+                                }
+                                return pc;
+                            }
             default -> throw new IllegalStateException("opcode " + opcode + " is not a frame-exit handler");
         }
     }

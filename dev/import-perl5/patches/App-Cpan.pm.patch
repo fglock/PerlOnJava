@@ -14,7 +14,25 @@
  		push @errors, $error if $error;
  		}
  
-@@ -752,7 +754,7 @@
+@@ -729,6 +731,7 @@
+ 		}
+ 
+ 	my @lines = <$fh>;
++	return '' unless @lines;
+ 
+ 	# This is a bit ugly. Once we examine a line, we have to
+ 	# examine the line before it and go through all of the same
+@@ -744,7 +747,8 @@
+ 		}
+ 	}
+ 
+-	$logger->debug( "Last interesting line of CPAN.pm output is:\n\t$lines[-1]" );
++	$logger->debug( "Last interesting line of CPAN.pm output is:\n\t$lines[-1]" )
++		if $logger;
+ 
+ 	$lines[-1];
+ 	}
+@@ -752,7 +756,7 @@
  
  BEGIN {
  my $epic_fail_words = join '|',
@@ -23,7 +41,7 @@
  		fail(?:ed)? Cannot\s+install );
  
  sub _cpanpm_output_indicates_failure
-@@ -764,6 +766,25 @@
+@@ -764,6 +768,25 @@
  
  	$result || ();
  	}

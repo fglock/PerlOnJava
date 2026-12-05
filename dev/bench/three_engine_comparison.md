@@ -61,7 +61,7 @@ order and short-term host-load effects, though it cannot remove them.
 ## Environment and limits
 
 - PerlOnJava source commit: `da0f0eb8de818cf4bea8b09a092ffc52c8d96546`
-- PerlOnJava JAR: `target/perlonjava-5.44.1.jar`
+- PerlOnJava JAR: `target/perlonjava-5.44.2.jar`
 - JAR SHA-256: `78bfb30a0b7e2447798a9c38f04d868b48f1ecf569f08b4d45803dba34e4da7a`
 - Perl: `v5.42.2`
 - JRuby: `10.1.3.0`, running on Temurin OpenJDK `24.0.2+12`

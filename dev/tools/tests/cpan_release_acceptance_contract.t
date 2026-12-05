@@ -31,6 +31,12 @@ like($make_text, qr/cgroup pids\.current.*cgroup pids\.max/s,
     'release log records Linux cgroup process limits when available');
 like($make_text, qr/timeout 28800 perl dev\/tools\/cpan_random_tester\.pl/s,
     'release target has an outer timeout');
+like($make_text,
+    qr/timeout 120 \.\/jperl src\/test\/resources\/unit\/issue_1548_carp_eval_callback_args\.t/,
+    'release target checks the Carp eval-callback regression on the JVM backend');
+like($make_text,
+    qr/timeout 120 \.\/jperl --interpreter src\/test\/resources\/unit\/issue_1548_carp_eval_callback_args\.t/,
+    'release target checks the Carp eval-callback regression on the interpreter backend');
 for my $module (@modules) {
     like($make_text, qr/\Q$module\E/, "release target includes $module");
 }

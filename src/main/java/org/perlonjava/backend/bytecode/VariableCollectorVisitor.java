@@ -25,6 +25,7 @@ public class VariableCollectorVisitor implements Visitor {
     private final Set<String> declaredVariables;
     private final Map<String, String> declaredOurVariables;
     private boolean hasEvalString = false;
+    private boolean hasStateVariableDeclarations = false;
     private boolean requiresAllRuntimeLexicals = false;
     private final Deque<Set<String>> localScopes = new ArrayDeque<>();
     private int subroutineDepth = 0;
@@ -57,6 +58,11 @@ public class VariableCollectorVisitor implements Visitor {
      */
     public boolean hasEvalString() {
         return hasEvalString;
+    }
+
+    /** Returns whether the current subroutine body declares a state variable. */
+    public boolean hasStateVariableDeclarations() {
+        return hasStateVariableDeclarations;
     }
 
     /**
@@ -175,6 +181,9 @@ public class VariableCollectorVisitor implements Visitor {
     private void visitAssignmentTarget(Node node) {
         if (node == null) return;
         if (node instanceof OperatorNode opNode && isDeclarationOperator(opNode.operator)) {
+            if (opNode.operator.equals("state") && subroutineDepth == 0) {
+                hasStateVariableDeclarations = true;
+            }
             if (opNode.operator.equals("our")) {
                 collectOurDeclaration(opNode);
             }
@@ -219,6 +228,9 @@ public class VariableCollectorVisitor implements Visitor {
 
         // Check if this is a variable reference (sigil + identifier)
         if (isDeclarationOperator(op)) {
+            if (op.equals("state") && subroutineDepth == 0) {
+                hasStateVariableDeclarations = true;
+            }
             if (op.equals("our")) {
                 collectOurDeclaration(node);
             }

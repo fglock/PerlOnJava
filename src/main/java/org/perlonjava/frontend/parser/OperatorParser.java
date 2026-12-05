@@ -164,8 +164,10 @@ public class OperatorParser {
             // transform:  eval { 123 }
             // into:  sub { 123 }->()  with useTryCatch flag
             // Use name "(eval)" so caller() reports this as an eval block (Perl behavior)
+            // Keep the synthetic subroutine anchored at `eval`; bytecode uses
+            // its token location for the interpreter's virtual eval caller frame.
             return new BinaryOperatorNode("->",
-                    new SubroutineNode("(eval)", null, null, block, true, parser.tokenIndex), ParserNodeUtils.atUnderscoreArgs(parser), index);
+                    new SubroutineNode("(eval)", null, null, block, true, index), ParserNodeUtils.atUnderscoreArgs(parser), index);
         } else {
             // Otherwise, parse an expression, and default to $_
             operand = ListParser.parseZeroOrOneList(parser, 0);

@@ -133,7 +133,8 @@ Main synchronization script that imports files from perl5/ based on config.yaml.
 - Copies individual files or entire directories
 - Refreshes the minimal tracked Unicode generator snapshot through explicit manifest rows
 - Generates current-upstream test artifacts such as `unicore/TestProp.pl`
-- Generates the core `unicore/Name.pl` source artifact before copying it
+- Generates core `unicore/Name.pl`, `UCD.pl`, and `Decomposition.pl` resources
+  before copying them
 - Applies patches automatically
 - Creates necessary directories
 - Validates sources exist
@@ -176,32 +177,26 @@ filtered syncs neither generate nor remove them. Missing Unicode inputs or an
 incompatible host Perl make the sync fail with an actionable diagnostic rather
 than silently leaving the ten wrappers unavailable.
 
-#### Generated Unicode name table
+#### Generated Unicode core tables
 
-`_charnames.pm` loads `unicore/Name.pl` as a normal bundled core resource.
-Upstream creates this file with `perl5/lib/unicore/mktables`, but does not keep
-it in its source checkout. The manifest therefore first generates
-`perl5/lib/unicore/Name.pl` from the current checkout, reports its SHA-256,
-and then copies it through the ordinary source/target import row:
+Perl's build creates `Name.pl`, `UCD.pl`, and `Decomposition.pl` from
+`perl5/lib/unicore/mktables`. Current upstream source checkouts omit these
+generated files, but PerlOnJava bundles them as core resources. The manifest
+therefore runs `mktables` from the current checkout, reports each SHA-256, and
+publishes the three files into the checkout before the ordinary source/target
+rows copy them into `src/main/perl/lib/unicore/`:
 
 ```bash
 perl dev/import-perl5/sync.pl --only Name.pl
-```
-
-The invoking host Perl must be 5.36 or newer, because the current `mktables`
-uses `builtin`. The generator writes only the current checkout's missing source
-artifact and publishes it atomically; the normal sync copy remains responsible
-for the bundled `src/main/perl/lib/unicore/Name.pl` resource.
-
-`Unicode::UCD` and legacy callers also use the `unicore/UCD.pl` and
-`unicore/Decomposition.pl` tables. Unlike `Name.pl`, upstream commits these
-files, so the manifest copies them directly from `perl5/lib/unicore/`. Refresh
-either independently with:
-
-```bash
 perl dev/import-perl5/sync.pl --only UCD.pl
 perl dev/import-perl5/sync.pl --only Decomposition.pl
 ```
+
+The invoking host Perl must be 5.36 or newer, because the current `mktables`
+uses `builtin`. Generation runs in a temporary copy of the current upstream
+Unicode data and stages the complete table set before publishing it. A
+filtered import of any one of these three names also runs the generator, then
+copies the requested resource through its ordinary manifest row.
 
 ### add_module.pl
 
