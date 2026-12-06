@@ -731,6 +731,7 @@ sub _get_cpanpm_last_line
 		}
 
 	my @lines = <$fh>;
+	return '' unless @lines;
 
 	# This is a bit ugly. Once we examine a line, we have to
 	# examine the line before it and go through all of the same
@@ -746,7 +747,8 @@ sub _get_cpanpm_last_line
 		}
 	}
 
-	$logger->debug( "Last interesting line of CPAN.pm output is:\n\t$lines[-1]" );
+	$logger->debug( "Last interesting line of CPAN.pm output is:\n\t$lines[-1]" )
+		if $logger;
 
 	$lines[-1];
 	}

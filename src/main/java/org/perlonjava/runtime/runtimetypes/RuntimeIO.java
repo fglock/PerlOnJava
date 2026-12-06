@@ -510,6 +510,8 @@ public class RuntimeIO extends RuntimeScalar {
     public IOHandle ioHandle = new ClosedIOHandle(); // Initialize with ClosedIOHandle
     /** Distinguishes an explicitly closed handle from a never-opened IO placeholder. */
     public boolean explicitlyClosed;
+    /** Suppresses the unopened warning when close follows a failed open on this slot. */
+    public boolean failedOpen;
     /** Package DATA streams remain owned by their glob when a FileHandle wrapper dies. */
     private boolean packageDataHandle;
     /** Marks a closed directory so a destructor's repeated closedir is quiet. */
@@ -604,6 +606,7 @@ public class RuntimeIO extends RuntimeScalar {
         this.slurpReadAttempted = other.slurpReadAttempted;
         replaceIOHandle(other.ioHandle);
         this.explicitlyClosed = other.explicitlyClosed;
+        this.failedOpen = other.failedOpen;
         this.packageDataHandle = other.packageDataHandle;
         this.explicitlyClosedDirectory = other.explicitlyClosedDirectory;
         this.directoryIO = other.directoryIO;

@@ -178,6 +178,22 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         return ownerSlotCount(PerlOwnerSlot.Kind.IO_RESOURCE_HOLDER);
     }
 
+    private boolean ioDestructionDeferred;
+
+    synchronized void deferDestructionUntilIoOwnersRelease() {
+        ioDestructionDeferred = true;
+    }
+
+    synchronized boolean takeDeferredIoDestruction() {
+        boolean deferred = ioDestructionDeferred;
+        ioDestructionDeferred = false;
+        return deferred;
+    }
+
+    synchronized void clearDeferredIoDestruction() {
+        ioDestructionDeferred = false;
+    }
+
     /** True when this glob's current IO was created by accept(). */
     public boolean acceptedSocket;
 
@@ -770,6 +786,13 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                                 GlobalVariable.getGlobalCodeRefForFreshLookup(sourceName);
                         if (sourceContainer.value instanceof RuntimeCode sourceCode) {
                             sourceCode.hasForwardGlobAlias = true;
+                            // A bytecode named-reference can carry the declared
+                            // forward CV captured at compile time. Rebinding it
+                            // to the current runtime slot must preserve that
+                            // declaration so a copied stub remains stash-visible.
+                            if (aliasedCode.isDeclared) {
+                                sourceCode.isDeclared = true;
+                            }
                             if (aliasedCode.requiresForwardGlobAliasGroup) {
                                 sourceCode.requiresForwardGlobAliasGroup = true;
                             }
@@ -1513,7 +1536,8 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                 // the visible stash only; otherwise saved glob values keep methods alive
                 // after namespace::clean/autoclean removes them from the package.
                 if (this.globName == null) {
-                    yield this.codeSlot != null ? this.codeSlot : new RuntimeScalar();
+                    if (this.codeSlot == null) yield new RuntimeScalar();
+                    yield new RuntimeScalar(this.codeSlot);
                 }
                 // Only return CODE ref if it's in the stash (globalCodeRefs).
                 // We must NOT use getGlobalCodeRef() here because it returns pinned
@@ -1524,7 +1548,11 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                 RuntimeScalar codeRef = GlobalVariable.globalCodeRefs.get(this.globName);
                 if (codeRef != null && codeRef.type == RuntimeScalarType.CODE && codeRef.value instanceof RuntimeCode code) {
                     if (code.defined() || code.isDeclared) {
-                        yield codeRef;
+                        // *glob{CODE} returns the CV value, not its mutable
+                        // stash slot. Localizing the glob can replace that
+                        // slot while a saved code reference must keep the
+                        // original CV.
+                        yield new RuntimeScalar(codeRef);
                     }
                 }
                 yield new RuntimeScalar(); // Return undef if code doesn't exist
@@ -1827,6 +1855,10 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
     }
 
     public RuntimeGlob openIO(RuntimeIO io) {
+        // Reopening an anonymous scalar handle reuses its glob identity. Any
+        // destruction deferred for the previous IO generation is superseded
+        // by the new open handle.
+        clearDeferredIoDestruction();
         if (this.IO != null
                 && this.IO.type != RuntimeScalarType.TIED_SCALAR
                 && this.IO.value instanceof RuntimeIO existingIO

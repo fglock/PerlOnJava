@@ -2095,9 +2095,17 @@ public class EmitOperator {
                     operatorNode.operator.equals("&")) {
                 if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("Handle \\& " + operatorNode.operand);
                 if (operatorNode.operand instanceof IdentifierNode identifierNode) {
-                    if (operatorNode.getAnnotation("parseTimeCodeRef") instanceof RuntimeScalar codeRef
-                            && !(codeRef.value instanceof RuntimeCode code
-                                    && (code.isConstantCv || code.constantValue != null))
+                    emitterVisitor.ctx.mv.visitTypeInsn(Opcodes.NEW, "org/perlonjava/runtime/runtimetypes/RuntimeScalar");
+                    emitterVisitor.ctx.mv.visitInsn(Opcodes.DUP);
+                    emitterVisitor.ctx.mv.visitLdcInsn(identifierNode.name);
+                    emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKESPECIAL,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                            "<init>",
+                            "(Ljava/lang/String;)V",
+                            false);
+                    emitterVisitor.pushCurrentPackage();
+                    Object annotated = operatorNode.getAnnotation("parseTimeCodeRef");
+                    if (annotated instanceof RuntimeScalar codeRef
                             && emitterVisitor.ctx.javaClassInfo != null) {
                         RuntimeScalar codeSnapshot = new RuntimeScalar();
                         codeSnapshot.type = codeRef.type;
@@ -2110,22 +2118,13 @@ public class EmitOperator {
                                 "getPadConstant",
                                 "(Ljava/lang/String;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
                                 false);
-                        handleVoidContext(emitterVisitor);
-                        return;
+                    } else {
+                        emitterVisitor.ctx.mv.visitInsn(Opcodes.ACONST_NULL);
                     }
-                    emitterVisitor.ctx.mv.visitTypeInsn(Opcodes.NEW, "org/perlonjava/runtime/runtimetypes/RuntimeScalar");
-                    emitterVisitor.ctx.mv.visitInsn(Opcodes.DUP);
-                    emitterVisitor.ctx.mv.visitLdcInsn(identifierNode.name);
-                    emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKESPECIAL,
-                            "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
-                            "<init>",
-                            "(Ljava/lang/String;)V",
-                            false);
-                    emitterVisitor.pushCurrentPackage();
                     emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                             "org/perlonjava/runtime/runtimetypes/RuntimeCode",
                             "createCodeReference",
-                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
                             false);
                 } else if (operatorNode.operand instanceof OperatorNode ||
                         operatorNode.operand instanceof BlockNode ||

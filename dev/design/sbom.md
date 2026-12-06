@@ -302,7 +302,7 @@ During build, SBOMs are generated to:
 SBOMs can be embedded inside the JAR for easy discovery:
 
 ```
-perlonjava-5.44.1.jar
+perlonjava-5.44.2.jar
 ├── META-INF/
 │   ├── MANIFEST.MF
 │   └── sbom/
@@ -335,7 +335,7 @@ For Debian packages, SBOMs go in the standard documentation directory:
 ├── bin/
 │   └── jperl
 ├── lib/
-│   └── perlonjava-5.44.1.jar
+│   └── perlonjava-5.44.2.jar
 └── share/
     └── sbom/
         ├── bom.json
@@ -371,7 +371,7 @@ SBOMs should also be attached as separate release artifacts:
 
 ```
 Release v5.44.1
-├── perlonjava-5.44.1.jar
+├── perlonjava-5.44.2.jar
 ├── perlonjava_5.44.1_amd64.deb
 ├── perlonjava-5.44.1-sbom.json      # Standalone SBOM
 └── perlonjava-5.44.1-sbom.xml       # Standalone SBOM (XML)
@@ -542,7 +542,7 @@ The generated SBOM must include:
 
 PerlOnJava ships as a **shaded/uber JAR** containing everything:
 ```
-perlonjava-5.44.1.jar
+perlonjava-5.44.2.jar
 ├── org/perlonjava/...        (PerlOnJava Java classes)
 ├── org/ow2/asm/...           (shaded ASM library)
 ├── com/ibm/icu/...           (shaded ICU4J library)
@@ -591,8 +591,8 @@ The final distribution artifacts should have accompanying hash files:
 
 ```
 Release v5.44.1/
-├── perlonjava-5.44.1.jar
-├── perlonjava-5.44.1.jar.sha256      # echo "abc123... perlonjava-5.44.1.jar"
+├── perlonjava-5.44.2.jar
+├── perlonjava-5.44.2.jar.sha256      # echo "abc123... perlonjava-5.44.2.jar"
 ├── perlonjava_5.44.1_amd64.deb
 ├── perlonjava_5.44.1_amd64.deb.sha256
 └── perlonjava-5.44.1-sbom.json       # SBOM (contains component hashes)
@@ -600,7 +600,7 @@ Release v5.44.1/
 
 Generate with:
 ```bash
-sha256sum perlonjava-5.44.1.jar > perlonjava-5.44.1.jar.sha256
+sha256sum perlonjava-5.44.2.jar > perlonjava-5.44.2.jar.sha256
 ```
 
 ### Supported Hash Algorithms

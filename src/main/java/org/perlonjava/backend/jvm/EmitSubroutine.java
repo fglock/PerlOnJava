@@ -122,11 +122,15 @@ public class EmitSubroutine {
 
         Set<String> declaredLexicalNames = new LinkedHashSet<>();
         boolean tracksRuntimeRegexLexicals = false;
+        boolean hasEvalString = false;
+        boolean hasStateVariableDeclarations = false;
         if (node.block != null) {
             VariableCollectorVisitor metadataCollector = new VariableCollectorVisitor(
                     new HashSet<>(), declaredLexicalNames);
             node.block.accept(metadataCollector);
             tracksRuntimeRegexLexicals = metadataCollector.requiresAllRuntimeLexicals();
+            hasEvalString = metadataCollector.hasEvalString();
+            hasStateVariableDeclarations = metadataCollector.hasStateVariableDeclarations();
         }
 
         // Retrieve closure variable list (copy to avoid corrupting the cache)
@@ -976,14 +980,18 @@ public class EmitSubroutine {
         if ((node.name == null || node.name.equals("<anon>"))
                 && (visibleVariables.size() <= skipVariables
                     || node.getBooleanAnnotation("lexicalLiteralConstantCv"))) {
-            mv.visitInsn(Opcodes.DUP);
+            boolean hasPadConstants = subCtx.javaClassInfo.padConstants != null
+                    && !subCtx.javaClassInfo.padConstants.isEmpty();
+            boolean hasEmbeddedPadConstants = !subCtx.javaClassInfo.embeddedPadConstants.isEmpty();
+            boolean reuseIdentity = !hasEvalString && !hasStateVariableDeclarations
+                    && !hasPadConstants && !hasEmbeddedPadConstants;
+            mv.visitInsn(reuseIdentity ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/RuntimeCode",
                     "retainActiveOptreeCodeTemplate",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)"
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Z)"
                             + "Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
                     false);
-            mv.visitInsn(Opcodes.POP);
         }
 
         // 6. Clean up the stack if context is VOID

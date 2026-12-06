@@ -2141,7 +2141,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     /** Copy a reference into a return-owned scalar and defer its exact release. */
     public static RuntimeScalar copyToMortalReturnSlot(RuntimeScalar source) {
-        RuntimeScalar copy = new RuntimeScalar(source);
+        // Mortal return slots never preserve argument-frame provenance, so do
+        // not scan the current @_ frame to compute a value we immediately drop.
+        RuntimeScalar copy = copyForRuntimeOwner(source);
         copy.mortalReturnSnapshot = true;
         copy.copiedFromArgumentFrame = null;
         copy.captureMortalReturnSourceOwner(source);
@@ -2682,6 +2684,15 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     public RuntimeScalar(RuntimeScalar scalar) {
+        this(scalar, true);
+    }
+
+    /** Copy a scalar for a runtime-owned edge without Perl argument provenance. */
+    public static RuntimeScalar copyForRuntimeOwner(RuntimeScalar scalar) {
+        return new RuntimeScalar(scalar, false);
+    }
+
+    private RuntimeScalar(RuntimeScalar scalar, boolean inheritArgumentFrame) {
         if (scalar instanceof ScalarSpecialVariable ssv) {
             scalar = ssv.getValueAsScalar();
         } else if (scalar instanceof OutputFormatVariable) {
@@ -2714,16 +2725,22 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.lexicalDisplayName = scalar.lexicalDisplayName;
         this.lexicalSubPackageName = scalar.lexicalSubPackageName;
         this.lexicalSubPackageCodeDefinedAtDeclaration = scalar.lexicalSubPackageCodeDefinedAtDeclaration;
-        Object argumentFrame = RuntimeCode.currentArgumentAliasFrame(scalar);
+        Object argumentFrame = inheritArgumentFrame
+                ? RuntimeCode.currentArgumentAliasFrame(scalar) : null;
         this.copiedFromArgumentFrame = argumentFrame != null
                 ? argumentFrame : scalar.copiedFromArgumentFrame;
         // A scalar detached from lexical and package registration and from a
-        // durable container is an expression temporary. Move its socket ownership
-        // token into the copy (notably RuntimeList return materialization)
-        // instead of leaving an unreachable phantom holder behind.
+        // durable container is an expression temporary. A proxy can be a
+        // transient view of a registered lexical cell, so check that backing
+        // cell before moving its socket ownership token into the copy.
+        RuntimeScalar ownerCell = scalar instanceof RuntimeBaseProxy proxy
+                && proxy.lvalue != null ? proxy.lvalue : scalar;
         if (scalar.hasIoOwner() && scalar.containerOwner == null
                 && !scalar.isPackageGlobalRoot
-                && !MyVarCleanupStack.isRegistered(scalar)) {
+                && !MyVarCleanupStack.isRegistered(scalar)
+                && ownerCell.containerOwner == null
+                && !ownerCell.isPackageGlobalRoot
+                && !MyVarCleanupStack.isRegistered(ownerCell)) {
             transferIoOwner(scalar, this);
         }
         refreshDetachedGlobValueOwner();
@@ -4161,6 +4178,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         if (scalar.type != GLOBREFERENCE
                 || !(scalar.value instanceof RuntimeGlob glob)
+                || glob.isPerlDestroyed()
                 || !isUnstashedIoGlob(glob)
                 || !hasLiveIo(glob)) {
             return;
@@ -5119,13 +5137,13 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // displaced edge token so this release cannot retire or infer
                 // ownership from the scalar's newer value.
                 if (!oldOwnerTraceReleasedDuringReplacement
-                        && (!newOwned || oldBase != newReferent)) {
-                    oldBase.releaseOwner(this, "setLargeRefCounted overwrite");
+                        && (!newOwned || oldCountedOwnerBase != newReferent)) {
+                    oldCountedOwnerBase.releaseOwner(this, "setLargeRefCounted overwrite");
                 }
                 if (staleCountedOwner && oldCountedOwnerBase.refCount <= 0) {
                     oldCountedOwnerRelease.complete();
                 } else {
-                    MortalList.releaseCountedOwnerSlotImmediately(oldBase,
+                    MortalList.releaseCountedOwnerSlotImmediately(oldCountedOwnerBase,
                             oldCountedOwnerRelease,
                             "RuntimeScalar.setLargeRefCounted overwrite");
                 }
@@ -7080,7 +7098,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // Symbolic reference: treat the scalar's string value as a subroutine name
                 String varName = NameNormalizer.normalizeVariableName(this.toString(), packageName);
                 RuntimeScalar pseudoCode = GlobalVariable.createPseudoConstantCodeRef(varName);
-                yield pseudoCode != null ? pseudoCode : GlobalVariable.getGlobalCodeRef(varName);
+                yield pseudoCode != null ? pseudoCode
+                        : GlobalVariable.getGlobalCodeRefForNamedReference(varName);
             }
         };
     }
@@ -7573,6 +7592,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     }
                 }
                 GlobalVariable.retireHiddenIORef(glob.globName);
+                if (glob.takeDeferredIoDestruction()
+                        && !glob.isPerlDestroyed() && !glob.hasPerlStrongOwner()) {
+                    DestroyDispatch.callDestroy(glob);
+                }
             }
         }
     }
@@ -7709,7 +7732,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return null;
     }
 
-    private static boolean isSocketIOHandle(IOHandle handle) {
+    static boolean isSocketIOHandle(IOHandle handle) {
         while (handle instanceof LayeredIOHandle layered) {
             handle = layered.getDelegate();
         }

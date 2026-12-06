@@ -27,13 +27,15 @@ public class CompileBinaryOperatorHelper {
     public static int compileBinaryOperatorSwitch(BytecodeCompiler bytecodeCompiler, BinaryOperatorNode node, int rs1, int rs2, int tokenIndex) {
         emitSplitDebug(node, bytecodeCompiler);
         return compileBinaryOperatorSwitch(bytecodeCompiler, node.operator, rs1, rs2, tokenIndex, false,
-                integerOverride(node), node.operator.equals("blessClassInstance"));
+                integerOverride(node), node.operator.equals("blessClassInstance"),
+                node.getBooleanAnnotation("implicitArgvReadline"));
     }
 
     public static int compileBinaryOperatorSwitch(BytecodeCompiler bytecodeCompiler, BinaryOperatorNode node, int rs1, int rs2, int tokenIndex, boolean shareCallerArgs) {
         emitSplitDebug(node, bytecodeCompiler);
         return compileBinaryOperatorSwitch(bytecodeCompiler, node.operator, rs1, rs2, tokenIndex, shareCallerArgs,
-                integerOverride(node), node.operator.equals("blessClassInstance"));
+                integerOverride(node), node.operator.equals("blessClassInstance"),
+                node.getBooleanAnnotation("implicitArgvReadline"));
     }
 
     private static void emitSplitDebug(BinaryOperatorNode node, BytecodeCompiler compiler) {
@@ -104,6 +106,11 @@ public class CompileBinaryOperatorHelper {
     }
 
     private static int compileBinaryOperatorSwitch(BytecodeCompiler bytecodeCompiler, String operator, int rs1, int rs2, int tokenIndex, boolean shareCallerArgs, Boolean useIntegerOverride, boolean classConstructionBless) {
+        return compileBinaryOperatorSwitch(bytecodeCompiler, operator, rs1, rs2, tokenIndex,
+                shareCallerArgs, useIntegerOverride, classConstructionBless, false);
+    }
+
+    private static int compileBinaryOperatorSwitch(BytecodeCompiler bytecodeCompiler, String operator, int rs1, int rs2, int tokenIndex, boolean shareCallerArgs, Boolean useIntegerOverride, boolean classConstructionBless, boolean implicitArgvReadline) {
         // Allocate result register
         int rd = bytecodeCompiler.allocateOutputRegister();
 
@@ -362,6 +369,13 @@ public class CompileBinaryOperatorHelper {
                 bytecodeCompiler.emitReg(rs1);       // Closure register
                 bytecodeCompiler.emit(bytecodeCompiler.currentCallContext);  // Use current context
             }
+            case "all", "any" -> {
+                bytecodeCompiler.emit(operator.equals("all") ? Opcodes.ALL : Opcodes.ANY);
+                bytecodeCompiler.emitReg(rd);
+                bytecodeCompiler.emitReg(rs2);
+                bytecodeCompiler.emitReg(rs1);
+                bytecodeCompiler.emit(bytecodeCompiler.currentCallContext);
+            }
             case "sort" -> {
                 // Sort operator: sort { block } list
                 // rs1 = closure (SubroutineNode compiled to code reference)
@@ -438,7 +452,8 @@ public class CompileBinaryOperatorHelper {
                 bytecodeCompiler.emit(Opcodes.READLINE);
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(rs1);
-                bytecodeCompiler.emit(bytecodeCompiler.currentCallContext);
+                bytecodeCompiler.emit(bytecodeCompiler.currentCallContext
+                        | (implicitArgvReadline ? 0x100 : 0));
             }
             case "=~" -> {
                 // $string =~ /pattern/ - regex match

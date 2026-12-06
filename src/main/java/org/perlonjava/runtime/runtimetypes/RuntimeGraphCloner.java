@@ -460,6 +460,11 @@ public class RuntimeGraphCloner {
                     // compiled metadata before installing the completed child CODE.
                     sourceRuntime.runtimeCodeState().snapshotCompiledMetadataInto(
                             targetRuntime.runtimeCodeState());
+                    // Regex literal validation also records pending debug
+                    // lifecycle metadata in the source runtime. A lazy CV can
+                    // be materialized after this thread's initial snapshot, so
+                    // carry those records over with the newly compiled code.
+                    sourceRuntime.regexState().snapshotInto(targetRuntime.regexState());
                     sourceRuntime.globalState().snapshotCompiledCodeRefsInto(
                             targetRuntime.globalState(), this);
                     RuntimeCode completed;

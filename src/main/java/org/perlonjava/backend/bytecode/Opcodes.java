@@ -2663,10 +2663,9 @@ public class Opcodes {
     public static final short SET_LAST_READLINE_HANDLE_NAME = 571;
 
     /**
-     * Resolve a statically named CODE reference at runtime. This preserves the
-     * current CV snapshot while allowing an earlier runtime glob assignment in
-     * the same source file to install the definition first.
-     * Format: NAMED_CODE_REFERENCE rd nameStringIdx.
+     * Resolve a statically named CODE reference at runtime, using the parse
+     * time CV only when no defined slot remains visible.
+     * Format: NAMED_CODE_REFERENCE rd nameStringIdx fallbackReg (-1 if absent).
      */
     public static final short NAMED_CODE_REFERENCE = 532;
 
@@ -2843,6 +2842,13 @@ public class Opcodes {
 
     /** Return-value register alias that retains readonly literal identity. */
     public static final short ALIAS_PRESERVE_READONLY = 647;
+
+    /** Resolve tied-scalar magic for a discarded expression result. Format: register. */
+    public static final short FETCH_TIED_SCALAR_VOID = 664;
+    /** all block LIST. Format: rd listReg closureReg ctx. */
+    public static final short ALL = 665;
+    /** any block LIST. Format: rd listReg closureReg ctx. */
+    public static final short ANY = 666;
 
     private Opcodes() {
     } // Utility class - no instantiation

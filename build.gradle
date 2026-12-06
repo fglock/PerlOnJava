@@ -149,7 +149,7 @@ tasks.buildDeb {
 
 // Project metadata
 group = 'org.perlonjava'
-version = '5.44.1'
+version = '5.44.2'
 
 // CycloneDX SBOM generation configuration
 cyclonedxBom {
@@ -724,7 +724,7 @@ tasks.register('generatePerlSbomGradle') {
         def doc = ['$schema':'http://cyclonedx.org/schema/bom-1.6.schema.json', bomFormat:'CycloneDX', specVersion:'1.6',
             serialNumber:'urn:uuid:' + UUID.randomUUID(), version:1,
             metadata:[timestamp:java.time.Instant.now().toString(), tools:[components:[[type:'application', name:'generate-perl-sbom.gradle', version:'1.0.0', description:'PerlOnJava Perl SBOM generator']]],
-                component:[type:'application', 'bom-ref':'perlonjava-perl-modules', name:'perlonjava-perl-modules', version:'5.44.1', description:'Bundled Perl modules for PerlOnJava', licenses:[[license:[id:'Artistic-2.0']]], purl:'pkg:generic/perlonjava-perl-modules@5.44.1'],
+                component:[type:'application', 'bom-ref':'perlonjava-perl-modules', name:'perlonjava-perl-modules', version:'5.44.2', description:'Bundled Perl modules for PerlOnJava', licenses:[[license:[id:'Artistic-2.0']]], purl:'pkg:generic/perlonjava-perl-modules@5.44.2'],
                 manufacture:[name:'PerlOnJava Project', url:['https://github.com/fglock/PerlOnJava']]],
             components:components, dependencies:[[ref:'perlonjava-perl-modules', dependsOn:modules.collect { it.ref }]]]
         generatedFile.parentFile.mkdirs()
@@ -786,7 +786,7 @@ tasks.register('mergeSbomGradle') {
             properties:[['perlonjava:vendored','true'],['perlonjava:modified','true'],['perlonjava:vendored-source-path','third_party/joni'],['perlonjava:source-commit',source],['perlonjava:upstream-maven-coordinate','org.jruby.joni:joni:2.2.7'],['perlonjava:upstream-tag','joni-2.2.7'],['perlonjava:upstream-commit','57fd57b4f977813a7b4b35e0179943b1f06f51d7']].collect { [name:it[0],value:it[1]] }]
         def comps = (javaBom.components ?: []) + [joni] + (perlBom.components ?: [])
         def deps = (javaBom.components ?: []).collect { it.'bom-ref' }.findAll { it } + [joni.'bom-ref'] + (perlBom.components ?: []).collect { it.'bom-ref' }.findAll { it }
-        def version = javaBom.metadata.component.version ?: '5.44.1'
+        def version = javaBom.metadata.component.version ?: '5.44.2'
         def merged = ['$schema':'http://cyclonedx.org/schema/bom-1.6.schema.json',bomFormat:'CycloneDX',specVersion:'1.6',serialNumber:'urn:uuid:'+UUID.randomUUID(),version:1,
             metadata:[timestamp:java.time.Instant.now().toString(),tools:[components:[[type:'application',name:'merge-sbom.gradle',version:'1.0.0',description:'PerlOnJava SBOM merger']]],
                 component:[type:'application','bom-ref':'perlonjava',name:'perlonjava',version:version,description:'Perl compiler and runtime for the JVM',licenses:[[license:[id:'Artistic-2.0']]],purl:"pkg:generic/perlonjava@${version}",externalReferences:[[type:'website',url:'https://github.com/fglock/PerlOnJava'],[type:'vcs',url:'https://github.com/fglock/PerlOnJava.git']]],

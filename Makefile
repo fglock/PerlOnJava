@@ -1,4 +1,4 @@
-.PHONY: all help clean test test-unit test-bench test-perl-optional test-cpan-tester test-interpreter check-thread-test-sources check-thread-core-test-sources check-thread-ecosystem-test-sources check-thread-regex-test-sources test-thread-tooling test-threads test-threads-core test-threads-core-platform test-threads-core-mode test-threads-windows test-threads-regex test-threads-release test-threads-ecosystem test-bundled-modules test-cpan-distroprefs test-cpan-release-acceptance test-exiftool test-all test-gradle test-gradle-unit test-gradle-all test-gradle-parallel test-maven-parallel build run wrapper check-java-gradle dev ci sbom sbom-java sbom-perl sbom-clean check-links perl5-update perl5-sync perl5-sync-check check-bundled-modules update-bundled-modules
+.PHONY: all help clean test test-unit test-bench test-perl-optional test-cpan-tester test-import-perl5 test-interpreter check-thread-test-sources check-thread-core-test-sources check-thread-ecosystem-test-sources check-thread-regex-test-sources test-thread-tooling test-threads test-threads-core test-threads-core-platform test-threads-regex test-threads-release test-threads-ecosystem test-bundled-modules test-cpan-distroprefs test-cpan-release-acceptance test-exiftool test-all test-gradle test-gradle-unit test-gradle-all test-gradle-parallel test-maven-parallel build run wrapper check-java-gradle dev ci sbom sbom-java sbom-perl sbom-clean check-links perl5-update perl5-sync perl5-sync-check check-bundled-modules update-bundled-modules
 
 PERL ?= perl
 GRADLE_ARGS ?=
@@ -9,6 +9,7 @@ GRADLE_LAUNCH_ARGS = --no-daemon $(GRADLE_ARGS)
 
 THREAD_TOOLING_TESTS := \
 	dev/tools/tests/check_thread_core_parity.t \
+	dev/tools/tests/java_gradle_compatibility.t \
 	dev/tools/tests/ci_workflow_contract.t \
 	dev/tools/tests/ci_windows_unit_gate_budget.t \
 	dev/regex/tools/tests/collect_direct_thread.t \
@@ -165,9 +166,9 @@ else
 endif
 
 # Check Java/Gradle compatibility and fix if needed
-# For Java 25+, we need Gradle 9.1.0+ (see https://docs.gradle.org/current/userguide/compatibility.html)
+# Gradle 9.1, 9.4, and 9.8 are the minimum tested versions for Java 25, 26, and 27.
 # Note: On Windows CI, Make uses Git Bash, so we use bash-compatible syntax throughout
-# Note: We modify gradle-wrapper.properties directly because older gradle can't run on Java 25+
+# Note: We modify gradle-wrapper.properties directly because older Gradle cannot run on newer Java.
 check-java-gradle:
 	@JAVA_MAJOR=$$(java -version 2>&1 | head -1 | sed -E 's/.*version "([0-9]+).*/\1/'); \
 	case "$$JAVA_MAJOR" in ''|*[!0-9]*) \
@@ -179,13 +180,16 @@ check-java-gradle:
 		exit 1; \
 	fi; \
 	if [ "$$JAVA_MAJOR" -ge 25 ] 2>/dev/null; then \
-		echo "Java $$JAVA_MAJOR detected - ensuring Gradle 9.1+ compatibility..."; \
+		MIN_GRADLE_MINOR=1; MIN_GRADLE_VERSION=9.1.0; \
+		if [ "$$JAVA_MAJOR" -ge 26 ] 2>/dev/null; then MIN_GRADLE_MINOR=4; MIN_GRADLE_VERSION=9.4.0; fi; \
+		if [ "$$JAVA_MAJOR" -ge 27 ] 2>/dev/null; then MIN_GRADLE_MINOR=8; MIN_GRADLE_VERSION=9.8.0; fi; \
+		echo "Java $$JAVA_MAJOR detected - ensuring Gradle $$MIN_GRADLE_VERSION+ compatibility..."; \
 		rm -rf ~/.gradle/wrapper/dists/gradle-8.* ~/.gradle/wrapper/dists/gradle-9.0* 2>/dev/null || true; \
 		GRADLE_MAJOR=$$(grep distributionUrl gradle/wrapper/gradle-wrapper.properties 2>/dev/null | sed -E 's/.*gradle-([0-9]+)\..*/\1/'); \
 		GRADLE_MINOR=$$(grep distributionUrl gradle/wrapper/gradle-wrapper.properties 2>/dev/null | sed -E 's/.*gradle-[0-9]+\.([0-9]+).*/\1/'); \
-		if [ "$$GRADLE_MAJOR" -lt 9 ] 2>/dev/null || ([ "$$GRADLE_MAJOR" -eq 9 ] 2>/dev/null && [ "$$GRADLE_MINOR" -lt 1 ] 2>/dev/null); then \
-			echo "Updating gradle-wrapper.properties to use Gradle 9.1.0 (current: $$GRADLE_MAJOR.$$GRADLE_MINOR)..."; \
-			sed -i.bak 's|gradle-[0-9][0-9]*\.[0-9][0-9]*[^/]*-bin\.zip|gradle-9.1.0-bin.zip|' gradle/wrapper/gradle-wrapper.properties && rm -f gradle/wrapper/gradle-wrapper.properties.bak; \
+		if [ "$$GRADLE_MAJOR" -lt 9 ] 2>/dev/null || ([ "$$GRADLE_MAJOR" -eq 9 ] 2>/dev/null && [ "$$GRADLE_MINOR" -lt "$$MIN_GRADLE_MINOR" ] 2>/dev/null); then \
+			echo "Updating gradle-wrapper.properties to use Gradle $$MIN_GRADLE_VERSION (current: $$GRADLE_MAJOR.$$GRADLE_MINOR)..."; \
+			sed -i.bak "s|gradle-[0-9][0-9]*\\.[0-9][0-9]*[^/]*-bin\\.zip|gradle-$$MIN_GRADLE_VERSION-bin.zip|" gradle/wrapper/gradle-wrapper.properties && rm -f gradle/wrapper/gradle-wrapper.properties.bak; \
 		fi; \
 	elif [ ! -f ./gradlew ]; then \
 		gradle wrapper || true; \
@@ -234,7 +238,7 @@ dev:
 	@exit 1
 
 # Default test target - fast unit tests using perl_test_runner.pl
-test: test-unit test-cpan-tester
+test: test-unit test-cpan-tester test-import-perl5
 
 # Fast unit tests only (from src/test/resources/unit/ directory)
 # Uses Gradle's testUnitParallel (same as default make build)
@@ -260,6 +264,10 @@ endif
 # Offline parser and result-classification regression coverage for the CPAN tester.
 test-cpan-tester:
 	timeout 120 prove $(CPAN_TESTER_TESTS)
+
+# Perl source importer contract tests.
+test-import-perl5:
+	timeout 120 prove dev/import-perl5/sync_unicode_sources.t
 
 # Shared registry for offline provider consistency and staged upstream updates.
 check-bundled-modules:
@@ -469,6 +477,12 @@ test-cpan-release-acceptance: build
 		echo "cgroup pids.current: $$(cat /sys/fs/cgroup/pids.current)" >> "$$log"; \
 		echo "cgroup pids.max: $$(cat /sys/fs/cgroup/pids.max)" >> "$$log"; \
 	fi; \
+	echo "Carp eval-callback acceptance (JVM)" >> "$$log"; \
+	timeout 120 ./jperl src/test/resources/unit/issue_1548_carp_eval_callback_args.t >> "$$log" 2>&1; \
+	status=$$?; if [ $$status -ne 0 ]; then cat "$$log"; exit $$status; fi; \
+	echo "Carp eval-callback acceptance (interpreter)" >> "$$log"; \
+	timeout 120 ./jperl --interpreter src/test/resources/unit/issue_1548_carp_eval_callback_args.t >> "$$log" 2>&1; \
+	status=$$?; if [ $$status -ne 0 ]; then cat "$$log"; exit $$status; fi; \
 	timeout 28800 perl dev/tools/cpan_random_tester.pl \
 		--modules "$$modules" --jobs 1 --strict-exit \
 		--process-snapshots --progress-interval 10 \

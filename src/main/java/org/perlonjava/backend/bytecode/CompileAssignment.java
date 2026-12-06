@@ -11,6 +11,7 @@ import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
+import org.perlonjava.runtime.runtimetypes.PerlCompilerException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -2713,6 +2714,27 @@ public class CompileAssignment {
                                 return;
                             }
 
+                            if (leftOp.operator.equals("state")) {
+                                int persistId = sigilOp.id;
+                                int nameIdx = bytecodeCompiler.addToStringPool(varName);
+                                int hashReg = bytecodeCompiler.allocateStateVariableRegister();
+                                bytecodeCompiler.compileNode(
+                                        node.right, -1, RuntimeContextType.LIST);
+                                int listReg = bytecodeCompiler.lastResultReg;
+                                bytecodeCompiler.emitWithToken(
+                                        Opcodes.STATE_INIT_HASH, node.getIndex());
+                                bytecodeCompiler.emitReg(hashReg);
+                                bytecodeCompiler.emitReg(listReg);
+                                bytecodeCompiler.emit(nameIdx);
+                                bytecodeCompiler.emit(persistId);
+                                bytecodeCompiler.emitActiveLexicalBinding(hashReg, varName);
+                                bytecodeCompiler.registerStateHashVariable(
+                                        varName, hashReg, persistId);
+                                bytecodeCompiler.emitVarAttrsIfNeeded(leftOp, hashReg, "%");
+                                bytecodeCompiler.lastResultReg = hashReg;
+                                return;
+                            }
+
                             // Regular lexical hash (not captured)
                             // Allocate register but don't add to scope yet,
                             // so that `my %h = %h` reads the outer %h on the RHS
@@ -2947,7 +2969,10 @@ public class CompileAssignment {
                     bytecodeCompiler.emitReg(derefReg);
                     bytecodeCompiler.emitReg(valueReg);
 
-                    bytecodeCompiler.lastResultReg = valueReg;
+                    // Scalar assignment expressions return their destination
+                    // cell. Preserve that identity for lvalue subroutines
+                    // whose final expression assigns through a dereference.
+                    bytecodeCompiler.lastResultReg = derefReg;
                     return;
                 } else if (leftOp.operand instanceof OperatorNode) {
                     // $$var = value — mirrors JVM EmitVariable.java case "$"
@@ -2973,7 +2998,9 @@ public class CompileAssignment {
                     bytecodeCompiler.emitReg(derefReg);
                     bytecodeCompiler.emitReg(valueReg);
 
-                    bytecodeCompiler.lastResultReg = valueReg;
+                    // Keep the dereferenced cell as the assignment result so
+                    // an lvalue subroutine can return the cell it modified.
+                    bytecodeCompiler.lastResultReg = derefReg;
                     return;
                 }
             }
@@ -4082,6 +4109,20 @@ public class CompileAssignment {
                     if (leftOp.operator.equals("chop") || leftOp.operator.equals("chomp")
                             || leftOp.operator.equals("substr")) {
                         bytecodeCompiler.throwCompilerException("Can't modify " + leftOp.operator + " in scalar assignment");
+                    }
+                    if (leftOp.operator.equals("undef")) {
+                        if (bytecodeCompiler.errorUtil != null) {
+                            var location = bytecodeCompiler.errorUtil.getSourceLocationAccurate(
+                                    node.right.getIndex());
+                            String rhsExcerpt = node.right instanceof NumberNode number
+                                    ? number.value : node.right.toString();
+                            String message = "Can't modify undef operator in scalar assignment at "
+                                    + location.fileName() + " line " + location.lineNumber()
+                                    + ", near \"" + rhsExcerpt + " }\"\n";
+                            throw new PerlCompilerException(message);
+                        }
+                        bytecodeCompiler.throwCompilerException(
+                                "Can't modify undef operator in scalar assignment");
                     }
                     if (leftOp.operator.equals("!")) {
                         bytecodeCompiler.throwCompilerException("Can't modify not in scalar assignment");

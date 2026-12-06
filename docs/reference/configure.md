@@ -55,7 +55,7 @@ the default `0` retains the single-runtime handler.
 - String values are automatically quoted
 
 ```bash
-./Configure.pl -D version=5.44.1
+./Configure.pl -D version=5.44.2
 ```
 
 **Special behavior for `version`:**
@@ -218,13 +218,13 @@ Output:
 ```
 Current configuration:
 
-version = "5.44.1"
+version = "5.44.2"
 ```
 
 ### Update Configuration
 
 ```bash
-./Configure.pl -D version=5.44.1
+./Configure.pl -D version=5.44.2
 ```
 
 ### Search and Add JDBC Driver
@@ -293,7 +293,7 @@ CLASSPATH=/path/to/mysql-connector.jar ./jperl script.pl
 ### Updating Project Version
 
 ```bash
-./Configure.pl -D version=5.44.1
+./Configure.pl -D version=5.44.2
 # This updates Configuration.java.in and all references to perlonjava-*.jar
 ```
 
