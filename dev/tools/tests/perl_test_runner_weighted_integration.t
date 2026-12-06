@@ -18,14 +18,31 @@ my $order_file = File::Spec->catfile($temporary, 'launch-order.txt');
 my $normal_test = File::Spec->catfile($temporary, 'unit', 'short.t');
 my $nonzero_exit_test = File::Spec->catfile($temporary, 'unit', 'nonzero-exit.t');
 my $chdir_test = File::Spec->catfile($temporary, 'unit', 'chdir.t');
+my $deep_chdir = File::Spec->catdir(
+    $temporary, qw(chdir deep nested working directory levels));
 my $heavy_test = File::Spec->catfile(
     $temporary, 'perl5_t', 't', 're', 'pat_psycho.t');
 
 make_path(File::Spec->catdir($temporary, 'unit'));
 make_path(File::Spec->catdir($temporary, 'perl5_t', 't', 're'));
+make_path($deep_chdir);
 write_file($normal_test, "# fake normal test\n");
 write_file($nonzero_exit_test, "# fake test exits unsuccessfully after TAP\n");
-write_file($chdir_test, "# fake test changes cwd before reopening its source\n");
+write_file($chdir_test, <<'CHDIR_TEST');
+use strict;
+use warnings;
+
+my $test_path = $0;
+my $available_before_chdir = -f $test_path;
+chdir $ENV{RUNNER_VERIFY_CHDIR_PATH} or die "cannot chdir: $!\n";
+my $available_after_chdir = -f $test_path;
+print "1..1\n";
+if ($available_before_chdir && !$available_after_chdir) {
+    print "ok 1 - relative test path follows Perl \$0 semantics\n";
+} else {
+    print "not ok 1 - relative test path follows Perl \$0 semantics\n";
+}
+CHDIR_TEST
 write_file($heavy_test, "# fake heavy test\n");
 write_file($fake_jperl, <<'FAKE_JPERL');
 #!/usr/bin/env perl
@@ -33,24 +50,19 @@ use strict;
 use warnings;
 use File::Spec;
 
+if ($ENV{RUNNER_VERIFY_CHDIR_PATH}) {
+    open my $path_fh, '>>', $ENV{RUNNER_ORDER_FILE}
+        or die "cannot open launch-order file: $!\n";
+    print {$path_fh} "$ARGV[0]\n";
+    close $path_fh;
+    exec $^X, $ARGV[0];
+    die "cannot execute standard Perl for the path-semantics fixture: $!\n";
+}
+
 open my $fh, '>>', $ENV{RUNNER_ORDER_FILE}
     or die "cannot open launch-order file: $!\n";
 print {$fh} "$ARGV[0]\n";
 close $fh;
-if ($ENV{RUNNER_VERIFY_CHDIR_PATH}) {
-    my $test_path = $ARGV[0];
-    my $relative = !File::Spec->file_name_is_absolute($test_path);
-    my $available_before_chdir = -f $test_path;
-    chdir $ENV{RUNNER_VERIFY_CHDIR_PATH} or die "cannot chdir: $!\n";
-    my $available_after_chdir = -f $test_path;
-    print "1..1\n";
-    if ($relative && $available_before_chdir && !$available_after_chdir) {
-        print "ok 1 - relative test path follows Perl \$0 semantics\n";
-    } else {
-        print "not ok 1 - relative test path follows Perl \$0 semantics\n";
-    }
-    exit 0;
-}
 print "1..1\nok 1 - fake semantic result\n";
 exit 2 if $ARGV[0] =~ /nonzero-exit/;
 FAKE_JPERL
@@ -82,7 +94,7 @@ like($launch_order[1], qr{short\.t$},
 
 my $relative_chdir_test = File::Spec->abs2rel($chdir_test, getcwd());
 {
-    local $ENV{RUNNER_VERIFY_CHDIR_PATH} = $temporary;
+    local $ENV{RUNNER_VERIFY_CHDIR_PATH} = $deep_chdir;
     open my $chdir_command, '-|', $^X, $runner,
         '--jperl', $fake_jperl,
         '--strict-exit',
