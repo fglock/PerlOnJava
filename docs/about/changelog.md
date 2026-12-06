@@ -43,6 +43,7 @@ priorities and future plans.
   fields with the advertised release version.
 - Preserve scalar-reference byte inputs in streaming `Compress::Zlib` methods.
 - Keep relative script paths in the core test runner consistent with Perl's `$0`.
+- Support Java 27 builds by requiring a compatible Gradle wrapper version.
 - Preserve Perl source locations and caller metadata through nested `eval`,
   callbacks, and interpreter fallback.
 - Expose `B::GV::FILE` and `B::GV::LINE`, and improve debugger metadata for
