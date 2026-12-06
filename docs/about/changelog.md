@@ -41,6 +41,7 @@ priorities and future plans.
   functions, formats, glob aliases, and control flow.
 - Match Perl's close behavior after a failed open and align `Config` version
   fields with the advertised release version.
+- Preserve scalar-reference byte inputs in streaming `Compress::Zlib` methods.
 - Preserve Perl source locations and caller metadata through nested `eval`,
   callbacks, and interpreter fallback.
 - Expose `B::GV::FILE` and `B::GV::LINE`, and improve debugger metadata for
