@@ -619,10 +619,15 @@ NATIVE_LAUNCHER
         $test_launcher = './perl';
     }
 
+    my $test_runner_cwd = $local_test_dir && -d $local_test_dir
+        ? File::Spec->rel2abs($local_test_dir, $old_dir)
+        : $old_dir;
     chdir($local_test_dir) if $local_test_dir && -d $local_test_dir;
-    # Keep the script path valid if the test changes its own cwd. The runner
-    # still selects the test-specific cwd above for relative fixture paths.
-    $test_name //= File::Spec->rel2abs($test_file, $old_dir);
+    # Keep relative test paths relative to the selected working directory,
+    # matching the value Perl preserves in $0 when a script is invoked by path.
+    $test_name //= File::Spec->file_name_is_absolute($test_file)
+        ? $test_file
+        : File::Spec->abs2rel(File::Spec->rel2abs($test_file, $old_dir), $test_runner_cwd);
 
     # stat.t checks -t and opens /dev/tty. The isolated runner session has no
     # controlling terminal, so run this test under script's pseudo-terminal.

@@ -39,15 +39,15 @@ print {$fh} "$ARGV[0]\n";
 close $fh;
 if ($ENV{RUNNER_VERIFY_CHDIR_PATH}) {
     my $test_path = $ARGV[0];
-    my $absolute = File::Spec->file_name_is_absolute($test_path);
-    my $before_chdir = -f $test_path;
+    my $relative = !File::Spec->file_name_is_absolute($test_path);
+    my $available_before_chdir = -f $test_path;
     chdir $ENV{RUNNER_VERIFY_CHDIR_PATH} or die "cannot chdir: $!\n";
-    my $after_chdir = -f $test_path;
+    my $available_after_chdir = -f $test_path;
     print "1..1\n";
-    if ($absolute && $before_chdir && $after_chdir) {
-        print "ok 1 - test script path remains valid after chdir\n";
+    if ($relative && $available_before_chdir && !$available_after_chdir) {
+        print "ok 1 - relative test path follows Perl \$0 semantics\n";
     } else {
-        print "not ok 1 - test script path remains valid after chdir\n";
+        print "not ok 1 - relative test path follows Perl \$0 semantics\n";
     }
     exit 0;
 }
@@ -92,15 +92,15 @@ my $relative_chdir_test = File::Spec->abs2rel($chdir_test, getcwd());
         or die "cannot start chdir-path test runner: $!";
     my $chdir_output = do { local $/; <$chdir_command> };
     ok(close $chdir_command,
-        'runner keeps a relative test path valid after the test changes cwd')
+        'runner keeps Perl relative-path semantics after the test changes cwd')
         or diag($chdir_output // '');
     open my $path_order, '<', $order_file
         or die "cannot read $order_file: $!";
     my @path_launches = <$path_order>;
     close $path_order;
     chomp @path_launches;
-    ok(File::Spec->file_name_is_absolute($path_launches[-1]),
-        'runner passes an absolute test script path to the launcher');
+    ok(!File::Spec->file_name_is_absolute($path_launches[-1]),
+        'runner passes a relative test script path to the launcher');
 }
 
 open my $nonzero_command, '-|', $^X, $runner,
