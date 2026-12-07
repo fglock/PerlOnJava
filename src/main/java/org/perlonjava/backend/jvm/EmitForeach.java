@@ -878,6 +878,18 @@ public class EmitForeach {
                 }
                 element.accept(voidVisitor);
 
+                // EmitBlock performs this flush between statements, but foreach
+                // expands its block inline. Retire call-result temporaries here
+                // so a returned reference does not keep its bless mortal owner
+                // through the next statement or loop iteration.
+                if (i < lastNonNullIndex) {
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/MortalList",
+                            "flushStatementBoundary",
+                            "()V",
+                            false);
+                }
+
                 // Check RuntimeControlFlowRegistry after each statement, so that
                 // eval q{ next; } stops the loop iteration immediately.
                 emitRegistryCheck(mv, currentLoopLabels, redoLabel, continueLabel, loopEnd);

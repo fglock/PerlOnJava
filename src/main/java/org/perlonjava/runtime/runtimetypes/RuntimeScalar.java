@@ -7560,15 +7560,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     /** Release an IO holder while retiring the durable hash element that owns it. */
     public static void releaseIoOwnerFromHashSlot(RuntimeScalar scalar) {
         IoOwnerRelease ownerRelease = releaseIoOwnerSlot(scalar);
-        finishIoOwnerRelease(ownerRelease, true);
+        finishIoOwnerRelease(ownerRelease);
     }
 
     private static void finishIoOwnerRelease(IoOwnerRelease ownerRelease) {
-        finishIoOwnerRelease(ownerRelease, false);
-    }
-
-    private static void finishIoOwnerRelease(
-            IoOwnerRelease ownerRelease, boolean finalHashSlotRelease) {
         if (ownerRelease != null) {
             RuntimeGlob glob = ownerRelease.glob();
             if (ownerRelease.remainingHolders() <= 0 && isUnstashedIoGlob(glob)) {
@@ -7577,17 +7572,15 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                         && !(io.ioHandle instanceof ClosedIOHandle)) {
                     // Closing is required for stream sockets: merely dropping
                     // the synthetic fileno does not send EOF to the peer.
-                    // A hash slot may be retired while a lexical alias still
-                    // owns the glob. Keep ordinary handles live until the last
-                    // tracked Perl owner is gone; a bare final hash-held handle
-                    // can close here for deterministic DESTROY-like cleanup.
+                    // Anonymous handles without DESTROY also need a real close
+                    // when their last IO holder leaves, so locks and other
+                    // operating-system resources are released at scope exit.
                     String className = NameNormalizer.getBlessStr(glob.blessId);
                     boolean hasDestroy = className != null
                             && DestroyDispatch.classHasDestroy(glob.blessId, className);
-                    if (isSocketIOHandle(io.ioHandle)
-                            || (finalHashSlotRelease && !hasDestroy && glob.refCount <= 0)) {
+                    if (isSocketIOHandle(io.ioHandle) || !hasDestroy) {
                         io.close();
-                    } else if (!finalHashSlotRelease || hasDestroy) {
+                    } else {
                         io.unregisterFileno();
                     }
                 }
