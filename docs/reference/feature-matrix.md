@@ -922,8 +922,11 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 
 ### Non-core modules
 - 🟡 **XML::LibXML**: Java-backed XML DOM and parser APIs, with an
-  `XML::LibXML::Devel` opaque node identity bridge; native libxml2 pointers,
-  reference counts, and owner fixups are unavailable.
+  `XML::LibXML::Devel` opaque node identity bridge. XPath empty results and
+  diagnostics, programmatic attribute order, canonicalization, CDATA
+  serialization, and element namespace access have focused compatibility
+  coverage; native libxml2 pointers, reference counts, and owner fixups are
+  unavailable.
 - ✅ **Guard 1.023**: Java XS replacement for `scope_guard`, guard objects,
   cancellation, and cleanup exception routing through `$Guard::DIED`.
 - ✅ **Future::AsyncAwait**: native suspension, resumption, cancellation,
