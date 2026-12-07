@@ -10,10 +10,10 @@ priorities and future plans.
   source decoding across nested `require`, and imported-sub variable diagnostics
   in string `eval`.
 
-## v5.44.2: Perl 5.42.2, CPAN Modules, and Interpreter Compatibility
+## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
-- Synchronize Perl 5.42.2 core and dual-life modules, including imported syntax
-  and Unicode tables.
+- Synchronize Perl core and dual-life modules, including imported syntax and
+  Unicode tables.
 - Expand `Object::Pad` support for classes, roles, field attributes, constructor
   parameters, and MOP introspection.
 - Extend `Function::Parameters` with named arguments, typed signatures, method
