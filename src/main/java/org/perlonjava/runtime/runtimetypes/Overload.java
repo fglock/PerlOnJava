@@ -46,10 +46,6 @@ public class Overload {
     /** Maximum {@code stringify} recursion before we give up and return default. */
     private static final int STRINGIFY_MAX_DEPTH = 10;
 
-    private static RuntimeArray unaryOverloadArgs(RuntimeScalar value) {
-        return new RuntimeArray(value, scalarUndef, new RuntimeScalar(""));
-    }
-
     /**
      * Converts a {@link RuntimeScalar} object to its string representation following
      * Perl's stringification rules.
@@ -89,7 +85,7 @@ public class Overload {
                 OverloadContext ctx = OverloadContext.prepare(blessId);
                 if (ctx != null) {
                     // Try primary overload method
-                    RuntimeScalar result = ctx.tryOverload("(\"\"", unaryOverloadArgs(runtimeScalar));
+                    RuntimeScalar result = ctx.tryOverloadWithValues("(\"\"", runtimeScalar, scalarUndef, new RuntimeScalar(""));
                     if (result != null) return result;
                     // Try fallback
                     result = ctx.tryOverloadFallback(runtimeScalar, "(0+", "(bool");
@@ -154,7 +150,7 @@ public class Overload {
 
             if (ctx != null) {
                 // Try primary overload method
-                RuntimeScalar result = ctx.tryOverload("(0+", unaryOverloadArgs(runtimeScalar));
+                RuntimeScalar result = ctx.tryOverloadWithValues("(0+", runtimeScalar, scalarUndef, new RuntimeScalar(""));
 
                 if (TRACE_OVERLOAD) {
                     System.err.println("  tryOverload (0+: " + (result != null ? result : "NULL"));
@@ -208,7 +204,7 @@ public class Overload {
             OverloadContext ctx = OverloadContext.prepare(blessId);
             if (ctx != null) {
                 // Try primary overload method
-                RuntimeScalar result = ctx.tryOverload("(bool", unaryOverloadArgs(runtimeScalar));
+                RuntimeScalar result = ctx.tryOverloadWithValues("(bool", runtimeScalar, scalarUndef, new RuntimeScalar(""));
                 if (result != null) return result;
                 // Try fallback
                 result = ctx.tryOverloadFallback(runtimeScalar, "(0+", "(\"\"");
@@ -237,7 +233,7 @@ public class Overload {
             OverloadContext ctx = OverloadContext.prepare(blessId);
             if (ctx != null) {
                 // Try primary overload method
-                RuntimeScalar result = ctx.tryOverload("(!", unaryOverloadArgs(runtimeScalar));
+                RuntimeScalar result = ctx.tryOverloadWithValues("(!", runtimeScalar, scalarUndef, new RuntimeScalar(""));
                 if (result != null) return result;
                 // Try fallback with negation of result
                 result = ctx.tryOverloadFallback(runtimeScalar, "(bool", "(0+", "(\"\"");

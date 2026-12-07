@@ -345,6 +345,7 @@ These are loaded automatically or via `use`:
 |--------|---------------|-------|
 | `XML::Parser` | Perl | |
 | `XML::Parser::Expat` | Java | Uses Java SAX parser |
+| `XML::LibXML` | Java + Perl | JDK-backed DOM implementation; `XML::LibXML::Devel` supports opaque node identity tokens, not native libxml2 pointers |
 | `XML::LibXSLT` | Java + Perl | Core XSLT transformation API backed by JDK JAXP; requires bundled `XML::LibXML` |
 | `HTML::Parser` | Java | |
 | `HTML::Content::Extractor` | Java | Uses jsoup for HTML5 parsing; install the CPAN `.pm` with `jcpan` |

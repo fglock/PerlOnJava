@@ -90,6 +90,8 @@ public final class ExecutionRuntimeState {
     public final Deque<RuntimeCode.EvalSourceFrame> activeEvalSources = new ArrayDeque<>();
     public final ArrayDeque<ArrayList<String>> syntheticCallerFrames = new ArrayDeque<>();
     public final Deque<RuntimeArray> argsStack = new ArrayDeque<>();
+    /** Whether each call frame inherited its caller's argument frame without pushing a duplicate. */
+    final Deque<Boolean> inheritedArgumentFrames = new ArrayDeque<>();
     final Deque<List<RuntimeScalar.ArgumentAliasOwner>> argumentAliasOwnerFrames =
             new ArrayDeque<>();
     /** Source-frame alias owners awaiting adoption by a tail-call target frame. */
@@ -102,7 +104,7 @@ public final class ExecutionRuntimeState {
     final ArrayList<RuntimeCode.CallArguments> callArgumentFrames =
             new ArrayList<>();
     /** Temporary chained-method invocant owners active in the generated caller. */
-    final ArrayList<RuntimeBase> methodInvocantHolds = new ArrayList<>();
+    final ArrayList<RuntimeCode.MethodInvocantLease> methodInvocantHolds = new ArrayList<>();
     public final Deque<RuntimeCode> activeCodeStack = new ArrayDeque<>();
     /** Perl source callsites aligned with the active Perl code frames. */
     public final Deque<CallerStack.CallerInfo> activeCodeCallSites = new ArrayDeque<>();
@@ -131,6 +133,9 @@ public final class ExecutionRuntimeState {
     /** Owner identities for aggregate cells held by top-level lexical names. */
     final Map<String, PerlOwnerSlot> topLevelLexicalOwnerSlots = new LinkedHashMap<>();
     public final Deque<List<RuntimeScalar>> pristineArgsStack = new ArrayDeque<>();
+    /** Identity membership for the argument cells captured when each frame entered. */
+    final IdentityHashMap<List<RuntimeScalar>, Set<RuntimeScalar>> pristineArgsIdentityIndex =
+            new IdentityHashMap<>();
     /** Reusable one-scalar return lists, populated only after scalar extraction. */
     final Deque<RuntimeList> availableScalarResultLists = new ArrayDeque<>();
     final IdentityHashMap<RuntimeBase, Boolean> deferredArgumentAggregateCleanup =
@@ -170,7 +175,10 @@ public final class ExecutionRuntimeState {
     ControlFlowMarker controlFlowMarker;
 
     final ArrayList<Object> myVarCleanupStack = new ArrayList<>();
-    final IdentityHashMap<Object, Integer> registeredMyVarCounts = new IdentityHashMap<>();
+    final java.util.Map<Object, Integer> registeredMyVarCounts = new IdentityTokenMap<>();
+    /** Optional diagnostic count of lexical cells examined by caller-frame checks. */
+    boolean countCallerLexicalVisits;
+    long callerLexicalVisits;
 
     private final IdentityHashMap<RuntimeCode, CallDepthState> callDepths = new IdentityHashMap<>();
     private RuntimeCode lastCallDepthCode;

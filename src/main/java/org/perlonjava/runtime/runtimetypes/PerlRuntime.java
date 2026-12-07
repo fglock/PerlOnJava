@@ -51,6 +51,24 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public final class PerlRuntime implements AutoCloseable {
     private static final ThreadLocal<PerlRuntime> CURRENT = new ThreadLocal<>();
+
+    /** One thread's binding, published only by that thread. */
+    private record BoundRuntime(Thread thread, PerlRuntime runtime) {
+    }
+
+    /**
+     * Most recently published thread binding. Runtime operations look up the
+     * current runtime very frequently, and a ThreadLocal lookup is a hash
+     * probe each time. A thread only ever publishes its own current binding
+     * (on bind, unbind, or a cache miss), so an entry naming the calling
+     * thread is always that thread's binding; other threads fall back to
+     * {@link #CURRENT}.
+     */
+    private static volatile BoundRuntime lastBound;
+
+    private static void publishBinding(PerlRuntime runtime) {
+        lastBound = new BoundRuntime(Thread.currentThread(), runtime);
+    }
     private static final ThreadLocal<BindingFrame> CURRENT_BINDING = new ThreadLocal<>();
     public final long pid = ProcessHandle.current().pid();
     String currentDirectory = System.getProperty("user.dir");
@@ -193,7 +211,7 @@ public final class PerlRuntime implements AutoCloseable {
 
     /** Return the runtime bound to this thread, failing clearly when absent. */
     public static PerlRuntime current() {
-        PerlRuntime runtime = CURRENT.get();
+        PerlRuntime runtime = currentOrNull();
         if (runtime == null) {
             throw new IllegalStateException(
                     "No PerlRuntime is bound to the current thread; use PerlRuntime.bind() in a scoped block");
@@ -203,10 +221,26 @@ public final class PerlRuntime implements AutoCloseable {
 
     /** Return the runtime bound to this thread, or {@code null}. */
     public static PerlRuntime currentOrNull() {
-        return CURRENT.get();
+        BoundRuntime bound = lastBound;
+        if (bound != null && bound.thread == Thread.currentThread()) {
+            return bound.runtime;
+        }
+        PerlRuntime runtime = CURRENT.get();
+        publishBinding(runtime);
+        return runtime;
     }
 
+    /**
+     * The per-referent count behind {@link #positiveOwnerSlotReferentCount} is
+     * read only by diagnostics and tests, so it is maintained only when Java
+     * assertions are enabled, as in the test JVMs. Production runs skip the
+     * synchronized identity-map update on every retained call edge.
+     */
+    private static final boolean TRACK_POSITIVE_OWNER_REFERENTS =
+            PerlRuntime.class.desiredAssertionStatus();
+
     LifecycleRuntimeState retainOwnerSlotReferent(RuntimeBase referent) {
+        if (!TRACK_POSITIVE_OWNER_REFERENTS) return null;
         LifecycleRuntimeState state = lifecycleState;
         synchronized (state) {
             state.positiveOwnerReferents.merge(referent, 1, Integer::sum);
@@ -374,6 +408,7 @@ public final class PerlRuntime implements AutoCloseable {
         BindingFrame frame = new BindingFrame(this, CURRENT_BINDING.get());
         CURRENT.set(this);
         CURRENT_BINDING.set(frame);
+        publishBinding(this);
         return new Binding(frame, Thread.currentThread(), this);
     }
 
@@ -1040,9 +1075,11 @@ public final class PerlRuntime implements AutoCloseable {
             if (frame.previous == null) {
                 CURRENT.remove();
                 CURRENT_BINDING.remove();
+                publishBinding(null);
             } else {
                 CURRENT.set(frame.previous.runtime);
                 CURRENT_BINDING.set(frame.previous);
+                publishBinding(frame.previous.runtime);
             }
             runtime.releaseBinding();
         }

@@ -37,6 +37,13 @@ jobs:
         timeout-minutes: 10
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Prioritize JDK 24 on Windows PATH
+        id: prioritize-java-windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 1
+        shell: pwsh
+        run: '"$env:JAVA_HOME\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append'
+
       # Use Makefile's 'ci' target which handles platform differences
       # Both platforms build and run tests; Windows uses the non-daemon wrapper.
       - name: Build with Make (Windows)
@@ -49,6 +56,7 @@ jobs:
         run: make ci
         env:
           GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+          JAVA_HOME: ${{ steps.setup-java.outputs.path }}
           # Windows timeout.exe only sleeps; Git for Windows supplies GNU timeout.exe.
           PERLONJAVA_TIMEOUT_COMMAND: 'C:\Program Files\Git\usr\bin\timeout.exe'
 
@@ -60,6 +68,7 @@ jobs:
         run: make test-threads-windows
         env:
           GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+          JAVA_HOME: ${{ steps.setup-java.outputs.path }}
 
       - name: Build with Make (Linux)
         id: build-linux

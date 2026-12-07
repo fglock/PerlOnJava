@@ -231,7 +231,7 @@ public class RuntimeStash extends RuntimeHash {
                 || GlobalVariable.isGlobalVariableDefined(fullKey)
                 || GlobalVariable.globalArrays.containsKey(fullKey)
                 || GlobalVariable.globalHashes.containsKey(fullKey)
-                || GlobalVariable.globalCodeRefs.containsKey(fullKey)
+                || GlobalVariable.existsGlobalCodeRefAsScalar(fullKey).getBoolean()
                 || GlobalVariable.isVisibleGlobalIORef(fullKey)
                 || GlobalVariable.globalFormatRefs.containsKey(fullKey);
         return new RuntimeScalar(exists);

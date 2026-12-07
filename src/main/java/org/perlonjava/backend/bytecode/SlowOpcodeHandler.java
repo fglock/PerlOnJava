@@ -1669,10 +1669,17 @@ public class SlowOpcodeHandler {
                                                  RuntimeBase[] registers, InterpretedCode code) {
         int rd = bytecode[pc++];
         int nameIdx = bytecode[pc++];
+        int fallbackReg = bytecode[pc++];
         String name = code.stringPool[nameIdx];
-        RuntimeScalar codeRef = GlobalVariable.createPseudoConstantCodeRef(name);
-        if (codeRef == null) {
-            codeRef = GlobalVariable.getGlobalCodeRefForNamedReference(name);
+        RuntimeScalar fallback = fallbackReg < 0 ? null : registers[fallbackReg].scalar();
+        RuntimeScalar codeRef;
+        if (fallback != null) {
+            codeRef = GlobalVariable.getGlobalCodeRefForNamedReference(name, fallback);
+        } else {
+            codeRef = GlobalVariable.createPseudoConstantCodeRef(name);
+            if (codeRef == null) {
+                codeRef = GlobalVariable.getGlobalCodeRefForNamedReference(name);
+            }
         }
         if (codeRef.type == RuntimeScalarType.CODE
                 && codeRef.value instanceof RuntimeCode referencedCode) {

@@ -606,6 +606,7 @@ public class PrototypeArgs {
         boolean isOptional = false;
         boolean needComma = false;
         boolean codeReferenceBlockJustParsed = false;
+        boolean singleArgumentPrototype = countPrototypeArgs(prototype) <= 1;
         int skipCount = 0;  // Number of prototype characters to skip (for flattened my/our/state)
 
         // Check for consecutive commas which should always be a syntax error
@@ -640,7 +641,9 @@ public class PrototypeArgs {
                     if (skipCount > 0) {
                         skipCount--;
                     } else {
-                        int added = handleTypeGlobArgument(parser, args, isOptional, needComma);
+                        int added = handleTypeGlobArgument(
+                                parser, args, isOptional, needComma, hasParentheses,
+                                singleArgumentPrototype);
                         // If more than 1 arg was added (flattened my/our/state), skip subsequent * chars
                         if (added > 1) {
                             skipCount = added - 1;
@@ -865,7 +868,8 @@ public class PrototypeArgs {
      * Returns the number of arguments added (usually 1, but can be more if 
      * my/our/state with multiple variables is flattened).
      */
-    private static int handleTypeGlobArgument(Parser parser, ListNode args, boolean isOptional, boolean needComma) {
+    private static int handleTypeGlobArgument(Parser parser, ListNode args, boolean isOptional,
+            boolean needComma, boolean hasParentheses, boolean singleArgumentPrototype) {
         if (needComma && !consumeCommaIfPresent(parser, isOptional)) {
             return 0;
         }
@@ -878,9 +882,14 @@ public class PrototypeArgs {
             return 0;
         }
 
-        // Parse with comma-level precedence to allow full expressions (e.g., $a || $b)
-        // as filehandle arguments. Perl 5 accepts recv($biosock || $self, $buf, 1, MSG_PEEK).
-        Node expr = parser.parseExpression(parser.getPrecedence(","));
+        // A parenthesis-free single-argument * prototype is a named unary
+        // operator. Leave lower-precedence logical operators outside the call,
+        // as in `closedir PATH || carp(...)`. Multi-argument prototypes retain
+        // comma-level precedence so expressions can supply a filehandle slot.
+        int argumentPrecedence = !hasParentheses && singleArgumentPrototype
+                ? parser.getPrecedence("isa") + 1
+                : parser.getPrecedence(",");
+        Node expr = parser.parseExpression(argumentPrecedence);
         if (expr == null) {
             if (!isOptional) {
                 throwNotEnoughArgumentsError(parser);

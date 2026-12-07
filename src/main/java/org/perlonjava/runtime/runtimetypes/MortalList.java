@@ -663,6 +663,24 @@ public class MortalList {
             boolean abandoned) {
         if (base == null || ownerSlot == null
                 || !ownerSlot.isMethodInvocantOwner(base)) return;
+        long sequence = ownerSlot.retireCountedIdentityLazily();
+        if (sequence == 0) return;
+        if (sequence > 0) {
+            if (base.refCount <= 0) return;
+            if (base.currentlyDestroying || base.refCount > 1) {
+                // A destroying referent retires this temporary edge without
+                // starting another destruction pass; any other referent that
+                // still has owners just loses this call edge's count.
+                base.releaseTrackedOwnerCount(releaseSite);
+                return;
+            }
+            PerlOwnerSlot.PendingRelease lazyRelease =
+                    ownerSlot.pendingReleaseForRetiredIdentity(sequence, base);
+            int lazyCheckpoint = pendingSize();
+            deferOwnerSlotDecrement(base, null, lazyRelease);
+            if (abandoned) drainPendingSince(lazyCheckpoint);
+            return;
+        }
         PerlOwnerSlot.PendingRelease release = ownerSlot.releaseCountedIdentity();
         if (release == null) return;
         if (base.refCount <= 0) {

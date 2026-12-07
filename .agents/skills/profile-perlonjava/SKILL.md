@@ -24,12 +24,20 @@ The end-to-end benchmark protocol and worked guidance live in
    correctness checksums and equal operation counts. Compare the candidate to
    its exact parent for attribution and to pinned optimized blead for Perl
    parity; these answer different questions.
-3. **Profile outside scored timing.** Use JFR CPU, allocation, GC, lock, thread,
-   and code-cache events as appropriate. Inspect HotSpot compilation,
+3. **Profile outside scored timing.** Pick the tool for the question (see
+   [Choosing a profiler](#choosing-a-profiler)). Use JFR CPU, allocation, GC,
+   lock, thread, and code-cache events as appropriate. Inspect HotSpot compilation,
    inlining, uncommon-trap, and deoptimization evidence. A sample identifies a
    hypothesis; it does not establish that removing that work improves total
    throughput. Do not run a profiler during measured benchmark windows.
-4. **Make one attributable optimization at a time.** State the fast-path
+4. **Look for an algorithmic change first.** Rank hot paths by how their cost
+   scales (call depth, collection size, call count), not only by percentage of
+   samples. Work that grows with a size or repeats on every call, such as a
+   linear scan replaced by an index or per-call bookkeeping for values that
+   never escape, outweighs constant-factor tuning, which has produced gains
+   of 1-6% that are hard to distinguish from noise. State the scaling claim
+   and add a bounded-work regression test where possible.
+   **Make one attributable optimization at a time.** State the fast-path
    preconditions, add focused coverage for them, and retain the general
    fallback. Validate Perl-level behavior with standard Perl and run the
    required JVM/interpreter checks. Keep unrelated hypotheses in separate
@@ -40,6 +48,8 @@ The end-to-end benchmark protocol and worked guidance live in
    exclusions and reasons, checksums, and process logs. Retain a change only
    when the relevant interval meets the stated threshold; a single run, a
    point estimate, or a portfolio mean hiding a slow workload is insufficient.
+   Size the sample from the observed noise (see
+   [Handling noise](#handling-noise)).
 6. **Batch expensive validation.** Finish related implementation and focused
    checks before one full `nice -n 19 timeout 3600 make` gate on the immutable
    candidate. Do not mutate a checkout or share its build artifact while a
@@ -159,6 +169,52 @@ jfr print --events jdk.ExecutionSample /tmp/perlonjava.jfr
 For allocation or GC questions, select the relevant JFR events and preserve
 the recording alongside the benchmark report. Profiles explain a measured
 result; they do not replace paired end-to-end measurements.
+
+## Choosing a profiler
+
+| Question | Tool |
+|---|---|
+| Where does CPU time go, including native and kernel frames, without safepoint bias | async-profiler (`asprof`, CPU or wall mode) |
+| How much is allocated and by which code | JFR allocation events, cross-checked with `asprof -e alloc` |
+| GC, lock contention, thread, code-cache, and compilation behavior | JFR |
+| A long, low-overhead recording attached to a scored-run configuration | JFR |
+
+Use async-profiler to rank CPU and JFR to size allocation, and act on a
+hotspot only when both agree or the second tool confirms it. Check that
+`asprof` attaches on the current host before relying on it; platform support
+varies. Neither tool runs during scored benchmark windows.
+
+## Handling noise
+
+The benchmark host is a shared production host whose load cannot be reduced,
+so noise is estimated and budgeted instead of avoided.
+
+- Prefer process CPU time, which the runner records per window, over wall time
+  when comparing candidates; keep wall-clock throughput for the acceptance
+  numbers.
+- Read the pair-level ratios and the interval width before deciding. An
+  interval that includes 1.0 means the change is not demonstrated; it is not
+  a result in either direction. If it is too wide to decide, add pairs with a
+  larger `--pairs` until the interval excludes 1.0 or is narrower than the
+  effect worth keeping, up to a stated cap, and record the cap and the number
+  of pairs actually used. Do not stop the first time an interval happens to
+  exclude 1.0; fix the stopping rule before the run.
+- Record host load before and after each pair and exclude pairs the runner
+  marks ineligible, listing the reasons. Report results with that load
+  context.
+- Drop a candidate that cannot be separated from noise within the cap instead
+  of rerunning it repeatedly.
+
+## Shared host and build gate
+
+The full `make` gate takes 10-20 minutes under shared load and rewrites the
+shadow JAR. Decide whether to keep each change with focused tests and one
+paired benchmark first, then run `nice -n 19 make` once on the frozen source.
+If the Gradle daemon disappears mid-gate, do not retry in a loop: read the
+daemon log named in the failure, check for other sessions' processes on the
+host, and consider isolating the Gradle state with a checkout-private
+`GRADLE_USER_HOME` (for example under `build/`) before the next attempt. Do
+not stop another session's JVMs or its CPAN tester.
 
 ## I/O workloads
 

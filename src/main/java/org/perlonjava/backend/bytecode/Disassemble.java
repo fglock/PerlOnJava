@@ -1414,6 +1414,18 @@ public class Disassemble {
                         sb.append("GREP r").append(rd).append(" = grep(r").append(rs1)
                                 .append(", r").append(rs2).append(", ctx=").append(grepCtx).append(")\n");
                         break;
+                    case Opcodes.ALL:
+                    case Opcodes.ANY:
+                        rd = interpretedCode.bytecode[pc++];
+                        rs1 = interpretedCode.bytecode[pc++];
+                        rs2 = interpretedCode.bytecode[pc++];
+                        int predicateCtx = interpretedCode.bytecode[pc++];
+                        sb.append(opcode == Opcodes.ALL ? "ALL" : "ANY")
+                                .append(" r").append(rd).append(" = ")
+                                .append(opcode == Opcodes.ALL ? "all" : "any")
+                                .append("(r").append(rs1).append(", r").append(rs2)
+                                .append(", ctx=").append(predicateCtx).append(")\n");
+                        break;
                     case Opcodes.SORT:
                         rd = interpretedCode.bytecode[pc++];
                         rs1 = interpretedCode.bytecode[pc++];  // list register
@@ -1645,6 +1657,10 @@ public class Disassemble {
                     case Opcodes.FOREACH_SOURCE_RELEASE:
                         rs = interpretedCode.bytecode[pc++];
                         sb.append("FOREACH_SOURCE_RELEASE r").append(rs).append("\n");
+                        break;
+                    case Opcodes.FETCH_TIED_SCALAR_VOID:
+                        rs = interpretedCode.bytecode[pc++];
+                        sb.append("FETCH_TIED_SCALAR_VOID r").append(rs).append("\n");
                         break;
                     case Opcodes.FOREACH_NEXT_OR_EXIT: {
                         rd = interpretedCode.bytecode[pc++];
@@ -1903,8 +1919,10 @@ public class Disassemble {
                     case Opcodes.NAMED_CODE_REFERENCE:
                         rd = interpretedCode.bytecode[pc++];
                         nameIdx = interpretedCode.bytecode[pc++];
+                        int fallbackReg = interpretedCode.bytecode[pc++];
                         sb.append("NAMED_CODE_REFERENCE r").append(rd).append(" = \\&")
-                                .append(interpretedCode.stringPool[nameIdx]).append("\n");
+                                .append(interpretedCode.stringPool[nameIdx])
+                                .append(" fallback=r").append(fallbackReg).append("\n");
                         break;
                     case Opcodes.RETRIEVE_BEGIN_SCALAR:
                         rd = interpretedCode.bytecode[pc++];

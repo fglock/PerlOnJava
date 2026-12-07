@@ -446,12 +446,19 @@ sub run_single_test {
 
     local $ENV{PERL_CORE} = $thread_distribution_uses_core ? 1 : $ENV{PERL_CORE};
     local $ENV{PERL5LIB} = $ENV{PERL5LIB};
+    my @test_lib_dirs;
+    if ($test_file =~ m{(?:^|[\\/])src[\\/]test[\\/]resources[\\/]unit[\\/]}) {
+        push @test_lib_dirs, File::Spec->rel2abs('src/test/resources/unit/lib', $old_dir);
+    }
     if ($thread_distribution_root && !$thread_distribution_uses_core) {
-        my $distribution_lib = File::Spec->rel2abs("$thread_distribution_root/lib");
+        push @test_lib_dirs, File::Spec->rel2abs("$thread_distribution_root/lib", $old_dir);
+    }
+    if (@test_lib_dirs) {
         my $separator = $Config::Config{path_sep} || ':';
+        my $test_lib_path = join $separator, @test_lib_dirs;
         $ENV{PERL5LIB} = defined($ENV{PERL5LIB}) && length($ENV{PERL5LIB})
-            ? "$distribution_lib$separator$ENV{PERL5LIB}"
-            : $distribution_lib;
+            ? "$test_lib_path$separator$ENV{PERL5LIB}"
+            : $test_lib_path;
     }
 
     # A few subprocess- or CPU-heavy tests routinely use most of the default
@@ -612,8 +619,15 @@ NATIVE_LAUNCHER
         $test_launcher = './perl';
     }
 
+    my $test_runner_cwd = $local_test_dir && -d $local_test_dir
+        ? File::Spec->rel2abs($local_test_dir, $old_dir)
+        : $old_dir;
     chdir($local_test_dir) if $local_test_dir && -d $local_test_dir;
-    $test_name //= File::Spec->abs2rel($test_file, $local_test_dir || '.');
+    # Keep relative test paths relative to the selected working directory,
+    # matching the value Perl preserves in $0 when a script is invoked by path.
+    $test_name //= File::Spec->file_name_is_absolute($test_file)
+        ? $test_file
+        : File::Spec->abs2rel(File::Spec->rel2abs($test_file, $old_dir), $test_runner_cwd);
 
     # stat.t checks -t and opens /dev/tty. The isolated runner session has no
     # controlling terminal, so run this test under script's pseudo-terminal.

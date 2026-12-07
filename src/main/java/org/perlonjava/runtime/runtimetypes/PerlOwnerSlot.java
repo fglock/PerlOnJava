@@ -88,6 +88,11 @@ public final class PerlOwnerSlot {
     private Kind kind;
     private final RuntimeScalar padCell;
     private final long identity = NEXT_ID.incrementAndGet();
+
+    /** Hash for identity indexes; equality stays reference identity. */
+    int identityToken() {
+        return (int) (identity * 0x9E3779B97F4A7C15L >>> 32);
+    }
     private RuntimeBase referent;
     /** Scalar cell that owns an untracked value edge; weak to avoid retaining its source. */
     private WeakReference<RuntimeScalar> untrackedScalarOwner;
@@ -250,6 +255,21 @@ public final class PerlOwnerSlot {
             throw new IllegalStateException(
                     "container owner association requires an untracked-reference slot");
         }
+        if (parents.isEmpty() && untrackedContainerParents == null) return;
+        // This method is reached whenever a scalar value is refreshed, even
+        // when its container membership has not changed. Avoid rebuilding the
+        // identity set and reverse indexes on that hot path.
+        if (untrackedContainerParents != null
+                && untrackedContainerParents.size() == parents.size()) {
+            boolean unchanged = true;
+            for (RuntimeBase parent : parents) {
+                if (parent == null || !untrackedContainerParents.contains(parent)) {
+                    unchanged = false;
+                    break;
+                }
+            }
+            if (unchanged) return;
+        }
         Set<RuntimeBase> nextParents =
                 Collections.newSetFromMap(new IdentityHashMap<>());
         if (referent != null && registeredInOwnerLedger) {
@@ -260,7 +280,7 @@ public final class PerlOwnerSlot {
             }
         }
         if (untrackedContainerParents != null) {
-            for (RuntimeBase previous : new ArrayList<>(untrackedContainerParents)) {
+            for (RuntimeBase previous : untrackedContainerParents) {
                 if (!nextParents.contains(previous)) {
                     previous.removeUntrackedScalarContainerOwnerSlot(this);
                 }
@@ -1268,6 +1288,36 @@ public final class PerlOwnerSlot {
         if (pendingOwnerRelease) releasedReferent.registerPendingOwnerRelease(pending);
         release();
         return pending;
+    }
+
+    /**
+     * Retire this edge like {@link #releaseCountedIdentity()} but defer building
+     * its {@link PendingRelease} until the caller knows the release must be
+     * carried to a later boundary; most releases complete immediately and then
+     * need no object. The release sequence is reserved here so ordering matches
+     * the eager form.
+     *
+     * @return the reserved sequence (always positive), 0 when the slot is
+     *         already inactive, or -1 without changing anything when a scalar
+     *         I/O owner must be detached, which requires the eager form
+     */
+    synchronized long retireCountedIdentityLazily() {
+        if (referent == null) return 0;
+        if (nativeOwner || legacyCaptureCount != 0) {
+            throw new IllegalStateException("counted release requires a counted identity");
+        }
+        RuntimeBase releasedReferent = referent;
+        RuntimeScalar owner = countedScalarOwner();
+        if (owner != null && owner.ioOwnerSlot != null) return -1;
+        traceBaseResultSetOwnerRelease(releasedReferent, owner);
+        long sequence = ++nextReleaseSequence;
+        release();
+        return sequence;
+    }
+
+    /** Build the pending release for an edge retired by {@link #retireCountedIdentityLazily()}. */
+    PendingRelease pendingReleaseForRetiredIdentity(long sequence, RuntimeBase releasedReferent) {
+        return new PendingRelease(identity, sequence, kind, releasedReferent, null, null);
     }
 
     private void traceBaseResultSetOwnerRelease(RuntimeBase target, RuntimeScalar owner) {

@@ -84,7 +84,7 @@ C:\Program Files\PerlOnJava\
 ├── bin\
 │   └── jperl.exe
 ├── lib\
-│   └── perlonjava-5.44.1.jar
+│   └── perlonjava-5.44.2.jar
 └── runtime\
     └── [JRE files]
 ```

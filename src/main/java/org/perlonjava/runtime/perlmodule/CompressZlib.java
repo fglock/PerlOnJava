@@ -589,8 +589,7 @@ public class CompressZlib extends PerlModuleBase {
             return result;
         }
 
-        String dataStr = dataScalar.toString();
-        byte[] input = dataStr.getBytes(StandardCharsets.ISO_8859_1);
+        byte[] input = getInputBytes(dataScalar, "inflate");
         inflater.setInput(input);
 
         byte[] outputBuf = new byte[input.length * 4 + 1024];
@@ -648,8 +647,7 @@ public class CompressZlib extends PerlModuleBase {
             return scalarUndef.getList();
         }
 
-        String dataStr = dataScalar.toString();
-        byte[] input = dataStr.getBytes(StandardCharsets.ISO_8859_1);
+        byte[] input = getInputBytes(dataScalar, "deflate");
         deflater.setInput(input);
 
         byte[] outputBuf = new byte[input.length + 256];

@@ -33,7 +33,7 @@ public class MyVarCleanupStack {
         return PerlRuntime.current().executionState().myVarCleanupStack;
     }
 
-    private static IdentityHashMap<Object, Integer> registeredCounts() {
+    private static java.util.Map<Object, Integer> registeredCounts() {
         return PerlRuntime.current().executionState().registeredMyVarCounts;
     }
 
@@ -152,7 +152,7 @@ public class MyVarCleanupStack {
     public static void replace(Object oldVar, Object newVar) {
         if (oldVar == null || newVar == null || oldVar == newVar) return;
         ArrayList<Object> stack = stack();
-        IdentityHashMap<Object, Integer> registeredCounts = registeredCounts();
+        java.util.Map<Object, Integer> registeredCounts = registeredCounts();
         for (int i = stack.size() - 1; i >= 0; i--) {
             if (stack.get(i) == oldVar) {
                 stack.set(i, newVar);
@@ -173,7 +173,7 @@ public class MyVarCleanupStack {
         decCount(registeredCounts(), var);
     }
 
-    private static void decCount(IdentityHashMap<Object, Integer> counts, Object var) {
+    private static void decCount(java.util.Map<Object, Integer> counts, Object var) {
         Integer count = counts.get(var);
         if (count == null) return;
         if (count <= 1) counts.remove(var);

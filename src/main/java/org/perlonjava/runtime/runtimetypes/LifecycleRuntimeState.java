@@ -366,7 +366,7 @@ final class LifecycleRuntimeState {
     final IdentityHashMap<RuntimeScalar, Integer> deferredCapturesSet = new IdentityHashMap<>();
     // Strong semantic referents retained by explicit Perl owner slots. Counts
     // are per referent because several independent pad slots can own one base.
-    final IdentityHashMap<RuntimeBase, Integer> positiveOwnerReferents = new IdentityHashMap<>();
+    final Map<RuntimeBase, Integer> positiveOwnerReferents = new IdentityTokenMap<>();
     boolean deferredCapturesMayBeReady;
     final ArrayDeque<TemporaryRootLease> temporaryRoots = new ArrayDeque<>();
     final ArrayDeque<ForeachSourceOwnerLease> foreachSourceOwners = new ArrayDeque<>();
@@ -423,8 +423,8 @@ final class LifecycleRuntimeState {
         if (markDepth > 0) markDepth--;
     }
 
-    final Set<RuntimeScalar> weakScalars = Collections.newSetFromMap(new IdentityHashMap<>());
-    final IdentityHashMap<RuntimeBase, Set<RuntimeScalar>> referentToWeakRefs = new IdentityHashMap<>();
+    final Set<RuntimeScalar> weakScalars = IdentityTokenMap.newSet();
+    final Map<RuntimeBase, Set<RuntimeScalar>> referentToWeakRefs = new IdentityTokenMap<>();
     volatile boolean weakRefsExist;
 
     final BitSet destroyClasses = new BitSet();

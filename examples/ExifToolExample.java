@@ -25,9 +25,9 @@ import org.perlonjava.runtime.runtimetypes.*;
  *   1. Build the fat jar:
  *        make
  *   2. Compile this example:
- *        javac -cp target/perlonjava-5.44.1.jar examples/ExifToolExample.java
+ *        javac -cp target/perlonjava-5.44.2.jar examples/ExifToolExample.java
  *   3. Run:
- *        java --enable-native-access=ALL-UNNAMED -cp target/perlonjava-5.44.1.jar:. examples.ExifToolExample
+ *        java --enable-native-access=ALL-UNNAMED -cp target/perlonjava-5.44.2.jar:. examples.ExifToolExample
  */
 public class ExifToolExample {
     

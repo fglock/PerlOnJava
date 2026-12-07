@@ -689,8 +689,11 @@ public class Internals extends PerlModuleBase {
                     // its deferred temp boundary drains. The hash slot is a
                     // second owner but is not in the selective refCount bridge.
                     adjust++;
-                }
-                if (activeArgumentOwner) {
+                } else if (activeArgumentOwner) {
+                    // This is an alternate signal for the same untracked
+                    // owner when the value is observed through an active hash
+                    // argument. Do not count it again when the bless mortal
+                    // already accounts for that owner.
                     adjust++;
                 }
             }
@@ -1228,6 +1231,11 @@ public class Internals extends PerlModuleBase {
         }
         s = s.scalar();
         if (s.type != RuntimeScalarType.CODE || !(s.value instanceof RuntimeCode code)) {
+            return new RuntimeList(new RuntimeScalar(defFile), new RuntimeScalar(0));
+        }
+        // The interpreter retains source metadata on an undefined forward CV,
+        // but Perl's B::CV->START is NULL until that CV has a body.
+        if (code instanceof InterpretedCode && !code.hasBodyDefinition) {
             return new RuntimeList(new RuntimeScalar(defFile), new RuntimeScalar(0));
         }
         String file = code.cvStartFile;

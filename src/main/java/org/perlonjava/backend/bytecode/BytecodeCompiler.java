@@ -2610,11 +2610,13 @@ public class BytecodeCompiler implements Visitor {
 
             if (isInteger) {
                 int intValue = Integer.parseInt(value);
-                // A number literal is never writable.  Keeping scalar-context
-                // literals mutable let an interpreter-backed :lvalue sub expose
-                // `3` as a writable return cell, unlike the JVM backend and Perl.
-                // Assignment consumers materialize their own mutable destination.
-                int constIdx = addToConstantPool(RuntimeScalarCache.getScalarInt(intValue));
+                // A number literal is never writable. The integer cache returns
+                // mutable scalars outside its range, so wrap those literals too;
+                // assignment consumers materialize their own mutable destination.
+                RuntimeScalar literal = RuntimeScalarCache.isCachedInt(intValue)
+                        ? RuntimeScalarCache.getScalarInt(intValue)
+                        : new RuntimeScalarReadOnly(intValue);
+                int constIdx = addToConstantPool(literal);
                 emit(Opcodes.LOAD_CONST);
                 emitReg(rd);
                 emit(constIdx);
@@ -2696,7 +2698,7 @@ public class BytecodeCompiler implements Visitor {
         compileNode(indicesNode.asListNode(), -1, RuntimeContextType.LIST);
         int indicesReg = lastResultReg;
         int listReg = allocateRegister();
-        emit(compilingForeachList ? Opcodes.ARRAY_SLICE : Opcodes.ARRAY_KEYVALUE_SLICE);
+        emit(shouldPreserveForeachListAliases() ? Opcodes.ARRAY_SLICE : Opcodes.ARRAY_KEYVALUE_SLICE);
         emitReg(listReg);
         emitReg(arrayReg);
         emitReg(indicesReg);
@@ -2872,11 +2874,18 @@ public class BytecodeCompiler implements Visitor {
      * Example: $ARGV[0] or $array[$i]
      */
     void handleArrayElementAccess(BinaryOperatorNode node, OperatorNode leftOp) {
+        // Ordinary fetches already return the element's scalar cell. Only
+        // callers that need to replace or localize a slot request a proxy.
         short opcode = node.getBooleanAnnotation("localIntermediateArrayAccess")
                 ? Opcodes.ARRAY_GET_FOR_LOCAL_DEREFERENCE
                 : node.getBooleanAnnotation("definedProbeArrayAccess")
                         ? Opcodes.ARRAY_GET_FOR_DEFINED_PROBE
-                        : shouldEmitHashFetchForLocal() ? Opcodes.ARRAY_GET_FOR_LOCAL : Opcodes.ARRAY_GET;
+                        : (currentCallContext == RuntimeContextType.LVALUE
+                                || currentCallContext == RuntimeContextType.LVALUE_LIST)
+                                && localHashLvalueCompileDepth == 0
+                                        ? Opcodes.ARRAY_GET
+                                        : shouldEmitHashFetchForLocal()
+                                                ? Opcodes.ARRAY_GET_FOR_LOCAL : Opcodes.ARRAY_GET;
         handleArrayElementAccess(node, leftOp, opcode);
     }
 
@@ -2936,6 +2945,7 @@ public class BytecodeCompiler implements Visitor {
             emitReg(arrayReg);
             emitReg(indexReg);
 
+            emitVoidContextTiedFetch(rd);
             lastResultReg = rd;
         } else {
             throwCompilerException("Multi-element array access not yet implemented");
@@ -3059,8 +3069,22 @@ public class BytecodeCompiler implements Visitor {
                 emit(pkgIdx);
             }
         } else {
-            throwCompilerException("Array slice requires identifier or reference");
-            return;
+            // Postfix dereference slices can use any expression that yields
+            // an array reference, such as $refs[$index]->@[0].
+            compileNode(leftOp.operand, -1, RuntimeContextType.SCALAR);
+            int refReg = lastResultReg;
+            arrayReg = allocateRegister();
+            if (isStrictRefsEnabled()) {
+                emitWithToken(Opcodes.DEREF_ARRAY, node.getIndex());
+                emitReg(arrayReg);
+                emitReg(refReg);
+            } else {
+                int pkgIdx = addToStringPool(getCurrentPackage());
+                emitWithToken(Opcodes.DEREF_ARRAY_NONSTRICT, node.getIndex());
+                emitReg(arrayReg);
+                emitReg(refReg);
+                emit(pkgIdx);
+            }
         }
 
         // Compile the indices (right side) - this is an ArrayLiteralNode
@@ -3176,6 +3200,7 @@ public class BytecodeCompiler implements Visitor {
                 int rd = allocateOutputRegister();
                 emitHashElementGet(node, rd, hashReg, keyReg);
 
+                emitVoidContextTiedFetch(rd);
                 lastResultReg = rd;
             } else {
                 // Expression key - compile it in SCALAR context to ensure we get RuntimeScalar
@@ -3190,13 +3215,22 @@ public class BytecodeCompiler implements Visitor {
                 int rd = allocateOutputRegister();
                 emitHashElementGet(node, rd, hashReg, keyReg);
 
+                emitVoidContextTiedFetch(rd);
                 lastResultReg = rd;
             }
         } else {
             int keyReg = compileMultidimensionalHashKey(keyNode);
             int rd = allocateOutputRegister();
             emitHashElementGet(node, rd, hashReg, keyReg);
+            emitVoidContextTiedFetch(rd);
             lastResultReg = rd;
+        }
+    }
+
+    private void emitVoidContextTiedFetch(int valueReg) {
+        if (currentCallContext == RuntimeContextType.VOID) {
+            emit(Opcodes.FETCH_TIED_SCALAR_VOID);
+            emitReg(valueReg);
         }
     }
 
@@ -3217,7 +3251,7 @@ public class BytecodeCompiler implements Visitor {
             emitReg(keyReg);
             return;
         }
-        if (compilingForeachList) {
+        if (shouldPreserveForeachListAliases()) {
             emit(Opcodes.HASH_GET_FOR_FOREACH);
             emitReg(rd);
             emitReg(hashReg);
@@ -3451,7 +3485,7 @@ public class BytecodeCompiler implements Visitor {
         // In a foreach source, %hash{...} supplies the same writable values
         // as @hash{...}.  Iterating its alternating key/value list would try
         // to modify the read-only key literals before it reaches a value.
-        emit(compilingForeachList ? Opcodes.HASH_SLICE : Opcodes.HASH_KEYVALUE_SLICE);
+        emit(shouldPreserveForeachListAliases() ? Opcodes.HASH_SLICE : Opcodes.HASH_KEYVALUE_SLICE);
         emitReg(rd);
         emitReg(hashReg);
         emitReg(keysListReg);
@@ -3784,7 +3818,7 @@ public class BytecodeCompiler implements Visitor {
 
     int emitHashDerefGet(int baseReg, Node keyExpr, int tokenIndex,
             boolean storeTarget, boolean storeIntermediate) {
-        if (compilingForeachList && !storeTarget) {
+        if (shouldPreserveForeachListAliases() && !storeTarget) {
             int keyReg;
             if (keyExpr instanceof IdentifierNode identifier) {
                 keyReg = allocateRegister();
@@ -3870,7 +3904,7 @@ public class BytecodeCompiler implements Visitor {
 
     int emitHashDerefGetWithKeyReg(int baseReg, int keyReg, int tokenIndex,
             boolean storeTarget, boolean storeIntermediate) {
-        if (compilingForeachList && !storeTarget) {
+        if (shouldPreserveForeachListAliases() && !storeTarget) {
             return emitHashDerefGetForForeach(baseReg, keyReg, tokenIndex);
         }
         if (storeTarget) {
@@ -4083,6 +4117,7 @@ public class BytecodeCompiler implements Visitor {
             Node indexExpr = indexNode.elements.get(0);
             // Use superoperator helper - handles both constant and variable indices
             lastResultReg = emitArrayDerefGet(baseReg, indexExpr, node.getIndex());
+            emitVoidContextTiedFetch(lastResultReg);
         } else {
             throwCompilerException("Multi-element array access not yet implemented");
         }
@@ -4151,11 +4186,13 @@ public class BytecodeCompiler implements Visitor {
                 emitReg(baseReg);
                 emitReg(keyReg);
 
+                emitVoidContextTiedFetch(rd);
                 lastResultReg = rd;
             } else {
                 // Normal hash access: use superoperator helper
                 // The helper handles both RuntimeHash and RuntimeScalar with hashref
                 lastResultReg = emitHashDerefGet(baseReg, keyExpr, node.getIndex());
+                emitVoidContextTiedFetch(lastResultReg);
             }
         } else {
             int keyReg = compileMultidimensionalHashKey(keyNode);
@@ -4175,6 +4212,7 @@ public class BytecodeCompiler implements Visitor {
             emitReg(rd);
             emitReg(hashReg);
             emitReg(keyReg);
+            emitVoidContextTiedFetch(rd);
             lastResultReg = rd;
         }
     }
@@ -6518,6 +6556,24 @@ public class BytecodeCompiler implements Visitor {
                 emitReg(rd);
                 emit(nameIdx);
                 lastResultReg = rd;
+            } else if (node.operand instanceof ListNode) {
+                // Postfix scalar dereference may retain a one-item list node
+                // from its left expression (for example `qw(name)->$*`).
+                compileNode(node.operand, -1, RuntimeContextType.SCALAR);
+                int refReg = lastResultReg;
+                int rd = allocateOutputRegister();
+                if (isStrictRefsEnabled()) {
+                    emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
+                    emitReg(rd);
+                    emitReg(refReg);
+                } else {
+                    int pkgIdx = addToStringPool(getCurrentPackage());
+                    emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
+                    emitReg(rd);
+                    emitReg(refReg);
+                    emit(pkgIdx);
+                }
+                lastResultReg = rd;
             } else {
                 throwCompilerException("Unsupported $ operand: " + node.operand.getClass().getSimpleName());
             }
@@ -6917,29 +6973,27 @@ public class BytecodeCompiler implements Visitor {
                 if (node.operand instanceof OperatorNode operandOp
                         && operandOp.operator.equals("&")) {
                     if (operandOp.operand instanceof IdentifierNode idNode) {
-                        if (operandOp.getAnnotation("parseTimeCodeRef") instanceof RuntimeScalar codeRef
-                                && !(codeRef.value instanceof RuntimeCode code
-                                        && (code.isConstantCv || code.constantValue != null))) {
+                        int fallbackReg = -1;
+                        if (operandOp.getAnnotation("parseTimeCodeRef") instanceof RuntimeScalar codeRef) {
                             RuntimeScalar codeSnapshot = new RuntimeScalar();
                             codeSnapshot.type = codeRef.type;
                             codeSnapshot.value = codeRef.value;
-                            int rd = allocateOutputRegister();
+                            fallbackReg = allocateRegister();
                             int constIdx = addToConstantPool(codeSnapshot);
                             emit(Opcodes.LOAD_CONST);
-                            emitReg(rd);
+                            emitReg(fallbackReg);
                             emit(constIdx);
-                            lastResultReg = rd;
-                            return;
                         }
-                        // If no CV existed when this expression was parsed,
-                        // resolve \&name at runtime. A parse-time CV is retained
-                        // above, as Perl coderefs survive later stash cleanup.
+                        // Resolve the visible CV at execution time. If the
+                        // name was removed after compilation, retain the CV
+                        // captured at the reference site as Perl does.
                         String subName = NameNormalizer.normalizeVariableName(
                                 idNode.name, getCurrentPackage());
                         int rd = allocateOutputRegister();
                         emit(Opcodes.NAMED_CODE_REFERENCE);
                         emitReg(rd);
                         emit(addToStringPool(subName));
+                        emit(fallbackReg);
                         lastResultReg = rd;
                         return;
                     }
@@ -6991,11 +7045,28 @@ public class BytecodeCompiler implements Visitor {
                 // not its size (which would happen in SCALAR context). Assignment
                 // expressions are the exception: \(my @a = ...) references the
                 // scalar assignment result, matching Perl's prototype refgen path.
+                boolean hashDereferenceTarget = node.operand instanceof OperatorNode hashOp
+                        && hashOp.operator.equals("%")
+                        && !(hashOp.operand instanceof IdentifierNode);
                 int refContext = node.operand instanceof BinaryOperatorNode binOp && binOp.operator.equals("=")
                         ? RuntimeContextType.SCALAR
-                        : RuntimeContextType.LIST;
+                        : hashDereferenceTarget ? RuntimeContextType.LVALUE_LIST : RuntimeContextType.LIST;
                 int valueReg;
-                if (node.operand instanceof IdentifierNode identifierNode) {
+                if (node.operand instanceof BinaryOperatorNode slice
+                        && slice.operator.equals("{")
+                        && slice.left instanceof OperatorNode sliceKind
+                        && sliceKind.operator.equals("@")) {
+                    // Refgen over an array hash slice distributes across the
+                    // selected hash entries. Preserve the slice's lvalue
+                    // cells when converting its result to a RuntimeList so
+                    // CREATE_REF creates one scalar reference per key.
+                    compileNode(node.operand, -1, RuntimeContextType.LIST);
+                    int sliceReg = lastResultReg;
+                    valueReg = allocateRegister();
+                    emit(Opcodes.ARRAY_LVALUE_LIST);
+                    emitReg(valueReg);
+                    emitReg(sliceReg);
+                } else if (node.operand instanceof IdentifierNode identifierNode) {
                     // A bare identifier under refgen is a bareword literal:
                     // \_ means a reference to the scalar string "_", not a
                     // reference to @_ merely because the caller frame owns
@@ -7098,6 +7169,12 @@ public class BytecodeCompiler implements Visitor {
             emitReg(scalarReg);
             emit(packageIdx);
             emit(node.getBooleanAnnotation("autovivificationHashSliceStore") ? 1 : 0);
+        } else if (isStrictRefsEnabled() && (node.getBooleanAnnotation("callArgumentHashDereference")
+                || currentCallContext == RuntimeContextType.LVALUE
+                || currentCallContext == RuntimeContextType.LVALUE_LIST)) {
+            emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
+            emitReg(hashReg);
+            emitReg(scalarReg);
         } else if (isStrictRefsEnabled()) {
             emitWithToken(Opcodes.DEREF_HASH_STRICT_EXPLICIT, node.getIndex());
             emitReg(hashReg);
@@ -7259,6 +7336,14 @@ public class BytecodeCompiler implements Visitor {
                     && slice.operator.equals("[")
                     && slice.left instanceof OperatorNode sigil
                     && sigil.operator.equals("@");
+            if (lvalueArgument instanceof OperatorNode hashDereference
+                    && hashDereference.operator.equals("%")
+                    && !(hashDereference.operand instanceof IdentifierNode)) {
+                // Call arguments are lvalue context: %$undef passes an empty
+                // hash and later stores vivify it, instead of dying as an
+                // rvalue dereference does under strict refs.
+                hashDereference.setAnnotation("callArgumentHashDereference", true);
+            }
             if (sliceArgument) {
                 BinaryOperatorNode slice = (BinaryOperatorNode) argument;
                 handleArraySliceCallArgument(slice, (OperatorNode) slice.left);
@@ -7514,8 +7599,12 @@ public class BytecodeCompiler implements Visitor {
     private boolean shouldEmitHashFetchForLocal() {
         return (currentCallContext == RuntimeContextType.LVALUE
                 || currentCallContext == RuntimeContextType.LVALUE_LIST
-                || localHashLvalueCompileDepth > 0 || compilingForeachList)
+                || localHashLvalueCompileDepth > 0 || shouldPreserveForeachListAliases())
                 && suppressLocalHashFetchForLocal == 0;
+    }
+
+    private boolean shouldPreserveForeachListAliases() {
+        return compilingForeachList && RuntimeContextType.isListLike(currentCallContext);
     }
 
     private boolean shouldEmitHashSliceForLocal() {
@@ -7523,7 +7612,7 @@ public class BytecodeCompiler implements Visitor {
         // Ordinary lvalue slices must keep their element cells and scalarize
         // from the slice values; returning localization proxies changes both
         // their postincrement value and their writeback behavior.
-        return (localHashLvalueCompileDepth > 0 || compilingForeachList)
+        return (localHashLvalueCompileDepth > 0 || shouldPreserveForeachListAliases())
                 && suppressLocalHashFetchForLocal == 0;
     }
 
@@ -7960,6 +8049,14 @@ public class BytecodeCompiler implements Visitor {
         // Step 4: Compile the subroutine body
         // Sub-compiler will use parentRegistry to resolve captured variables
         InterpretedCode subCode = subCompiler.compile(node.block);
+        VariableCollectorVisitor codeMetadata = new VariableCollectorVisitor(new HashSet<>());
+        if (node.block != null) {
+            node.block.accept(codeMetadata);
+        }
+        subCode.canReuseAnonymousCodeRefIdentity = !subCompiler.hasStateVariableDeclarations
+                && !codeMetadata.hasStateVariableDeclarations()
+                && !codeMetadata.hasEvalString()
+                && subCompiler.padConstants.isEmpty();
         subCode.lexicalHints = definitionLexicalHints;
         subCode.futureAsyncAwaitSub = node.getBooleanAnnotation("futureAsyncAwaitSub");
         subCode.futureAsyncAwaitFutureClass =
@@ -8076,6 +8173,7 @@ public class BytecodeCompiler implements Visitor {
             if (compileTimeAttributeCodeRef != null
                     && compileTimeAttributeCodeRef.value instanceof RuntimeCode prototype) {
                 prototype.isClosurePrototype = true;
+                subCode.compileTimeAttributeCodeRef = compileTimeAttributeCodeRef;
                 Attributes.transferCompileTimeAttributes(subCode, prototype);
             }
             materializeScalarClosureCaptures(closureVarNames, closureVarIndices);

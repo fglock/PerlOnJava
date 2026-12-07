@@ -458,11 +458,10 @@ public class MathOperators {
                                             RuntimeScalar arg2) {
         RuntimeScalar left = RuntimeScalar.fetchTiedOnce(arg1);
         RuntimeScalar right = RuntimeScalar.fetchTiedOnce(arg2);
+        // INTEGER operands cannot carry a blessed referent or dispatch overload.
         if (target.canUpdateArithmeticIntegerInPlace()
                 && left.type == INTEGER
                 && right.type == INTEGER
-                && RuntimeScalarType.blessedId(left) < 0
-                && RuntimeScalarType.blessedId(right) < 0
                 && !hasWideInteger(left, right)) {
             long a = left.getLong();
             long b = right.getLong();

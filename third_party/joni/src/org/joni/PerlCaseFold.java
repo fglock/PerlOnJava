@@ -64,6 +64,44 @@ final class PerlCaseFold {
         }
     }
 
+    /* Preserve source order while omitting mappings that cannot form a
+     * multi-character reverse fold. The tables are immutable and shared. */
+    private static final class MultiMappings {
+        static final int[] SOURCES;
+        static final byte[] LENGTHS;
+
+        static {
+            int count = 0;
+            for (int i = 0; i < fullMappingCount(); i++) {
+                int length = fullFoldLength(fullSourceAt(i));
+                if (length >= 2 && length <= 3) count++;
+            }
+            SOURCES = new int[count];
+            LENGTHS = new byte[count];
+            int next = 0;
+            for (int i = 0; i < fullMappingCount(); i++) {
+                int source = fullSourceAt(i);
+                int length = fullFoldLength(source);
+                if (length >= 2 && length <= 3) {
+                    SOURCES[next] = source;
+                    LENGTHS[next++] = (byte) length;
+                }
+            }
+        }
+    }
+
+    static int multiMappingCount() {
+        return MultiMappings.SOURCES.length;
+    }
+
+    static int multiSourceAt(int index) {
+        return MultiMappings.SOURCES[index];
+    }
+
+    static int multiLengthAt(int index) {
+        return MultiMappings.LENGTHS[index];
+    }
+
     static int fullFoldLength(int source) {
         return PerlUnicodeCaseFoldData.fullFoldLength(source);
     }

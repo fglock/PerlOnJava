@@ -28,6 +28,9 @@ import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.lang.ref.ReferenceQueue;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -48,6 +51,20 @@ public class XMLLibXML extends PerlModuleBase {
     private static final String XPC_KEY  = "_xpc_state";
     private static final String READER_KEY = "_reader_state";
     private static final String RELAXNG_KEY = "_relaxng_schema";
+    private static final String XMLNS_NAMESPACE_URI = "http://www.w3.org/2000/xmlns/";
+    private static final String DEVEL_NODE_TOKEN_KEY = "org.perlonjava.XMLLibXML.nodeToken";
+    private static final AtomicLong NEXT_DEVEL_NODE_TOKEN = new AtomicLong(1);
+    private static final ReferenceQueue<Node> DEVEL_NODE_QUEUE = new ReferenceQueue<>();
+    private static final Map<Long, DevelNodeReference> DEVEL_NODES = new HashMap<>();
+
+    private static final class DevelNodeReference extends WeakReference<Node> {
+        private final long token;
+
+        DevelNodeReference(long token, Node node) {
+            super(node, DEVEL_NODE_QUEUE);
+            this.token = token;
+        }
+    }
 
     /** Pseudo-namespace for functions registered without namespace ("{}name"). */
     private static final String NONS_NS     = "http://perlonjava.org/xpc-nons";
@@ -156,6 +173,16 @@ public class XMLLibXML extends PerlModuleBase {
             module.registerMethod("DISABLE_THREAD_SUPPORT", null);
             module.registerMethod("encodeToUTF8",         null);
             module.registerMethod("decodeFromUTF8",       null);
+
+            // XML::LibXML::Devel exposes native pointers in XS. PerlOnJava
+            // exposes opaque node tokens only; these tokens are not pointers.
+            String develPkg = "XML::LibXML::Devel";
+            module.registerMethodInPackage(develPkg, "node_from_perl", "develNodeFromPerl");
+            module.registerMethodInPackage(develPkg, "node_to_perl", "develNodeToPerl");
+            module.registerMethodInPackage(develPkg, "refcnt_inc", "unsupportedDevelRefcount");
+            module.registerMethodInPackage(develPkg, "refcnt_dec", "unsupportedDevelRefcount");
+            module.registerMethodInPackage(develPkg, "refcnt", "unsupportedDevelRefcount");
+            module.registerMethodInPackage(develPkg, "fix_owner", "unsupportedDevelOwnerFixup");
             // Push parsing
             module.registerMethod("_start_push",          null);
             module.registerMethod("_push",                null);
@@ -482,6 +509,61 @@ public class XMLLibXML extends PerlModuleBase {
     // ================================================================
     // Node wrapping helpers
     // ================================================================
+
+    private static synchronized long develNodeToken(Node node) {
+        Object existing = node.getUserData(DEVEL_NODE_TOKEN_KEY);
+        if (existing instanceof Long token) return token;
+
+        long token = NEXT_DEVEL_NODE_TOKEN.getAndIncrement();
+        node.setUserData(DEVEL_NODE_TOKEN_KEY, token, null);
+        drainDevelNodeQueue();
+        DEVEL_NODES.put(token, new DevelNodeReference(token, node));
+        return token;
+    }
+
+    private static void drainDevelNodeQueue() {
+        DevelNodeReference reference;
+        while ((reference = (DevelNodeReference) DEVEL_NODE_QUEUE.poll()) != null) {
+            DEVEL_NODES.remove(reference.token, reference);
+        }
+    }
+
+    private static synchronized Node develNode(long token) {
+        drainDevelNodeQueue();
+        DevelNodeReference reference = DEVEL_NODES.get(token);
+        return reference == null ? null : reference.get();
+    }
+
+    public static RuntimeList develNodeFromPerl(RuntimeArray args, int ctx) {
+        RuntimeScalar value = args.size() > 0 ? args.get(0) : null;
+        Node node = value == null ? null : getNode(value);
+        if (node == null) {
+            throw new PerlDieException(new RuntimeScalar(
+                    "XML::LibXML::Devel::node_from_perl expects an XML::LibXML::Node\n"));
+        }
+        return new RuntimeScalar(develNodeToken(node)).getList();
+    }
+
+    public static RuntimeList develNodeToPerl(RuntimeArray args, int ctx) {
+        RuntimeScalar value = args.size() > 0 ? args.get(0) : null;
+        long token = value == null ? 0 : value.getLong();
+        Node node = develNode(token);
+        if (node == null) {
+            throw new PerlDieException(new RuntimeScalar(
+                    "XML::LibXML::Devel::node_to_perl received an unknown or expired node token\n"));
+        }
+        return wrapNode(node).getList();
+    }
+
+    public static RuntimeList unsupportedDevelRefcount(RuntimeArray args, int ctx) {
+        throw new PerlDieException(new RuntimeScalar(
+                "XML::LibXML::Devel reference counts require native libxml2 nodes and are unavailable on PerlOnJava\n"));
+    }
+
+    public static RuntimeList unsupportedDevelOwnerFixup(RuntimeArray args, int ctx) {
+        throw new PerlDieException(new RuntimeScalar(
+                "XML::LibXML::Devel::fix_owner requires native libxml2 nodes and is unavailable on PerlOnJava\n"));
+    }
 
     public static RuntimeScalar wrapNode(Node node) {
         if (node == null) return scalarUndef;
@@ -3137,7 +3219,16 @@ public class XMLLibXML extends PerlModuleBase {
             return WarnDie.die(new RuntimeScalar("createAttributeNS: no root element in document\n"),
                 new RuntimeScalar("\n")).getList();
         }
-        Attr attr = doc.createAttributeNS(ns, qualName);
+        Attr attr;
+        try {
+            attr = doc.createAttributeNS(ns, qualName);
+        } catch (DOMException e) {
+            // XML::LibXML accepts HTML-parser namespace declarations even
+            // when the caller supplies the element namespace for the xmlns
+            // qualified name. The JDK DOM requires the reserved XMLNS URI.
+            if (!"xmlns".equals(qualName) && !qualName.startsWith("xmlns:")) throw e;
+            attr = doc.createAttributeNS(XMLNS_NAMESPACE_URI, qualName);
+        }
         if (args.size() > 3) attr.setValue(args.get(3).toString());
         return wrapNode(attr).getList();
     }

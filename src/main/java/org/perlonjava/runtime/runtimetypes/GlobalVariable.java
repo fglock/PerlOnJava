@@ -119,6 +119,11 @@ public class GlobalVariable {
         return globalState().stashEnumerationVersion();
     }
 
+    /** Whether {@code Pkg::(op} names a code slot for an overload operator in this package. */
+    static boolean hasOverloadOperatorCodeKey(String packageName) {
+        return globalState().overloadOperatorPackages().contains(packageName);
+    }
+
     static void invalidateStashEnumerationCache() {
         globalState().invalidateStashEnumeration();
     }
@@ -191,13 +196,15 @@ public class GlobalVariable {
 
     static void registerCompiledDirectCallSite(String key, CompiledDirectCallSite site) {
         if (key == null || site == null) return;
-        for (String related : compiledDirectCallSiteKeys(key)) {
+        Set<String> keys = compiledDirectCallSiteKeys(key);
+        site.registeredKeys = keys;
+        for (String related : keys) {
             globalState().registerCompiledDirectCallSite(related, site);
         }
     }
 
     static void unregisterCompiledDirectCallSite(String key, CompiledDirectCallSite site) {
-        if (site != null) globalState().unregisterCompiledDirectCallSite(site);
+        if (site != null) globalState().unregisterCompiledDirectCallSite(site, site.registeredKeys);
     }
 
     static RuntimeScalar resolveRegisteredCompiledDirectCallSite(String key, int siteIndex) {
@@ -674,6 +681,7 @@ public class GlobalVariable {
             }
             if (newKey) {
                 invalidateStashEnumerationCache();
+                globalState().noteCodeRefKeyAdded(key);
             }
             if (old != null && old != stashValue) {
                 old.globalCodeRefFqn = null;
@@ -1576,11 +1584,13 @@ public class GlobalVariable {
                 }
             }
         }
+        if (!prefix.endsWith("::")) {
+            // Leaf glob names match exactly; avoid scanning every IO slot.
+            return globalIORefs.containsKey(prefix)
+                    && !hiddenIORefsAfterStashDelete().contains(prefix);
+        }
         for (String key : globalIORefs.keySet()) {
-            boolean matches = prefix.endsWith("::")
-                    ? key.startsWith(prefix)
-                    : key.equals(prefix);
-            if (matches && !hiddenIORefsAfterStashDelete().contains(key)) {
+            if (key.startsWith(prefix) && !hiddenIORefsAfterStashDelete().contains(key)) {
                 return true;
             }
         }
@@ -2663,6 +2673,13 @@ public class GlobalVariable {
             codeReference.globalCodeRefFqn = resolvedKey;
             return codeReference;
         }
+        // A live non-constant CODE slot shadows any compact pseudo-constant
+        // entry left from an earlier definition. In particular, a runtime
+        // typeglob replacement must be visible to a later `\&name` lookup;
+        // falling through to the stale pseudo-constant would return the old CV.
+        if (installed != null) {
+            return null;
+        }
 
         RuntimeScalar scalar = globalPseudoConstants().get(key);
         if (scalar == null) {
@@ -2824,6 +2841,33 @@ public class GlobalVariable {
             runtimeCode.isDeclared = true;
         }
         return codeRef;
+    }
+
+    /**
+     * Resolve a named CODE reference at execution time, retaining the CV that
+     * was visible when the expression was compiled only when the stash no
+     * longer has a defined replacement. Perl observes runtime typeglob
+     * replacements through a later {@code \\&name}, while a saved source CV
+     * remains usable after the name is undefined.
+     */
+    public static RuntimeScalar getGlobalCodeRefForNamedReference(
+            String key, RuntimeScalar compiledFallback) {
+        if (key == null) return new RuntimeScalar();
+        String resolved = resolveGlobAlias(key);
+        RuntimeScalar current = globalCodeRefs.get(resolved);
+        if (current == null && !resolved.equals(key)) {
+            current = globalCodeRefs.get(key);
+        }
+        if (current != null && current.type == RuntimeScalarType.CODE
+                && current.value instanceof RuntimeCode code && code.defined()) {
+            return current;
+        }
+        if (compiledFallback != null
+                && compiledFallback.type == RuntimeScalarType.CODE
+                && compiledFallback.value instanceof RuntimeCode) {
+            return compiledFallback;
+        }
+        return getGlobalCodeRefForNamedReference(key);
     }
 
     /**

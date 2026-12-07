@@ -36,25 +36,37 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
     /** A reference to one of this anonymous array's {@code $#} proxies keeps it alive. */
     boolean retainedByArraySizeReference;
-    /** Identity shared by live {@code $#array} proxies for the current AV state. */
-    private Object arraySizeLvalueGeneration = new Object();
-    /** Active local-array generations, including ancestors whose proxies survive localization. */
-    private final Set<Object> activeArraySizeLvalueGenerations =
-            Collections.newSetFromMap(new IdentityHashMap<>());
+    /**
+     * Identity shared by live {@code $#array} proxies for the current AV state.
+     * Created on first proxy request; most arrays never have one.
+     */
+    private Object arraySizeLvalueGeneration;
+    /**
+     * Active local-array generations, including ancestors whose proxies survive
+     * localization. Null until a generation is first handed out.
+     */
+    private Set<Object> activeArraySizeLvalueGenerations;
     private Integer tiedLocalSizeOverride;
     /** Previous size-proxy generation at each local-array entry. */
     private Stack<Object> localArraySizeLvalueGenerations;
 
-    {
-        activeArraySizeLvalueGenerations.add(arraySizeLvalueGeneration);
-    }
 
     Object arraySizeLvalueGeneration() {
-        return arraySizeLvalueGeneration;
+        Object generation = arraySizeLvalueGeneration;
+        if (generation == null) {
+            generation = new Object();
+            arraySizeLvalueGeneration = generation;
+            if (activeArraySizeLvalueGenerations == null) {
+                activeArraySizeLvalueGenerations = Collections.newSetFromMap(new IdentityHashMap<>());
+            }
+            activeArraySizeLvalueGenerations.add(generation);
+        }
+        return generation;
     }
 
     boolean isArraySizeLvalueGenerationActive(Object generation) {
-        return activeArraySizeLvalueGenerations.contains(generation);
+        return generation != null && activeArraySizeLvalueGenerations != null
+                && activeArraySizeLvalueGenerations.contains(generation);
     }
 
     void clearTiedLocalSizeOverride() {
@@ -63,15 +75,17 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
     void orphanArraySizeLvalues() {
         arrayLengthLvalueOrphaned = true;
-        activeArraySizeLvalueGenerations.clear();
-        arraySizeLvalueGeneration = new Object();
-        activeArraySizeLvalueGenerations.add(arraySizeLvalueGeneration);
+        if (activeArraySizeLvalueGenerations != null) activeArraySizeLvalueGenerations.clear();
+        // The next proxy request starts a fresh generation.
+        arraySizeLvalueGeneration = null;
     }
 
     private void restoreLocalArraySizeLvalueGeneration() {
         if (localArraySizeLvalueGenerations == null
                 || localArraySizeLvalueGenerations.isEmpty()) return;
-        activeArraySizeLvalueGenerations.remove(arraySizeLvalueGeneration);
+        if (activeArraySizeLvalueGenerations != null && arraySizeLvalueGeneration != null) {
+            activeArraySizeLvalueGenerations.remove(arraySizeLvalueGeneration);
+        }
         arraySizeLvalueGeneration = localArraySizeLvalueGenerations.pop();
     }
 
@@ -2703,6 +2717,10 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
      * @return A RuntimeList representing the array.
      */
     public RuntimeList getList() {
+        if (type == AUTOVIVIFY_ARRAY && strictAutovivify) {
+            throw new PerlCompilerException("Can't use an undefined value as an ARRAY reference");
+        }
+
         // If this array has scalarContextSize set (e.g., from keys()), don't copy elements
         // Just wrap the array itself so the scalar context behavior is preserved
         if (this.scalarContextSize != null) {
@@ -3280,8 +3298,8 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
             localArraySizeLvalueGenerations = new Stack<>();
         }
         localArraySizeLvalueGenerations.push(arraySizeLvalueGeneration);
-        arraySizeLvalueGeneration = new Object();
-        activeArraySizeLvalueGenerations.add(arraySizeLvalueGeneration);
+        // The localized state gets its own generation on first proxy request.
+        arraySizeLvalueGeneration = null;
         // Create a new RuntimeArray to save the current state
         RuntimeArray currentState = new RuntimeArray();
         // Copy the current elements to the new state

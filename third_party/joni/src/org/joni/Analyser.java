@@ -3249,9 +3249,9 @@ final class Analyser extends Parser {
             ListNode alternatives = null;
             int candidateCount = 0;
             for (int mappingIndex = 0;
-                    mappingIndex < PerlCaseFold.fullMappingCount(); mappingIndex++) {
-                int source = PerlCaseFold.fullSourceAt(mappingIndex);
-                int length = PerlCaseFold.fullFoldLength(source);
+                    mappingIndex < PerlCaseFold.multiMappingCount(); mappingIndex++) {
+                int source = PerlCaseFold.multiSourceAt(mappingIndex);
+                int length = PerlCaseFold.multiLengthAt(mappingIndex);
                 if (length < 2 || length > count || length > 3) continue;
                 boolean matches = true;
                 for (int index = 0; index < length; index++) {
@@ -3428,9 +3428,9 @@ final class Analyser extends Parser {
         for (ListNode start = sequence; start != null; start = start.tail) {
             for (int desiredLength = 3; desiredLength >= 2; desiredLength--) {
                 for (int mappingIndex = 0;
-                        mappingIndex < PerlCaseFold.fullMappingCount(); mappingIndex++) {
-                    int source = PerlCaseFold.fullSourceAt(mappingIndex);
-                    int length = PerlCaseFold.fullFoldLength(source);
+                        mappingIndex < PerlCaseFold.multiMappingCount(); mappingIndex++) {
+                    int source = PerlCaseFold.multiSourceAt(mappingIndex);
+                    int length = PerlCaseFold.multiLengthAt(mappingIndex);
                     if (length != desiredLength) continue;
 
                     ListNode cursor = start;
