@@ -9,10 +9,11 @@ AI::ML	PERL_FAIL	1		7/8 test programs failed; 0/1 subtests failed	2026-11-07	Per
 AI::MXNetCAPI	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-05	Perl failed	
 AI::NeuralNet::Kohonen::Demo::RGB	PERL_FAIL			Missing: Tk.pm	2026-12-05	Perl failed	
 AI::NeuralNet::Kohonen::Visual	PERL_FAIL	7	6	1/7 subtests failed; 1/1 test programs failed	2026-11-09	Perl failed	
+AI::PredictionClient::Alien::TensorFlowServingProtos	PERL_FAIL	2	1	1/2 subtests failed; 1/3 test programs failed	2026-12-07	Perl failed	
 API::Mathpix	PERL_FAIL	1			2026-11-17	Perl failed	
 ASP4x::Captcha::Imager	PERL_FAIL	3	2	1/3 subtests failed; 3/4 test programs failed	2026-11-20	Perl failed	
 Activator::Build	PERL_FAIL			Configure failed	2026-11-20	Perl failed	
-Aion::Fs	PERL_FAIL	26		4 subtests failed in test files	2026-11-14	Perl failed	
+Aion::Fs	PERL_FAIL	26		4 subtests failed in test files	2026-12-06	Perl failed	
 Aion::Surf	PERL_FAIL				2026-11-17	Perl failed	
 Algorithm::CRF	PERL_FAIL	4	1	3/4 subtests failed; 3/4 test programs failed	2026-12-03	Perl failed	
 Algorithm::FEC	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-02	Perl failed	
@@ -20,11 +21,13 @@ Algorithm::Genetic::Diploid	PERL_FAIL	13		1/5 test programs failed; 0/13 subtest
 Algorithm::LinearManifoldDataClusterer	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-17	Perl failed	
 Algorithm::MinPerfHashTwoLevel	PERL_FAIL	4	0	4/4 subtests failed; 4/4 test programs failed	2026-11-11	Perl failed	
 Algorithm::SVM	PERL_FAIL				2026-12-02	Perl failed	
+Alien::Arrow	PERL_FAIL			Make failed	2026-12-07	Perl failed	
 Alien::Autotools	PERL_FAIL	7	2	5/7 subtests failed; 4/4 test programs failed	2026-11-06	Perl failed	
 Alien::Bit	PERL_FAIL			Make failed	2026-11-14	Perl failed	
 Alien::Brotli	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-20	Perl failed	
 Alien::Build::Plugin::Extract::Libarchive	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-13	Perl failed	
-Alien::DDC::Concordance	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-14	Perl failed	
+Alien::DDC::Concordance	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
+Alien::Doxyparse	PERL_FAIL			Make failed	2026-12-06	Perl failed	
 Alien::Electron	PERL_FAIL	3		1/1 test programs failed; 0/3 subtests failed	2026-11-05	Perl failed	
 Alien::GfsmXL	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-10	Perl failed	
 Alien::HDF4	PERL_FAIL	4	0	4/4 subtests failed; 2/2 test programs failed	2026-11-20	Perl failed	
@@ -35,21 +38,23 @@ Alien::LibUSB	PERL_FAIL			Make failed	2026-12-04	Perl failed
 Alien::Libarchive	PERL_FAIL			Make failed	2026-12-05	Perl failed	
 Alien::Libjio	PERL_FAIL			Configure failed	2026-12-02	Perl failed	
 Alien::LuaJIT	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-16	Perl failed	
-Alien::MUSCLE	PERL_FAIL			Make failed	2026-11-04	Perl failed	
 Alien::Moot	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
 Alien::MuPDF	PERL_FAIL			Make failed	2026-12-01	Perl failed	
 Alien::NSS	PERL_FAIL	2	0	2/2 subtests failed; 3/4 test programs failed	2026-11-13	Perl failed	
 Alien::PDFio	PERL_FAIL	1		1 subtests failed in test files	2026-11-15	Perl failed	
-Alien::SVN	PERL_FAIL			Configure failed	2026-12-03	Perl failed	
+Alien::Pluto	PERL_FAIL			Make failed	2026-12-06	Perl failed	
+Alien::SVN	PERL_FAIL			Configure failed	2026-12-07	Perl failed	
 Alien::SeqAlignment::last	PERL_FAIL			Make failed	2026-11-05	Perl failed	
 Alien::SmokeQt	PERL_FAIL			Configure failed	2026-11-11	Perl failed	
 Alien::SunVox	PERL_FAIL			1/4 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
 Alien::Turso::CLI	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
+Alien::YAMLScript	PERL_FAIL			Make failed	2026-12-05	Perl failed	
 Alien::YARA	PERL_FAIL	1		1 subtests failed in test files	2026-11-18	Perl failed	
-Alien::autoconf	PERL_FAIL			Make failed	2026-12-05	Perl failed	
-Alien::automake	PERL_FAIL			Make failed	2026-12-05	Perl failed	
+Alien::autoconf	PERL_FAIL			Make failed	2026-12-07	Perl failed	
+Alien::automake	PERL_FAIL			Make failed	2026-12-07	Perl failed	
 Alien::cargo	PERL_FAIL	4	1	3/4 subtests failed; 1/2 test programs failed	2026-12-02	Perl failed	
 Alien::cmake3	PERL_FAIL			Make failed	2026-12-05	Perl failed	
+Alien::curl	PERL_FAIL			Make failed	2026-12-05	Perl failed	
 Alien::ghostty	PERL_FAIL			Make failed	2026-12-03	Perl failed	
 Alien::hdt_cpp	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-18	Perl failed	
 Alien::innoextract	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-19	Perl failed	
@@ -61,8 +66,10 @@ Alien::libmariadbclient	PERL_FAIL			Make failed	2026-12-02	Perl failed
 Alien::libpcre	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-09	Perl failed	
 Alien::libpq	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-16	Perl failed	
 Alien::libsndfile	PERL_FAIL			Configure failed	2026-12-04	Perl failed	
+Alien::libuv	PERL_FAIL			Make failed	2026-12-06	Perl failed	
 Alien::libversion	PERL_FAIL			Make failed	2026-11-18	Perl failed	
 Alien::libvterm	PERL_FAIL				2026-11-16	Perl failed	
+Alien::libwebsockets	PERL_FAIL			Make failed	2026-12-05	Perl failed	
 Alien::pdf2htmlEX	PERL_FAIL			Make failed	2026-11-07	Perl failed	
 Alien::psl	PERL_FAIL			Make failed	2026-12-04	Perl failed	
 Alien::xz	PERL_FAIL			Make failed	2026-12-05	Perl failed	
@@ -75,6 +82,7 @@ Amazon::DynamoDB	PERL_FAIL			TIMEOUT (runtime >600s; last output 6s ago)	2026-12
 AmbientOrb::Serial	PERL_FAIL	5	4	1/5 subtests failed; 2/4 test programs failed	2026-11-06	Perl failed	
 Amon2::Setup::Asset::Bootstrap	PERL_FAIL	284		Missing: Text/Xslate/PP/Const.pm	2026-11-14	Perl failed	
 Amon2::Setup::Asset::ES5Shim	PERL_FAIL	284		Missing: Text/Xslate/PP/Const.pm	2026-11-18	Perl failed	
+Analizo	PERL_FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-06	Perl failed	
 Annelidous::Cluster	PERL_FAIL			Make failed	2026-11-11	Perl failed	
 Ansible	PERL_FAIL			Make failed	2026-12-01	Perl failed	
 AntTweakBar	PERL_FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-11-17	Perl failed	
@@ -86,23 +94,20 @@ AnyEvent::MCP	PERL_FAIL	543	484	59/543 subtests failed; 12/32 test programs fail
 AnyEvent::MPRPC	PERL_FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-11-18	Perl failed	
 AnyEvent::Pg::Pool::Multiserver	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-02	Perl failed	
 AnyEvent::Plackup	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-20	Perl failed	
-AnyEvent::RabbitMQ::Fork	PERL_FAIL	3	1	2/3 subtests failed; 1/4 test programs failed	2026-11-04	Perl failed	
 AnyEvent::SIP	PERL_FAIL	3		18/20 test programs failed; 0/3 subtests failed	2026-12-03	Perl failed	
+AnyEvent::Task	PERL_FAIL	1		14/15 test programs failed; 0/1 subtests failed	2026-12-07	Perl failed	
 AnyEvent::ZeroMQ	PERL_FAIL	13	0	13/13 subtests failed; 9/10 test programs failed	2026-12-02	Perl failed	
 AnyMongo	PERL_FAIL	6	5	1/6 subtests failed; 8/10 test programs failed	2026-12-01	Perl failed	
 Apache2::AuthCookie	PERL_FAIL				2026-11-06	Perl failed	
-Apache2::AuthLLDAPSympa	PERL_FAIL			Configure failed	2026-11-05	Perl failed	
-Apache2::Banner	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-09	Perl failed	
+Apache2::Banner	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 Apache2::ClickPath	PERL_FAIL			Unknown test outcome	2026-11-09	Perl failed	
 Apache2::DirBasedHandler	PERL_FAIL	2	0	2/2 subtests failed; 3/3 test programs failed	2026-11-12	Perl failed	
 Apache2::Expression	PERL_FAIL	43		3 subtests failed in test files	2026-12-02	Perl failed	
 Apache2::Filter::TagAware	PERL_FAIL	2	0	2/2 subtests failed; 3/3 test programs failed	2026-11-09	Perl failed	
 Apache2::FixRemote	PERL_FAIL	6	2	4/6 subtests failed; 3/4 test programs failed	2026-12-05	Perl failed	
-Apache2::Layout	PERL_FAIL	4	2	2/4 subtests failed; 2/5 test programs failed	2026-11-04	Perl failed	
 Apache2::ModLogConfig	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
 Apache2::ModSSL	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-03	Perl failed	
 Apache2::Proxy	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-04	Perl failed	
-Apache2::Reload	PERL_FAIL	3	0	3/3 subtests failed; 1/2 test programs failed	2026-11-05	Perl failed	
 Apache2::Response::FileMerge	PERL_FAIL	58	12	46/58 subtests failed; 15/16 test programs failed	2026-12-05	Perl failed	
 Apache2::WebApp::Plugin::DBI	PERL_FAIL	3	1	2/3 subtests failed; 2/2 test programs failed	2026-11-08	Perl failed	
 Apache2::WebApp::Plugin::Mail	PERL_FAIL	3	1	2/3 subtests failed; 2/2 test programs failed	2026-11-09	Perl failed	
@@ -121,7 +126,7 @@ Apache::AxKit::Plugin::AddXSLParams::BasicSession	PERL_FAIL			1/1 test programs 
 Apache::AxKit::Plugins::Session	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-19	Perl failed	
 Apache::AxKit::Provider::File::Formatter	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-07	Perl failed	
 Apache::ClearSilver	PERL_FAIL			TIMEOUT (runtime >300s; last output 0s ago)	2026-11-07	Perl failed	
-Apache::Cookie	PERL_FAIL			Configure failed	2026-12-04	Perl failed	
+Apache::Cookie	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
 Apache::CookieToQuery	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-14	Perl failed	
 Apache::CryptHash	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-18	Perl failed	
 Apache::DBI::Cache	PERL_FAIL	5	2	3/5 subtests failed; 5/12 test programs failed	2026-11-08	Perl failed	
@@ -130,7 +135,6 @@ Apache::DummyScoreboard	PERL_FAIL			Configure failed	2026-11-20	Perl failed
 Apache::EmbeddedPerl::Lite	PERL_FAIL			7/7 test programs failed; 0/0 subtests failed	2026-11-07	Perl failed	
 Apache::FilteringProxy	PERL_FAIL			Configure failed	2026-11-20	Perl failed	
 Apache::Framework::App	PERL_FAIL	9	0	9/9 subtests failed; 7/7 test programs failed	2026-12-01	Perl failed	
-Apache::Icon	PERL_FAIL			Configure failed	2026-11-04	Perl failed	
 Apache::ImageShoehorn	PERL_FAIL	19	6	13/19 subtests failed; 1/1 test programs failed	2026-12-02	Perl failed	
 Apache::MagicPOST	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-30	Perl failed	
 Apache::Mmap	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
@@ -139,7 +143,7 @@ Apache::PAR	PERL_FAIL			Configure failed	2026-11-13	Perl failed
 Apache::PerlVINC	PERL_FAIL			Configure failed	2026-11-12	Perl failed	
 Apache::PhotoIndex	PERL_FAIL			Configure failed	2026-12-03	Perl failed	
 Apache::Proxy	PERL_FAIL			Configure failed	2026-11-07	Perl failed	
-Apache::RewritingProxy	PERL_FAIL			Configure failed	2026-11-20	Perl failed	
+Apache::RewritingProxy	PERL_FAIL			Configure failed	2026-12-07	Perl failed	
 Apache::SWIT	PERL_FAIL			TIMEOUT (runtime >300s; last output 1s ago)	2026-11-06	Perl failed	
 Apache::Session::Lock::Memorycached	PERL_FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-11-05	Perl failed	
 Apache::TopicMaps	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-09	Perl failed	
@@ -155,12 +159,14 @@ App1	PERL_FAIL	801		1/35 test programs failed; 0/801 subtests failed	2026-12-03	
 App::Alice	PERL_FAIL	22	21	1/22 subtests failed; 4/5 test programs failed	2026-12-04	Perl failed	
 App::Anarch	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-17	Perl failed	
 App::BLT	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
-App::Bernard	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-16	Perl failed	
+App::Bernard	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-05	Perl failed	
 App::Bitcoin::PaperWallet	PERL_FAIL	2	0	2/2 subtests failed; 3/4 test programs failed	2026-12-02	Perl failed	
 App::BlurFill::Web	PERL_FAIL	4	3	1/4 subtests failed; 2/3 test programs failed	2026-11-16	Perl failed	
 App::BookmarkFeed	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-09	Perl failed	
 App::CLI::Extension	PERL_FAIL	1		16/17 test programs failed; 0/1 subtests failed	2026-12-03	Perl failed	
+App::CamelPKI	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 228s)	2026-12-06	Perl failed	
 App::Caoliu	PERL_FAIL	1		3/3 test programs failed; 0/1 subtests failed	2026-11-12	Perl failed	
+App::Changelord	PERL_FAIL	12	11	1/12 subtests failed; 2/6 test programs failed	2026-12-06	Perl failed	
 App::Chart	PERL_FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-11-14	Perl failed	
 App::Cppref	PERL_FAIL	7	0	7/7 subtests failed; 1/1 test programs failed	2026-11-15	Perl failed	
 App::DBI::Loader	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-06	Perl failed	
@@ -197,30 +203,31 @@ App::Prove::Dist	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	202
 App::Prove::Plugin::MySQLPool	PERL_FAIL	2		1 subtests failed in test files	2026-12-03	Perl failed	
 App::RecordStream::Operation::collate::WrappedClumperCallback	PERL_FAIL	98	71	27/98 subtests failed; 63/64 test programs failed	2026-11-19	Perl failed	
 App::Reg	PERL_FAIL	5	3	2/5 subtests failed; 1/2 test programs failed	2026-11-16	Perl failed	
-App::Report::Generator	PERL_FAIL	8	6	2/8 subtests failed; 1/6 test programs failed	2026-11-04	Perl failed	
+App::Requirement::Arch	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
+App::SD	PERL_FAIL			45/45 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
+App::SFDC::Deploy	PERL_FAIL			Unknown test outcome	2026-12-06	Perl failed	
 App::SimulateReads::Command::Digest	PERL_FAIL	27		23 subtests failed in test files	2026-11-17	Perl failed	
 App::SmokeBox::Mini::Plugin::Stats	PERL_FAIL	1	0	1/1 subtests failed; 1/3 test programs failed	2026-11-14	Perl failed	
 App::Stacktrace	PERL_FAIL			2/4 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
 App::TemplateServer	PERL_FAIL	4	1	3/4 subtests failed; 4/4 test programs failed	2026-11-10	Perl failed	
-App::Test::DWG::LibreDWG::DwgRead	PERL_FAIL	9	8	1/9 subtests failed; 1/4 test programs failed	2026-11-05	Perl failed	
 App::USBKeyCopyCon	PERL_FAIL	7	5	2/7 subtests failed; 2/3 test programs failed	2026-11-16	Perl failed	
 App::Unicheck::Modules::MySQL	PERL_FAIL	3	2	1/3 subtests failed; 1/4 test programs failed	2026-12-01	Perl failed	
 App::UpdateCPANfile	PERL_FAIL	2			2026-11-19	Perl failed	
 App::WRT	PERL_FAIL	18	14	4/18 subtests failed; 9/14 test programs failed	2026-11-17	Perl failed	
-App::Widget::HierView	PERL_FAIL	3	0	3/3 subtests failed; 1/1 test programs failed	2026-11-04	Perl failed	
 App::XScreenSaver::DBus	PERL_FAIL	5	0	5/5 subtests failed; 1/3 test programs failed	2026-11-15	Perl failed	
 App::a2pdf	PERL_FAIL	3	2	1/3 subtests failed; 1/2 test programs failed	2026-11-06	Perl failed	
 App::count	PERL_FAIL	33		2/8 test programs failed; 0/33 subtests failed	2026-11-08	Perl failed	
 App::cpang	PERL_FAIL	2	0	2/2 subtests failed; 2/3 test programs failed	2026-11-15	Perl failed	
 App::jsonvalidate	PERL_FAIL	4	1	3/4 subtests failed; 1/7 test programs failed	2026-11-08	Perl failed	
-App::local::lib::Win32Helper	PERL_FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-11-05	Perl failed	
 App::locket	PERL_FAIL	18		1/2 test programs failed; 0/18 subtests failed	2026-12-04	Perl failed	
 App::mirai	PERL_FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-12-04	Perl failed	
 App::mookview	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-04	Perl failed	
+App::orgdaemon	PERL_FAIL			Unknown test outcome	2026-12-07	Perl failed	
 App::rdapper	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 147s)	2026-11-18	Perl failed	
 App::vaporcalc	PERL_FAIL	28		24/32 test programs failed; 0/28 subtests failed	2026-12-04	Perl failed	
 AppReg	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-19	Perl failed	
 Archive::BagIt::App	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-04	Perl failed	
+Archive::BagIt::Plugin::Algorithm::SHA256	PERL_FAIL	8	7	1/8 subtests failed; 3/3 test programs failed	2026-12-05	Perl failed	
 Archive::Libarchive::Extract	PERL_FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-11-05	Perl failed	
 Archive::Libarchive::XS	PERL_FAIL			Configure failed	2026-12-02	Perl failed	
 Archive::Rar	PERL_FAIL	24	19	5/24 subtests failed; 6/8 test programs failed	2026-11-13	Perl failed	
@@ -228,24 +235,25 @@ Archive::SimpleExtractor::7z	PERL_FAIL	17	11	6/17 subtests failed; 1/3 test prog
 Archive::TAP::Convert	PERL_FAIL	4	2	2/4 subtests failed; 2/3 test programs failed	2026-11-09	Perl failed	
 Arcus::Base	PERL_FAIL	1	0	1/1 subtests failed; 12/12 test programs failed	2026-11-15	Perl failed	
 Ark	PERL_FAIL	13		7 subtests failed in test files	2026-11-17	Perl failed	
-Array_Type	PERL_FAIL	5	3	2/5 subtests failed; 20/20 test programs failed	2026-11-04	Perl failed	
 Art::World	PERL_FAIL			No parseable output	2026-12-01	Perl failed	
 Astro::SIMBAD	PERL_FAIL	33		1/3 test programs failed; 0/33 subtests failed	2026-11-17	Perl failed	
 Astro::SLA	PERL_FAIL	5	0	5/5 subtests failed; 6/6 test programs failed	2026-11-06	Perl failed	
 Astro::SkyCat	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-07	Perl failed	
+Astro::XSPEC::TableModel	PERL_FAIL	6	1	5/6 subtests failed; 3/5 test programs failed	2026-12-05	Perl failed	
 AtteanX::Store::LMDB	PERL_FAIL	5	0	5/5 subtests failed; 4/4 test programs failed	2026-11-16	Perl failed	
 Audio::AntiResonator	PERL_FAIL			Configure failed	2026-12-04	Perl failed	
 Audio::Ardour::Control	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-05	Perl failed	
-Audio::Opusfile	PERL_FAIL	2	0	2/2 subtests failed; 1/2 test programs failed	2026-11-04	Perl failed	
 Audio::SunVox::FFI	PERL_FAIL			1/5 test programs failed; 0/0 subtests failed	2026-11-17	Perl failed	
 Audio::TagLib	PERL_FAIL	125	4	121/125 subtests failed; 60/60 test programs failed	2026-11-18	Perl failed	
 Audio::aKodePlayer	PERL_FAIL	6	4	2/6 subtests failed; 3/5 test programs failed	2026-11-10	Perl failed	
 Aut	PERL_FAIL			Missing: Math/Pari.pm	2026-11-17	Perl failed	
 Auth::Sticky	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-04	Perl failed	
-Authen::PAM::Module	PERL_FAIL	4	2	2/4 subtests failed; 1/1 test programs failed	2026-11-13	Perl failed	
+Authen::ACE4	PERL_FAIL				2026-12-06	Perl failed	
+Authen::Krb5	PERL_FAIL			Configure failed	2026-12-07	Perl failed	
+Authen::Krb5::Effortless	PERL_FAIL	1		1 subtests failed in test files	2026-12-07	Perl failed	
+Authen::PAM::Module	PERL_FAIL	4	2	2/4 subtests failed; 1/1 test programs failed	2026-12-06	Perl failed	
 AutoSQL::AdaptorFactory	PERL_FAIL	2		3/3 test programs failed; 0/2 subtests failed	2026-11-16	Perl failed	
 Autocache	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 207s)	2026-12-05	Perl failed	
-AxKit2	PERL_FAIL			7/9 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
 AxKit::App::TABOO	PERL_FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-11-18	Perl failed	
 AxKit::Plugin::DisableXSLTParams	PERL_FAIL			Unknown test outcome	2026-12-02	Perl failed	
 AxKit::XSP::AttrParam	PERL_FAIL			Unknown test outcome	2026-12-05	Perl failed	
@@ -258,22 +266,24 @@ B::JVM::Jasmin	PERL_FAIL				2026-11-12	Perl failed
 B::Tap	PERL_FAIL	1	0	1/1 subtests failed; 7/7 test programs failed	2026-11-10	Perl failed	
 B::Tree	PERL_FAIL				2026-11-10	Perl failed	
 B::XPath	PERL_FAIL	5		2/5 test programs failed; 0/5 subtests failed	2026-11-06	Perl failed	
+BBS::Perm	PERL_FAIL	9	6	3/9 subtests failed; 3/5 test programs failed	2026-12-06	Perl failed	
 BIE::Data::HDF5	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
 BIE::Data::HDF5::Data	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-05	Perl failed	
 BTRIEVE::Native	PERL_FAIL	5	0	5/5 subtests failed; 6/6 test programs failed	2026-12-01	Perl failed	
 Babble::Output::HTML	PERL_FAIL	64	61	3/64 subtests failed; 2/7 test programs failed	2026-12-01	Perl failed	
 Backup::Duplicity::YADW	PERL_FAIL	1		1 subtests failed in test files	2026-11-13	Perl failed	
 Beam::Make	PERL_FAIL	27	25	2/27 subtests failed; 2/6 test programs failed	2026-12-02	Perl failed	
-Beekeeper	PERL_FAIL			18 subtests failed in test files	2026-11-04	Perl failed	
 BerkeleyDB::Lite	PERL_FAIL			Configure failed	2026-11-16	Perl failed	
 Biblio::Biblio	PERL_FAIL	38	33	5/38 subtests failed; 3/6 test programs failed	2026-11-14	Perl failed	
+Bio::AlignIO::stockholm	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 224s)	2026-12-06	Perl failed	
 Bio::AutomatedAnnotation	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 207s)	2026-11-14	Perl failed	
 Bio::DB::ESoap	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 218s)	2026-12-04	Perl failed	
 Bio::DB::GFF	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 217s)	2026-11-20	Perl failed	
 Bio::DB::NextProt	PERL_FAIL	6		1/2 test programs failed; 0/6 subtests failed	2026-12-05	Perl failed	
 Bio::DOOP::Util::Run::Admin	PERL_FAIL	39	35	4/39 subtests failed; 2/3 test programs failed	2026-12-01	Perl failed	
 Bio::Das::ProServer::Config	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-08	Perl failed	
-Bio::GMOD::Blast::Graph	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-08	Perl failed	
+Bio::Emboss	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
+Bio::GMOD::Blast::Graph	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 220s)	2026-12-06	Perl failed	
 Bio::Graphics::ConfiguratorI	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-07	Perl failed	
 Bio::IlluminaSAV	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-09	Perl failed	
 Bio::Installer::Clustalw	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 219s)	2026-11-18	Perl failed	
@@ -282,7 +292,7 @@ Bio::KEGG::API	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-
 Bio::MedChunker	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 227s)	2026-12-02	Perl failed	
 Bio::NEXUS	PERL_FAIL	480		1/37 test programs failed; 0/480 subtests failed	2026-11-20	Perl failed	
 Bio::ORA	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 204s)	2026-11-17	Perl failed	
-Bio::Protease	PERL_FAIL	22	18	4/22 subtests failed; 5/7 test programs failed	2026-11-07	Perl failed	
+Bio::Protease	PERL_FAIL	22	18	4/22 subtests failed; 5/7 test programs failed	2026-12-05	Perl failed	
 Bio::RNA::RNAaliSplit	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-11	Perl failed	
 Bio::SDRS	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-11-18	Perl failed	
 Bio::SeqIO::excel	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 220s)	2026-11-18	Perl failed	
@@ -295,6 +305,7 @@ Bison	PERL_FAIL	6	5	1/6 subtests failed; 1/5 test programs failed	2026-12-02	Per
 Bit::Set::DB::SETOP_COUNT_OPTS	PERL_FAIL	1		3/4 test programs failed; 0/1 subtests failed	2026-11-14	Perl failed	
 Bitmask::Data	PERL_FAIL	36	35	1/36 subtests failed; 8/9 test programs failed	2026-11-09	Perl failed	
 Blosxom::Entry::Twitter	PERL_FAIL	129	127	2/129 subtests failed; 1/10 test programs failed	2026-11-19	Perl failed	
+Blosxom::Plugin::Core	PERL_FAIL	50	48	2/50 subtests failed; 4/12 test programs failed	2026-12-05	Perl failed	
 BoardStreams::Client::Channel	PERL_FAIL	5		3 subtests failed in test files	2026-11-13	Perl failed	
 Bootylicious	PERL_FAIL	150	131	19/150 subtests failed; 14/25 test programs failed	2026-11-16	Perl failed	
 Bot::Babelfish	PERL_FAIL	4	2	2/4 subtests failed; 3/7 test programs failed	2026-11-13	Perl failed	
@@ -306,64 +317,63 @@ Bot::Cobalt::Plugin::Ohm	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no outpu
 Bot::Cobalt::Plugin::RandomQuote	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 200s)	2026-11-15	Perl failed	
 Bot::Cobalt::Plugin::Urban	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 202s)	2026-11-18	Perl failed	
 Bot::Cobalt::Plugin::Weather	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 200s)	2026-11-18	Perl failed	
-Bot::Pluggable	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-08	Perl failed	
+Bot::Pluggable	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-05	Perl failed	
 Bot::R9K	PERL_FAIL	6	5	1/6 subtests failed; 1/5 test programs failed	2026-11-18	Perl failed	
 Bricklayer::Templater	PERL_FAIL	65	64	1/65 subtests failed; 1/6 test programs failed	2026-11-14	Perl failed	
 Bubble	PERL_FAIL			Make failed	2026-12-02	Perl failed	
 Bus_mySUBS	PERL_FAIL				2026-11-30	Perl failed	
-Business::CPI::Account	PERL_FAIL	226	223	3/226 subtests failed; 1/8 test programs failed	2026-11-05	Perl failed	
 Business::CPI::Buyer::Moip	PERL_FAIL	12	8	4/12 subtests failed; 4/4 test programs failed	2026-11-20	Perl failed	
 Business::LetterWriter	PERL_FAIL	1		2/3 test programs failed; 0/1 subtests failed	2026-12-03	Perl failed	
 Business::OnlinePayment::BitPay::KeyUtils	PERL_FAIL				2026-11-16	Perl failed	
+Business::OnlinePayment::PPIPayMover	PERL_FAIL	3		4/7 test programs failed; 0/3 subtests failed	2026-12-06	Perl failed	
 Business::OnlinePayment::PaymentsGateway	PERL_FAIL	3		1/4 test programs failed; 0/3 subtests failed	2026-11-14	Perl failed	
+Business::OnlinePayment::TransactionCentral	PERL_FAIL	13	8	5/13 subtests failed; 5/13 test programs failed	2026-12-07	Perl failed	
 Business::PT::NIF	PERL_FAIL	22	21	1/22 subtests failed; 1/5 test programs failed	2026-12-04	Perl failed	
 Business::PayPal	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-20	Perl failed	
 Business::TNT::ExpressConnect	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-06	Perl failed	
 Business::UPS::Tracking	PERL_FAIL	38	34	4/38 subtests failed; 4/5 test programs failed	2026-11-08	Perl failed	
-C3000	PERL_FAIL	1		1 subtests failed in test files	2026-11-13	Perl failed	
-C::TCC	PERL_FAIL	12	1	11/12 subtests failed; 11/12 test programs failed	2026-11-04	Perl failed	
+C3000	PERL_FAIL	1		1 subtests failed in test files	2026-12-05	Perl failed	
 C::sparse::sym::EXPR_ALIGNOF	PERL_FAIL				2026-11-16	Perl failed	
 CAD::Drawing	PERL_FAIL	108	16	92/108 subtests failed; 3/6 test programs failed	2026-12-05	Perl failed	
 CAD::Drawing::IO::DWGI	PERL_FAIL	1	0	1/1 subtests failed; 2/5 test programs failed	2026-11-06	Perl failed	
-CAD::Drawing::IO::OpenDWG	PERL_FAIL	1	0	1/1 subtests failed; 1/4 test programs failed	2026-11-05	Perl failed	
 CAD::Drawing::IO::PostScript	PERL_FAIL	1	0	1/1 subtests failed; 1/4 test programs failed	2026-12-04	Perl failed	
 CAD::Firemen	PERL_FAIL	323	314	9/323 subtests failed; 3/28 test programs failed	2026-12-01	Perl failed	
 CDB::TinyCDB	PERL_FAIL	31	10	21/31 subtests failed; 5/5 test programs failed	2026-12-03	Perl failed	
-CGI::AppBuilder::Frame	PERL_FAIL			Configure failed	2026-11-04	Perl failed	
 CGI::AppBuilder::Log	PERL_FAIL			Configure failed	2026-11-20	Perl failed	
 CGI::AppBuilder::MapSecus	PERL_FAIL			Configure failed	2026-11-17	Perl failed	
 CGI::AppBuilder::TaskForms	PERL_FAIL			Configure failed	2026-11-15	Perl failed	
-CGI::AppBuilder::Tasks	PERL_FAIL			Configure failed	2026-11-05	Perl failed	
 CGI::Application::Framework	PERL_FAIL			Configure failed	2026-12-02	Perl failed	
 CGI::Application::HelpMan	PERL_FAIL	25		1/2 test programs failed; 0/25 subtests failed	2026-12-04	Perl failed	
 CGI::Application::Plugin::AJAXUpload	PERL_FAIL	16	14	2/16 subtests failed; 4/13 test programs failed	2026-11-14	Perl failed	
+CGI::Application::Plugin::CaptureIO	PERL_FAIL	2		1/3 test programs failed; 0/2 subtests failed	2026-12-07	Perl failed	
 CGI::Application::Plugin::Thumbnail	PERL_FAIL	11		1/3 test programs failed; 0/11 subtests failed	2026-11-20	Perl failed	
 CGI::Application::Search	PERL_FAIL	3	1	2/3 subtests failed; 7/8 test programs failed	2026-11-14	Perl failed	
-CGI::Builder::DFVCheck	PERL_FAIL	2	1	1/2 subtests failed; 3/4 test programs failed	2026-11-05	Perl failed	
 CGI::FormBuilder::Messages::__LANG__	PERL_FAIL	583	579	4/583 subtests failed; 2/11 test programs failed	2026-11-13	Perl failed	
 CGI::Plus	PERL_FAIL	4		1/1 test programs failed; 0/4 subtests failed	2026-11-14	Perl failed	
 CGI::Untaint::country	PERL_FAIL	9		1/3 test programs failed; 0/9 subtests failed	2026-11-10	Perl failed	
 CGI::Untaint::html	PERL_FAIL				2026-11-13	Perl failed	
+CGI::Validate	PERL_FAIL				2026-12-05	Perl failed	
 CGI::Widget::DBI::Search	PERL_FAIL	46	0	46/46 subtests failed; 3/3 test programs failed	2026-11-18	Perl failed	
 CGI::Wiki::Kwiki	PERL_FAIL			13/13 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
 CGI::Wiki::Plugin::Locator::UK	PERL_FAIL			5/5 test programs failed; 0/0 subtests failed	2026-11-14	Perl failed	
-CGI::Wiki::Plugin::SpamMonkey	PERL_FAIL	9		1/3 test programs failed; 0/9 subtests failed	2026-11-04	Perl failed	
 CGI::Wiki::Simple	PERL_FAIL	34	21	13/34 subtests failed; 13/22 test programs failed	2026-11-15	Perl failed	
 CGI::Wiki::Store::Mediawiki	PERL_FAIL	6	4	2/6 subtests failed; 2/4 test programs failed	2026-12-03	Perl failed	
 CGIS	PERL_FAIL	4	3	1/4 subtests failed; 1/1 test programs failed	2026-12-05	Perl failed	
 CHAR	PERL_FAIL	374	366	8/374 subtests failed; 4/15 test programs failed	2026-11-09	Perl failed	
 CHI::Driver::BerkeleyDB	PERL_FAIL	2	0	2/2 subtests failed; 2/4 test programs failed	2026-11-18	Perl failed	
 CHI::Driver::BerkeleyDB::Manager	PERL_FAIL	1		1 subtests failed in test files	2026-11-07	Perl failed	
-CHI::Driver::LMDB	PERL_FAIL	3	1	2/3 subtests failed; 3/4 test programs failed	2026-11-09	Perl failed	
+CHI::Driver::LMDB	PERL_FAIL	3	1	2/3 subtests failed; 3/4 test programs failed	2026-12-06	Perl failed	
 CHI::Test::MemcachedFast::Driver	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-04	Perl failed	
 CORBA::Any	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
 CORBA::MICO	PERL_FAIL			Configure failed	2026-11-30	Perl failed	
 CORE::GLOBAL	PERL_FAIL	3		2 subtests failed in test files	2026-11-16	Perl failed	
 CPAN::Distribution::ReleaseHistory	PERL_FAIL	7	5	2/7 subtests failed; 1/5 test programs failed	2026-11-11	Perl failed	
 CPAN::InGit	PERL_FAIL	1		1 subtests failed in test files	2026-11-13	Perl failed	
+CPAN::IndexPod	PERL_FAIL	4	2	2/4 subtests failed; 2/3 test programs failed	2026-12-06	Perl failed	
 CPAN::Maker::Bootstrapper	PERL_FAIL	33		1/5 test programs failed; 0/33 subtests failed	2026-12-01	Perl failed	
+CPAN::Mini::Portable	PERL_FAIL	22	17	5/22 subtests failed; 4/5 test programs failed	2026-12-06	Perl failed	
 CPAN::Mini::ProjectDocs	PERL_FAIL			No parseable output	2026-11-07	Perl failed	
-CPAN::Reporter::Smoker::Safer	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-14	Perl failed	
+CPAN::Reporter::Smoker::Safer	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 195s)	2026-12-07	Perl failed	
 CPAN::Test::Dummy::Perl5::Build::Fails	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-11-18	Perl failed	
 CPAN::Testers::Data::Uploads	PERL_FAIL	81	72	9/81 subtests failed; 3/17 test programs failed	2026-12-02	Perl failed	
 CPANPLUS::Shell::Tk	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-07	Perl failed	
@@ -388,12 +398,12 @@ Carp::Datum	PERL_FAIL	5		4/5 test programs failed; 0/5 subtests failed	2026-12-0
 Carp::Datum::Assert	PERL_FAIL	18	17	1/18 subtests failed; 1/5 test programs failed	2026-11-06	Perl failed	
 Catalyst	PERL_FAIL			TIMEOUT (runtime >7320s; last output 20s ago)	2026-12-03	Perl failed	
 Catalyst::Action::FromPSGI	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-07	Perl failed	
-Catalyst::Action::JSORB	PERL_FAIL			TIMEOUT (runtime >300s; last output 4s ago)	2026-11-05	Perl failed	
 Catalyst::Alarm	PERL_FAIL	10		1/5 test programs failed; 0/10 subtests failed	2026-12-02	Perl failed	
 Catalyst::Authentication::Realm::SimpleDB	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-12	Perl failed	
 Catalyst::Authentication::Store::Crowd	PERL_FAIL	6	5	1/6 subtests failed; 1/4 test programs failed	2026-11-15	Perl failed	
 Catalyst::Authentication::Store::Htpasswd	PERL_FAIL	37		1 subtests failed in test files	2026-12-01	Perl failed	
 Catalyst::Controller::Imager	PERL_FAIL			3/5 test programs failed; 0/0 subtests failed	2026-12-01	Perl failed	
+Catalyst::Engine::Server	PERL_FAIL	1	0	1/1 subtests failed; 1/3 test programs failed	2026-12-05	Perl failed	
 Catalyst::Engine::XMPP2	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 160s)	2026-11-17	Perl failed	
 Catalyst::Enzyme	PERL_FAIL	45	26	19/45 subtests failed; 10/13 test programs failed	2026-12-04	Perl failed	
 Catalyst::Helper::Model::Filemaker	PERL_FAIL	8	4	4/8 subtests failed; 3/5 test programs failed	2026-11-08	Perl failed	
@@ -401,7 +411,6 @@ Catalyst::Helper::TDClass	PERL_FAIL			TIMEOUT (runtime >300s; last output 3s ago
 Catalyst::Helper::View::ClearSilver	PERL_FAIL	2	1	1/2 subtests failed; 1/3 test programs failed	2026-11-20	Perl failed	
 Catalyst::Helper::View::Mason	PERL_FAIL	73	72	1/73 subtests failed; 1/18 test programs failed	2026-11-16	Perl failed	
 Catalyst::Helper::View::Mason2	PERL_FAIL	3	1	2/3 subtests failed; 2/2 test programs failed	2026-11-07	Perl failed	
-Catalyst::Helper::View::Thumbnail	PERL_FAIL	4	3	1/4 subtests failed; 1/3 test programs failed	2026-11-04	Perl failed	
 Catalyst::Manual::Monthly	PERL_FAIL	8	7	1/8 subtests failed; 1/5 test programs failed	2026-11-14	Perl failed	
 Catalyst::Model::HTMLFormhandler	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-08	Perl failed	
 Catalyst::Model::Memcached	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-19	Perl failed	
@@ -411,7 +420,9 @@ Catalyst::Model::SOAP	PERL_FAIL	6	0	6/6 subtests failed; 6/6 test programs faile
 Catalyst::Model::Search	PERL_FAIL	22	20	2/22 subtests failed; 1/6 test programs failed	2026-12-02	Perl failed	
 Catalyst::Model::Tarantool	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-15	Perl failed	
 Catalyst::Plugin::AuthenCookie	PERL_FAIL	18	17	1/18 subtests failed; 1/4 test programs failed	2026-12-02	Perl failed	
-Catalyst::Plugin::Cache	PERL_FAIL	40		2/6 test programs failed; 0/40 subtests failed	2026-11-08	Perl failed	
+Catalyst::Plugin::Cache	PERL_FAIL	40		2/6 test programs failed; 0/40 subtests failed	2026-12-07	Perl failed	
+Catalyst::Plugin::Captcha	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-06	Perl failed	
+Catalyst::Plugin::CheckFileUploadTypes	PERL_FAIL			1/3 test programs failed; 0/0 subtests failed	2026-12-07	Perl failed	
 Catalyst::Plugin::Config::YAML	PERL_FAIL	3		3/3 test programs failed; 0/3 subtests failed	2026-11-06	Perl failed	
 Catalyst::Plugin::ConfigurablePathTo	PERL_FAIL	3	2	1/3 subtests failed; 1/3 test programs failed	2026-11-09	Perl failed	
 Catalyst::Plugin::FormValidator::Lazy	PERL_FAIL	1		1/4 test programs failed; 0/1 subtests failed	2026-11-10	Perl failed	
@@ -434,21 +445,23 @@ Catmandu::Bag::IdGenerator::Datahub	PERL_FAIL				2026-12-01	Perl failed
 Catmandu::Plugin::Versions	PERL_FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-12-04	Perl failed	
 Catmandu::Store::AAT::API	PERL_FAIL	9			2026-11-16	Perl failed	
 Catmandu::Store::Multi::Base	PERL_FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-11-18	Perl failed	
+Cave::Wrapper	PERL_FAIL			1 subtests failed in test files	2026-12-07	Perl failed	
 Cavil::CLI	PERL_FAIL	24	14	10/24 subtests failed; 6/10 test programs failed	2026-11-18	Perl failed	
 Ceph::Rados	PERL_FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-11-15	Perl failed	
 Char::Ebig5hkscs	PERL_FAIL	2	1	1/2 subtests failed; 389/389 test programs failed	2026-11-13	Perl failed	
-Chart::OFC2	PERL_FAIL			TIMEOUT (runtime >300s; last output 10s ago)	2026-11-04	Perl failed	
 Chart::Sequence	PERL_FAIL	2		6/7 test programs failed; 0/2 subtests failed	2026-11-19	Perl failed	
-Check::OneHash	PERL_FAIL	357	348	9/357 subtests failed; 3/20 test programs failed	2026-11-03	Perl failed	
 Chess::FIDE	PERL_FAIL	2		1 subtests failed in test files	2026-12-03	Perl failed	
+Chipcard::CTAPI	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-12-06	Perl failed	
 Cikl::Authentication::Factory	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-14	Perl failed	
 Cisco::Conf	PERL_FAIL			Configure failed	2026-11-12	Perl failed	
+Class::DBI::DDL::_safe	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-05	Perl failed	
 Class::DBI::Lite::Driver	PERL_FAIL	3		1/2 test programs failed; 0/3 subtests failed	2026-12-04	Perl failed	
-Class::DBI::SearchGenerator	PERL_FAIL	372		7/24 test programs failed; 0/372 subtests failed	2026-11-04	Perl failed	
-Class::MakeMethods	PERL_FAIL	990	989	1/990 subtests failed; 49/121 test programs failed	2026-11-08	Perl failed	
+Class::DBI::ViewLoader	PERL_FAIL	159	157	2/159 subtests failed; 1/7 test programs failed	2026-12-06	Perl failed	
+Class::MakeMethods	PERL_FAIL	1042	1041	1/1042 subtests failed; 47/121 test programs failed	2026-12-06	Perl failed	
 Class::MakeMethods::Template::DiskCache	PERL_FAIL	972	971	1/972 subtests failed; 16/86 test programs failed	2026-11-09	Perl failed	
 Class::MakeMethods::Template::PseudoHash	PERL_FAIL	862		52/110 test programs failed; 0/862 subtests failed	2026-11-06	Perl failed	
 Class::Persistent::Plugin::MySQL	PERL_FAIL				2026-11-05	Perl failed	
+Class::RDF	PERL_FAIL	22		1/2 test programs failed; 0/22 subtests failed	2026-12-06	Perl failed	
 Class::Random	PERL_FAIL	2		1/2 test programs failed; 0/2 subtests failed	2026-11-10	Perl failed	
 Class::Value::URI	PERL_FAIL	12		9 subtests failed in test files	2026-11-19	Perl failed	
 Class::XML	PERL_FAIL	53	52	1/53 subtests failed; 1/7 test programs failed	2026-12-04	Perl failed	
@@ -476,65 +489,72 @@ Convert::Cisco	PERL_FAIL	8	4	4/8 subtests failed; 3/5 test programs failed	2026-
 Convert::Pheno	PERL_FAIL			TIMEOUT (runtime >600s; last output 17s ago)	2026-11-12	Perl failed	
 Convert::Pheno::Bff2Omop	PERL_FAIL			5/5 test programs failed; 0/0 subtests failed	2026-11-16	Perl failed	
 Convert::Recode	PERL_FAIL			Configure failed	2026-11-30	Perl failed	
+Coro::Mysql	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 Coro::ProcessPool::Process	PERL_FAIL	1		5/7 test programs failed; 0/1 subtests failed	2026-11-15	Perl failed	
 Courriel	PERL_FAIL			TIMEOUT (runtime >300s; last output 2s ago)	2026-11-08	Perl failed	
 Crixa	PERL_FAIL	7	3	4/7 subtests failed; 2/15 test programs failed	2026-11-15	Perl failed	
 Cron::Toolkit	PERL_FAIL	534	485	49/534 subtests failed; 1/2 test programs failed	2026-11-13	Perl failed	
 Crypt::AllOrNothing::Util	PERL_FAIL	7	4	3/7 subtests failed; 3/5 test programs failed	2026-11-18	Perl failed	
 Crypt::Ctr::FullWidth	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-17	Perl failed	
+Crypt::Dining	PERL_FAIL	3	1	2/3 subtests failed; 2/2 test programs failed	2026-12-06	Perl failed	
 Crypt::ECDSA::Blind	PERL_FAIL	1		1 subtests failed in test files	2026-11-09	Perl failed	
 Crypt::GpgME	PERL_FAIL	99	7	92/99 subtests failed; 14/20 test programs failed	2026-12-04	Perl failed	
+Crypt::Liboqs::Sign	PERL_FAIL	1	0	1/1 subtests failed; 8/8 test programs failed	2026-12-07	Perl failed	
 Crypt::NSS::X509	PERL_FAIL	6	0	6/6 subtests failed; 6/12 test programs failed	2026-11-13	Perl failed	
 Crypt::OpenPGP	PERL_FAIL	202	198	4/202 subtests failed; 11/18 test programs failed	2026-11-08	Perl failed	
 Crypt::OpenSSL::DSA	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
 Crypt::OpenSSL::EC	PERL_FAIL	3	1	2/3 subtests failed; 2/2 test programs failed	2026-11-06	Perl failed	
 Crypt::OpenSSL::ECDSA	PERL_FAIL	3	1	2/3 subtests failed; 1/1 test programs failed	2026-12-01	Perl failed	
 Crypt::OpenSSL::PKCS10	PERL_FAIL	2	1	1/2 subtests failed; 4/9 test programs failed	2026-11-19	Perl failed	
+Crypt::OpenSSL::RC4	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
+Crypt::PQClean::Sign	PERL_FAIL			11/11 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 Crypt::RSA	PERL_FAIL	6		15/16 test programs failed; 0/6 subtests failed	2026-11-15	Perl failed	
+Crypt::Random	PERL_FAIL			7/11 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 Crypt::Random::Source::Strong::Win32	PERL_FAIL	13	2	11/13 subtests failed; 1/1 test programs failed	2026-12-01	Perl failed	
 Crypt::Random::Source::Weak::OpenSSLRand	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-20	Perl failed	
+Crypt::SEED	PERL_FAIL				2026-12-06	Perl failed	
 Crypt::SSLeay	PERL_FAIL	23	12	11/23 subtests failed; 4/6 test programs failed	2026-11-20	Perl failed	
 Crypt::U2F::Server	PERL_FAIL	6	3	3/6 subtests failed; 3/3 test programs failed	2026-11-09	Perl failed	
 Curses::UI::Grid	PERL_FAIL	15	3	12/15 subtests failed; 4/5 test programs failed	2026-11-14	Perl failed	
+CyberSource	PERL_FAIL				2026-12-06	Perl failed	
 DAIA::Error	PERL_FAIL			13/14 test programs failed; 0/0 subtests failed	2026-11-20	Perl failed	
 DB::Appgen	PERL_FAIL				2026-11-20	Perl failed	
 DB::Object	PERL_FAIL	275	273	2/275 subtests failed; 3/13 test programs failed	2026-11-16	Perl failed	
 DB::Pluggable::Dumper	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-16	Perl failed	
-DBD	PERL_FAIL				2026-11-04	Perl failed	
 DBD::ASAny	PERL_FAIL			Configure failed	2026-11-10	Perl failed	
-DBD::Avatica	PERL_FAIL	3	0	3/3 subtests failed; 2/5 test programs failed	2026-11-04	Perl failed	
 DBD::DB2	PERL_FAIL			Configure failed	2026-11-06	Perl failed	
-DBD::Empress	PERL_FAIL				2026-11-10	Perl failed	
+DBD::Empress	PERL_FAIL				2026-12-06	Perl failed	
 DBD::Informix4	PERL_FAIL				2026-12-03	Perl failed	
 DBD::KB	PERL_FAIL	4		1/4 test programs failed; 0/4 subtests failed	2026-11-19	Perl failed	
 DBD::KingBase	PERL_FAIL	2		2 subtests failed in test files	2026-11-07	Perl failed	
 DBD::MaxDB	PERL_FAIL			Configure failed	2026-11-07	Perl failed	
 DBD::NET	PERL_FAIL			Make failed	2026-11-13	Perl failed	
 DBD::Oracle::db	PERL_FAIL	19		35/36 test programs failed; 0/19 subtests failed	2026-11-13	Perl failed	
-DBD::Plibdata	PERL_FAIL			2/3 test programs failed; 0/0 subtests failed	2026-11-07	Perl failed	
+DBD::Plibdata	PERL_FAIL			2/3 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 DBD::RAM	PERL_FAIL			Configure failed	2026-11-07	Perl failed	
-DBD::RDFStore	PERL_FAIL			7/7 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
 DBD::Solid::Const	PERL_FAIL			Configure failed	2026-11-30	Perl failed	
 DBD::Spanner	PERL_FAIL			No parseable output	2026-11-12	Perl failed	
+DBD::Yaswi	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-05	Perl failed	
+DBD::cubrid	PERL_FAIL	2		5 subtests failed in test files	2026-12-06	Perl failed	
 DBD::drizzle	PERL_FAIL			1/19 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
-DBD::iPod	PERL_FAIL	7	6	1/7 subtests failed; 1/1 test programs failed	2026-11-04	Perl failed	
 DBD::mSQL	PERL_FAIL			Configure failed	2026-11-15	Perl failed	
 DBI::Mock	PERL_FAIL	41	34	7/41 subtests failed; 5/6 test programs failed	2026-11-09	Perl failed	
 DBICx::Indexing	PERL_FAIL	3		3/8 test programs failed; 0/3 subtests failed	2026-12-03	Perl failed	
-DBIx::Chart	PERL_FAIL			Configure failed	2026-11-04	Perl failed	
 DBIx::Class::AsFdat	PERL_FAIL	5		1/5 test programs failed; 0/5 subtests failed	2026-11-08	Perl failed	
-DBIx::Class::DigestColumns::Lite	PERL_FAIL	3		1/6 test programs failed; 0/3 subtests failed	2026-11-05	Perl failed	
+DBIx::Class::DigestColumns::Lite	PERL_FAIL	3		1/6 test programs failed; 0/3 subtests failed	2026-12-06	Perl failed	
 DBIx::Class::IndexSearch::Dezi	PERL_FAIL	9		1/6 test programs failed; 0/9 subtests failed	2026-12-02	Perl failed	
 DBIx::Class::InflateColumn::ISBN	PERL_FAIL	10		1/5 test programs failed; 0/10 subtests failed	2026-11-14	Perl failed	
 DBIx::Class::KiokuDB	PERL_FAIL	21	20	1/21 subtests failed; 4/6 test programs failed	2026-12-02	Perl failed	
-DBIx::Class::Loader	PERL_FAIL	8		1/7 test programs failed; 0/8 subtests failed	2026-12-03	Perl failed	
+DBIx::Class::Loader	PERL_FAIL	8		1/7 test programs failed; 0/8 subtests failed	2026-12-07	Perl failed	
 DBIx::Class::MockData	PERL_FAIL	22	15	7/22 subtests failed; 6/9 test programs failed	2026-11-06	Perl failed	
 DBIx::Class::ParseError	PERL_FAIL	4		3 subtests failed in test files	2026-11-30	Perl failed	
+DBIx::Class::ProxyTable	PERL_FAIL	9		1/5 test programs failed; 0/9 subtests failed	2026-12-06	Perl failed	
 DBIx::Class::Row::Slave	PERL_FAIL	1254	1243	11/1254 subtests failed; 4/32 test programs failed	2026-11-07	Perl failed	
 DBIx::Class::Schema::Slave	PERL_FAIL	63	51	12/63 subtests failed; 25/35 test programs failed	2026-12-04	Perl failed	
 DBIx::Class::Snowflake	PERL_FAIL	13		2/4 test programs failed; 0/13 subtests failed	2026-11-19	Perl failed	
 DBIx::DBO2::Column	PERL_FAIL				2026-11-16	Perl failed	
 DBIx::LazyMethod	PERL_FAIL	10		4/6 test programs failed; 0/10 subtests failed	2026-11-06	Perl failed	
+DBIx::Migration::Directories	PERL_FAIL	129		2/6 test programs failed; 0/129 subtests failed	2026-12-07	Perl failed	
 DBIx::Patcher	PERL_FAIL			1/4 test programs failed; 0/0 subtests failed	2026-11-06	Perl failed	
 DBIx::PgLink	PERL_FAIL	90	74	16/90 subtests failed; 18/36 test programs failed	2026-11-09	Perl failed	
 DBIx::Procedure::Oracle	PERL_FAIL				2026-11-11	Perl failed	
@@ -550,6 +570,7 @@ DBIx::Tree::NestedSet	PERL_FAIL				2026-11-18	Perl failed
 DBMedit	PERL_FAIL	4	1	3/4 subtests failed; 6/7 test programs failed	2026-11-14	Perl failed	
 DBedit	PERL_FAIL	8		1/2 test programs failed; 0/8 subtests failed	2026-11-06	Perl failed	
 DCE::ACL	PERL_FAIL			9/9 test programs failed; 0/0 subtests failed	2026-11-10	Perl failed	
+DDC::XS	PERL_FAIL	1	0	1/1 subtests failed; 10/10 test programs failed	2026-12-05	Perl failed	
 DDCCI	PERL_FAIL	26	18	8/26 subtests failed; 7/7 test programs failed	2026-11-07	Perl failed	
 DDLock::Client	PERL_FAIL	5	2	3/5 subtests failed; 1/3 test programs failed	2026-12-01	Perl failed	
 DJabberd::Plugin::PrivateStorage	PERL_FAIL	13		1/6 test programs failed; 0/13 subtests failed	2026-11-14	Perl failed	
@@ -577,11 +598,9 @@ Dancer2::Plugin::GraphQL	PERL_FAIL	2	1	1/2 subtests failed; 2/3 test programs fa
 Dancer2::Plugin::JWT	PERL_FAIL	38	35	3/38 subtests failed; 2/5 test programs failed	2026-11-14	Perl failed	
 Dancer2::Plugin::JobScheduler	PERL_FAIL	40	35	5/40 subtests failed; 1/6 test programs failed	2026-11-14	Perl failed	
 Dancer2::Plugin::JsonApi	PERL_FAIL	29	27	2/29 subtests failed; 3/10 test programs failed	2026-11-10	Perl failed	
-Dancer2::Plugin::Locale	PERL_FAIL	19	9	10/19 subtests failed; 1/10 test programs failed	2026-11-05	Perl failed	
 Dancer2::Plugin::Map::Tube	PERL_FAIL	3		2 subtests failed in test files	2026-11-10	Perl failed	
 Dancer2::Plugin::PageHistory	PERL_FAIL	1		1 subtests failed in test files	2026-11-08	Perl failed	
 Dancer2::Plugin::Passphrase	PERL_FAIL			TIMEOUT (runtime >300s; last output 2s ago)	2026-11-09	Perl failed	
-Dancer2::Serializer::XML	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
 Dancer2::Session::Memcached	PERL_FAIL	2	1	1/2 subtests failed; 3/4 test programs failed	2026-11-15	Perl failed	
 Dancer2::Session::Redis	PERL_FAIL	10	9	1/10 subtests failed; 1/3 test programs failed	2026-11-16	Perl failed	
 Dancer2::Template::Haml	PERL_FAIL	1		2/5 test programs failed; 0/1 subtests failed	2026-12-04	Perl failed	
@@ -594,11 +613,14 @@ Dancer::Plugin::Locale::Wolowitz	PERL_FAIL	8	1	7/8 subtests failed; 1/2 test pro
 Dancer::Plugin::SecureSessionID	PERL_FAIL	3		1/5 test programs failed; 0/3 subtests failed	2026-11-20	Perl failed	
 Dancer::Plugin::TagHelper	PERL_FAIL	6	5	1/6 subtests failed; 1/5 test programs failed	2026-12-05	Perl failed	
 Dancer::Plugin::Thumbnail	PERL_FAIL	1	0	1/1 subtests failed; 9/12 test programs failed	2026-11-18	Perl failed	
+Dancer::Serializer::CBOR	PERL_FAIL	11	10	1/11 subtests failed; 1/6 test programs failed	2026-12-07	Perl failed	
+Dancer::Session::Cookie	PERL_FAIL	11	2	9/11 subtests failed; 11/12 test programs failed	2026-12-06	Perl failed	
 Dancer::Session::KiokuDB	PERL_FAIL	5	3	2/5 subtests failed; 1/6 test programs failed	2026-12-04	Perl failed	
+Dancer::Session::Memcached::Fast	PERL_FAIL	1	0	1/1 subtests failed; 1/7 test programs failed	2026-12-06	Perl failed	
 Dancer::Template::Ctpp2	PERL_FAIL	6	5	1/6 subtests failed; 1/5 test programs failed	2026-11-09	Perl failed	
 Data::BinaryBuffer	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-18	Perl failed	
 Data::ClearSilver::HDF	PERL_FAIL	4	2	2/4 subtests failed; 5/6 test programs failed	2026-11-09	Perl failed	
-Data::DFA::Parser	PERL_FAIL	33	29	4/33 subtests failed; 1/1 test programs failed	2026-11-30	Perl failed	
+Data::DFA::Parser	PERL_FAIL	33	29	4/33 subtests failed; 1/1 test programs failed	2026-12-06	Perl failed	
 Data::Dumper::EasyOO	PERL_FAIL	827	815	12/827 subtests failed; 3/27 test programs failed	2026-11-07	Perl failed	
 Data::Dumper::Limited	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-11-09	Perl failed	
 Data::Enumerator::Filtered	PERL_FAIL	26	25	1/26 subtests failed; 1/9 test programs failed	2026-11-09	Perl failed	
@@ -611,7 +633,7 @@ Data::LetterTree	PERL_FAIL	1	0	1/1 subtests failed; 1/2 test programs failed	202
 Data::Localize::Storage::MongoDB	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-18	Perl failed	
 Data::ManBearPig	PERL_FAIL	1		9 subtests failed in test files	2026-11-30	Perl failed	
 Data::MessagePack::Stream	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
-Data::Model	PERL_FAIL			TIMEOUT (runtime >300s; last output 1s ago)	2026-11-03	Perl failed	
+Data::Microformat	PERL_FAIL	337	326	11/337 subtests failed; 7/20 test programs failed	2026-12-07	Perl failed	
 Data::Money::Exception	PERL_FAIL	97	93	4/97 subtests failed; 1/4 test programs failed	2026-11-07	Perl failed	
 Data::NDArray::Shared	PERL_FAIL			5/7 test programs failed; 0/0 subtests failed	2026-11-09	Perl failed	
 Data::Object::Args	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-19	Perl failed	
@@ -625,12 +647,14 @@ Data::Object::Space	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	20
 Data::Object::Struct	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-11	Perl failed	
 Data::Object::Types	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-03	Perl failed	
 Data::Object::Vars	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-09	Perl failed	
-Data::Package	PERL_FAIL	21	11	10/21 subtests failed; 2/5 test programs failed	2026-11-10	Perl failed	
-Data::Package::CSV	PERL_FAIL	6		1/4 test programs failed; 0/6 subtests failed	2026-11-04	Perl failed	
+Data::Package	PERL_FAIL	32	13	19/32 subtests failed; 2/5 test programs failed	2026-12-06	Perl failed	
 Data::Path::XS	PERL_FAIL	2	0	2/2 subtests failed; 22/22 test programs failed	2026-11-19	Perl failed	
+Data::Printer::Theme::Zellner	PERL_FAIL	5	0	5/5 subtests failed; 1/1 test programs failed	2026-12-07	Perl failed	
+Data::PubSub::Shared	PERL_FAIL			17/17 test programs failed; 0/0 subtests failed	2026-12-07	Perl failed	
 Data::Queue::Shared	PERL_FAIL			21/21 test programs failed; 0/0 subtests failed	2026-11-10	Perl failed	
 Data::Remember	PERL_FAIL	279		1/13 test programs failed; 0/279 subtests failed	2026-11-16	Perl failed	
 Data::ReqRep::Shared	PERL_FAIL			22/22 test programs failed; 0/0 subtests failed	2026-11-08	Perl failed	
+Data::Reservoir::Shared	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 Data::Reuse	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-12-02	Perl failed	
 Data::Riak::Fast	PERL_FAIL	9		17/23 test programs failed; 0/9 subtests failed	2026-11-16	Perl failed	
 Data::RuledValidator::Language::Japanese	PERL_FAIL	14	12	2/14 subtests failed; 3/6 test programs failed	2026-11-08	Perl failed	
@@ -665,11 +689,12 @@ DateTime::Util::Astro	PERL_FAIL	7	0	7/7 subtests failed; 4/6 test programs faile
 DateTimeX::AATW	PERL_FAIL	42	34	8/42 subtests failed; 1/1 test programs failed	2026-12-01	Perl failed	
 DateTimeX::Format	PERL_FAIL	12	11	1/12 subtests failed; 3/6 test programs failed	2026-11-19	Perl failed	
 DateTimeX::Lite	PERL_FAIL	2914	2887	27/2914 subtests failed; 48/69 test programs failed	2026-11-06	Perl failed	
-Db::DFC	PERL_FAIL			Missing: JNI.pm	2026-11-04	Perl failed	
 Debug::Message	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-02	Perl failed	
+Deco	PERL_FAIL	78	76	2/78 subtests failed; 1/6 test programs failed	2026-12-05	Perl failed	
 Defaults::Modern	PERL_FAIL	1		1/8 test programs failed; 0/1 subtests failed	2026-11-08	Perl failed	
+Deployer::Image::PNG	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-07	Perl failed	
 Devel::BeginLift	PERL_FAIL			3/4 test programs failed; 0/0 subtests failed	2026-12-03	Perl failed	
-Devel::Carnivore	PERL_FAIL				2026-11-10	Perl failed	
+Devel::Carnivore	PERL_FAIL				2026-12-07	Perl failed	
 Devel::CoreDump	PERL_FAIL	3	0	3/3 subtests failed; 1/1 test programs failed	2026-11-30	Perl failed	
 Devel::Cover::Report::Cobertura	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-20	Perl failed	
 Devel::DProf	PERL_FAIL	20	1	19/20 subtests failed; 1/2 test programs failed	2026-11-09	Perl failed	
@@ -681,8 +706,8 @@ Devel::LeakTrace	PERL_FAIL	12	2	10/12 subtests failed; 2/2 test programs failed	
 Devel::LeakTrace::Fast	PERL_FAIL	12	2	10/12 subtests failed; 2/2 test programs failed	2026-12-01	Perl failed	
 Devel::Malloc	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-18	Perl failed	
 Devel::MemoryTrace::Light	PERL_FAIL	54	45	9/54 subtests failed; 2/8 test programs failed	2026-11-17	Perl failed	
-Devel::Movie	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
-Devel::Profiler	PERL_FAIL			Configure failed	2026-11-07	Perl failed	
+Devel::Module::Trace	PERL_FAIL	12	5	7/12 subtests failed; 3/11 test programs failed	2026-12-05	Perl failed	
+Devel::Profiler	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
 Devel::REPL::Plugin::DataPrinter	PERL_FAIL	8	6	2/8 subtests failed; 2/8 test programs failed	2026-11-14	Perl failed	
 Devel::Scope	PERL_FAIL	1		1 subtests failed in test files	2026-11-15	Perl failed	
 Devel::Trepan::CmdProcessor::Command::Disassemble	PERL_FAIL	16	12	4/16 subtests failed; 3/5 test programs failed	2026-11-13	Perl failed	
@@ -690,19 +715,20 @@ Devel::TypeCheck	PERL_FAIL	63	55	8/63 subtests failed; 3/4 test programs failed	
 Devel::TypeCheck::Type::Cv	PERL_FAIL	63	56	7/63 subtests failed; 2/4 test programs failed	2026-11-12	Perl failed	
 Devel::Valgrind::Client	PERL_FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-11-14	Perl failed	
 Devel::ebug::HTTP::Controller::Root	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-19	Perl failed	
+Devel::hdb	PERL_FAIL	23	22	1/23 subtests failed; 38/39 test programs failed	2026-12-06	Perl failed	
 Device::BCM2835::LCD	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-13	Perl failed	
 Device::Blkid::E2fsprogs	PERL_FAIL	4	0	4/4 subtests failed; 4/4 test programs failed	2026-12-02	Perl failed	
 Device::Chip::Adapter::FTDI	PERL_FAIL	5		5 subtests failed in test files	2026-11-19	Perl failed	
 Device::OUI	PERL_FAIL	4553	4552	1/4553 subtests failed; 1/9 test programs failed	2026-11-08	Perl failed	
 Device::USB::MissileLauncher::RocketBaby	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-18	Perl failed	
-Device::USB::PanicButton	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-10	Perl failed	
+Device::USB::PanicButton	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-06	Perl failed	
 Device::Velleman::K8055::libk8055	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-07	Perl failed	
 Device::Velleman::PPS10	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-04	Perl failed	
 Device::WH1091	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-11-08	Perl failed	
+Device::ZyXEL::IES	PERL_FAIL	13	7	6/13 subtests failed; 21/23 test programs failed	2026-12-05	Perl failed	
 Digest::GOST	PERL_FAIL	7	3	4/7 subtests failed; 3/4 test programs failed	2026-11-17	Perl failed	
 DirDB	PERL_FAIL			Syntax error	2026-12-02	Perl failed	
 DirDB::Storable	PERL_FAIL				2026-11-08	Perl failed	
-DirTreeTest	PERL_FAIL	5	4	1/5 subtests failed; 1/3 test programs failed	2026-11-04	Perl failed	
 Dirbuster::Parser	PERL_FAIL	10	8	2/10 subtests failed; 2/4 test programs failed	2026-11-09	Perl failed	
 Dist::Zilla::Plugin::ChangelogFromGit	PERL_FAIL	10		1 subtests failed in test files	2026-11-17	Perl failed	
 Dist::Zilla::Plugin::LaunchpadPPA	PERL_FAIL			1/2 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
@@ -720,23 +746,29 @@ Docs::Site_SVD::Test_Tech	PERL_FAIL			1/1 test programs failed; 0/0 subtests fai
 Docs::Site_SVD::Text_Replace	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-03	Perl failed	
 Docs::Site_SVD::Tie_Form	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-20	Perl failed	
 Document::Transform::Types	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-14	Perl failed	
+Domain::Register::DomainShare	PERL_FAIL	8		1/3 test programs failed; 0/8 subtests failed	2026-12-07	Perl failed	
+Doodle	PERL_FAIL			20/20 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 Dotiac::DTL::Addon::jsonify	PERL_FAIL	7	6	1/7 subtests failed; 1/2 test programs failed	2026-11-09	Perl failed	
 Dpkg::Build::Info	PERL_FAIL			TIMEOUT (runtime >300s; last output 0s ago)	2026-11-05	Perl failed	
 Dyn	PERL_FAIL			No parseable output	2026-11-09	Perl failed	
+DynGig::RCE	PERL_FAIL	13	8	5/13 subtests failed; 1/3 test programs failed	2026-12-05	Perl failed	
 DynGig::Range	PERL_FAIL	19	16	3/19 subtests failed; 1/3 test programs failed	2026-12-05	Perl failed	
-EAV::XS	PERL_FAIL	4	1	3/4 subtests failed; 21/22 test programs failed	2026-11-14	Perl failed	
+Dyns::Client	PERL_FAIL				2026-12-06	Perl failed	
+EAV::XS	PERL_FAIL	4	1	3/4 subtests failed; 21/22 test programs failed	2026-12-06	Perl failed	
 EBook::Ishmael::EBook::PDB	PERL_FAIL	37	36	1/37 subtests failed; 4/11 test programs failed	2026-12-01	Perl failed	
-EFL	PERL_FAIL			Configure failed	2026-11-04	Perl failed	
 ESTier	PERL_FAIL	65	59	6/65 subtests failed; 2/3 test programs failed	2026-11-16	Perl failed	
+ETL::Pipeline	PERL_FAIL	27	20	7/27 subtests failed; 9/11 test programs failed	2026-12-06	Perl failed	
+EV::Glib	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-05	Perl failed	
 EV::Nats	PERL_FAIL	9	3	6/9 subtests failed; 21/21 test programs failed	2026-11-06	Perl failed	
 EVDB::API	PERL_FAIL	7	4	3/7 subtests failed; 1/3 test programs failed	2026-11-11	Perl failed	
-EcoreEvasPtr	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-02	Perl failed	
+Ecila::tools::mysql	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
+EcoreEvasPtr	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-06	Perl failed	
 Eixo::Zone::Driver	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-01	Perl failed	
 Elastic::Doc	PERL_FAIL			TIMEOUT (runtime >600s; last output 27s ago)	2026-11-16	Perl failed	
 ElasticSearchX::Model	PERL_FAIL			TIMEOUT (runtime >600s; last output 8s ago)	2026-12-01	Perl failed	
 ElasticSearchX::Model::Generator	PERL_FAIL	7		1/8 test programs failed; 0/7 subtests failed	2026-12-01	Perl failed	
 Emacs::PodMode	PERL_FAIL			Make failed	2026-11-07	Perl failed	
-Email::Address::JP::Mobile	PERL_FAIL	1	0	1/1 subtests failed; 5/5 test programs failed	2026-11-18	Perl failed	
+Email::Address::JP::Mobile	PERL_FAIL	1	0	1/1 subtests failed; 5/5 test programs failed	2026-12-05	Perl failed	
 Email::Assets	PERL_FAIL	11		1/6 test programs failed; 0/11 subtests failed	2026-11-16	Perl failed	
 Email::Blaster	PERL_FAIL	2	1	1/2 subtests failed; 2/3 test programs failed	2026-11-19	Perl failed	
 Email::Send::Test::DataDumper	PERL_FAIL	3	1	2/3 subtests failed; 1/2 test programs failed	2026-11-20	Perl failed	
@@ -745,9 +777,7 @@ Embed::Persistent	PERL_FAIL	2	0	2/2 subtests failed; 3/4 test programs failed	20
 Encode::Base58::GMP	PERL_FAIL	1	0	1/1 subtests failed; 7/7 test programs failed	2026-12-04	Perl failed	
 Encode::JP::Emoji::FB_EMOJI_GMAIL	PERL_FAIL	3		4/6 test programs failed; 0/3 subtests failed	2026-11-08	Perl failed	
 Encode::JP::Mobile::UnicodeEmoji	PERL_FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-11-19	Perl failed	
-Encode::Korean	PERL_FAIL	36		9/11 test programs failed; 0/36 subtests failed	2026-11-05	Perl failed	
 EntityModel::EventLoop::IO::Async	PERL_FAIL	3	1	2/3 subtests failed; 3/13 test programs failed	2026-11-20	Perl failed	
-EntityModel::Web	PERL_FAIL	46	17	29/46 subtests failed; 7/14 test programs failed	2026-11-05	Perl failed	
 EntityModel::Web::NaFastCGI	PERL_FAIL	7	4	3/7 subtests failed; 1/2 test programs failed	2026-11-30	Perl failed	
 Erlang::Parser::Dumper	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-07	Perl failed	
 Ethereum::RPC::Client	PERL_FAIL	30	29	1/30 subtests failed; 1/7 test programs failed	2026-11-14	Perl failed	
@@ -760,22 +790,21 @@ Exception::IO	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-
 Exception::Routing::CSRF	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-07	Perl failed	
 Exception::ThrowUnless	PERL_FAIL	11	7	4/11 subtests failed; 2/4 test programs failed	2026-11-19	Perl failed	
 Exception::Validator	PERL_FAIL			7/7 test programs failed; 0/0 subtests failed	2026-12-03	Perl failed	
-Exception::WebInterface::OwnServer::BadRequest	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-05	Perl failed	
+Exception::WebInterface::OwnServer::BadRequest	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 Exherbo::Packager	PERL_FAIL	16	15	1/16 subtests failed; 1/3 test programs failed	2026-11-08	Perl failed	
 Exporter::NoWork	PERL_FAIL	96	92	4/96 subtests failed; 1/1 test programs failed	2026-12-05	Perl failed	
 ExtUtils::F77	PERL_FAIL	3	1	2/3 subtests failed; 1/1 test programs failed	2026-12-02	Perl failed	
 ExtUtils::PkgConfig	PERL_FAIL	27	11	16/27 subtests failed; 4/4 test programs failed	2026-11-10	Perl failed	
 FAST::Bio::Nexml::Factory	PERL_FAIL	455	371	84/455 subtests failed; 14/24 test programs failed	2026-12-05	Perl failed	
 FFI::Raw	PERL_FAIL	4	3	1/4 subtests failed; 13/16 test programs failed	2026-11-07	Perl failed	
-FL3	PERL_FAIL			Unknown test outcome	2026-11-04	Perl failed	
-FONT::FT2	PERL_FAIL				2026-11-04	Perl failed	
 FTN::Crypt	PERL_FAIL	5		1 subtests failed in test files	2026-11-14	Perl failed	
-FWS::V2	PERL_FAIL	6		2 subtests failed in test files	2026-11-04	Perl failed	
 Facebook::Graph::Publish::Event	PERL_FAIL	8	4	4/8 subtests failed; 4/6 test programs failed	2026-11-20	Perl failed	
-Facebook::OAuth	PERL_FAIL	7	4	3/7 subtests failed; 1/1 test programs failed	2026-11-04	Perl failed	
 FakeCollectd	PERL_FAIL			Make failed	2026-11-10	Perl failed	
 Faker::Process	PERL_FAIL			58/58 test programs failed; 0/0 subtests failed	2026-12-01	Perl failed	
+Fax::DataFax::DateTime	PERL_FAIL			Make failed	2026-12-07	Perl failed	
+Festival::Client	PERL_FAIL				2026-12-06	Perl failed	
 File::Attributes	PERL_FAIL	52	50	2/52 subtests failed; 7/14 test programs failed	2026-12-05	Perl failed	
+File::ConfigDir::Install	PERL_FAIL	3		1/2 test programs failed; 0/3 subtests failed	2026-12-05	Perl failed	
 File::Dropbox	PERL_FAIL	20	19	1/20 subtests failed; 1/12 test programs failed	2026-11-09	Perl failed	
 File::Extract	PERL_FAIL	13	12	1/13 subtests failed; 3/4 test programs failed	2026-12-04	Perl failed	
 File::Extractor	PERL_FAIL	6	3	3/6 subtests failed; 3/8 test programs failed	2026-12-02	Perl failed	
@@ -791,14 +820,12 @@ File::Unpack2	PERL_FAIL	57	35	22/57 subtests failed; 6/17 test programs failed	2
 FileCache::Appender	PERL_FAIL	22	19	3/22 subtests failed; 1/2 test programs failed	2026-11-11	Perl failed	
 Filesys::SmbClientParser	PERL_FAIL	3		2/4 test programs failed; 0/3 subtests failed	2026-11-13	Perl failed	
 Filesys::Virtual::Chroot	PERL_FAIL	9	7	2/9 subtests failed; 1/3 test programs failed	2026-11-10	Perl failed	
-Filter::Crypto	PERL_FAIL	28	16	12/28 subtests failed; 7/12 test programs failed	2026-11-04	Perl failed	
 FilterEntry	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-11-14	Perl failed	
 Finance::Bank::DE::DTA::Create	PERL_FAIL	1		1 subtests failed in test files	2026-11-10	Perl failed	
 Finance::CaVirtex::API	PERL_FAIL	11	8	3/11 subtests failed; 1/1 test programs failed	2026-11-09	Perl failed	
-Finance::Currency::Convert::XE	PERL_FAIL	74	67	7/74 subtests failed; 2/8 test programs failed	2026-11-11	Perl failed	
+Finance::Currency::Convert::XE	PERL_FAIL	74	67	7/74 subtests failed; 2/8 test programs failed	2026-12-06	Perl failed	
 Finance::FITF	PERL_FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-11-15	Perl failed	
 Finance::GDAX::API	PERL_FAIL	157		2/16 test programs failed; 0/157 subtests failed	2026-11-18	Perl failed	
-Finance::MICR::GOCR	PERL_FAIL	4	3	1/4 subtests failed; 3/3 test programs failed	2026-11-04	Perl failed	
 Finance::TA	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-12-05	Perl failed	
 Finance::Tiller2QIF	PERL_FAIL	147	145	2/147 subtests failed; 3/17 test programs failed	2026-11-08	Perl failed	
 Firefox::Marionette	PERL_FAIL	527	526	1/527 subtests failed; 1/22 test programs failed	2026-11-18	Perl failed	
@@ -813,17 +840,20 @@ FormValidator::Simple::Plugin::V8	PERL_FAIL			1/1 test programs failed; 0/0 subt
 FreeMED::Relay	PERL_FAIL	3	2	1/3 subtests failed; 1/3 test programs failed	2026-11-14	Perl failed	
 Freq	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
 Frost	PERL_FAIL			53/65 test programs failed; 0/0 subtests failed	2026-11-18	Perl failed	
-Fry::Base	PERL_FAIL			Make failed	2026-12-05	Perl failed	
+Fry::Base	PERL_FAIL			Make failed	2026-12-06	Perl failed	
 FurlX::Coro	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-03	Perl failed	
 Fuse::PDF	PERL_FAIL			1/3 test programs failed; 0/0 subtests failed	2026-12-04	Perl failed	
 FusqlFS::Backend::PgSQL::Role::Permissions	PERL_FAIL	63	60	3/63 subtests failed; 16/22 test programs failed	2026-11-06	Perl failed	
 Future::IO::Resolver	PERL_FAIL	3		6/7 test programs failed; 0/3 subtests failed	2026-11-06	Perl failed	
 Future::IO::TLS	PERL_FAIL	1		1 subtests failed in test files	2026-11-15	Perl failed	
+GCC::Builtins	PERL_FAIL	1		1 subtests failed in test files	2026-12-06	Perl failed	
 GCJ::Cni	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-04	Perl failed	
-GCT::XSP::ActionTaglib	PERL_FAIL			Missing: Apache/AxKit/Language/XSP.pm	2026-11-05	Perl failed	
+GD::Barcode::Image	PERL_FAIL	15	13	2/15 subtests failed; 1/2 test programs failed	2026-12-06	Perl failed	
 GD::Graph	PERL_FAIL	63	62	1/63 subtests failed; 4/7 test programs failed	2026-11-10	Perl failed	
 GD::Graph::Hooks	PERL_FAIL	3	0	3/3 subtests failed; 1/1 test programs failed	2026-11-14	Perl failed	
+GD::Graph::Polar	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-12-07	Perl failed	
 GD::Graph::xylines	PERL_FAIL				2026-11-09	Perl failed	
+GD::Icons	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-12-07	Perl failed	
 GD::Image::Orientation	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-08	Perl failed	
 GD::OrgChart	PERL_FAIL			5/5 test programs failed; 0/0 subtests failed	2026-12-01	Perl failed	
 GD::Persian	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
@@ -832,26 +862,28 @@ GD::Tab::Guitar	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026
 GD::Text	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-02	Perl failed	
 GFwxFrame	PERL_FAIL			Unknown test outcome	2026-11-14	Perl failed	
 GRNOC::WebService::Client	PERL_FAIL	5	3	2/5 subtests failed; 12/13 test programs failed	2026-11-13	Perl failed	
-GSAPI	PERL_FAIL	11	10	1/11 subtests failed; 9/10 test programs failed	2026-11-04	Perl failed	
 GTestRunnerSuite	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-09	Perl failed	
 Game::Asset::SDLSound	PERL_FAIL	4	2	2/4 subtests failed; 6/7 test programs failed	2026-11-12	Perl failed	
 Game::FaceGenerator	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-15	Perl failed	
 Game::Floppy::Bird	PERL_FAIL	1		1 subtests failed in test files	2026-11-08	Perl failed	
 Games::CroqueMonster	PERL_FAIL	8		1/5 test programs failed; 0/8 subtests failed	2026-11-18	Perl failed	
+Games::DungeonMaker	PERL_FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2026-12-06	Perl failed	
 Games::GUI::Battleship	PERL_FAIL	17	8	9/17 subtests failed; 4/9 test programs failed	2026-11-14	Perl failed	
 Games::Go::SGF2misc::GD	PERL_FAIL			6/6 test programs failed; 0/0 subtests failed	2026-11-19	Perl failed	
+Games::Go::SGF2misc::SVG	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-05	Perl failed	
 Games::Messages	PERL_FAIL	82		1/4 test programs failed; 0/82 subtests failed	2026-11-07	Perl failed	
 Games::Minesweeper	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-16	Perl failed	
 Games::Poker::HandEvaluator	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-17	Perl failed	
 Games::Risk	PERL_FAIL	2	1	1/2 subtests failed; 1/4 test programs failed	2026-12-04	Perl failed	
 Games::Risk::ExtraMaps::Imaginary	PERL_FAIL	6	1	5/6 subtests failed; 1/7 test programs failed	2026-11-10	Perl failed	
+Games::Simutrans::Image	PERL_FAIL			Missing: Imager.pm	2026-12-06	Perl failed	
 Games::Sudoku::SudokuTk	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-06	Perl failed	
 Games::Zumbis	PERL_FAIL	10	4	6/10 subtests failed; 1/1 test programs failed	2026-11-05	Perl failed	
 Gapp::ActionSet	PERL_FAIL	2	0	2/2 subtests failed; 56/56 test programs failed	2026-12-03	Perl failed	
 Gcode::Interpreter	PERL_FAIL	24		1/8 test programs failed; 0/24 subtests failed	2026-11-13	Perl failed	
 Gearman::XS::Server	PERL_FAIL	12	6	6/12 subtests failed; 4/6 test programs failed	2026-11-12	Perl failed	
+Geo::Coder::Yahoo	PERL_FAIL	19	17	2/19 subtests failed; 2/11 test programs failed	2026-12-07	Perl failed	
 Geo::Coder::YahooJapan	PERL_FAIL	9	5	4/9 subtests failed; 1/1 test programs failed	2026-11-13	Perl failed	
-Geo::Coordinates::Converter::LV03	PERL_FAIL			Make failed	2026-11-04	Perl failed	
 Geo::Distance::Google	PERL_FAIL	3		1/4 test programs failed; 0/3 subtests failed	2026-11-15	Perl failed	
 Geo::Format::Envisat	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-16	Perl failed	
 Geo::Google	PERL_FAIL	16	14	2/16 subtests failed; 1/1 test programs failed	2026-12-05	Perl failed	
@@ -859,7 +891,6 @@ Geo::Google::StaticMaps::V2	PERL_FAIL	83		1/10 test programs failed; 0/83 subtes
 Geo::GoogleEarth::Document::ColorStyle	PERL_FAIL			Make failed	2026-12-01	Perl failed	
 Geo::LatLon2Place	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-13	Perl failed	
 Geo::OSM::MapFeatures	PERL_FAIL	36	24	12/36 subtests failed; 1/3 test programs failed	2026-11-19	Perl failed	
-Geo::OSM::Render	PERL_FAIL	19		3/8 test programs failed; 0/19 subtests failed	2026-11-04	Perl failed	
 Geo::Point::Plugin::Transform	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-03	Perl failed	
 Geo::Raster	PERL_FAIL	12	0	12/12 subtests failed; 11/11 test programs failed	2026-11-08	Perl failed	
 Geo::Shapelib	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-11	Perl failed	
@@ -868,7 +899,7 @@ Geo::WKT	PERL_FAIL	1	0	1/1 subtests failed; 7/7 test programs failed	2026-11-09	
 Geography::NationalGrid::TW	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-08	Perl failed	
 GetRc	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-11-20	Perl failed	
 Getfile	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
-Getopt::Euclid::HierDemo	PERL_FAIL			TIMEOUT (runtime >300s; last output 4s ago)	2026-11-04	Perl failed	
+Getopt::Config::FromPod	PERL_FAIL	47	46	1/47 subtests failed; 1/12 test programs failed	2026-12-05	Perl failed	
 Getopt::Helpful	PERL_FAIL	41		3/8 test programs failed; 0/41 subtests failed	2026-11-13	Perl failed	
 Gfsm	PERL_FAIL	3	2	1/3 subtests failed; 8/10 test programs failed	2026-11-10	Perl failed	
 Gimp::ScriptFu::Client	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-11-14	Perl failed	
@@ -896,25 +927,35 @@ Google::Apps::Script::Type::Gmail::GmailAddonManifest	PERL_FAIL			TIMEOUT (soft 
 Google::Apps::Script::Type::Sheets::SheetsAddonManifest	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 166s)	2026-12-04	Perl failed	
 Google::Chromeos::Moblab::V1beta1::BuildService	PERL_FAIL	3		3 subtests failed in test files	2026-11-30	Perl failed	
 Google::Cloud::Batch::V1alpha	PERL_FAIL	2		2 subtests failed in test files	2026-12-03	Perl failed	
+Google::Cloud::Biglake::Hive::V1beta	PERL_FAIL	2		2 subtests failed in test files	2026-12-06	Perl failed	
+Google::Cloud::Bigquery::Storage::V1beta	PERL_FAIL	2		2 subtests failed in test files	2026-12-05	Perl failed	
 Google::Cloud::Compute::V1beta	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 180s)	2026-12-02	Perl failed	
 Google::Cloud::Configdelivery::V1	PERL_FAIL	2		2 subtests failed in test files	2026-12-01	Perl failed	
 Google::Cloud::Configdelivery::V1beta	PERL_FAIL	2		2 subtests failed in test files	2026-12-04	Perl failed	
 Google::Cloud::Contactcenterinsights::V1	PERL_FAIL	2		2 subtests failed in test files	2026-12-05	Perl failed	
+Google::Cloud::Datafusion::V1beta1	PERL_FAIL	2		2 subtests failed in test files	2026-12-07	Perl failed	
 Google::Cloud::Dataproc::V1	PERL_FAIL	9		9 subtests failed in test files	2026-12-03	Perl failed	
 Google::Cloud::Devtools::Cloudbuild::V1	PERL_FAIL	2		2 subtests failed in test files	2026-12-03	Perl failed	
 Google::Cloud::Devtools::Cloudprofiler::V2	PERL_FAIL	3		3 subtests failed in test files	2026-12-02	Perl failed	
+Google::Cloud::Discoveryengine::V1alpha	PERL_FAIL	24		24 subtests failed in test files	2026-12-06	Perl failed	
+Google::Cloud::Filestore::V1	PERL_FAIL	2		2 subtests failed in test files	2026-12-06	Perl failed	
 Google::Cloud::Firestore::Admin::V1beta1	PERL_FAIL	2		2 subtests failed in test files	2026-12-02	Perl failed	
 Google::Cloud::Functions::V2beta	PERL_FAIL	2		2 subtests failed in test files	2026-12-02	Perl failed	
 Google::Cloud::Iam::V2	PERL_FAIL	2		2 subtests failed in test files	2026-12-01	Perl failed	
 Google::Cloud::Language::V2	PERL_FAIL	2		2 subtests failed in test files	2026-12-04	Perl failed	
 Google::Cloud::Metastore::V1	PERL_FAIL	3		3 subtests failed in test files	2026-12-01	Perl failed	
+Google::Cloud::Netapp::V1	PERL_FAIL	2		2 subtests failed in test files	2026-12-06	Perl failed	
 Google::Cloud::Networkmanagement::V1	PERL_FAIL	4		4 subtests failed in test files	2026-12-05	Perl failed	
 Google::Cloud::Notebooks::Logging::V1	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 163s)	2026-12-04	Perl failed	
 Google::Cloud::Privacy::Dlp::V2	PERL_FAIL	2		2 subtests failed in test files	2026-12-02	Perl failed	
+Google::Cloud::Privilegedaccessmanager::V1	PERL_FAIL	2		2 subtests failed in test files	2026-12-07	Perl failed	
 Google::Cloud::Redis::V1beta1	PERL_FAIL	2		2 subtests failed in test files	2026-12-04	Perl failed	
+Google::Cloud::Securitycenter::V1::EventThreatDetectionCustomModuleValidationErrors::Types	PERL_FAIL	2		2 subtests failed in test files	2026-12-06	Perl failed	
+Google::Cloud::Securitycentermanagement::V1	PERL_FAIL	2		2 subtests failed in test files	2026-12-05	Perl failed	
 Google::Cloud::Spanner::V1	PERL_FAIL	1		1 subtests failed in test files	2026-11-15	Perl failed	
 Google::Cloud::Storagebatchoperations::V1	PERL_FAIL	2		2 subtests failed in test files	2026-12-01	Perl failed	
 Google::Cloud::Talent::V4beta1	PERL_FAIL	6		6 subtests failed in test files	2026-12-01	Perl failed	
+Google::Cloud::Tasks::V2beta2	PERL_FAIL	2		2 subtests failed in test files	2026-12-05	Perl failed	
 Google::Cloud::Telcoautomation::V1	PERL_FAIL	2		2 subtests failed in test files	2026-12-03	Perl failed	
 Google::Cloud::Tpu::V2	PERL_FAIL	2		2 subtests failed in test files	2026-12-02	Perl failed	
 Google::Cloud::Tpu::V2alpha1	PERL_FAIL	2		2 subtests failed in test files	2026-12-04	Perl failed	
@@ -923,6 +964,7 @@ Google::Cloud::Video::Livestream::Logging::V1	PERL_FAIL			TIMEOUT (soft limit 24
 Google::Cloud::Video::Livestream::V1	PERL_FAIL	2		2 subtests failed in test files	2026-12-04	Perl failed	
 Google::Cloud::Video::Stitcher::V1	PERL_FAIL	2		2 subtests failed in test files	2026-12-03	Perl failed	
 Google::Cloud::Videointelligence::V1beta2	PERL_FAIL	2		2 subtests failed in test files	2026-12-05	Perl failed	
+Gpx::Addons::Filter	PERL_FAIL	8		3/6 test programs failed; 0/8 subtests failed	2026-12-06	Perl failed	
 Graph::Dijkstra	PERL_FAIL	3		39 subtests failed in test files	2026-11-15	Perl failed	
 Graph::Nauty	PERL_FAIL	1	0	1/1 subtests failed; 14/14 test programs failed	2026-11-08	Perl failed	
 Graph::Similarity	PERL_FAIL	40		2/10 test programs failed; 0/40 subtests failed	2026-11-11	Perl failed	
@@ -937,8 +979,6 @@ Growl::Tiny	PERL_FAIL	26	7	19/26 subtests failed; 11/19 test programs failed	202
 Gtk2::Ex::ActionTooltips	PERL_FAIL	30		46/48 test programs failed; 0/30 subtests failed	2026-12-01	Perl failed	
 Gtk2::Ex::ComboBox	PERL_FAIL			6/6 test programs failed; 0/0 subtests failed	2026-11-08	Perl failed	
 Gtk2::Ex::ComboBox::Enum	PERL_FAIL	1		11/12 test programs failed; 0/1 subtests failed	2026-11-11	Perl failed	
-Gtk2::Ex::Constants	PERL_FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2026-11-04	Perl failed	
-Gtk2::Ex::CrossHair	PERL_FAIL			5/5 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
 Gtk2::Ex::Datasheet::DBI	PERL_FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2026-11-10	Perl failed	
 Gtk2::Ex::DateSpinner	PERL_FAIL			5/5 test programs failed; 0/0 subtests failed	2026-12-03	Perl failed	
 Gtk2::Ex::Dragger	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-04	Perl failed	
@@ -946,18 +986,17 @@ Gtk2::Ex::Entry::Pango	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed
 Gtk2::Ex::Geo::Graph	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-05	Perl failed	
 Gtk2::Ex::Graph::GD	PERL_FAIL	3	1	2/3 subtests failed; 8/9 test programs failed	2026-11-10	Perl failed	
 Gtk2::Ex::GraphViz	PERL_FAIL	3	1	2/3 subtests failed; 3/4 test programs failed	2026-12-02	Perl failed	
+Gtk2::Ex::GroupBy	PERL_FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-12-05	Perl failed	
 Gtk2::Ex::Simple::List	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-14	Perl failed	
 Gtk2::Ex::Simple::Menu	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-19	Perl failed	
+Gtk2::Ex::TreeMaker	PERL_FAIL			5/5 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 Gtk2::Ex::TreeMap	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-19	Perl failed	
-Gtk2::Ex::WidgetCursor	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
 Gtk2::GladeXML::OO	PERL_FAIL				2026-11-15	Perl failed	
 Gtk2::ImageView::Browser	PERL_FAIL	6	4	2/6 subtests failed; 2/4 test programs failed	2026-12-01	Perl failed	
 Gtk2::OSXApplication	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-19	Perl failed	
-Gtk2::PathButtonBar	PERL_FAIL	6	4	2/6 subtests failed; 2/4 test programs failed	2026-11-04	Perl failed	
 Gtk2::Recent	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-16	Perl failed	
 Gtk2::Unique	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-01	Perl failed	
 Gtk3::ImageView	PERL_FAIL	1		5/6 test programs failed; 0/1 subtests failed	2026-11-14	Perl failed	
-Gtk3::Notify	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
 Gtk3::WebKit	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-01	Perl failed	
 Guile	PERL_FAIL			Configure failed	2026-11-13	Perl failed	
 HB	PERL_FAIL			Make failed	2026-12-05	Perl failed	
@@ -966,53 +1005,57 @@ HEAT::Crypto	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12
 HPC::Runner	PERL_FAIL			1/2 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
 HPUX::Pstat	PERL_FAIL				2026-11-08	Perl failed	
 HPUX::SDUX	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-07	Perl failed	
+HTML::Ballot::Trusting	PERL_FAIL			Missing: HTML/EasyTemplate.pm	2026-12-07	Perl failed	
 HTML::Bricks	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-09	Perl failed	
 HTML::CTPP2	PERL_FAIL			Configure failed	2026-11-09	Perl failed	
+HTML::CheckArgs	PERL_FAIL	207	205	2/207 subtests failed; 1/13 test programs failed	2026-12-06	Perl failed	
 HTML::EmbeddedPerl	PERL_FAIL			Configure failed	2026-11-10	Perl failed	
 HTML::HTML5::Builder	PERL_FAIL	5	3	2/5 subtests failed; 2/2 test programs failed	2026-11-30	Perl failed	
 HTML::HTML5::DOM	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-05	Perl failed	
 HTML::HTML5::Microdata::Parser	PERL_FAIL	15		2/5 test programs failed; 0/15 subtests failed	2026-11-07	Perl failed	
 HTML::HTML5::Outline	PERL_FAIL	3		1/5 test programs failed; 0/3 subtests failed	2026-12-05	Perl failed	
 HTML::Index	PERL_FAIL	19		9/11 test programs failed; 0/19 subtests failed	2026-12-04	Perl failed	
+HTML::Mason::Commands	PERL_FAIL	92	88	4/92 subtests failed; 2/13 test programs failed	2026-12-06	Perl failed	
 HTML::Menu::DateTime	PERL_FAIL	603		1/26 test programs failed; 0/603 subtests failed	2026-11-18	Perl failed	
 HTML::Miner	PERL_FAIL	40		1/8 test programs failed; 0/40 subtests failed	2026-11-19	Perl failed	
 HTML::Object	PERL_FAIL			No parseable output	2026-11-17	Perl failed	
 HTML::Pen	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-18	Perl failed	
-HTML::RSSAutodiscovery	PERL_FAIL	24	21	3/24 subtests failed; 3/5 test programs failed	2026-11-04	Perl failed	
 HTML::Seamstress	PERL_FAIL	18	14	4/18 subtests failed; 2/6 test programs failed	2026-11-30	Perl failed	
-HTML::StickyForm	PERL_FAIL	678	673	5/678 subtests failed; 5/21 test programs failed	2026-11-05	Perl failed	
 HTML::WidgetValidator::Widget::TegakiBlog	PERL_FAIL	11	10	1/11 subtests failed; 1/1 test programs failed	2026-11-19	Perl failed	
 HTML::WikiConverter::Markdown	PERL_FAIL	66	62	4/66 subtests failed; 1/5 test programs failed	2026-11-20	Perl failed	
 HTML::WikiConverter::PbWiki	PERL_FAIL	6		1/5 test programs failed; 0/6 subtests failed	2026-11-05	Perl failed	
 HTML::WikiConverter::UseMod	PERL_FAIL	6		1/5 test programs failed; 0/6 subtests failed	2026-12-01	Perl failed	
 HTML::XHTML::DVSM	PERL_FAIL	7	6	1/7 subtests failed; 1/1 test programs failed	2026-11-18	Perl failed	
+HTML::Xit	PERL_FAIL	72		1/16 test programs failed; 0/72 subtests failed	2026-12-06	Perl failed	
 HTTP::Engine::Context	PERL_FAIL	39		3/22 test programs failed; 0/39 subtests failed	2026-11-14	Perl failed	
 HTTP::Link::Parser::PlainLiteral	PERL_FAIL			TIMEOUT (runtime >300s; last output 2s ago)	2026-11-06	Perl failed	
+HTTP::Message::JSON	PERL_FAIL	49	48	1/49 subtests failed; 2/6 test programs failed	2026-12-06	Perl failed	
 HTTP::Message::PSGI	PERL_FAIL			TIMEOUT (runtime >300s; last output 2s ago)	2026-11-07	Perl failed	
 HTTP::MobileAgent::Plugin::CIDR	PERL_FAIL	646		1/5 test programs failed; 0/646 subtests failed	2026-12-02	Perl failed	
 HTTP::MobileAgent::Plugin::ID	PERL_FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-11-08	Perl failed	
 HTTP::Range	PERL_FAIL	2	1	1/2 subtests failed; 3/4 test programs failed	2026-12-03	Perl failed	
+HTTP::Sessioniser	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-06	Perl failed	
 HTTP::Soup	PERL_FAIL	5	0	5/5 subtests failed; 5/5 test programs failed	2026-11-14	Perl failed	
 HTTP::Soup::Gnome	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-16	Perl failed	
-HTTP::Tiny::SPDY	PERL_FAIL	3	1	2/3 subtests failed; 29/30 test programs failed	2026-11-04	Perl failed	
 HTTP::UserAgentString::Browser	PERL_FAIL	8	4	4/8 subtests failed; 4/4 test programs failed	2026-11-09	Perl failed	
 HTTP::WebTest::Plugin::Apache	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-11	Perl failed	
 HTTP::WebTest::Plugin::XMLReport	PERL_FAIL	4	0	4/4 subtests failed; 1/1 test programs failed	2026-11-11	Perl failed	
 HTTPRequest	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-10	Perl failed	
 Haineko	PERL_FAIL	1509	1505	4/1509 subtests failed; 4/35 test programs failed	2026-12-01	Perl failed	
 Ham::NOAA::Sunspot	PERL_FAIL	4			2026-11-07	Perl failed	
-Hardware::PortScanner	PERL_FAIL	13	11	2/13 subtests failed; 1/2 test programs failed	2026-11-04	Perl failed	
 Hash::AutoHash::MultiValued::helper	PERL_FAIL	199		2/13 test programs failed; 0/199 subtests failed	2026-11-14	Perl failed	
 Hatena::API::Auth	PERL_FAIL	17	16	1/17 subtests failed; 1/5 test programs failed	2026-11-06	Perl failed	
 Haul	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-11-18	Perl failed	
 Heap::Fibonacci::Fast	PERL_FAIL	1		1 subtests failed in test files	2026-11-09	Perl failed	
 Huawei::Info::Ipaddr	PERL_FAIL	1		1 subtests failed in test files	2026-11-16	Perl failed	
 Hyper::Developer	PERL_FAIL	35	27	8/35 subtests failed; 2/9 test programs failed	2026-11-14	Perl failed	
-ICS::Simple	PERL_FAIL	6	4	2/6 subtests failed; 2/4 test programs failed	2026-11-05	Perl failed	
+Hyperman	PERL_FAIL	1		1 subtests failed in test files	2026-12-07	Perl failed	
+IDfCheckedOutObject	PERL_FAIL			Missing: JNI.pm	2026-12-07	Perl failed	
 IEPM::PingER::Statistics::IPD	PERL_FAIL	358	350	8/358 subtests failed; 8/45 test programs failed	2026-12-04	Perl failed	
 IMS::ReleaseMgr	PERL_FAIL			Make failed	2026-11-12	Perl failed	
 IO::Async::Loop::Uring	PERL_FAIL	2		2 subtests failed in test files	2026-11-10	Perl failed	
 IO::Async::XMLStream::SAXReader	PERL_FAIL	12	6	6/12 subtests failed; 3/6 test programs failed	2026-11-06	Perl failed	
+IO::BLOB::Pg	PERL_FAIL			7/7 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 IO::Mark	PERL_FAIL	15	14	1/15 subtests failed; 2/4 test programs failed	2026-12-03	Perl failed	
 IO::SigGuard	PERL_FAIL	11	6	5/11 subtests failed; 8/10 test programs failed	2026-12-02	Perl failed	
 IO::Socket::Multicast6	PERL_FAIL	8	0	8/8 subtests failed; 7/7 test programs failed	2026-11-19	Perl failed	
@@ -1021,12 +1064,12 @@ IPC::Door	PERL_FAIL	3	0	3/3 subtests failed; 9/9 test programs failed	2026-12-01
 IPC::Locker	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 237s)	2026-11-19	Perl failed	
 IPC::MM::Array	PERL_FAIL	5	1	4/5 subtests failed; 10/11 test programs failed	2026-11-14	Perl failed	
 IPC::Manager::Client::SharedMem	PERL_FAIL			31/31 test programs failed; 0/0 subtests failed	2026-12-03	Perl failed	
-IRC::Crypt	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
 Image::Base::Gtk2::Gdk::Drawable	PERL_FAIL			7/7 test programs failed; 0/0 subtests failed	2026-11-09	Perl failed	
 Image::Button	PERL_FAIL				2026-12-04	Perl failed	
 Image::CairoSVG	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-11	Perl failed	
 Image::DS9	PERL_FAIL			TIMEOUT (runtime >300s; last output 1s ago)	2026-11-11	Perl failed	
 Image::DecodeQR::WeChat	PERL_FAIL	5	0	5/5 subtests failed; 7/10 test programs failed	2026-11-09	Perl failed	
+Image::ExifTool::Location	PERL_FAIL	208	201	7/208 subtests failed; 1/4 test programs failed	2026-12-07	Perl failed	
 Image::Imager::Thumbnail	PERL_FAIL			Missing: Imager.pm	2026-11-13	Perl failed	
 Image::Magick::PixelMosaic	PERL_FAIL	17		1/5 test programs failed; 0/17 subtests failed	2026-11-14	Perl failed	
 Image::Maps::Plot::FromLatLong	PERL_FAIL				2026-11-05	Perl failed	
@@ -1034,10 +1077,11 @@ Image::ObjectDetect	PERL_FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	
 Image::PNG::Data	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-11-09	Perl failed	
 Image::Photo	PERL_FAIL	13		1/2 test programs failed; 0/13 subtests failed	2026-11-17	Perl failed	
 Image::QRCode::Effects	PERL_FAIL	1		1 subtests failed in test files	2026-12-04	Perl failed	
-Image::Robohash	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-04	Perl failed	
+Image::Random	PERL_FAIL	3	1	2/3 subtests failed; 6/6 test programs failed	2026-12-06	Perl failed	
 Image::Scale	PERL_FAIL	1	0	1/1 subtests failed; 6/9 test programs failed	2026-11-15	Perl failed	
 Image::Similar	PERL_FAIL	1	0	1/1 subtests failed; 6/6 test programs failed	2026-11-17	Perl failed	
 Image::Timeline	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
+Imager::File::AVIF	PERL_FAIL	3	1	2/3 subtests failed; 3/4 test programs failed	2026-12-05	Perl failed	
 Imager::File::HEIF	PERL_FAIL	4	3	1/4 subtests failed; 5/6 test programs failed	2026-11-06	Perl failed	
 Imager::Font::W32	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-04	Perl failed	
 Imager::Plot	PERL_FAIL			Configure failed	2026-11-17	Perl failed	
@@ -1047,7 +1091,7 @@ Imager::zxing	PERL_FAIL	2	1	1/2 subtests failed; 4/5 test programs failed	2026-1
 Inline::BC	PERL_FAIL			Configure failed	2026-11-06	Perl failed	
 Inline::CPR	PERL_FAIL				2026-11-14	Perl failed	
 Inline::Filters::Ragel	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-10	Perl failed	
-Inline::Java	PERL_FAIL			Configure failed	2026-12-01	Perl failed	
+Inline::Java	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
 Inline::Java::Array	PERL_FAIL			Configure failed	2026-11-16	Perl failed	
 Inline::Mason	PERL_FAIL	5	4	1/5 subtests failed; 3/4 test programs failed	2026-11-15	Perl failed	
 Inline::Perl	PERL_FAIL			1/2 test programs failed; 0/0 subtests failed	2026-11-10	Perl failed	
@@ -1056,19 +1100,18 @@ Inline::WebChat	PERL_FAIL	3	1	2/3 subtests failed; 1/1 test programs failed	2026
 Internals::GraphArenas	PERL_FAIL			Unknown test outcome	2026-12-04	Perl failed	
 Intertangle::Punchcard	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-18	Perl failed	
 Intertangle::Yarn	PERL_FAIL	2		6/7 test programs failed; 0/2 subtests failed	2026-11-14	Perl failed	
-Iodef::Pb	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-04	Perl failed	
 JDBC	PERL_FAIL	3	1	2/3 subtests failed; 6/7 test programs failed	2026-11-13	Perl failed	
 JMAP::Tester	PERL_FAIL	5		3/6 test programs failed; 0/5 subtests failed	2026-11-07	Perl failed	
 JMAP::Validation	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 210s)	2026-11-13	Perl failed	
 JS::YUI::Loader	PERL_FAIL	56	54	2/56 subtests failed; 2/9 test programs failed	2026-12-03	Perl failed	
-JS::jQuery::Loader	PERL_FAIL	10		5/7 test programs failed; 0/10 subtests failed	2026-11-08	Perl failed	
+JS::jQuery::Loader	PERL_FAIL	10		5/7 test programs failed; 0/10 subtests failed	2026-12-06	Perl failed	
 JSON::WebEncryption	PERL_FAIL	1	0	1/1 subtests failed; 1/2 test programs failed	2026-11-11	Perl failed	
-JaM::Account	PERL_FAIL			Make failed	2026-11-20	Perl failed	
+JaM::Account	PERL_FAIL			Make failed	2026-12-06	Perl failed	
 Java	PERL_FAIL				2026-12-01	Perl failed	
 Java::Import	PERL_FAIL			6/6 test programs failed; 0/0 subtests failed	2026-11-20	Perl failed	
 JavaScript::Ectype	PERL_FAIL	28	22	6/28 subtests failed; 1/7 test programs failed	2026-11-09	Perl failed	
+JavaScript::Framework::jQuery	PERL_FAIL	64	63	1/64 subtests failed; 7/15 test programs failed	2026-12-07	Perl failed	
 JavaScript::V8x::TestMoreish	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-05	Perl failed	
-Jedi::Plugin::Template	PERL_FAIL	15		1 subtests failed in test files	2026-11-04	Perl failed	
 Jifty::Plugin::Gravatar	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 222s)	2026-11-19	Perl failed	
 KSx::Highlight::Summarizer	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-06	Perl failed	
 KSx::IndexManager	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 169s)	2026-11-20	Perl failed	
@@ -1076,8 +1119,6 @@ Karas	PERL_FAIL	11	5	6/11 subtests failed; 6/11 test programs failed	2026-12-01	
 Kelp::Module::RDBO	PERL_FAIL			4/5 test programs failed; 0/0 subtests failed	2026-12-04	Perl failed	
 Kelp::Module::ValidateTiny	PERL_FAIL	36		8 subtests failed in test files	2026-11-19	Perl failed	
 KelpX::AppBuilder	PERL_FAIL	5		1/4 test programs failed; 0/5 subtests failed	2026-11-18	Perl failed	
-Keybinder	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-04	Perl failed	
-Keystone::ContentURL::Elsevier	PERL_FAIL	128	127	1/128 subtests failed; 3/7 test programs failed	2026-11-04	Perl failed	
 KinoSearch1	PERL_FAIL	247	100	147/247 subtests failed; 50/53 test programs failed	2026-11-16	Perl failed	
 KiokuDB	PERL_FAIL			TIMEOUT (runtime >600s; last output 13s ago)	2026-12-03	Perl failed	
 Kolab::LDAP	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-10	Perl failed	
@@ -1089,6 +1130,7 @@ Kwiki::Formatter::Note	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs fail
 Kwiki::JSLog	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-03	Perl failed	
 Kwiki::PageStats	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 212s)	2026-11-13	Perl failed	
 Kwiki::Scriptaculous	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-02	Perl failed	
+Kwiki::Session	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 222s)	2026-12-05	Perl failed	
 Kwiki::Theme::BlueOcean	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-20	Perl failed	
 Kwiki::Theme::Hatena	PERL_FAIL	2	1	1/2 subtests failed; 1/3 test programs failed	2026-11-07	Perl failed	
 Kwiki::Theme::PerlMongers	PERL_FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-12-05	Perl failed	
@@ -1096,7 +1138,6 @@ Kwiki::UserMessage	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 
 Kwim::Plugin::badge	PERL_FAIL	1		1/3 test programs failed; 0/1 subtests failed	2026-12-04	Perl failed	
 LCFG::Build::PkgSpec	PERL_FAIL	14	0	14/14 subtests failed; 10/10 test programs failed	2026-11-08	Perl failed	
 LCFG::Build::Tool	PERL_FAIL	20	5	15/20 subtests failed; 2/2 test programs failed	2026-12-01	Perl failed	
-LEGO::Color	PERL_FAIL	52	50	2/52 subtests failed; 1/3 test programs failed	2026-11-04	Perl failed	
 LEOCHARRE::FontFind	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 223s)	2026-11-15	Perl failed	
 LPDS	PERL_FAIL	12	8	4/12 subtests failed; 1/4 test programs failed	2026-12-01	Perl failed	
 LWP::Curl	PERL_FAIL	11	4	7/11 subtests failed; 6/8 test programs failed	2026-11-14	Perl failed	
@@ -1105,17 +1146,16 @@ LWP::UserAgent::ProgressBar	PERL_FAIL	17	15	2/17 subtests failed; 1/15 test prog
 LaTeX::Driver	PERL_FAIL	26	25	1/26 subtests failed; 5/18 test programs failed	2026-11-19	Perl failed	
 Labyrinth::PSGI	PERL_FAIL	9	7	2/9 subtests failed; 5/6 test programs failed	2026-11-15	Perl failed	
 Lang::Tree::Builder	PERL_FAIL	53		2/7 test programs failed; 0/53 subtests failed	2026-12-01	Perl failed	
-Language::MzScheme	PERL_FAIL	6	0	6/6 subtests failed; 6/7 test programs failed	2026-11-09	Perl failed	
+Language::MzScheme	PERL_FAIL	6	0	6/6 subtests failed; 6/7 test programs failed	2026-12-06	Perl failed	
 LendingClub::API	PERL_FAIL	3	2	1/3 subtests failed; 1/4 test programs failed	2026-11-30	Perl failed	
 Lexical::SingleAssignment	PERL_FAIL	29	8	21/29 subtests failed; 1/1 test programs failed	2026-11-08	Perl failed	
-Lib::CPUInfo	PERL_FAIL	1		5/8 test programs failed; 0/1 subtests failed	2026-11-05	Perl failed	
+LiBot	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 218s)	2026-12-06	Perl failed	
 LibJIT	PERL_FAIL	6	0	6/6 subtests failed; 5/5 test programs failed	2026-11-09	Perl failed	
 LibTracker::Client	PERL_FAIL	9	6	3/9 subtests failed; 6/6 test programs failed	2026-12-02	Perl failed	
 LibUI::HorizontalSeparator	PERL_FAIL	38		38 subtests failed in test files	2026-11-09	Perl failed	
 Liberty::Parser	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-07	Perl failed	
 Lighttpd::Control	PERL_FAIL	12		3/6 test programs failed; 0/12 subtests failed	2026-11-19	Perl failed	
 LineHandler	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-10	Perl failed	
-Lingua::CollinsParser	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-05	Perl failed	
 Lingua::ES::PhT	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-03	Perl failed	
 Lingua::ES::Syllabify	PERL_FAIL	10		1/1 test programs failed; 0/10 subtests failed	2026-11-09	Perl failed	
 Lingua::IdSplitter	PERL_FAIL	1	0	1/1 subtests failed; 4/4 test programs failed	2026-11-17	Perl failed	
@@ -1126,11 +1166,10 @@ Lingua::NOR::Num2Word	PERL_FAIL	27	26	1/27 subtests failed; 1/1 test programs fa
 Lingua::Ogmios	PERL_FAIL	122	121	1/122 subtests failed; 7/17 test programs failed	2026-11-13	Perl failed	
 Lingua::PT::PLN::tokenizer	PERL_FAIL	29	28	1/29 subtests failed; 1/4 test programs failed	2026-11-06	Perl failed	
 Lingua::PTD	PERL_FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-01	Perl failed	
+Lingua::StanfordCoreNLP	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-06	Perl failed	
 Lingua::Translate::InterTran	PERL_FAIL	2	0	2/2 subtests failed; 2/3 test programs failed	2026-12-03	Perl failed	
-Lingua::TreeTagger	PERL_FAIL	11	10	1/11 subtests failed; 4/6 test programs failed	2026-11-05	Perl failed	
 Lingua::ZH::Keywords	PERL_FAIL	1		2/3 test programs failed; 0/1 subtests failed	2026-11-07	Perl failed	
 Lingua::ZH::Summarize	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-13	Perl failed	
-Lingua::ZH::Summary	PERL_FAIL	7		1/5 test programs failed; 0/7 subtests failed	2026-11-04	Perl failed	
 Lingy	PERL_FAIL	44	42	2/44 subtests failed; 41/42 test programs failed	2026-11-11	Perl failed	
 Lingy::Base	PERL_FAIL	48	40	8/48 subtests failed; 16/17 test programs failed	2026-11-08	Perl failed	
 Lingy::Map	PERL_FAIL	9	7	2/9 subtests failed; 3/4 test programs failed	2026-11-10	Perl failed	
@@ -1148,17 +1187,18 @@ Linux::GetPidstat	PERL_FAIL	33		1 subtests failed in test files	2026-11-16	Perl 
 Linux::Inotify	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-01	Perl failed	
 Linux::Input::Wiimote	PERL_FAIL	1	0	1/1 subtests failed; 1/3 test programs failed	2026-11-12	Perl failed	
 Linux::PipeMagic	PERL_FAIL			Make failed	2026-11-09	Perl failed	
-Linux::Proc::Cpuinfo	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-05	Perl failed	
 Linux::Proc::Mountinfo	PERL_FAIL	2		1/2 test programs failed; 0/2 subtests failed	2026-11-07	Perl failed	
 Linux::SysInfo	PERL_FAIL	1	0	1/1 subtests failed; 5/5 test programs failed	2026-11-16	Perl failed	
-Linux::UserXAttr	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-12	Perl failed	
+Linux::UserXAttr	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-07	Perl failed	
 Linux::libperf::Simple	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-08	Perl failed	
+Linux::loadavg	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-07	Perl failed	
 Linux::stat	PERL_FAIL				2026-11-16	Perl failed	
 List::Comprehensions	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-05	Perl failed	
 List::Objects::WithUtils	PERL_FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-05	Perl failed	
 List::Rubyish	PERL_FAIL	247		3/4 test programs failed; 0/247 subtests failed	2026-11-08	Perl failed	
 List::oo	PERL_FAIL	120	118	2/120 subtests failed; 3/13 test programs failed	2026-11-09	Perl failed	
 Loader	PERL_FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-03	Perl failed	
+Locale::CLDR::Locales::Cy	PERL_FAIL	904	903	1/904 subtests failed; 1/19 test programs failed	2026-12-07	Perl failed	
 Locale::CLDR::Locales::Ia	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-03	Perl failed	
 Locale::Framework::gettext	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-12-01	Perl failed	
 Locale::MakePhrase	PERL_FAIL	16		1 subtests failed in test files	2026-11-14	Perl failed	
@@ -1178,10 +1218,10 @@ Log::WithCallbacks	PERL_FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2
 Log::ger::UseBaheForDump	PERL_FAIL	1	0	1/1 subtests failed; 1/4 test programs failed	2026-11-15	Perl failed	
 Logic::Tools	PERL_FAIL	17	16	1/17 subtests failed; 2/7 test programs failed	2026-11-13	Perl failed	
 Login	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-12-03	Perl failed	
-Lorem	PERL_FAIL			16/16 test programs failed; 0/0 subtests failed	2026-11-03	Perl failed	
-Lua::API	PERL_FAIL	4	3	1/4 subtests failed; 3/5 test programs failed	2026-11-18	Perl failed	
+Lua::API	PERL_FAIL	4	3	1/4 subtests failed; 3/5 test programs failed	2026-12-05	Perl failed	
 MARC::File::SAX	PERL_FAIL	21	17	4/21 subtests failed; 7/7 test programs failed	2026-11-10	Perl failed	
-MCP::Server::KnowledgeStore::Tools::Skill	PERL_FAIL	2		1/3 test programs failed; 0/2 subtests failed	2026-11-05	Perl failed	
+MCP::Server::KnowledgeStore::Tools::Memory	PERL_FAIL	2		1/3 test programs failed; 0/2 subtests failed	2026-12-06	Perl failed	
+MCP::Server::KnowledgeStore::Tools::Skill	PERL_FAIL	2		1/3 test programs failed; 0/2 subtests failed	2026-12-07	Perl failed	
 MCP::Server::KnowledgeStore::Tools::Spec	PERL_FAIL	1		2/3 test programs failed; 0/1 subtests failed	2026-11-06	Perl failed	
 MHFS::XS	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-04	Perl failed	
 MIDI::RtMidi::FFI	PERL_FAIL	1	0	1/1 subtests failed; 12/16 test programs failed	2026-11-08	Perl failed	
@@ -1189,34 +1229,31 @@ MIDI::XML	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-11-08
 MIME::Fast	PERL_FAIL			Configure failed	2026-11-13	Perl failed	
 MMM	PERL_FAIL	94		1/9 test programs failed; 0/94 subtests failed	2026-12-05	Perl failed	
 MPE::CIvar	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-04	Perl failed	
-MPEG::MP3Play	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
 MVModule::MVmux::Handle	PERL_FAIL				2026-11-13	Perl failed	
 Mac::AEObjDesc	PERL_FAIL			Make failed	2026-11-18	Perl failed	
 Mac::Apps::Anarchie	PERL_FAIL			Missing: Mac/AppleEvents.pm	2026-11-10	Perl failed	
 Mac::Apps::Launch	PERL_FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-11-30	Perl failed	
 Mac::Apps::PBar	PERL_FAIL			Missing: Mac/AppleEvents.pm	2026-11-14	Perl failed	
 Mac::Choose	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-10	Perl failed	
-Mac::MotionSensor	PERL_FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-11-05	Perl failed	
 Mac::OSA::Simple	PERL_FAIL	3	0	3/3 subtests failed; 3/3 test programs failed	2026-11-10	Perl failed	
-Mac::iPod::GNUpod	PERL_FAIL	1	0	1/1 subtests failed; 4/4 test programs failed	2026-11-05	Perl failed	
+Mac::QuickBundle	PERL_FAIL	1		10/11 test programs failed; 0/1 subtests failed	2026-12-07	Perl failed	
 Mail::Audit::Miner	PERL_FAIL			Configure failed	2026-11-16	Perl failed	
 Mail::BIMI	PERL_FAIL	14		18 subtests failed in test files	2026-11-16	Perl failed	
 Mail::Box::IMAP4::SSL	PERL_FAIL	2		1/4 test programs failed; 0/2 subtests failed	2026-11-08	Perl failed	
+Mail::Box::MH::Resource	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-06	Perl failed	
 Mail::Box::Search::SpamAssassin	PERL_FAIL			TIMEOUT (runtime >600s; last output 13s ago)	2026-12-01	Perl failed	
 Mail::Cclient	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
-Mail::ClamAV::Status	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-12-03	Perl failed	
-Mail::DMARC::opendmarc	PERL_FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-11-04	Perl failed	
 Mail::DSPAM::Learning	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 146s)	2026-11-18	Perl failed	
 Mail::Folder	PERL_FAIL	367		16/39 test programs failed; 0/367 subtests failed	2026-11-16	Perl failed	
 Mail::Karmasphere::Client	PERL_FAIL	81	80	1/81 subtests failed; 3/14 test programs failed	2026-11-09	Perl failed	
 Mail::MsgStore	PERL_FAIL				2026-11-14	Perl failed	
+Mail::Pyzor	PERL_FAIL	125	113	12/125 subtests failed; 2/7 test programs failed	2026-12-05	Perl failed	
 Mail::Sendmail	PERL_FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-11-15	Perl failed	
 Mail::SpamAssassin::AutoWhitelist	PERL_FAIL			Configure failed	2026-12-04	Perl failed	
 Mail::TieFolder	PERL_FAIL	7		1/2 test programs failed; 0/7 subtests failed	2026-11-17	Perl failed	
 Mail::Toaster::CGI	PERL_FAIL	287	281	6/287 subtests failed; 7/23 test programs failed	2026-11-16	Perl failed	
 Mail::Webmail::Gmail	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-07	Perl failed	
 Makefile::GraphViz	PERL_FAIL	15	14	1/15 subtests failed; 3/5 test programs failed	2026-12-01	Perl failed	
-Man	PERL_FAIL				2026-11-03	Perl failed	
 Mango	PERL_FAIL	205	203	2/205 subtests failed; 1/13 test programs failed	2026-11-20	Perl failed	
 MangoX::Queue	PERL_FAIL	1		11/12 test programs failed; 0/1 subtests failed	2026-11-07	Perl failed	
 Map::Tube::Moscow	PERL_FAIL	25	24	1/25 subtests failed; 1/8 test programs failed	2026-11-20	Perl failed	
@@ -1227,6 +1264,7 @@ Markup::Content	PERL_FAIL			No parseable output	2026-11-14	Perl failed
 Marky	PERL_FAIL	8		1/8 test programs failed; 0/8 subtests failed	2026-11-10	Perl failed	
 MarpaX::Database::Terminfo	PERL_FAIL	12		6 subtests failed in test files	2026-12-02	Perl failed	
 MarpaX::Grammar::GraphViz2	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-14	Perl failed	
+MasonX::Component::ParBased	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-07	Perl failed	
 MasonX::Maypole::Application	PERL_FAIL	3	2	1/3 subtests failed; 1/1 test programs failed	2026-12-02	Perl failed	
 MasonX::WebApp	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-11-11	Perl failed	
 Math::BigInt::GMP	PERL_FAIL	88		12/13 test programs failed; 0/88 subtests failed	2026-12-02	Perl failed	
@@ -1236,6 +1274,7 @@ Math::Decimal128	PERL_FAIL	1		31/32 test programs failed; 0/1 subtests failed	20
 Math::FakeBfloat16	PERL_FAIL			8/8 test programs failed; 0/0 subtests failed	2026-12-02	Perl failed	
 Math::FastGF2	PERL_FAIL	6	1	5/6 subtests failed; 4/4 test programs failed	2026-11-17	Perl failed	
 Math::FixedPrecision	PERL_FAIL	40	22	18/40 subtests failed; 1/1 test programs failed	2026-12-04	Perl failed	
+Math::Fraction::Egyptian	PERL_FAIL	162	161	1/162 subtests failed; 1/16 test programs failed	2026-12-07	Perl failed	
 Math::GMPz	PERL_FAIL	3		53/54 test programs failed; 0/3 subtests failed	2026-11-17	Perl failed	
 Math::GSL::Alien	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
 Math::LP	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-12-01	Perl failed	
@@ -1243,20 +1282,21 @@ Math::LP::Solve	PERL_FAIL			Configure failed	2026-12-01	Perl failed
 Math::MPC	PERL_FAIL	4		43/44 test programs failed; 0/4 subtests failed	2026-11-10	Perl failed	
 Math::MPFR	PERL_FAIL	5		115/117 test programs failed; 0/5 subtests failed	2026-12-04	Perl failed	
 Math::Orthonormalize	PERL_FAIL	41	40	1/41 subtests failed; 1/7 test programs failed	2026-11-17	Perl failed	
-Math::Pari	PERL_FAIL			Configure failed	2026-12-04	Perl failed	
-Math::Random::Brownian	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-04	Perl failed	
+Math::Pari	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
 Math::Random::MicaliSchnorr	PERL_FAIL	1		2/3 test programs failed; 0/1 subtests failed	2026-11-16	Perl failed	
 Math::Random::SkewNormal	PERL_FAIL	3	2	1/3 subtests failed; 1/3 test programs failed	2026-11-10	Perl failed	
+Math::RngStream	PERL_FAIL	1	0	1/1 subtests failed; 1/2 test programs failed	2026-12-06	Perl failed	
 Math::StochasticProcess	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-07	Perl failed	
-Maypole	PERL_FAIL			TIMEOUT (runtime >300s; last output 2s ago)	2026-11-04	Perl failed	
 Maypole::Plugin::Session	PERL_FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-11-08	Perl failed	
+McBain	PERL_FAIL	8	6	2/8 subtests failed; 2/5 test programs failed	2026-12-06	Perl failed	
 Media::LibMTP::API	PERL_FAIL			Configure failed	2026-12-02	Perl failed	
 MegaDistro::Install3	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 175s)	2026-11-16	Perl failed	
 Memoize::Memcached	PERL_FAIL	2	1	1/2 subtests failed; 2/3 test programs failed	2026-11-07	Perl failed	
-MemoryEater	PERL_FAIL	1	0	1/1 subtests failed; 4/4 test programs failed	2026-11-04	Perl failed	
+Memphis	PERL_FAIL			7/7 test programs failed; 0/0 subtests failed	2026-12-05	Perl failed	
 Message::Passing::PSGI	PERL_FAIL	5	1	4/5 subtests failed; 3/3 test programs failed	2026-11-30	Perl failed	
-Metabrik::Database::Redis	PERL_FAIL	206	126	80/206 subtests failed; 33/39 test programs failed	2026-11-16	Perl failed	
-MetasploitExpress::Parser	PERL_FAIL	18	15	3/18 subtests failed; 2/4 test programs failed	2026-11-10	Perl failed	
+Metabrik::Database::Redis	PERL_FAIL	206	126	80/206 subtests failed; 33/39 test programs failed	2026-12-06	Perl failed	
+Metadata::ByInode	PERL_FAIL	27	22	5/27 subtests failed; 1/2 test programs failed	2026-12-06	Perl failed	
+MetasploitExpress::Parser	PERL_FAIL	18	15	3/18 subtests failed; 2/4 test programs failed	2026-12-06	Perl failed	
 Method::Cached	PERL_FAIL	8	7	1/8 subtests failed; 5/6 test programs failed	2026-12-02	Perl failed	
 Mgd	PERL_FAIL	12		8/10 test programs failed; 0/12 subtests failed	2026-11-16	Perl failed	
 Mildew::Common	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-11-14	Perl failed	
@@ -1268,6 +1308,7 @@ Mock::Net::Ping	PERL_FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2026
 Mock::Person::SV	PERL_FAIL	5	3	2/5 subtests failed; 1/3 test programs failed	2026-11-07	Perl failed	
 Module::AnyEvent::Helper	PERL_FAIL	105	101	4/105 subtests failed; 4/19 test programs failed	2026-11-10	Perl failed	
 Module::Build::Functions	PERL_FAIL	66	62	4/66 subtests failed; 3/18 test programs failed	2026-12-03	Perl failed	
+Module::Build::SDL	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
 Module::Install::Bundle::Platypus	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-16	Perl failed	
 Module::Install::Mousse	PERL_FAIL			Configure failed	2026-11-16	Perl failed	
 Module::Install::TestCommon	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-11-11	Perl failed	
@@ -1278,27 +1319,25 @@ MogileFS::Plugin::FileRefs	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs 
 Mojo::Command::Generate::InitScript	PERL_FAIL	1		1 subtests failed in test files	2026-11-10	Perl failed	
 Mojo::MySQL5	PERL_FAIL	146		7/10 test programs failed; 0/146 subtests failed	2026-12-03	Perl failed	
 Mojo::Pg::Database::Role::PgPromiseClass	PERL_FAIL	2		1/4 test programs failed; 0/2 subtests failed	2026-11-13	Perl failed	
-Mojo::Reactor::Glib	PERL_FAIL	1		1 subtests failed in test files	2026-11-10	Perl failed	
-Mojo::Server::Elzar	PERL_FAIL	39		1/2 test programs failed; 0/39 subtests failed	2026-11-04	Perl failed	
+Mojo::Reactor::Glib	PERL_FAIL	1		1 subtests failed in test files	2026-12-05	Perl failed	
 Mojo::WebSocketProxy::Backend::ConsumerGroups	PERL_FAIL	29	27	2/29 subtests failed; 4/5 test programs failed	2026-12-03	Perl failed	
 MojoX::JSON::RPC::Service::AutoRegister	PERL_FAIL	40		5 subtests failed in test files	2026-11-09	Perl failed	
 MojoX::Renderer::WriteExcel	PERL_FAIL	1		1/7 test programs failed; 0/1 subtests failed	2026-11-15	Perl failed	
 MojoX::Session::Store::Libmemcached	PERL_FAIL			TIMEOUT (runtime >300s; last output 1s ago)	2026-11-07	Perl failed	
 MojoX::UserAgent	PERL_FAIL	10	6	4/10 subtests failed; 6/7 test programs failed	2026-11-13	Perl failed	
 Mojolicious::Command::Author::generate::resources	PERL_FAIL	11		2/6 test programs failed; 0/11 subtests failed	2026-12-05	Perl failed	
-Mojolicious::Command::jobcontrol	PERL_FAIL			1/3 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
 Mojolicious::Component	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-14	Perl failed	
 Mojolicious::Controller::REST	PERL_FAIL	1		2/2 test programs failed; 0/1 subtests failed	2026-11-16	Perl failed	
 Mojolicious::Plugin::BootstrapHelpers	PERL_FAIL	45		14/16 test programs failed; 0/45 subtests failed	2026-11-12	Perl failed	
 Mojolicious::Plugin::ErrorsAndWarnings	PERL_FAIL	37	26	11/37 subtests failed; 2/5 test programs failed	2026-11-15	Perl failed	
 Mojolicious::Plugin::GroupedParams	PERL_FAIL	9	7	2/9 subtests failed; 1/4 test programs failed	2026-11-19	Perl failed	
 Mojolicious::Plugin::JSON::XS	PERL_FAIL	13		1 subtests failed in test files	2026-11-18	Perl failed	
-Mojolicious::Plugin::LinkedContent	PERL_FAIL	7		1/2 test programs failed; 0/7 subtests failed	2026-11-04	Perl failed	
 Mojolicious::Plugin::Message::Locale	PERL_FAIL	29	11	18/29 subtests failed; 4/5 test programs failed	2026-12-04	Perl failed	
 Mojolicious::Plugin::MostTagHelpers	PERL_FAIL	26	25	1/26 subtests failed; 1/7 test programs failed	2026-11-10	Perl failed	
 Mojolicious::Plugin::Pingen	PERL_FAIL	18	9	9/18 subtests failed; 2/3 test programs failed	2026-11-14	Perl failed	
 Mojolicious::Plugin::ReCAPTCHAv2Async	PERL_FAIL	12	8	4/12 subtests failed; 1/3 test programs failed	2026-11-08	Perl failed	
 Mojolicious::Plugin::RoutesAuthDBI::OAuth2	PERL_FAIL	1		4/10 test programs failed; 0/1 subtests failed	2026-11-18	Perl failed	
+Mojolicious::Plugin::Status::_Guard	PERL_FAIL			1/3 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 Mojolicious::Plugin::ZombieApocalypse	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-09	Perl failed	
 MonetDB::CLI	PERL_FAIL	32	4	28/32 subtests failed; 2/3 test programs failed	2026-11-16	Perl failed	
 MongoDB	PERL_FAIL			TIMEOUT (runtime >600s; last output 7s ago)	2026-11-13	Perl failed	
@@ -1309,13 +1348,11 @@ MongoDBx::Tiny	PERL_FAIL	9		1 subtests failed in test files	2026-11-19	Perl fail
 Mongoose	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-09	Perl failed	
 Mongoose::Digest	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-04	Perl failed	
 Mongoose::Engine::V0	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-05	Perl failed	
-MongooseX::JSMethod	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-04	Perl failed	
 Monitoring::Reporter	PERL_FAIL	14		4 subtests failed in test files	2026-11-11	Perl failed	
 Monitoring::Sneck::Checks	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-04	Perl failed	
 MooX::Press	PERL_FAIL	267	266	1/267 subtests failed; 11/43 test programs failed	2026-12-05	Perl failed	
 Moose::Meta::Attribute::Custom::Trait::AppEnv	PERL_FAIL	128	126	2/128 subtests failed; 2/10 test programs failed	2026-11-13	Perl failed	
 MooseX::App::Cmd::Command::BashComplete	PERL_FAIL	4	1	3/4 subtests failed; 2/3 test programs failed	2026-11-30	Perl failed	
-MooseX::Compile::CLI	PERL_FAIL			TIMEOUT (runtime >300s; last output 5s ago)	2026-11-04	Perl failed	
 MooseX::Documenter	PERL_FAIL	124	116	8/124 subtests failed; 7/16 test programs failed	2026-11-13	Perl failed	
 MooseX::Error::Exception::Class	PERL_FAIL	8	4	4/8 subtests failed; 1/7 test programs failed	2026-11-16	Perl failed	
 MooseX::InsideOut::Meta::Class	PERL_FAIL	4		1/4 test programs failed; 0/4 subtests failed	2026-12-03	Perl failed	
@@ -1334,7 +1371,6 @@ Mozilla::SourceViewer	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	
 Music::Tag::File	PERL_FAIL	19	18	1/19 subtests failed; 1/3 test programs failed	2026-11-18	Perl failed	
 Music::Tag::M4A	PERL_FAIL	27	26	1/27 subtests failed; 1/3 test programs failed	2026-11-17	Perl failed	
 Music::Tag::MP3	PERL_FAIL	64	35	29/64 subtests failed; 3/3 test programs failed	2026-11-14	Perl failed	
-MusicBrainz::DiscID	PERL_FAIL	1		2/3 test programs failed; 0/1 subtests failed	2026-11-05	Perl failed	
 Muster	PERL_FAIL	2	1	1/2 subtests failed; 2/8 test programs failed	2026-11-30	Perl failed	
 My::Test::WithoutViolations	PERL_FAIL	34	33	1/34 subtests failed; 14/17 test programs failed	2026-12-04	Perl failed	
 MyEngine::Osiete	PERL_FAIL	4	3	1/4 subtests failed; 3/4 test programs failed	2026-11-16	Perl failed	
@@ -1345,17 +1381,19 @@ NIST::Beacon	PERL_FAIL	24		3/8 test programs failed; 0/24 subtests failed	2026-1
 NOLookup	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 152s)	2026-11-17	Perl failed	
 NSMS::API	PERL_FAIL	10	9	1/10 subtests failed; 1/12 test programs failed	2026-11-13	Perl failed	
 Nagios::Downtime	PERL_FAIL	6	5	1/6 subtests failed; 1/4 test programs failed	2026-12-02	Perl failed	
-NanoMsg::Raw::Message	PERL_FAIL	1		21/27 test programs failed; 0/1 subtests failed	2026-11-04	Perl failed	
 Nephia::Plugin::FormValidator::Lite	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-13	Perl failed	
 Nephia::Plugin::PlackSession	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-06	Perl failed	
 Nephia::Plugin::Teng	PERL_FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-11-11	Perl failed	
-Net::ACL	PERL_FAIL	159	158	1/159 subtests failed; 2/13 test programs failed	2026-11-04	Perl failed	
+Net::AS2	PERL_FAIL	27	10	17/27 subtests failed; 11/15 test programs failed	2026-12-07	Perl failed	
 Net::Amazon::MechanicalTurk	PERL_FAIL	64		21/33 test programs failed; 0/64 subtests failed	2026-11-09	Perl failed	
+Net::Amazon::S3::ACL	PERL_FAIL	25	19	6/25 subtests failed; 2/5 test programs failed	2026-12-06	Perl failed	
 Net::Amazon::SNS::Signature	PERL_FAIL	6		1/2 test programs failed; 0/6 subtests failed	2026-11-14	Perl failed	
 Net::Autoconfig	PERL_FAIL	25	0	25/25 subtests failed; 6/6 test programs failed	2026-11-18	Perl failed	
 Net::BGP::ContextRouter	PERL_FAIL	36	33	3/36 subtests failed; 2/3 test programs failed	2026-11-07	Perl failed	
 Net::Bind::rbldnsdAccessor	PERL_FAIL			7/7 test programs failed; 0/0 subtests failed	2026-12-04	Perl failed	
-Net::Blossom::Server::Backend::Filesystem	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-20	Perl failed	
+Net::Blossom::Server::Backend::Filesystem	PERL_FAIL	3	0	3/3 subtests failed; 8/8 test programs failed	2026-12-06	Perl failed	
+Net::Blossom::Server::Backend::Postgres	PERL_FAIL	48		2/8 test programs failed; 0/48 subtests failed	2026-12-06	Perl failed	
+Net::Curl::Promiser	PERL_FAIL			9/9 test programs failed; 0/0 subtests failed	2026-12-07	Perl failed	
 Net::DBus	PERL_FAIL	110	54	56/110 subtests failed; 18/21 test programs failed	2026-12-04	Perl failed	
 Net::DDDS	PERL_FAIL	3	1	2/3 subtests failed; 1/1 test programs failed	2026-11-30	Perl failed	
 Net::DNS::Create	PERL_FAIL	2		1/3 test programs failed; 0/2 subtests failed	2026-11-19	Perl failed	
@@ -1364,7 +1402,6 @@ Net::DNS::Resolver::Unbound	PERL_FAIL	23		2 subtests failed in test files	2026-1
 Net::DNSBL::Monitor	PERL_FAIL	2	0	2/2 subtests failed; 7/7 test programs failed	2026-12-03	Perl failed	
 Net::DNSBL::Statistics	PERL_FAIL	2	0	2/2 subtests failed; 6/6 test programs failed	2026-12-03	Perl failed	
 Net::Delicious::Export	PERL_FAIL	3	2	1/3 subtests failed; 1/1 test programs failed	2026-11-19	Perl failed	
-Net::DirectConnect::TigerHash	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-04	Perl failed	
 Net::Dnet	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-12	Perl failed	
 Net::Domain::Regex	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-07	Perl failed	
 Net::Drizzle	PERL_FAIL	1	0	1/1 subtests failed; 9/9 test programs failed	2026-11-20	Perl failed	
@@ -1373,12 +1410,12 @@ Net::FS::Flickr	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026
 Net::FTPServer::DBeg1::DirHandle	PERL_FAIL	1		42/43 test programs failed; 0/1 subtests failed	2026-12-02	Perl failed	
 Net::Flickr::Geo	PERL_FAIL	4	2	2/4 subtests failed; 1/1 test programs failed	2026-11-06	Perl failed	
 Net::Frame::Device	PERL_FAIL	4	3	1/4 subtests failed; 4/5 test programs failed	2026-11-17	Perl failed	
+Net::GPSD::Server::Fake	PERL_FAIL	5	4	1/5 subtests failed; 1/1 test programs failed	2026-12-07	Perl failed	
 Net::Gadu	PERL_FAIL				2026-11-13	Perl failed	
 Net::Gmail::IMAP::Label	PERL_FAIL	18	17	1/18 subtests failed; 1/4 test programs failed	2026-11-15	Perl failed	
 Net::ICal::Duration	PERL_FAIL	6	0	6/6 subtests failed; 22/22 test programs failed	2026-11-06	Perl failed	
 Net::IChat	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-18	Perl failed	
 Net::IEC104	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-08	Perl failed	
-Net::IMP::Adaptor::STREAM2HTTPConn	PERL_FAIL	16	15	1/16 subtests failed; 4/5 test programs failed	2026-11-04	Perl failed	
 Net::IMP::HTTP_AddCSPHeader	PERL_FAIL	37	34	3/37 subtests failed; 1/6 test programs failed	2026-11-10	Perl failed	
 Net::IMP::HTTP_AddXFooHeader	PERL_FAIL	43	38	5/43 subtests failed; 2/8 test programs failed	2026-11-16	Perl failed	
 Net::IPFromZip	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-11	Perl failed	
@@ -1386,6 +1423,7 @@ Net::IPv6Address	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-
 Net::IdentServer	PERL_FAIL	1		2/3 test programs failed; 0/1 subtests failed	2026-11-09	Perl failed	
 Net::Info	PERL_FAIL			Make failed	2026-11-20	Perl failed	
 Net::Inspect::L7::HTTP::_WSFrame	PERL_FAIL	10	8	2/10 subtests failed; 2/2 test programs failed	2026-11-16	Perl failed	
+Net::LDAP::Config	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 Net::Laconica	PERL_FAIL	24	23	1/24 subtests failed; 1/3 test programs failed	2026-11-19	Perl failed	
 Net::LibIDN2	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-13	Perl failed	
 Net::LibLO	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
@@ -1401,9 +1439,11 @@ Net::NISplusTied	PERL_FAIL				2026-11-20	Perl failed
 Net::Netflix	PERL_FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-11-07	Perl failed	
 Net::Nostr	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-19	Perl failed	
 Net::Nostr::Channel	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-15	Perl failed	
-Net::OBEX	PERL_FAIL	152	146	6/152 subtests failed; 3/7 test programs failed	2026-11-16	Perl failed	
+Net::OBEX	PERL_FAIL	152	146	6/152 subtests failed; 3/7 test programs failed	2026-12-07	Perl failed	
+Net::OTServ	PERL_FAIL	6	1	5/6 subtests failed; 2/3 test programs failed	2026-12-05	Perl failed	
 Net::OpenID::Consumer::Yadis	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-06	Perl failed	
 Net::OpenID::Server	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-20	Perl failed	
+Net::OpenMicroBlogging	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-07	Perl failed	
 Net::PMP::Profile	PERL_FAIL			TIMEOUT (runtime >300s; last output 10s ago)	2026-11-08	Perl failed	
 Net::PT::Test	PERL_FAIL	3	2	1/3 subtests failed; 1/4 test programs failed	2026-11-08	Perl failed	
 Net::Packet::Stream	PERL_FAIL				2026-11-11	Perl failed	
@@ -1414,25 +1454,23 @@ Net::RFC::Search	PERL_FAIL	9		1/6 test programs failed; 0/9 subtests failed	2026
 Net::RULI	PERL_FAIL			Make failed	2026-11-16	Perl failed	
 Net::RabbitMQ::Java	PERL_FAIL	2	1	1/2 subtests failed; 10/11 test programs failed	2026-11-19	Perl failed	
 Net::Radio::Modem	PERL_FAIL	31	30	1/31 subtests failed; 1/5 test programs failed	2026-12-03	Perl failed	
-Net::Radius::Client	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-11-04	Perl failed	
 Net::Radius::PacketOrdered	PERL_FAIL	4	3	1/4 subtests failed; 1/2 test programs failed	2026-11-10	Perl failed	
 Net::Reddit	PERL_FAIL	1		1 subtests failed in test files	2026-11-16	Perl failed	
 Net::Rendezvous::Publish::Backend::Avahi	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-15	Perl failed	
 Net::Rexster::Client	PERL_FAIL	5	4	1/5 subtests failed; 2/4 test programs failed	2026-11-18	Perl failed	
 Net::SAP	PERL_FAIL	3	0	3/3 subtests failed; 3/3 test programs failed	2026-11-15	Perl failed	
-Net::SFTP::Recursive	PERL_FAIL			Configure failed	2026-11-05	Perl failed	
 Net::SFTP::SftpServer	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-11-14	Perl failed	
 Net::SMS::Massenversand	PERL_FAIL	5		1/4 test programs failed; 0/5 subtests failed	2026-11-16	Perl failed	
 Net::SMS::MunduSMS	PERL_FAIL	5		1/1 test programs failed; 0/5 subtests failed	2026-12-04	Perl failed	
 Net::SMS::TxtLocal	PERL_FAIL	8	7	1/8 subtests failed; 1/4 test programs failed	2026-12-03	Perl failed	
 Net::SMS::VoipBuster	PERL_FAIL	2		1/1 test programs failed; 0/2 subtests failed	2026-12-03	Perl failed	
-Net::SMTP::Verify	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-04	Perl failed	
 Net::SPID	PERL_FAIL	15	6	9/15 subtests failed; 2/4 test programs failed	2026-12-05	Perl failed	
 Net::SPOCP	PERL_FAIL				2026-11-14	Perl failed	
-Net::SSH::Mechanize	PERL_FAIL			TIMEOUT (runtime >300s; last output 27s ago)	2026-11-06	Perl failed	
+Net::SSH::Mechanize	PERL_FAIL	9	7	2/9 subtests failed; 5/8 test programs failed	2026-12-06	Perl failed	
 Net::STF::Bucket	PERL_FAIL	30		1/2 test programs failed; 0/30 subtests failed	2026-11-10	Perl failed	
 Net::Saasu	PERL_FAIL			Configure failed	2026-11-16	Perl failed	
 Net::Server::Mail::SMTP::Prefork	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-02	Perl failed	
+Net::Server::SS::PreFork	PERL_FAIL	1		2/3 test programs failed; 0/1 subtests failed	2026-12-06	Perl failed	
 Net::Silk	PERL_FAIL	1	0	1/1 subtests failed; 12/12 test programs failed	2026-11-19	Perl failed	
 Net::Silk::Range::IP	PERL_FAIL	1	0	1/1 subtests failed; 12/12 test programs failed	2026-11-18	Perl failed	
 Net::SinFP3	PERL_FAIL	73	72	1/73 subtests failed; 2/3 test programs failed	2026-12-03	Perl failed	
@@ -1445,10 +1483,8 @@ Net::WebSocket::EV	PERL_FAIL			Configure failed	2026-12-01	Perl failed
 Net::Z3950::APDU	PERL_FAIL				2026-11-08	Perl failed	
 Net::Z3950::AsyncZ	PERL_FAIL	5	0	5/5 subtests failed; 2/2 test programs failed	2026-12-02	Perl failed	
 Net::Z3950::DBIServer	PERL_FAIL				2026-11-12	Perl failed	
-NetAthlon2::RAW	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-05	Perl failed	
 NetSDS::App::QueueProcessor	PERL_FAIL	6	2	4/6 subtests failed; 2/3 test programs failed	2026-11-15	Perl failed	
 NetSDS::Const::Message	PERL_FAIL	12	7	5/12 subtests failed; 3/3 test programs failed	2026-11-17	Perl failed	
-NetSNMP::ASN	PERL_FAIL			Configure failed	2026-11-05	Perl failed	
 NetSNMP::default_store	PERL_FAIL				2026-11-19	Perl failed	
 NewSpirit::CIPP::Include	PERL_FAIL			Make failed	2026-12-04	Perl failed	
 Nginx::Module::Gallery	PERL_FAIL	13	9	4/13 subtests failed; 2/2 test programs failed	2026-11-13	Perl failed	
@@ -1467,20 +1503,21 @@ ObjectDBI	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-19	P
 Ogg::LibOgg	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-11-17	Perl failed	
 Ogre::AL	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-05	Perl failed	
 OpenBSD::Checkpass	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-01	Perl failed	
+OpenCA::OpenSSL	PERL_FAIL			5/5 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 OpenCA::PKCS7	PERL_FAIL			Missing: OpenCA/OpenSSL.pm	2026-11-15	Perl failed	
 OpenFrame::Example::Apache2Simple	PERL_FAIL			Configure failed	2026-11-10	Perl failed	
 OpenGL::FTGL	PERL_FAIL	2	1	1/2 subtests failed; 5/6 test programs failed	2026-11-17	Perl failed	
-OpenHMD	PERL_FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2026-11-04	Perl failed	
 OpenID::Lite::Extension::SREG	PERL_FAIL	3	1	2/3 subtests failed; 2/2 test programs failed	2026-11-19	Perl failed	
 OpenSMTPD::Password	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-11-18	Perl failed	
 OpenSearch::PPLQuery	PERL_FAIL	110	109	1/110 subtests failed; 2/5 test programs failed	2026-11-05	Perl failed	
-OpenSky::API::Core	PERL_FAIL	9		5/7 test programs failed; 0/9 subtests failed	2026-11-05	Perl failed	
+OpenStatisticalServices	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-06	Perl failed	
 OpenThought::XML2Hash	PERL_FAIL			Configure failed	2026-11-08	Perl failed	
 OpenTracing::Integration::RedisDB	PERL_FAIL	25	24	1/25 subtests failed; 2/4 test programs failed	2026-11-20	Perl failed	
 OpenXML::Properties	PERL_FAIL	17		4/5 test programs failed; 0/17 subtests failed	2026-11-30	Perl failed	
 Oracle::DDL	PERL_FAIL			Configure failed	2026-11-16	Perl failed	
 Oracle::DML::Common	PERL_FAIL			Configure failed	2026-12-02	Perl failed	
 Oracle::Trigger	PERL_FAIL			Configure failed	2026-11-14	Perl failed	
+Otogiri::Plugin::DeleteCascade	PERL_FAIL	2		1/2 test programs failed; 0/2 subtests failed	2026-12-06	Perl failed	
 Otogiri::Plugin::TableInfo	PERL_FAIL	9	7	2/9 subtests failed; 1/4 test programs failed	2026-11-18	Perl failed	
 OurNet	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 192s)	2026-12-05	Perl failed	
 OxdPerlModule	PERL_FAIL	1		1 subtests failed in test files	2026-11-14	Perl failed	
@@ -1498,8 +1535,8 @@ PDFLib	PERL_FAIL			Configure failed	2026-11-10	Perl failed
 PDFLib::PPS	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-10	Perl failed	
 PDK::Device	PERL_FAIL			Unknown test outcome	2026-11-12	Perl failed	
 PDK::Utils::Email	PERL_FAIL	45	44	1/45 subtests failed; 1/6 test programs failed	2026-12-03	Perl failed	
-PDL::Demos::PGPLOT	PERL_FAIL	4	2	2/4 subtests failed; 15/16 test programs failed	2026-11-04	Perl failed	
-PDL::LinearAlgebra	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
+PDL::IO::MDIF	PERL_FAIL	1		1 subtests failed in test files	2026-12-06	Perl failed	
+PDL::LinearAlgebra	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-05	Perl failed	
 PDL::Opt::GLPK	PERL_FAIL	1	0	1/1 subtests failed; 3/5 test programs failed	2026-12-04	Perl failed	
 PGForth	PERL_FAIL			Make failed	2026-11-16	Perl failed	
 PGObject::Type::ByteString	PERL_FAIL	2		2/5 test programs failed; 0/2 subtests failed	2026-11-07	Perl failed	
@@ -1511,13 +1548,15 @@ POE::Component::AI::MegaHAL	PERL_FAIL	4	2	2/4 subtests failed; 2/4 test programs
 POE::Component::ArpWatch	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
 POE::Component::BlogCloud	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-30	Perl failed	
 POE::Component::Client::BigBrother	PERL_FAIL	10		1/5 test programs failed; 0/10 subtests failed	2026-12-02	Perl failed	
+POE::Component::Client::MogileFS	PERL_FAIL	5	4	1/5 subtests failed; 1/3 test programs failed	2026-12-05	Perl failed	
+POE::Component::Client::Whois::Smart::Data	PERL_FAIL	10	9	1/10 subtests failed; 1/1 test programs failed	2026-12-06	Perl failed	
 POE::Component::Cron	PERL_FAIL	3		1/1 test programs failed; 0/3 subtests failed	2026-11-15	Perl failed	
 POE::Component::Daemon::Win32	PERL_FAIL				2026-12-02	Perl failed	
 POE::Component::Generic	PERL_FAIL	58	57	1/58 subtests failed; 10/19 test programs failed	2026-12-01	Perl failed	
 POE::Component::IRC::Plugin::Hailo	PERL_FAIL	2		1/2 test programs failed; 0/2 subtests failed	2026-11-18	Perl failed	
 POE::Component::IRC::Plugin::ImageMirror	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-06	Perl failed	
-POE::Component::MessageQueue	PERL_FAIL			TIMEOUT (runtime >300s; last output 115s ago)	2026-11-04	Perl failed	
-POE::Component::Metabase::Relay::Server	PERL_FAIL			TIMEOUT (runtime >300s; last output 2s ago)	2026-11-04	Perl failed	
+POE::Component::IRC::Plugin::WWW::Reddit::TIL	PERL_FAIL	3		1 subtests failed in test files	2026-12-06	Perl failed	
+POE::Component::MessageQueue	PERL_FAIL	217		2/12 test programs failed; 0/217 subtests failed	2026-12-06	Perl failed	
 POE::Component::NomadJukebox	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-13	Perl failed	
 POE::Component::OpenSSH	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-05	Perl failed	
 POE::Component::RemoteTail	PERL_FAIL	7	4	3/7 subtests failed; 4/6 test programs failed	2026-11-10	Perl failed	
@@ -1530,21 +1569,19 @@ POE::Declare	PERL_FAIL	198	197	1/198 subtests failed; 1/8 test programs failed	2
 POE::Filter::HTTP::Parser	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 201s)	2026-11-16	Perl failed	
 POE::Filter::JSON::Incr	PERL_FAIL	17	16	1/17 subtests failed; 1/1 test programs failed	2026-11-05	Perl failed	
 POE::Filter::LZO	PERL_FAIL	2	0	2/2 subtests failed; 2/4 test programs failed	2026-11-17	Perl failed	
-POE::Filter::Log::IPTables	PERL_FAIL	142	141	1/142 subtests failed; 1/2 test programs failed	2026-11-04	Perl failed	
 POE::Filter::MessagePack	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-17	Perl failed	
 POE::Loop::Glib	PERL_FAIL	2	0	2/2 subtests failed; 1/37 test programs failed	2026-11-07	Perl failed	
 POE::Loop::Kqueue	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-16	Perl failed	
 POE::Loop::Mojo_IOLoop	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-30	Perl failed	
-POE::Loop::Wx	PERL_FAIL	4	2	2/4 subtests failed; 1/2 test programs failed	2026-11-11	Perl failed	
-POE::Session::AttributeBased	PERL_FAIL	7		1/5 test programs failed; 0/7 subtests failed	2026-11-15	Perl failed	
+POE::Loop::Wx	PERL_FAIL	4	2	2/4 subtests failed; 1/2 test programs failed	2026-12-06	Perl failed	
+POE::Session::AttributeBased	PERL_FAIL	7		1/5 test programs failed; 0/7 subtests failed	2026-12-07	Perl failed	
 POE::Session::Irssi	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-04	Perl failed	
 POE::Session::MultiDispatch	PERL_FAIL				2026-11-07	Perl failed	
 POE::Sugar::Args	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-11-15	Perl failed	
-POE::Wheel::Run::DaemonHelper	PERL_FAIL	2		1/4 test programs failed; 0/2 subtests failed	2026-11-04	Perl failed	
+POE::Wheel::TermKey	PERL_FAIL	2	1	1/2 subtests failed; 4/5 test programs failed	2026-12-06	Perl failed	
 POEBeacon	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-09	Perl failed	
 POEx::Role::PSGIServer	PERL_FAIL			1/2 test programs failed; 0/0 subtests failed	2026-12-05	Perl failed	
 POP::Carp	PERL_FAIL			Make failed	2026-11-06	Perl failed	
-POSIX::RT::Clock	PERL_FAIL	2	0	2/2 subtests failed; 3/3 test programs failed	2026-11-04	Perl failed	
 POSIX::RT::Scheduler	PERL_FAIL	1	0	1/1 subtests failed; 1/4 test programs failed	2026-12-04	Perl failed	
 POSIX::Run::Capture	PERL_FAIL			12/12 test programs failed; 0/0 subtests failed	2026-11-16	Perl failed	
 PPI::HTML::CodeFolder	PERL_FAIL	15	13	2/15 subtests failed; 1/2 test programs failed	2026-12-03	Perl failed	
@@ -1566,7 +1603,7 @@ Padre::Plugin::Shopify	PERL_FAIL			Unknown test outcome	2026-11-16	Perl failed
 Padre::Plugin::SpellCheck::Dialog	PERL_FAIL			Unknown test outcome	2026-11-19	Perl failed	
 Padre::Plugin::Vi	PERL_FAIL	5		1/2 test programs failed; 0/5 subtests failed	2026-11-06	Perl failed	
 Padre::Plugin::ViewInBrowser	PERL_FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-11-07	Perl failed	
-Padre::Plugin::XS	PERL_FAIL	25	14	11/25 subtests failed; 2/5 test programs failed	2026-11-04	Perl failed	
+Padre::Util::Template	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
 Padre::Wx::FunctionList::Menu	PERL_FAIL			Configure failed	2026-12-04	Perl failed	
 Palm::Magellan::NavCompanion	PERL_FAIL	8	3	5/8 subtests failed; 5/7 test programs failed	2026-11-07	Perl failed	
 Parallel::MPI	PERL_FAIL	12	0	12/12 subtests failed; 22/22 test programs failed	2026-12-04	Perl failed	
@@ -1583,8 +1620,9 @@ Parse::Token::Multiline	PERL_FAIL	4	0	4/4 subtests failed; 4/4 test programs fai
 Parse::Vipar	PERL_FAIL			Missing: Tk.pm	2026-12-02	Perl failed	
 Parse::Win32Registry::Win95	PERL_FAIL	641	585	56/641 subtests failed; 2/6 test programs failed	2026-11-11	Perl failed	
 Passwd::Keyring::PWSafe3	PERL_FAIL	1		1 subtests failed in test files	2026-11-20	Perl failed	
+Passwd::Solaris	PERL_FAIL				2026-12-05	Perl failed	
+Paw	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
 Perl6::Builtins	PERL_FAIL	32	27	5/32 subtests failed; 2/5 test programs failed	2026-11-14	Perl failed	
-Perl::Achievements	PERL_FAIL			TIMEOUT (runtime >300s; last output 32s ago)	2026-11-03	Perl failed	
 Perl::Builtins	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-19	Perl failed	
 Perl::Critic::Policy::Variables::ProhibitCallsWithAliasedTopic	PERL_FAIL	103	102	1/103 subtests failed; 1/18 test programs failed	2026-12-03	Perl failed	
 Perl::Critic::Utils::DataConversion	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-10	Perl failed	
@@ -1598,16 +1636,17 @@ PerlCryptLib	PERL_FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-12
 PerlGSL::Integration::MultiDim	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-08	Perl failed	
 PerlGSL::RootFinding::SingleDim	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-17	Perl failed	
 PerlIO::creat	PERL_FAIL	44	19	25/44 subtests failed; 13/13 test programs failed	2026-11-11	Perl failed	
+PerlIO::via::symlink	PERL_FAIL	2		1/2 test programs failed; 0/2 subtests failed	2026-12-06	Perl failed	
 PerlMonksFlairApp	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-18	Perl failed	
 Perlanet::DBIx::Class	PERL_FAIL	1	0	1/1 subtests failed; 2/7 test programs failed	2026-12-05	Perl failed	
 Perldoc::Search	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-19	Perl failed	
 Perldoc::Server	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-05	Perl failed	
-Persistence::Attribute	PERL_FAIL	276		3/19 test programs failed; 0/276 subtests failed	2026-11-05	Perl failed	
 Peta::Hearing	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 195s)	2026-11-19	Perl failed	
 Pherkin::Extension::Weasel	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-10	Perl failed	
 Photonic::LE::NP::AllH	PERL_FAIL	65		31/33 test programs failed; 0/65 subtests failed	2026-12-03	Perl failed	
 Pistachio::Css::Github::Common	PERL_FAIL	7		4/4 test programs failed; 0/7 subtests failed	2026-11-09	Perl failed	
 Plack::App::DAIA	PERL_FAIL	35	22	13/35 subtests failed; 5/10 test programs failed	2026-11-06	Perl failed	
+Plack::App::Directory::Markdown	PERL_FAIL	9		4 subtests failed in test files	2026-12-06	Perl failed	
 Plack::App::Directory::Template	PERL_FAIL	18	9	9/18 subtests failed; 4/5 test programs failed	2026-12-04	Perl failed	
 Plack::App::DirectoryIndex	PERL_FAIL	10	7	3/10 subtests failed; 1/1 test programs failed	2026-11-30	Perl failed	
 Plack::App::Login::Request	PERL_FAIL			TIMEOUT (runtime >600s; last output 15s ago)	2026-11-18	Perl failed	
@@ -1615,16 +1654,16 @@ Plack::App::MCCS	PERL_FAIL	67	66	1/67 subtests failed; 1/3 test programs failed	
 Plack::App::Path::Router	PERL_FAIL			TIMEOUT (runtime >300s; last output 0s ago)	2026-11-06	Perl failed	
 Plack::App::unAPI::Impl	PERL_FAIL	10	1	9/10 subtests failed; 4/5 test programs failed	2026-11-15	Perl failed	
 Plack::Debugger::Panel::DBIProfile	PERL_FAIL	1		1 subtests failed in test files	2026-11-16	Perl failed	
+Plack::Handler::FCGI::EV	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-06	Perl failed	
 Plack::Handler::H2	PERL_FAIL	22	21	1/22 subtests failed; 4/6 test programs failed	2026-11-10	Perl failed	
-Plack::Handler::Starlight	PERL_FAIL	5		1/15 test programs failed; 0/5 subtests failed	2026-11-04	Perl failed	
 Plack::Handler::UniEvent::HTTP	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-06	Perl failed	
+Plack::Handler::UniEvent::HTTP::Simple	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 Plack::Middleware::Assets::RailsLike	PERL_FAIL	2	0	2/2 subtests failed; 12/12 test programs failed	2026-11-17	Perl failed	
 Plack::Middleware::Auth::Form	PERL_FAIL	36		1/6 test programs failed; 0/36 subtests failed	2026-12-01	Perl failed	
 Plack::Middleware::Auth::Negotiate	PERL_FAIL	1		1 subtests failed in test files	2026-11-09	Perl failed	
 Plack::Middleware::BasicStyle	PERL_FAIL	14	7	7/14 subtests failed; 1/2 test programs failed	2026-11-10	Perl failed	
 Plack::Middleware::DBIx::DisconnectAll	PERL_FAIL	15	11	4/15 subtests failed; 2/3 test programs failed	2026-12-05	Perl failed	
 Plack::Middleware::Debug::DBIProfile	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-07	Perl failed	
-Plack::Middleware::Deflater	PERL_FAIL	9			2026-11-04	Perl failed	
 Plack::Middleware::DoCoMoGUID	PERL_FAIL	9	6	3/9 subtests failed; 2/4 test programs failed	2026-12-04	Perl failed	
 Plack::Middleware::ExtDirect::Env	PERL_FAIL	85	75	10/85 subtests failed; 3/5 test programs failed	2026-11-18	Perl failed	
 Plack::Middleware::FirePHP	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
@@ -1637,6 +1676,7 @@ Plack::Middleware::Static::Minifier	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test 
 Plack::Middleware::Throttle::Lite::Backend::Memcached	PERL_FAIL	1	0	1/1 subtests failed; 3/8 test programs failed	2026-11-16	Perl failed	
 Plack::Middleware::Validate_Google_IAP_JWT	PERL_FAIL	1		1 subtests failed in test files	2026-12-01	Perl failed	
 Plack::Server::Coor	PERL_FAIL	1	0	1/1 subtests failed; 1/2 test programs failed	2026-12-03	Perl failed	
+Plack::TempBuffer::Auto	PERL_FAIL	567	565	2/567 subtests failed; 4/118 test programs failed	2026-12-05	Perl failed	
 Plack::Test::AnyEvent	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-07	Perl failed	
 PlackX::Framework	PERL_FAIL	211		2 subtests failed in test files	2026-11-10	Perl failed	
 PlackX::RouteBuilder	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-04	Perl failed	
@@ -1645,24 +1685,23 @@ Plucene::Plugin::Analyzer::SnowballAnalyzer	PERL_FAIL	1	0	1/1 subtests failed; 1
 Plucene::Plugin::WeightedQueryParser	PERL_FAIL				2026-12-01	Perl failed	
 Plugtools	PERL_FAIL	9	7	2/9 subtests failed; 2/5 test programs failed	2026-11-06	Perl failed	
 Pod::Cats	PERL_FAIL	1		1 subtests failed in test files	2026-11-10	Perl failed	
+Pod::Coverage::MethodSignatures	PERL_FAIL	6	3	3/6 subtests failed; 3/5 test programs failed	2026-12-06	Perl failed	
 Pod::Coverage::mop	PERL_FAIL	1	0	1/1 subtests failed; 5/5 test programs failed	2026-12-03	Perl failed	
 Pod::SpeakIt::MacSpeech	PERL_FAIL	4	1	3/4 subtests failed; 4/5 test programs failed	2026-11-10	Perl failed	
 Podman	PERL_FAIL	81	50	31/81 subtests failed; 8/8 test programs failed	2026-11-13	Perl failed	
 PostScript::ScheduleGrid::XMLTV	PERL_FAIL	41	39	2/41 subtests failed; 3/3 test programs failed	2026-11-30	Perl failed	
-Posterous	PERL_FAIL	4		1/4 test programs failed; 0/4 subtests failed	2026-11-04	Perl failed	
 PowerBuilder::DataWindow	PERL_FAIL	1		1 subtests failed in test files	2026-11-09	Perl failed	
-Prima	PERL_FAIL			Make failed	2026-12-03	Perl failed	
+Prima	PERL_FAIL			Make failed	2026-12-05	Perl failed	
 Prima::OpenGL::Modern	PERL_FAIL	7	3	4/7 subtests failed; 4/5 test programs failed	2026-12-03	Perl failed	
 Primesieve	PERL_FAIL	1	0	1/1 subtests failed; 8/8 test programs failed	2026-11-10	Perl failed	
-Proc::Application	PERL_FAIL			Missing: Proc/PID_File.pm	2026-11-04	Perl failed	
 Proc::UID	PERL_FAIL			2/8 test programs failed; 0/0 subtests failed	2026-11-14	Perl failed	
-Project2::Gantt	PERL_FAIL	18	15	3/18 subtests failed; 3/5 test programs failed	2026-11-04	Perl failed	
 Project::Euler::Lib::MultipleCheck	PERL_FAIL	3		2 subtests failed in test files	2026-11-15	Perl failed	
 Project::Euler::Problem::P	PERL_FAIL	3		2 subtests failed in test files	2026-11-19	Perl failed	
 Protocol::ACME	PERL_FAIL	66	38	28/66 subtests failed; 3/5 test programs failed	2026-11-15	Perl failed	
 Protocol::OTR	PERL_FAIL	5	1	4/5 subtests failed; 5/5 test programs failed	2026-12-04	Perl failed	
 Proxy::Impersonate	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-08	Perl failed	
 Pugs::AST::Expression	PERL_FAIL	135	101	34/135 subtests failed; 21/28 test programs failed	2026-11-18	Perl failed	
+Pugs::Compiler::Regex	PERL_FAIL	161	127	34/161 subtests failed; 20/28 test programs failed	2026-12-06	Perl failed	
 Puncheur	PERL_FAIL	14	13	1/14 subtests failed; 1/5 test programs failed	2026-12-05	Perl failed	
 Punk::OpenTelemetry	PERL_FAIL	11		11 subtests failed in test files	2026-12-02	Perl failed	
 QBit::Base	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-12	Perl failed	
@@ -1672,12 +1711,11 @@ Qgoda::AnyEvent::Notify	PERL_FAIL	123	121	2/123 subtests failed; 43/60 test prog
 Qpsmtpd::Plugin::Quarantine	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 228s)	2026-12-03	Perl failed	
 Qpsmtpd::Plugin::Queue::HTTPRequest	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-07	Perl failed	
 Qstruct	PERL_FAIL			8/8 test programs failed; 0/0 subtests failed	2026-11-16	Perl failed	
-QualysGuard::Request	PERL_FAIL	82	81	1/82 subtests failed; 3/5 test programs failed	2026-11-04	Perl failed	
 Quantum::ClebschGordan	PERL_FAIL	192	162	30/192 subtests failed; 4/10 test programs failed	2026-11-18	Perl failed	
 Qudo::Driver::DBI	PERL_FAIL	139		12/25 test programs failed; 0/139 subtests failed	2026-11-09	Perl failed	
 Qudo::Hook::Scoreboard	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-15	Perl failed	
+QxExample::MojoApp	PERL_FAIL	3		1/1 test programs failed; 0/3 subtests failed	2026-12-05	Perl failed	
 RDF::Helper::DBI	PERL_FAIL	296	295	1/296 subtests failed; 1/11 test programs failed	2026-12-03	Perl failed	
-RDF::KML::Exporter	PERL_FAIL			TIMEOUT (runtime >300s; last output 0s ago)	2026-11-04	Perl failed	
 RDF::RDFa::Parser	PERL_FAIL	75	43	32/75 subtests failed; 6/10 test programs failed	2026-11-15	Perl failed	
 RDF::RDFa::Parser::Profile	PERL_FAIL	74	42	32/74 subtests failed; 6/9 test programs failed	2026-12-01	Perl failed	
 RDF::TrineX::Store::DirectMapping	PERL_FAIL	7		1/2 test programs failed; 0/7 subtests failed	2026-11-09	Perl failed	
@@ -1690,12 +1728,11 @@ RPi::ADC::ADS	PERL_FAIL	10	8	2/10 subtests failed; 19/22 test programs failed	20
 RPi::BMP180	PERL_FAIL	1		1 subtests failed in test files	2026-11-07	Perl failed	
 RPi::LCD	PERL_FAIL	1		1 subtests failed in test files	2026-12-02	Perl failed	
 RPi::OLED::SSD1306::128_64	PERL_FAIL	1		1 subtests failed in test files	2026-11-16	Perl failed	
-RPi::RTC::DS3231	PERL_FAIL			15/19 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
+RPi::RTC::DS3231	PERL_FAIL			15/19 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 RPi::SysInfo	PERL_FAIL	1		1 subtests failed in test files	2026-11-10	Perl failed	
 RT::ACE	PERL_FAIL			10/10 test programs failed; 0/0 subtests failed	2026-11-14	Perl failed	
 RT::Action::AutomaticAssignment	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-11-05	Perl failed	
 RT::Action::LinearEscalate	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-12	Perl failed	
-RT::Action::SLA	PERL_FAIL				2026-11-04	Perl failed	
 RT::Authen::Bitcard	PERL_FAIL			Unknown test outcome	2026-11-06	Perl failed	
 RT::Extension::2ndQuadrantSupport::ShiftPlanning::Location	PERL_FAIL			Make failed	2026-11-13	Perl failed	
 RT::Extension::ExternalStorage	PERL_FAIL	6		1/2 test programs failed; 0/6 subtests failed	2026-11-18	Perl failed	
@@ -1709,12 +1746,9 @@ Regexp::MatchContext	PERL_FAIL	3		2/5 test programs failed; 0/3 subtests failed	
 Regexp::NamedCaptures	PERL_FAIL	69	34	35/69 subtests failed; 6/12 test programs failed	2026-11-10	Perl failed	
 Religion::Bible::Regex::Builder	PERL_FAIL	891	852	39/891 subtests failed; 18/31 test programs failed	2026-12-01	Perl failed	
 Religion::Bible::Regex::Config	PERL_FAIL	5		1/6 test programs failed; 0/5 subtests failed	2026-11-15	Perl failed	
-Religion::Bible::Regex::Lexer	PERL_FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-11-04	Perl failed	
 Remote::Use	PERL_FAIL	55	53	2/55 subtests failed; 1/10 test programs failed	2026-12-04	Perl failed	
 Report::Generator	PERL_FAIL	8	7	1/8 subtests failed; 1/6 test programs failed	2026-11-14	Perl failed	
-ResourcePool::Factory::Net::LDAPapi	PERL_FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-11-03	Perl failed	
 Rest::HtmlVis	PERL_FAIL	5		1 subtests failed in test files	2026-11-19	Perl failed	
-Reuters::SSL	PERL_FAIL				2026-11-05	Perl failed	
 Review::Helper	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-19	Perl failed	
 Rewire	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-06	Perl failed	
 Rex::WebUI	PERL_FAIL	6		1/2 test programs failed; 0/6 subtests failed	2026-12-04	Perl failed	
@@ -1730,7 +1764,7 @@ SDLx::Widget	PERL_FAIL	3	1	2/3 subtests failed; 1/3 test programs failed	2026-11
 SFML	PERL_FAIL	90	0	90/90 subtests failed; 29/29 test programs failed	2026-11-13	Perl failed	
 SGML::Parser::OpenSP	PERL_FAIL	275	144	131/275 subtests failed; 19/24 test programs failed	2026-11-08	Perl failed	
 SMS::Matrix	PERL_FAIL			TIMEOUT (runtime >300s; last output 53s ago)	2026-11-10	Perl failed	
-SNMP	PERL_FAIL			Configure failed	2026-12-01	Perl failed	
+SNMP	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
 SNMP::LogparserDriver::ProxyLog	PERL_FAIL	30	28	2/30 subtests failed; 1/6 test programs failed	2026-11-16	Perl failed	
 SNMP::NPAdmin	PERL_FAIL			Missing: SNMP.pm	2026-11-18	Perl failed	
 SOOT::SQL2Tree	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-12	Perl failed	
@@ -1739,6 +1773,7 @@ SPVM::Eg::Document	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	202
 SPVM::File::Basename::Interface	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-05	Perl failed	
 SPVM::File::Find::Handler	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-16	Perl failed	
 SPVM::Go::UV::Callback::Handle	PERL_FAIL			10/10 test programs failed; 0/0 subtests failed	2026-11-10	Perl failed	
+SPVM::HTTP::Tiny::Status	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-06	Perl failed	
 SPVM::Net::SSLeay	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-11-18	Perl failed	
 SPVM::Net::SSLeay::Callback::PemPasswd	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-16	Perl failed	
 SPVM::Net::SSLeay::Util::OCSP	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-16	Perl failed	
@@ -1752,6 +1787,7 @@ STRING_PTR	PERL_FAIL				2026-11-18	Perl failed
 SVG::Parser	PERL_FAIL	13		2/7 test programs failed; 0/13 subtests failed	2026-12-03	Perl failed	
 SVG::Rasterize	PERL_FAIL	35		1 subtests failed in test files	2026-12-02	Perl failed	
 SVG::SpriteMaker	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-07	Perl failed	
+SVK::Editor::Sign	PERL_FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-07	Perl failed	
 SVK::Target	PERL_FAIL			TIMEOUT (runtime >300s; last output 2s ago)	2026-11-10	Perl failed	
 SVN::Hook	PERL_FAIL	4		2/3 test programs failed; 0/4 subtests failed	2026-12-01	Perl failed	
 SVN::Hooks	PERL_FAIL			1/20 test programs failed; 0/0 subtests failed	2026-12-03	Perl failed	
@@ -1772,10 +1808,10 @@ SecurID::ACEdb	PERL_FAIL				2026-12-02	Perl failed
 SeeAlso::Client	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 198s)	2026-11-18	Perl failed	
 Sendmail::Milter	PERL_FAIL			Configure failed	2026-12-02	Perl failed	
 Servlet::Http::HttpServlet::NoBodyOutputStream	PERL_FAIL	158		4/10 test programs failed; 0/158 subtests failed	2026-11-14	Perl failed	
-SetDualVar	PERL_FAIL				2026-11-03	Perl failed	
+Set::Toolkit	PERL_FAIL	59	56	3/59 subtests failed; 2/7 test programs failed	2026-12-07	Perl failed	
 ShardedKV::Continuum::CHash	PERL_FAIL			3/4 test programs failed; 0/0 subtests failed	2026-11-20	Perl failed	
 Shell::EnvImporter	PERL_FAIL	721		1/1 test programs failed; 0/721 subtests failed	2026-12-02	Perl failed	
-Shell::GetEnv	PERL_FAIL	85		1/8 test programs failed; 0/85 subtests failed	2026-11-07	Perl failed	
+Shell::GetEnv	PERL_FAIL	85		1/8 test programs failed; 0/85 subtests failed	2026-12-05	Perl failed	
 ShipIt::Step::Jaiku	PERL_FAIL	2	1	1/2 subtests failed; 1/3 test programs failed	2026-11-08	Perl failed	
 Sig::PackageScoped	PERL_FAIL	13	12	1/13 subtests failed; 1/5 test programs failed	2026-11-16	Perl failed	
 Sigar	PERL_FAIL			Make failed	2026-11-09	Perl failed	
@@ -1784,12 +1820,11 @@ Sisimai::Lhost::Google	PERL_FAIL	5679		1 subtests failed in test files	2026-12-0
 Slay::Makefile::Gress	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
 Sledge::Pages::Apache::I18N	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-20	Perl failed	
 Sledge::Plugin::Private	PERL_FAIL	1		2/3 test programs failed; 0/1 subtests failed	2026-12-02	Perl failed	
-Sledge::Request::Apache::I18N	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-04	Perl failed	
 Slinke	PERL_FAIL			Syntax error	2026-11-19	Perl failed	
 Socialtext::Resting	PERL_FAIL	178	177	1/178 subtests failed; 1/3 test programs failed	2026-12-04	Perl failed	
 Socket::AcceptFilter	PERL_FAIL	3	1	2/3 subtests failed; 3/10 test programs failed	2026-11-08	Perl failed	
+Software::Catalog::SW::filezilla	PERL_FAIL	1	0	1/1 subtests failed; 1/4 test programs failed	2026-12-06	Perl failed	
 Software::Catalog::SW::kdenlive	PERL_FAIL	1	0	1/1 subtests failed; 1/4 test programs failed	2026-12-04	Perl failed	
-Software::Packager::Object::Svr4	PERL_FAIL	22	15	7/22 subtests failed; 1/2 test programs failed	2026-11-05	Perl failed	
 Solaris::Lgrp	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-10	Perl failed	
 Solaris::SysInfo	PERL_FAIL	3	2	1/3 subtests failed; 2/3 test programs failed	2026-11-18	Perl failed	
 Sorauta::SVN::AutoCommit	PERL_FAIL	4	3	1/4 subtests failed; 1/1 test programs failed	2026-12-03	Perl failed	
@@ -1798,6 +1833,7 @@ Sort::Bucket	PERL_FAIL			7/7 test programs failed; 0/0 subtests failed	2026-11-0
 Sort::Naturally::ICU	PERL_FAIL			Configure failed	2026-12-01	Perl failed	
 Speech::Synthesis	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 208s)	2026-11-20	Perl failed	
 Spica	PERL_FAIL	34		2/16 test programs failed; 0/34 subtests failed	2026-11-13	Perl failed	
+Sport::Analytics::NHL	PERL_FAIL	1		27 subtests failed in test files	2026-12-06	Perl failed	
 Spread::Client::Constant	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-30	Perl failed	
 Spreadsheet::ParseExcel_XLHTML	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-20	Perl failed	
 Spreadsheet::PrintExcelSheet	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-09	Perl failed	
@@ -1808,7 +1844,7 @@ Sslscan::Parser	PERL_FAIL	15	13	2/15 subtests failed; 2/4 test programs failed	2
 Statistics::GaussHelmert	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
 Statistics::RData	PERL_FAIL			Configure failed	2026-12-02	Perl failed	
 Statistics::Test::WilcoxonRankSum	PERL_FAIL	36	34	2/36 subtests failed; 1/14 test programs failed	2026-11-05	Perl failed	
-Statocles	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 125s)	2026-11-13	Perl failed	
+Statocles	PERL_FAIL			TIMEOUT (runtime >600s; last output 3s ago)	2026-12-06	Perl failed	
 Stats::LikeR::col	PERL_FAIL	18	5	13/18 subtests failed; 100/101 test programs failed	2026-11-17	Perl failed	
 Steemit::Base58	PERL_FAIL	11		3/9 test programs failed; 0/11 subtests failed	2026-12-05	Perl failed	
 Stencil	PERL_FAIL			9/9 test programs failed; 0/0 subtests failed	2026-11-10	Perl failed	
@@ -1820,6 +1856,7 @@ String::Copyright	PERL_FAIL			7/8 test programs failed; 0/0 subtests failed	2026
 String::Rexx	PERL_FAIL	441	439	2/441 subtests failed; 4/49 test programs failed	2026-11-07	Perl failed	
 Stump	PERL_FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-11-10	Perl failed	
 Sub::Lexical	PERL_FAIL	2		2/2 test programs failed; 0/2 subtests failed	2026-11-07	Perl failed	
+Sub::Prototype::Util	PERL_FAIL	93	89	4/93 subtests failed; 1/5 test programs failed	2026-12-06	Perl failed	
 Sub::StopCalls	PERL_FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-11-16	Perl failed	
 Suck::Huggingface	PERL_FAIL	7		1/2 test programs failed; 0/7 subtests failed	2026-11-20	Perl failed	
 Sucksub::Divxstation	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 228s)	2026-11-30	Perl failed	
@@ -1828,11 +1865,15 @@ Sunpower::Cryocooler	PERL_FAIL	3	1	2/3 subtests failed; 2/3 test programs failed
 Sybase::Metadata	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-05	Perl failed	
 Syntax::Feature::Io	PERL_FAIL			1/7 test programs failed; 0/0 subtests failed	2026-11-17	Perl failed	
 Synth::Config	PERL_FAIL	5	1	4/5 subtests failed; 2/8 test programs failed	2026-12-04	Perl failed	
+Sys::Detect::Virtualization	PERL_FAIL	31	27	4/31 subtests failed; 2/7 test programs failed	2026-12-06	Perl failed	
 Sys::ForkAsync	PERL_FAIL	2		1 subtests failed in test files	2026-11-12	Perl failed	
-Sys::GetRandom	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-02	Perl failed	
+Sys::GetRandom	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-05	Perl failed	
 Sys::GetRandom::FFI	PERL_FAIL	1		1/16 test programs failed; 0/1 subtests failed	2026-11-13	Perl failed	
+Sys::HostAddr	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-07	Perl failed	
 Sys::Info::Driver::Linux	PERL_FAIL	38	36	2/38 subtests failed; 3/7 test programs failed	2026-11-19	Perl failed	
+Sys::Linux::Unshare	PERL_FAIL	4	1	3/4 subtests failed; 2/3 test programs failed	2026-12-06	Perl failed	
 Sys::PageCache	PERL_FAIL	1	0	1/1 subtests failed; 7/7 test programs failed	2026-12-02	Perl failed	
+Sys::Prctl	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
 Sys::Signal	PERL_FAIL				2026-11-18	Perl failed	
 Sys::SyslogMessages	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-04	Perl failed	
 Sys::Virt	PERL_FAIL			Configure failed	2026-12-02	Perl failed	
@@ -1843,6 +1884,7 @@ TRD::Uranai	PERL_FAIL	3	0	3/3 subtests failed; 3/3 test programs failed	2026-12-
 TRD::WebRelayMail	PERL_FAIL	3	2	1/3 subtests failed; 2/4 test programs failed	2026-11-08	Perl failed	
 Tatsumaki	PERL_FAIL	22	18	4/22 subtests failed; 2/11 test programs failed	2026-11-13	Perl failed	
 Tcl::Tk::Tkwidget::Tix	PERL_FAIL			Configure failed	2026-11-12	Perl failed	
+Tcl::pTk	PERL_FAIL			134/134 test programs failed; 0/0 subtests failed	2026-12-07	Perl failed	
 Telegram::JsonAPI	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-15	Perl failed	
 Template::Magic::Pager	PERL_FAIL	46	44	2/46 subtests failed; 1/4 test programs failed	2026-12-02	Perl failed	
 Template::Plugin::CommonMark	PERL_FAIL	1		1 subtests failed in test files	2026-11-18	Perl failed	
@@ -1858,17 +1900,16 @@ Term::Visual	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-1
 Term::WinConsole	PERL_FAIL				2026-11-17	Perl failed	
 Test::Aggregate	PERL_FAIL			Configure failed	2026-12-04	Perl failed	
 Test::Block	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 224s)	2026-11-13	Perl failed	
+Test::Chimps::Client	PERL_FAIL	44	34	10/44 subtests failed; 1/6 test programs failed	2026-12-06	Perl failed	
 Test::Command::Simple	PERL_FAIL	13			2026-12-02	Perl failed	
 Test::Continuous	PERL_FAIL	37	36	1/37 subtests failed; 1/11 test programs failed	2026-11-13	Perl failed	
 Test::Cookbook	PERL_FAIL			No parseable output	2026-11-16	Perl failed	
-Test::DB::Object	PERL_FAIL			5/5 test programs failed; 0/0 subtests failed	2026-11-05	Perl failed	
 Test::Declare	PERL_FAIL	23	18	5/23 subtests failed; 1/6 test programs failed	2026-11-15	Perl failed	
 Test::Gearman	PERL_FAIL			1/3 test programs failed; 0/0 subtests failed	2026-11-17	Perl failed	
 Test::Given	PERL_FAIL	43	18	25/43 subtests failed; 7/12 test programs failed	2026-11-06	Perl failed	
 Test::Group::Foreach	PERL_FAIL	106	102	4/106 subtests failed; 1/5 test programs failed	2026-12-04	Perl failed	
 Test::Image::GD	PERL_FAIL	7	1	6/7 subtests failed; 6/7 test programs failed	2026-11-20	Perl failed	
-Test::JSON::RPC::Autodoc	PERL_FAIL	15		1 subtests failed in test files	2026-11-13	Perl failed	
-Test::Kit::Features	PERL_FAIL	12		2/7 test programs failed; 0/12 subtests failed	2026-11-11	Perl failed	
+Test::Kit::Features	PERL_FAIL	12		2/7 test programs failed; 0/12 subtests failed	2026-12-06	Perl failed	
 Test::MemoryGrowth	PERL_FAIL	1		3/4 test programs failed; 0/1 subtests failed	2026-11-07	Perl failed	
 Test::Mini::Unit	PERL_FAIL			13/13 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
 Test::Mojo::More	PERL_FAIL	7	6	1/7 subtests failed; 1/5 test programs failed	2026-11-18	Perl failed	
@@ -1885,7 +1926,9 @@ Test::Wight	PERL_FAIL	2	0	2/2 subtests failed; 8/9 test programs failed	2026-11-
 Test::Wiretap	PERL_FAIL	39	38	1/39 subtests failed; 3/7 test programs failed	2026-11-10	Perl failed	
 Test::XML::RPC::Catalyst	PERL_FAIL	1	0	1/1 subtests failed; 1/3 test programs failed	2026-11-17	Perl failed	
 Text::Annotated::Line	PERL_FAIL	8	3	5/8 subtests failed; 2/2 test programs failed	2026-11-09	Perl failed	
+Text::Aspell	PERL_FAIL	1	0	1/1 subtests failed; 2/3 test programs failed	2026-12-06	Perl failed	
 Text::BibTeX::BibStyle	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-12-04	Perl failed	
+Text::ClearSilver	PERL_FAIL	1	0	1/1 subtests failed; 9/10 test programs failed	2026-12-05	Perl failed	
 Text::Hspell	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-03	Perl failed	
 Text::IQ	PERL_FAIL	3	2	1/3 subtests failed; 1/6 test programs failed	2026-11-19	Perl failed	
 Text::Info	PERL_FAIL	4	1	3/4 subtests failed; 6/6 test programs failed	2026-11-19	Perl failed	
@@ -1901,7 +1944,6 @@ Text::PO	PERL_FAIL	150	147	3/150 subtests failed; 1/9 test programs failed	2026-
 Text::Phonetic::VideoGame	PERL_FAIL	633	632	1/633 subtests failed; 1/4 test programs failed	2026-11-09	Perl failed	
 Text::ProcessMap	PERL_FAIL			Make failed	2026-11-05	Perl failed	
 Text::Query::BuildSQL	PERL_FAIL			Configure failed	2026-11-07	Perl failed	
-Text::Statistics::Latin	PERL_FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-11-04	Perl failed	
 Text::TOC	PERL_FAIL	1	0	1/1 subtests failed; 2/8 test programs failed	2026-11-14	Perl failed	
 Text::Trac2GFM	PERL_FAIL	47		2/19 test programs failed; 0/47 subtests failed	2026-11-09	Perl failed	
 Text::Unaccent	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-09	Perl failed	
@@ -1910,7 +1952,6 @@ Text::XML	PERL_FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-11-17
 Text::Xslate::Bridge::TypeDeclaration	PERL_FAIL	6		1 subtests failed in test files	2026-11-20	Perl failed	
 Text::Xslate::Compiler::HTMLTemplate	PERL_FAIL	1	0	1/1 subtests failed; 23/23 test programs failed	2026-11-15	Perl failed	
 Text::iPerl	PERL_FAIL			Make failed	2026-11-08	Perl failed	
-Thread::Resource::RWLock	PERL_FAIL	72		3/6 test programs failed; 0/72 subtests failed	2026-11-05	Perl failed	
 Thread::SharedTreeSet	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-08	Perl failed	
 Thread::Status	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-10	Perl failed	
 ThreatNet	PERL_FAIL	109	107	2/109 subtests failed; 3/10 test programs failed	2026-11-10	Perl failed	
@@ -1918,7 +1959,6 @@ Tickit::Widget::Entry::Plugin::History	PERL_FAIL	2		3/5 test programs failed; 0/
 Tickit::Widget::Menu	PERL_FAIL			TIMEOUT (runtime >300s; last output 5s ago)	2026-11-07	Perl failed	
 Tickit::Widget::Table::Paged	PERL_FAIL	9	7	2/9 subtests failed; 2/2 test programs failed	2026-11-12	Perl failed	
 Tickit::Widget::VHBox	PERL_FAIL	11	10	1/11 subtests failed; 1/3 test programs failed	2026-11-14	Perl failed	
-Tickit::WidgetRole::Movable	PERL_FAIL	12	10	2/12 subtests failed; 2/3 test programs failed	2026-11-04	Perl failed	
 Tie::CSV_File	PERL_FAIL	184	138	46/184 subtests failed; 4/12 test programs failed	2026-11-08	Perl failed	
 Tie::GHash	PERL_FAIL			Configure failed	2026-11-07	Perl failed	
 Tie::Ispell	PERL_FAIL	6	1	5/6 subtests failed; 3/4 test programs failed	2026-11-10	Perl failed	
@@ -1927,7 +1967,7 @@ Tie::Queue	PERL_FAIL			Missing: TokyoTyrant.pm	2026-12-05	Perl failed
 Tie::RDBM::Cached	PERL_FAIL			Make failed	2026-11-18	Perl failed	
 Tie::SecureHash	PERL_FAIL	348	309	39/348 subtests failed; 3/4 test programs failed	2026-12-01	Perl failed	
 Tie::Table	PERL_FAIL				2026-11-17	Perl failed	
-Tie::Watch	PERL_FAIL			Configure failed	2026-12-05	Perl failed	
+Tie::Watch	PERL_FAIL			Configure failed	2026-12-07	Perl failed	
 Tie::Wx::Widget	PERL_FAIL	5	4	1/5 subtests failed; 2/3 test programs failed	2026-11-13	Perl failed	
 Time::Compare	PERL_FAIL			Make failed	2026-12-04	Perl failed	
 TimeClass	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-14	Perl failed	
@@ -1938,12 +1978,12 @@ Tk::AppWindow	PERL_FAIL			TIMEOUT (runtime >300s; last output 1s ago)	2026-11-10
 Tk::Application::dbfdump	PERL_FAIL			Make failed	2026-11-16	Perl failed	
 Tk::ApplicationNest	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-01	Perl failed	
 Tk::BarberPole	PERL_FAIL			Missing: Tk.pm	2026-11-07	Perl failed	
-Tk::Bounded	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-11-03	Perl failed	
 Tk::CListbox	PERL_FAIL			Missing: Tk.pm	2026-12-04	Perl failed	
 Tk::Canvas::Draw	PERL_FAIL	1		1 subtests failed in test files	2026-12-02	Perl failed	
 Tk::CanvasLogo	PERL_FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2026-11-06	Perl failed	
 Tk::CaptureRelease	PERL_FAIL	5		6/7 test programs failed; 0/5 subtests failed	2026-11-13	Perl failed	
 Tk::ChooseDate	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-06	Perl failed	
+Tk::ColoredButton	PERL_FAIL	1		1 subtests failed in test files	2026-12-06	Perl failed	
 Tk::ContextHelp	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-02	Perl failed	
 Tk::DoCommand	PERL_FAIL			Missing: Tk.pm	2026-12-01	Perl failed	
 Tk::Dressing	PERL_FAIL	1		1 subtests failed in test files	2026-11-16	Perl failed	
@@ -1954,23 +1994,25 @@ Tk::ExecuteCommand	PERL_FAIL			Missing: Tk.pm	2026-11-14	Perl failed
 Tk::FlatCheckbox	PERL_FAIL			Unknown test outcome	2026-12-01	Perl failed	
 Tk::FmtEntry	PERL_FAIL			Missing: Tk.pm	2026-11-06	Perl failed	
 Tk::FullKeypad	PERL_FAIL			Missing: Tk.pm	2026-11-18	Perl failed	
-Tk::Gauge	PERL_FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2026-11-04	Perl failed	
 Tk::GraphItems	PERL_FAIL	103	99	4/103 subtests failed; 4/6 test programs failed	2026-12-05	Perl failed	
 Tk::HideCursor	PERL_FAIL	2		1/3 test programs failed; 0/2 subtests failed	2026-11-14	Perl failed	
 Tk::JFileDialog	PERL_FAIL	5	1	4/5 subtests failed; 2/2 test programs failed	2026-11-09	Perl failed	
 Tk::LineNumberText	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
 Tk::ListBrowser	PERL_FAIL	3	2	1/3 subtests failed; 9/9 test programs failed	2026-11-10	Perl failed	
+Tk::LoginDialog	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-05	Perl failed	
 Tk::MARC	PERL_FAIL			5/5 test programs failed; 0/0 subtests failed	2026-11-07	Perl failed	
+Tk::MIMEApp::DataToTk	PERL_FAIL	1		1 subtests failed in test files	2026-12-06	Perl failed	
 Tk::MTDial	PERL_FAIL	1		1 subtests failed in test files	2026-11-07	Perl failed	
 Tk::MenuDialog	PERL_FAIL	1	0	1/1 subtests failed; 2/16 test programs failed	2026-12-01	Perl failed	
 Tk::MenuHash	PERL_FAIL			Missing: Tk.pm	2026-11-20	Perl failed	
 Tk::Multi::Any	PERL_FAIL			6/6 test programs failed; 0/0 subtests failed	2026-11-05	Perl failed	
 Tk::MultiMediaControls	PERL_FAIL			Missing: Tk.pm	2026-11-09	Perl failed	
-Tk::ObjScanner	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
 Tk::PopEntry	PERL_FAIL			Missing: Tk.pm	2026-11-14	Perl failed	
+Tk::Poplevel	PERL_FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-12-06	Perl failed	
 Tk::ProgressBar::Mac	PERL_FAIL			Missing: Tk.pm	2026-11-13	Perl failed	
 Tk::ROTextANSIColor	PERL_FAIL	2	0	2/2 subtests failed; 4/4 test programs failed	2026-11-11	Perl failed	
 Tk::ROTextHighlight	PERL_FAIL	9	7	2/9 subtests failed; 3/12 test programs failed	2026-11-18	Perl failed	
+Tk::Role::Dialog	PERL_FAIL	2	1	1/2 subtests failed; 1/7 test programs failed	2026-12-06	Perl failed	
 Tk::RotCanvas	PERL_FAIL			Missing: Tk.pm	2026-12-04	Perl failed	
 Tk::SimpleFileSelect	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-01	Perl failed	
 Tk::Spectrum	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-15	Perl failed	
@@ -1990,9 +2032,9 @@ Tk::VisualBrowser	PERL_FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	20
 Tk::WinPrint	PERL_FAIL			Configure failed	2026-11-05	Perl failed	
 Tk::XMLViewer	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-18	Perl failed	
 Tk::YADialog	PERL_FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-10	Perl failed	
+Tkx::Login	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-07	Perl failed	
 Tkx::SplashScreen	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-14	Perl failed	
 Tkx::TclTk::Bind::IWidgets	PERL_FAIL	6	5	1/6 subtests failed; 3/4 test programs failed	2026-11-10	Perl failed	
-Told::Client	PERL_FAIL	78	75	3/78 subtests failed; 3/18 test programs failed	2026-11-05	Perl failed	
 Tradestie::WSBetsAPI	PERL_FAIL	7		1/1 test programs failed; 0/7 subtests failed	2026-11-10	Perl failed	
 Travel::Status::DE::DBRIS	PERL_FAIL			Unknown test outcome	2026-12-04	Perl failed	
 Tree::MyDAG_Node	PERL_FAIL	823	521	302/823 subtests failed; 5/6 test programs failed	2026-12-03	Perl failed	
@@ -2002,29 +2044,26 @@ Tux	PERL_FAIL			Make failed	2026-11-12	Perl failed
 Tuxedo::Admin	PERL_FAIL	33	31	2/33 subtests failed; 1/1 test programs failed	2026-11-15	Perl failed	
 Tweet::ToDelicious	PERL_FAIL	26	23	3/26 subtests failed; 1/20 test programs failed	2026-11-05	Perl failed	
 Type::Guess	PERL_FAIL	150		1/10 test programs failed; 0/150 subtests failed	2026-11-16	Perl failed	
-Types::Core	PERL_FAIL	8		4/5 test programs failed; 0/8 subtests failed	2026-11-07	Perl failed	
+Types::Core	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 223s)	2026-12-07	Perl failed	
 Types::OTRS	PERL_FAIL	77	74	3/77 subtests failed; 9/15 test programs failed	2026-11-13	Perl failed	
 UDDI::Constants	PERL_FAIL	868		1/33 test programs failed; 0/868 subtests failed	2026-11-30	Perl failed	
 UDT::Simple	PERL_FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-12-03	Perl failed	
-UID2::Client::XS	PERL_FAIL	6	5	1/6 subtests failed; 6/6 test programs failed	2026-11-04	Perl failed	
 UMLS::Similarity	PERL_FAIL	6		7/8 test programs failed; 0/6 subtests failed	2026-12-02	Perl failed	
 UNIX::Cal	PERL_FAIL			Configure failed	2026-11-09	Perl failed	
-UR::Object::Command::Copy	PERL_FAIL	2	0	2/2 subtests failed; 13/13 test programs failed	2026-11-04	Perl failed	
 URI::UTF8::Punycode	PERL_FAIL			Configure failed	2026-12-02	Perl failed	
 UUID4::Tiny	PERL_FAIL	6	5	1/6 subtests failed; 1/2 test programs failed	2026-11-16	Perl failed	
+UV::Util	PERL_FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-06	Perl failed	
 Udev::FFI	PERL_FAIL	1	0	1/1 subtests failed; 6/6 test programs failed	2026-11-19	Perl failed	
 Unicode::CharName	PERL_FAIL	13	8	5/13 subtests failed; 6/6 test programs failed	2026-12-03	Perl failed	
 Unicode::Emoji::Base	PERL_FAIL	20		4/8 test programs failed; 0/20 subtests failed	2026-11-30	Perl failed	
 Unicode::MapUTF8	PERL_FAIL	3	2	1/3 subtests failed; 2/4 test programs failed	2026-11-06	Perl failed	
 Unicode::Overload	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-17	Perl failed	
-Unicode::Precis	PERL_FAIL	15	11	4/15 subtests failed; 3/4 test programs failed	2026-11-04	Perl failed	
 Unicode::Property::XS	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-16	Perl failed	
 Unix::Mgt	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-01	Perl failed	
 Unix::PID::Tiny	PERL_FAIL	2		1/6 test programs failed; 0/2 subtests failed	2026-12-03	Perl failed	
 Unix::Pledge	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-19	Perl failed	
-Unix::ResID	PERL_FAIL	1		1 subtests failed in test files	2026-11-04	Perl failed	
-Unix::Statgrab	PERL_FAIL	1		1 subtests failed in test files	2026-11-04	Perl failed	
 Uplug::DA	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 220s)	2026-12-02	Perl failed	
+VCS::CSync	PERL_FAIL	10	6	4/10 subtests failed; 2/4 test programs failed	2026-12-06	Perl failed	
 VUser::Google::ApiProtocol	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-06	Perl failed	
 Validation::Class::Backwards	PERL_FAIL			TIMEOUT (runtime >300s; last output 1s ago)	2026-11-10	Perl failed	
 Verby	PERL_FAIL	246	244	2/246 subtests failed; 1/13 test programs failed	2026-12-05	Perl failed	
@@ -2033,47 +2072,52 @@ Video::PlaybackMachine::AbstractListable	PERL_FAIL	29	25	4/29 subtests failed; 5
 WKHTMLTOX::XS	PERL_FAIL	17	9	8/17 subtests failed; 2/2 test programs failed	2026-11-08	Perl failed	
 WSO2::WSF	PERL_FAIL			Configure failed	2026-11-15	Perl failed	
 WWW::Amazon::Wishlist	PERL_FAIL	8	3	5/8 subtests failed; 1/1 test programs failed	2026-11-11	Perl failed	
+WWW::ArsenalFC::TicketInformation	PERL_FAIL	35	34	1/35 subtests failed; 1/16 test programs failed	2026-12-06	Perl failed	
 WWW::Automate	PERL_FAIL	19	16	3/19 subtests failed; 1/1 test programs failed	2026-11-15	Perl failed	
 WWW::AzimuthAero	PERL_FAIL	8	4	4/8 subtests failed; 3/4 test programs failed	2026-11-15	Perl failed	
 WWW::Bund	PERL_FAIL			TIMEOUT (runtime >300s; last output 20s ago)	2026-11-11	Perl failed	
+WWW::BurrpTV	PERL_FAIL	9		1/3 test programs failed; 0/9 subtests failed	2026-12-06	Perl failed	
 WWW::Curl	PERL_FAIL	14	5	9/14 subtests failed; 15/22 test programs failed	2026-12-02	Perl failed	
 WWW::Curl::TraceAscii	PERL_FAIL	1	0	1/1 subtests failed; 4/7 test programs failed	2026-11-17	Perl failed	
 WWW::Deezer	PERL_FAIL	37	36	1/37 subtests failed; 1/5 test programs failed	2026-11-07	Perl failed	
 WWW::Dict	PERL_FAIL	4		2/6 test programs failed; 0/4 subtests failed	2026-12-02	Perl failed	
 WWW::Dict::Zdic	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-07	Perl failed	
-WWW::EFA	PERL_FAIL	1		1 subtests failed in test files	2026-12-01	Perl failed	
+WWW::EFA	PERL_FAIL	1		1 subtests failed in test files	2026-12-05	Perl failed	
 WWW::EZTV	PERL_FAIL	6	4	2/6 subtests failed; 2/4 test programs failed	2026-11-07	Perl failed	
 WWW::FCM::HTTP::V1	PERL_FAIL	9			2026-12-03	Perl failed	
 WWW::Finances::Bovespa	PERL_FAIL	4		1/1 test programs failed; 0/4 subtests failed	2026-12-02	Perl failed	
 WWW::FindConcept	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 226s)	2026-11-15	Perl failed	
+WWW::Google::Cloud::Messaging::Constants	PERL_FAIL	10		1/4 test programs failed; 0/10 subtests failed	2026-12-05	Perl failed	
 WWW::Google::Places	PERL_FAIL	36		1/10 test programs failed; 0/36 subtests failed	2026-12-02	Perl failed	
 WWW::Hashdb	PERL_FAIL	8		1/5 test programs failed; 0/8 subtests failed	2026-12-02	Perl failed	
-WWW::HtmlUnit	PERL_FAIL	1	0	1/1 subtests failed; 4/4 test programs failed	2026-11-03	Perl failed	
 WWW::IRail::API	PERL_FAIL	15		1/3 test programs failed; 0/15 subtests failed	2026-12-01	Perl failed	
+WWW::LetsEncrypt	PERL_FAIL	28	18	10/28 subtests failed; 6/10 test programs failed	2026-12-07	Perl failed	
 WWW::Lipsum::Chinese	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 233s)	2026-11-14	Perl failed	
 WWW::Live::Contacts	PERL_FAIL	5	4	1/5 subtests failed; 1/1 test programs failed	2026-12-03	Perl failed	
 WWW::NHKProgram::API	PERL_FAIL	17	11	6/17 subtests failed; 6/8 test programs failed	2026-11-13	Perl failed	
+WWW::NameGen	PERL_FAIL	5		1/4 test programs failed; 0/5 subtests failed	2026-12-07	Perl failed	
 WWW::Offliberty	PERL_FAIL	2	1	1/2 subtests failed; 1/3 test programs failed	2026-11-16	Perl failed	
+WWW::PivotalTracker::Command	PERL_FAIL	76	75	1/76 subtests failed; 1/6 test programs failed	2026-12-07	Perl failed	
 WWW::Poll	PERL_FAIL				2026-11-16	Perl failed	
+WWW::RSSFeed	PERL_FAIL	1		1 subtests failed in test files	2026-12-06	Perl failed	
 WWW::Ruten	PERL_FAIL	1		1/4 test programs failed; 0/1 subtests failed	2026-11-07	Perl failed	
 WWW::Scraper::ISBN::TWApexbook_Driver	PERL_FAIL	3	1	2/3 subtests failed; 1/1 test programs failed	2026-11-09	Perl failed	
 WWW::Scraper::ISBN::TWBooks_Driver	PERL_FAIL	3	1	2/3 subtests failed; 1/1 test programs failed	2026-11-17	Perl failed	
 WWW::Scripter	PERL_FAIL	5	0	5/5 subtests failed; 27/28 test programs failed	2026-11-10	Perl failed	
-WWW::Search::EBayGlobal	PERL_FAIL				2026-11-05	Perl failed	
 WWW::Search::Ebay::DE	PERL_FAIL			5/5 test programs failed; 0/0 subtests failed	2026-11-16	Perl failed	
 WWW::Search::Yandex	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-11-17	Perl failed	
 WWW::Shorten::Flickr	PERL_FAIL	7	4	3/7 subtests failed; 1/3 test programs failed	2026-11-15	Perl failed	
 WWW::Shorten::Google	PERL_FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-11-17	Perl failed	
 WWW::Shorten::SCK	PERL_FAIL	18		1/6 test programs failed; 0/18 subtests failed	2026-12-02	Perl failed	
+WWW::StopForumSpam	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-07	Perl failed	
 WWW::Sucksub::Extratitles	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 224s)	2026-11-18	Perl failed	
 WWW::TMDB::API::Media	PERL_FAIL	1		1/3 test programs failed; 0/1 subtests failed	2026-12-02	Perl failed	
+WWW::TV	PERL_FAIL	34	16	18/34 subtests failed; 2/4 test programs failed	2026-12-06	Perl failed	
 WWW::TarPipe	PERL_FAIL	12		1/4 test programs failed; 0/12 subtests failed	2026-11-15	Perl failed	
-WWW::Tumblr	PERL_FAIL			TIMEOUT (runtime >300s; last output 47s ago)	2026-11-04	Perl failed	
 WWW::VenusEnvy	PERL_FAIL	24	12	12/24 subtests failed; 1/4 test programs failed	2026-11-30	Perl failed	
 WWW::Weather::Yahoo	PERL_FAIL	3		1/1 test programs failed; 0/3 subtests failed	2026-11-18	Perl failed	
 WWW::Wikipedia::Links	PERL_FAIL	6		2/6 test programs failed; 0/6 subtests failed	2026-11-10	Perl failed	
 WWW::Xunlei	PERL_FAIL	33	25	8/33 subtests failed; 1/1 test programs failed	2026-11-09	Perl failed	
-WWW::Yandex::TIC	PERL_FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-11-05	Perl failed	
 WWWXML::Config	PERL_FAIL			Make failed	2026-11-10	Perl failed	
 Wais	PERL_FAIL			Configure failed	2026-12-04	Perl failed	
 Wasm::Wasmer	PERL_FAIL			8/8 test programs failed; 0/0 subtests failed	2026-11-15	Perl failed	
@@ -2093,16 +2137,15 @@ WebGUI::PSGI::Middleware::Session	PERL_FAIL			Unknown test outcome	2026-11-20	Pe
 WebService::Backlog	PERL_FAIL			Configure failed	2026-11-13	Perl failed	
 WebService::Bloglines::Blogroll	PERL_FAIL	2		1/1 test programs failed; 0/2 subtests failed	2026-11-15	Perl failed	
 WebService::CIA	PERL_FAIL			TIMEOUT (soft limit 120s exceeded; no output for 120s)	2026-11-09	Perl failed	
-WebService::Cmis	PERL_FAIL	69	68	1/69 subtests failed; 1/19 test programs failed	2026-11-05	Perl failed	
 WebService::EveOnline	PERL_FAIL	47		1/12 test programs failed; 0/47 subtests failed	2026-11-13	Perl failed	
 WebService::FOAAS	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-11-08	Perl failed	
+WebService::GialloZafferano	PERL_FAIL	3			2026-12-06	Perl failed	
 WebService::Hatena::AsinCount	PERL_FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-11-10	Perl failed	
 WebService::Hatena::BookmarkCount	PERL_FAIL	6	3	3/6 subtests failed; 1/5 test programs failed	2026-11-12	Perl failed	
 WebService::Heartrails::Express	PERL_FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-11-06	Perl failed	
 WebService::IMDBAPI	PERL_FAIL	10		1/12 test programs failed; 0/10 subtests failed	2026-11-18	Perl failed	
 WebService::JugemKey::Auth	PERL_FAIL	22	20	2/22 subtests failed; 1/5 test programs failed	2026-11-09	Perl failed	
-WebService::KVV::Live::Stop	PERL_FAIL	6	5	1/6 subtests failed; 3/5 test programs failed	2026-11-18	Perl failed	
-WebService::KakakuCom	PERL_FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-04	Perl failed	
+WebService::KVV::Live::Stop	PERL_FAIL	6	5	1/6 subtests failed; 3/5 test programs failed	2026-12-06	Perl failed	
 WebService::Libris	PERL_FAIL	25	21	4/25 subtests failed; 1/4 test programs failed	2026-11-15	Perl failed	
 WebService::Lob	PERL_FAIL	5	3	2/5 subtests failed; 4/5 test programs failed	2026-11-18	Perl failed	
 WebService::Mocean	PERL_FAIL	17		3 subtests failed in test files	2026-11-19	Perl failed	
@@ -2124,29 +2167,33 @@ WebService::Yes24	PERL_FAIL	29	26	3/29 subtests failed; 1/9 test programs failed
 WebService::Zaqar	PERL_FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-04	Perl failed	
 WebService::Zusaar	PERL_FAIL	1		1/4 test programs failed; 0/1 subtests failed	2026-11-10	Perl failed	
 Webinject::Gui	PERL_FAIL	1	0	1/1 subtests failed; 1/4 test programs failed	2026-11-15	Perl failed	
+Webservice::InterMine::Bio	PERL_FAIL	16	14	2/16 subtests failed; 1/6 test programs failed	2026-12-06	Perl failed	
 Webservice::InterMine::Simple	PERL_FAIL	8	6	2/8 subtests failed; 1/4 test programs failed	2026-11-17	Perl failed	
+Webservice::InterMine::Simple::Query	PERL_FAIL			TIMEOUT (runtime >600s; last output 16s ago)	2026-12-05	Perl failed	
 Webservice::Overleaf::API	PERL_FAIL	28	1	27/28 subtests failed; 9/9 test programs failed	2026-12-02	Perl failed	
 What	PERL_FAIL	7		1/3 test programs failed; 0/7 subtests failed	2026-11-20	Perl failed	
 Whatever	PERL_FAIL	1		1 subtests failed in test files	2026-11-14	Perl failed	
 Wight::Chart	PERL_FAIL	6	1	5/6 subtests failed; 3/4 test programs failed	2026-11-15	Perl failed	
 Wiktionary::Parser	PERL_FAIL			TIMEOUT (soft limit 240s exceeded; no output for 215s)	2026-11-19	Perl failed	
 Win32::CryptData	PERL_FAIL				2026-11-15	Perl failed	
+Win32::Env	PERL_FAIL	6	3	3/6 subtests failed; 4/5 test programs failed	2026-12-07	Perl failed	
 Win32::Exchange	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-10	Perl failed	
 Win32::File	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-02	Perl failed	
 Win32::File::Object	PERL_FAIL	3	2	1/3 subtests failed; 2/5 test programs failed	2026-11-17	Perl failed	
 Win32::File::Summary	PERL_FAIL				2026-11-19	Perl failed	
 Win32::FileFind::FileData	PERL_FAIL	1	0	1/1 subtests failed; 4/4 test programs failed	2026-11-05	Perl failed	
 Win32::FileNotify	PERL_FAIL	4	1	3/4 subtests failed; 3/4 test programs failed	2026-11-07	Perl failed	
+Win32::Filenames	PERL_FAIL	3	0	3/3 subtests failed; 3/3 test programs failed	2026-12-06	Perl failed	
+Win32::Font::NameToFile	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
 Win32::Fonts::Info	PERL_FAIL				2026-11-16	Perl failed	
-Win32::GUI	PERL_FAIL			Configure failed	2026-11-09	Perl failed	
-Win32::GUI::OpenGLFrame	PERL_FAIL	3		2 subtests failed in test files	2026-11-09	Perl failed	
+Win32::GUI	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
+Win32::GUI::OpenGLFrame	PERL_FAIL	3		2 subtests failed in test files	2026-12-06	Perl failed	
 Win32::GenRandom	PERL_FAIL			9/9 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
 Win32::GetDefaultBrowser	PERL_FAIL			Configure failed	2026-11-16	Perl failed	
-Win32::INET	PERL_FAIL			No parseable output	2026-11-04	Perl failed	
 Win32::JobAdd	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-15	Perl failed	
 Win32::LockWorkStation	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-19	Perl failed	
 Win32::MSAgent	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-18	Perl failed	
-Win32::MSI::DB	PERL_FAIL				2026-12-02	Perl failed	
+Win32::MSI::DB	PERL_FAIL				2026-12-05	Perl failed	
 Win32::Monitoring::DLLInject	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-09	Perl failed	
 Win32::NetPacket	PERL_FAIL	1	0	1/1 subtests failed; 5/5 test programs failed	2026-11-15	Perl failed	
 Win32::NetResource	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
@@ -2158,6 +2205,7 @@ Win32::PowerPoint	PERL_FAIL	3		1 subtests failed in test files	2026-11-16	Perl f
 Win32::PowerShell::IPC	PERL_FAIL	2	1	1/2 subtests failed; 1/3 test programs failed	2026-11-30	Perl failed	
 Win32::ProcFarm::Parent	PERL_FAIL				2026-11-06	Perl failed	
 Win32::Process::Perf	PERL_FAIL				2026-11-06	Perl failed	
+Win32::RunAsAdmin	PERL_FAIL	1		1 subtests failed in test files	2026-12-06	Perl failed	
 Win32::Scanner::EZTWAIN	PERL_FAIL				2026-11-19	Perl failed	
 Win32::Screenshot	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-09	Perl failed	
 Win32::Security	PERL_FAIL			4/4 test programs failed; 0/0 subtests failed	2026-11-16	Perl failed	
@@ -2166,7 +2214,6 @@ Win32::SerialPort	PERL_FAIL			7/7 test programs failed; 0/0 subtests failed	2026
 Win32::Shortkeys	PERL_FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2026-11-11	Perl failed	
 Win32::SystemInfo	PERL_FAIL				2026-11-15	Perl failed	
 Win32::TRADOS::Languages	PERL_FAIL	1		1 subtests failed in test files	2026-11-17	Perl failed	
-Win32::ToolHelp	PERL_FAIL				2026-11-04	Perl failed	
 Win32::Utilization	PERL_FAIL	1	0	1/1 subtests failed; 2/4 test programs failed	2026-11-19	Perl failed	
 Win32::VisualStyles	PERL_FAIL	3		1 subtests failed in test files	2026-11-10	Perl failed	
 Win32::Watir	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-03	Perl failed	
@@ -2177,7 +2224,7 @@ WordNet::Extend	PERL_FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026
 WordNet::QueryData	PERL_FAIL				2026-12-05	Perl failed	
 Wordnet::SenseSearch	PERL_FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-11-15	Perl failed	
 Workflow::Aline	PERL_FAIL	3	0	3/3 subtests failed; 3/3 test programs failed	2026-11-05	Perl failed	
-Wx	PERL_FAIL			Configure failed	2026-12-02	Perl failed	
+Wx	PERL_FAIL			Configure failed	2026-12-06	Perl failed	
 Wx::App::Mastermind	PERL_FAIL	40	32	8/40 subtests failed; 1/2 test programs failed	2026-11-13	Perl failed	
 Wx::DemoModules::wxGLCanvas	PERL_FAIL	8		1/2 test programs failed; 0/8 subtests failed	2026-11-18	Perl failed	
 Wx::IEHtmlWin	PERL_FAIL			Configure failed	2026-11-17	Perl failed	
@@ -2185,7 +2232,6 @@ Wx::Perl::DataWalker	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed
 Wx::Perl::DbLinker	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
 Wx::Perl::HtmlWizardPage	PERL_FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-11-30	Perl failed	
 Wx::Perl::IconDepot	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-08	Perl failed	
-Wx::Perl::ListView	PERL_FAIL	9	7	2/9 subtests failed; 2/3 test programs failed	2026-11-04	Perl failed	
 Wx::SimplePlotter	PERL_FAIL	3	1	2/3 subtests failed; 4/5 test programs failed	2026-11-13	Perl failed	
 X11::Auth	PERL_FAIL				2026-11-08	Perl failed	
 X11::FullScreen	PERL_FAIL	1	0	1/1 subtests failed; 1/2 test programs failed	2026-11-13	Perl failed	
@@ -2197,7 +2243,6 @@ XAS::Lib::App::Services	PERL_FAIL	46	44	2/46 subtests failed; 1/3 test programs 
 XAS::Model::Database::Alert	PERL_FAIL	18		49 subtests failed in test files	2026-11-16	Perl failed	
 XML::Axk	PERL_FAIL	40	36	4/40 subtests failed; 5/6 test programs failed	2026-12-04	Perl failed	
 XML::Bare::SAX::Parser	PERL_FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-11-10	Perl failed	
-XML::Barec	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-05	Perl failed	
 XML::Canonical	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-03	Perl failed	
 XML::Checker	PERL_FAIL	61	32	29/61 subtests failed; 1/4 test programs failed	2026-11-17	Perl failed	
 XML::Crawler	PERL_FAIL	7	6	1/7 subtests failed; 1/1 test programs failed	2026-11-30	Perl failed	
@@ -2219,7 +2264,6 @@ XML::Validator::Schema	PERL_FAIL	238		1/7 test programs failed; 0/238 subtests f
 XML::Writer::Lazy	PERL_FAIL	1	0	1/1 subtests failed; 2/4 test programs failed	2026-11-20	Perl failed	
 XML::Xerces::XMLScanner	PERL_FAIL			Configure failed	2026-11-10	Perl failed	
 XMS::Motif	PERL_FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-01	Perl failed	
-XRI::Resolution::Lite	PERL_FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-11-04	Perl failed	
 XS::Tutorial	PERL_FAIL	4	0	4/4 subtests failed; 3/3 test programs failed	2026-11-15	Perl failed	
 XT::Business	PERL_FAIL	1		1 subtests failed in test files	2026-11-14	Perl failed	
 XUL::Node::ChangeManager	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
@@ -2237,7 +2281,6 @@ ZMQ::FFI	PERL_FAIL			21/21 test programs failed; 0/0 subtests failed	2026-11-13	
 ZeroMQ::Poller::Timer	PERL_FAIL	2	0	2/2 subtests failed; 4/4 test programs failed	2026-11-17	Perl failed	
 ZincExtension	PERL_FAIL	56	55	1/56 subtests failed; 1/1 test programs failed	2026-11-06	Perl failed	
 Zing::Dropbox	PERL_FAIL			43/43 test programs failed; 0/0 subtests failed	2026-11-13	Perl failed	
-Zing::Encoder::Jwt	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-04	Perl failed	
 Zing::Store::Mysql	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-02	Perl failed	
 Zing::Store::Redis	PERL_FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-09	Perl failed	
 Zucchini	PERL_FAIL	99		1/16 test programs failed; 0/99 subtests failed	2026-11-17	Perl failed	
