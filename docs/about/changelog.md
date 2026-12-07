@@ -9,6 +9,7 @@ priorities and future plans.
 - Preserve byte-key identity in constructed hashes, indirect UTF-8 imports and
   source decoding across nested `require`, and imported-sub variable diagnostics
   in string `eval`.
+- Retain lexical IO handles captured by interpreter-fallback closures.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
