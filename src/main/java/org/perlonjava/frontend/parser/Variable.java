@@ -579,6 +579,33 @@ public class Variable {
             }
         }
 
+        // Under strict vars, Perl reports a misc warning when an undeclared
+        // scalar has the same name as an imported subroutine. This warning is
+        // emitted while compiling eval STRING, so route it through WarnDie to
+        // honor the caller's localized __WARN__ handler.
+        if (sigil.equals("$")
+                && !existsGlobally
+                && GlobalVariable.isGlobalCodeRefDefined(normalizedName)
+                && WarningFlags.ckWarnForScope(parser.ctx.symbolTable, "misc")) {
+            RuntimeScalar location = new RuntimeScalar(
+                    parser.ctx.errorUtil.warningLocation(parser.tokenIndex));
+            RuntimeScalar notImported = new RuntimeScalar(
+                    "Variable \"$" + varName + "\" is not imported");
+            if (parser.ctx.symbolTable.isFatalWarningCategory("misc")) {
+                WarnDie.die(notImported, location);
+            } else {
+                WarnDie.warn(notImported, location);
+            }
+
+            RuntimeScalar suggestion = new RuntimeScalar(
+                    "\t(Did you mean &" + varName + " instead?)");
+            if (parser.ctx.symbolTable.isFatalWarningCategory("misc")) {
+                WarnDie.die(suggestion, new RuntimeScalar());
+            } else {
+                WarnDie.warn(suggestion, new RuntimeScalar());
+            }
+        }
+
         if (existsGlobally) return;
 
         // File-level parsing must continue after a strict-vars failure: Perl

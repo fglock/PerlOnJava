@@ -4,10 +4,17 @@ Release history of PerlOnJava. See the
 [Project Status and Roadmap](roadmap.md#current-project-status) for current
 priorities and future plans.
 
-## v5.44.2: Perl 5.42.2, CPAN Modules, and Interpreter Compatibility
+## Work in progress
 
-- Synchronize Perl 5.42.2 core and dual-life modules, including imported syntax
-  and Unicode tables.
+- Preserve byte-key identity in constructed hashes, indirect UTF-8 imports and
+  source decoding across nested `require`, and imported-sub variable diagnostics
+  in string `eval`.
+- Retain lexical IO handles captured by interpreter-fallback closures.
+
+## v5.44.2: CPAN Modules, and Interpreter Compatibility
+
+- Synchronize Perl core and dual-life modules, including imported syntax and
+  Unicode tables.
 - Expand `Object::Pad` support for classes, roles, field attributes, constructor
   parameters, and MOP introspection.
 - Extend `Function::Parameters` with named arguments, typed signatures, method
