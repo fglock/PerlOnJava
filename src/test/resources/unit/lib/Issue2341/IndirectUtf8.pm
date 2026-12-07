@@ -11,7 +11,7 @@ sub import {
     strict->import::into($caller);
     warnings->import::into($caller);
     utf8->import::into($caller);
-    Module::Runtime::require_module('Issue2341::QuotedConstraint');
+    Module::Runtime::use_module('Issue2341::QuotedConstraint');
 }
 
 1;

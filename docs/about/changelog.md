@@ -6,8 +6,9 @@ priorities and future plans.
 
 ## Work in progress
 
-- Preserve byte-key identity in constructed hashes, caller UTF-8 hints across
-  nested `require`, and imported-sub variable diagnostics in string `eval`.
+- Preserve byte-key identity in constructed hashes, indirect UTF-8 imports and
+  source decoding across nested `require`, and imported-sub variable diagnostics
+  in string `eval`.
 
 ## v5.44.2: Perl 5.42.2, CPAN Modules, and Interpreter Compatibility
 

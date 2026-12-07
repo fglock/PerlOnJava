@@ -6,6 +6,7 @@ use Test::More;
 
 {
     package Issue2341::Caller;
+    no utf8;
     use Issue2341::IndirectUtf8;
 
     our $imported_literal = "é";
