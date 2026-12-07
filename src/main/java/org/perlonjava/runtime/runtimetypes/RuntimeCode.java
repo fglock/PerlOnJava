@@ -5075,6 +5075,44 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     /** Owner slots that retain each captured aggregate pad for Perl closure lifetime. */
     public PerlOwnerSlot[] capturedAggregateOwnerSlots;
 
+    /** Record Perl owner slots for an interpreted closure's explicit pad captures. */
+    public void recordCapturedVariableOwners(RuntimeBase[] capturedVariables) {
+        if (capturedVariables == null || capturedVariables.length == 0) return;
+        List<RuntimeScalar> scalars = new ArrayList<>();
+        List<PerlOwnerSlot> scalarOwnerSlots = new ArrayList<>();
+        List<RuntimeBase> aggregates = new ArrayList<>();
+        List<PerlOwnerSlot> aggregateOwnerSlots = new ArrayList<>();
+        Set<RuntimeScalar> seenScalars = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<RuntimeBase> seenAggregates = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (RuntimeBase captured : capturedVariables) {
+            if (captured instanceof RuntimeScalar scalar) {
+                if (!seenScalars.add(scalar)) continue;
+                scalars.add(scalar);
+                scalarOwnerSlots.add(scalar.retainClosureCaptureSlot(this));
+            } else if (captured instanceof RuntimeArray || captured instanceof RuntimeHash) {
+                if (!seenAggregates.add(captured)) continue;
+                aggregates.add(captured);
+                aggregateOwnerSlots.add(captured.retainClosureCaptureOwner(this));
+            }
+        }
+        if (!scalars.isEmpty()) {
+            capturedScalars = scalars.toArray(new RuntimeScalar[0]);
+            capturedScalarOwnerSlots = scalarOwnerSlots.toArray(new PerlOwnerSlot[0]);
+        }
+        if (!aggregates.isEmpty()) {
+            capturedAggregates = aggregates.toArray(new RuntimeBase[0]);
+            capturedAggregateOwnerSlots = aggregateOwnerSlots.toArray(new PerlOwnerSlot[0]);
+        }
+        if (!scalars.isEmpty() || !aggregates.isEmpty()) startRefCountTracking();
+    }
+
+    /** Bytecode bridge for a JVM subroutine that fell back to the interpreter. */
+    public static InterpretedCode recordInterpretedCaptureOwners(
+            InterpretedCode code, RuntimeBase[] capturedVariables) {
+        code.recordCapturedVariableOwners(capturedVariables);
+        return code;
+    }
+
     private static final class RetiredCaptureEdges {
         private final RuntimeScalar[] scalars;
         private final PerlOwnerSlot[] scalarOwnerSlots;
