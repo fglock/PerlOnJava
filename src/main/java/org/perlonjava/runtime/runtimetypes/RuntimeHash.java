@@ -1081,9 +1081,11 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
 
         Iterator<RuntimeScalar> iterator = value.iterator();
         while (iterator.hasNext()) {
-            String key = iterator.next().toString();
+            RuntimeScalar keyScalar = iterator.next();
+            String key = keyScalar.toString();
             RuntimeScalar val = iterator.hasNext() ? new RuntimeScalar(iterator.next()) : new RuntimeScalar();
             resultHash.put(key, val);
+            result.markKeyByte(key, keyScalar.type == RuntimeScalarType.BYTE_STRING);
             if (trackValues) {
                 RuntimeScalar.incrementRefCountForContainerStore(
                         val, PerlOwnerSlot.Kind.HASH_ELEMENT);
@@ -1108,9 +1110,11 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         Map<String, RuntimeScalar> resultHash = result.elements;
         Iterator<RuntimeScalar> iterator = value.iterator();
         while (iterator.hasNext()) {
-            String key = iterator.next().toString();
+            RuntimeScalar keyScalar = iterator.next();
+            String key = keyScalar.toString();
             RuntimeScalar val = iterator.hasNext() ? new RuntimeScalar(iterator.next()) : new RuntimeScalar();
             resultHash.put(key, val);
+            result.markKeyByte(key, keyScalar.type == RuntimeScalarType.BYTE_STRING);
             if (trackValues) {
                 RuntimeScalar.incrementRefCountForContainerStore(
                         val, PerlOwnerSlot.Kind.HASH_ELEMENT);
@@ -1269,9 +1273,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
                         RuntimeScalar keyScalar = iterator.next();
                         String key = keyScalar.toString();
                         // Track the key's byte/UTF-8 type for correct semantics in keys()
-                        if (keyScalar.type == BYTE_STRING) {
-                            markKeyByte(key, true);
-                        }
+                        markKeyByte(key, keyScalar.type == BYTE_STRING);
                         // Create a new RuntimeScalar to properly handle aliasing and avoid read-only issues
                         RuntimeScalar val = iterator.hasNext() ? new RuntimeScalar(iterator.next()) : new RuntimeScalar();
                         storeOwnedElement(key, null, val);
