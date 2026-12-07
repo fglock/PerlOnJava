@@ -33,7 +33,7 @@ public class ParserTables {
             "fork",
             "getgrgid", "gethostbyname", "getlogin", "getpwuid", "glob",
             "hex", "join",
-            "kill", "lock",
+            "kill", "link", "lock",
             "length", "localtime", "log", "pop",
             "oct", "open",
             "rand", "readline", "readpipe", "rename", "require",

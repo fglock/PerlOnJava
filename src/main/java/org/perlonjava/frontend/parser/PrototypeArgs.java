@@ -326,7 +326,8 @@ public class PrototypeArgs {
             parsePrototypeArguments(parser, args, prototype, hasParentheses);
 
             // Check for too many arguments without parentheses only if prototype expects 2+ args
-            if (!hasParentheses && countPrototypeArgs(prototype) >= 2) {
+            if (!hasParentheses && countPrototypeArgs(prototype) >= 2
+                    && !(args.elements.isEmpty() && isComma(TokenUtils.peek(parser)))) {
                 // Do not use TokenUtils.peek here: it runs Whitespace.skipWhitespace(), which
                 // processes NEWLINE and may fill in a pending << heredoc before arguments are done.
                 List<LexerToken> tokens = parser.tokens;
