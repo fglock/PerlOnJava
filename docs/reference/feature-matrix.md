@@ -742,10 +742,14 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - ✅  **subs** pragma
 - ✅ **utf8** pragma: `use utf8` and `no utf8` control lexical source decoding,
   including nested scopes and eval compilation; see `utf8_pragma.t` and
-  `interpreter_begin_eval_utf8_scope.t` in `src/test/resources/unit`.
+  `interpreter_begin_eval_utf8_scope.t` in `src/test/resources/unit`. Source
+  literals without `use utf8` retain byte semantics in heredocs, regexes, and
+  transliteration; see `byte_string_utf8_flag_regressions.t` and
+  `source_regex_use_utf8_flag.t`.
 - ✅ **bytes** pragma: lexical octet semantics and scope restoration are
-  implemented; focused coverage includes `bytes_scope_interpreter.t` and
-  `bytes_regex_substitution.t` in `src/test/resources/unit`.
+  implemented, including byte-indexed `substr`; focused coverage includes
+  `bytes_scope_interpreter.t`, `bytes_regex_substitution.t`, and
+  `byte_string_utf8_flag_regressions.t` in `src/test/resources/unit`.
 - 🚧  **feature** pragma
   - ✅ Features implemented: `fc`, `say`, `current_sub`, `isa`, `state`, `try`, `defer`, `bitwise`, `postderef`, `postderef_qq`, `evalbytes`, `unicode_eval`, `refaliasing`, `module_true`, `signatures`, `class`, `keyword_all`, `keyword_any`.
   - ✅ `unicode_strings` (see the [audit probe](../../dev/tools/feature-audit/unicode_strings.t)).

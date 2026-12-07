@@ -60,8 +60,9 @@ public class SprintfOperator {
             }
         }
         String format = runtimeScalar.toString();
-        // sprintf's result UTF-8 flag follows the format string. UTF-8 flags on
-        // width, precision, and value arguments do not upgrade the result.
+        // A wide value emitted by %s upgrades the output even when the format
+        // itself is byte-backed. Flagged values containing only byte-range
+        // characters remain downgradeable, as in Perl.
         boolean hasUtf8Input = runtimeScalar.type == RuntimeScalarType.STRING;
 
         StringBuilder result = new StringBuilder();
@@ -182,6 +183,10 @@ public class SprintfOperator {
                     ProcessResult processResult = processFormatSpecifierTracked(spec, list, argIndex, formatter, bytesMode);
                     result.append(processResult.formatted);
                     charsWritten += processResult.formatted.length();
+                    if (!bytesMode && spec.conversionChar == 's'
+                            && processResult.formatted.codePoints().anyMatch(codePoint -> codePoint > 0xFF)) {
+                        hasUtf8Input = true;
+                    }
                     if (!bytesMode && spec.conversionChar == 's' && !spec.vectorFlag) {
                         int valueIndex = formattedValueIndex(spec, argIndex);
                         if (valueIndex >= 0 && valueIndex < list.size()
