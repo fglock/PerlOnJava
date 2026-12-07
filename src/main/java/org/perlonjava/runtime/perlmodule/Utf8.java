@@ -74,6 +74,8 @@ public class Utf8 extends PerlModuleBase {
     public static RuntimeList useUtf8(RuntimeArray args, int ctx) {
         ScopedSymbolTable symbolTable = getCompileTimePragmaMutationScope();
         symbolTable.enableStrictOption(Strict.HINT_UTF8);
+        org.perlonjava.frontend.parser.SpecialBlockParser
+                .recordCompileTimePragmaUtf8Mutation(true);
         return new RuntimeScalar().getList();
     }
 
@@ -87,6 +89,8 @@ public class Utf8 extends PerlModuleBase {
     public static RuntimeList noUtf8(RuntimeArray args, int ctx) {
         ScopedSymbolTable symbolTable = getCompileTimePragmaMutationScope();
         symbolTable.disableStrictOption(Strict.HINT_UTF8);
+        org.perlonjava.frontend.parser.SpecialBlockParser
+                .recordCompileTimePragmaUtf8Mutation(false);
         return new RuntimeScalar().getList();
     }
 

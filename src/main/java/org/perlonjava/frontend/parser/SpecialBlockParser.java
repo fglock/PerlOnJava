@@ -44,7 +44,16 @@ public class SpecialBlockParser {
      */
     private static final ThreadLocal<Deque<ScopedSymbolTable>> compileTimeMutationScopes =
             ThreadLocal.withInitial(ArrayDeque::new);
-    private static final ThreadLocal<Deque<ScopedSymbolTable>> compileTimePragmaMutationScopes =
+    private static final class CompileTimePragmaMutation {
+        final ScopedSymbolTable scope;
+        Boolean utf8Enabled;
+
+        CompileTimePragmaMutation(ScopedSymbolTable scope) {
+            this.scope = scope;
+        }
+    }
+
+    private static final ThreadLocal<Deque<CompileTimePragmaMutation>> compileTimePragmaMutationScopes =
             ThreadLocal.withInitial(ArrayDeque::new);
 
     private static ScopedSymbolTable.FastStack<BitSet> cloneBitSetStack(ScopedSymbolTable.FastStack<BitSet> source) {
@@ -81,22 +90,39 @@ public class SpecialBlockParser {
 
     /** Return the lexical source scope targeted by an active module import. */
     public static ScopedSymbolTable getCompileTimePragmaMutationScope() {
-        Deque<ScopedSymbolTable> scopes = compileTimePragmaMutationScopes.get();
-        return scopes.isEmpty() ? symbolTable : scopes.peek();
+        Deque<CompileTimePragmaMutation> scopes = compileTimePragmaMutationScopes.get();
+        return scopes.isEmpty() ? symbolTable : scopes.peek().scope;
     }
 
     /** Route pragma writes made inside an import method to the importing scope. */
     public static void pushCompileTimePragmaMutationScope(ScopedSymbolTable scope) {
-        compileTimePragmaMutationScopes.get().push(scope);
+        compileTimePragmaMutationScopes.get().push(new CompileTimePragmaMutation(scope));
+    }
+
+    /** Retain an indirect utf8 import until its enclosing module import returns. */
+    public static void recordCompileTimePragmaUtf8Mutation(boolean enabled) {
+        Deque<CompileTimePragmaMutation> scopes = compileTimePragmaMutationScopes.get();
+        if (!scopes.isEmpty()) {
+            scopes.peek().utf8Enabled = enabled;
+        }
     }
 
     /** End the import-site pragma mutation boundary. */
     public static void popCompileTimePragmaMutationScope() {
-        Deque<ScopedSymbolTable> scopes = compileTimePragmaMutationScopes.get();
+        Deque<CompileTimePragmaMutation> scopes = compileTimePragmaMutationScopes.get();
         if (scopes.isEmpty()) {
             throw new IllegalStateException("No compile-time pragma mutation scope to pop");
         }
-        scopes.pop();
+        CompileTimePragmaMutation mutation = scopes.pop();
+        if (mutation.utf8Enabled != null) {
+            if (mutation.utf8Enabled) {
+                mutation.scope.enableStrictOption(
+                        org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8);
+            } else {
+                mutation.scope.disableStrictOption(
+                        org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8);
+            }
+        }
         if (scopes.isEmpty()) {
             compileTimePragmaMutationScopes.remove();
         }
