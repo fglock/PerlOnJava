@@ -5,6 +5,8 @@ These scripts are intended to serve as examples and reference material for devel
 
 Featured example:
 
+- [`dancer2/`](dancer2/) — a Dancer2 PSGI app served by
+  `Plack::Handler::Netty`, with a route-parameter smoke test.
 - [`pagi/`](pagi/) — an asynchronous HTTP application running on
   `PAGI::Server` with PerlOnJava's native `async`/`await` support.
 - [`mojolicious/`](mojolicious/) — a loopback task board with JSON routes and
