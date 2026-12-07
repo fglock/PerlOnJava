@@ -932,8 +932,12 @@ public class RuntimeList extends RuntimeBase {
                 for (int i = 0; i < Math.min(lhsSize, rhsSize); i++) {
                     RuntimeScalar rhs = rhsElements.get(i);
                     if (rhs != null
-                            && rhs.getClass() != RuntimeScalar.class
-                            && rhs.getClass() != RuntimeScalarReadOnly.class) {
+                            && (rhs.getClass() != RuntimeScalar.class
+                                && rhs.getClass() != RuntimeScalarReadOnly.class
+                                || rhs.type == RuntimeScalarType.GLOBREFERENCE)) {
+                        // Anonymous IO values need the copy-first path so a
+                        // returned or captured handle remains owned while the
+                        // destination slot is installed.
                         sequentialCopySafe = false;
                         break;
                     }
