@@ -171,6 +171,9 @@ public class PerlLanguageProvider {
         try (PerlRuntime.Binding runtimeBinding = PerlRuntime.bindCurrentOrNew()) {
         CompilationLockGuard compilationLock = acquireCompilationLock();
         ScopedSymbolTable savedCurrentScope = null;
+        boolean savedCurrentScopeUtf8 = false;
+        ScopedSymbolTable savedPragmaMutationScope = null;
+        boolean savedPragmaMutationScopeUtf8 = false;
         EmitterContext completedContext = null;
         RuntimeCode.EvalRuntimeContext savedEvalRuntimeContext = null;
         boolean evalRuntimeContextSaved = false;
@@ -219,6 +222,13 @@ public class PerlLanguageProvider {
         // Save the current scope so we can restore it after execution.
         // This is critical because require/do should not leak their scope to the caller.
         savedCurrentScope = SpecialBlockParser.getCurrentScope();
+        savedCurrentScopeUtf8 = savedCurrentScope != null
+                && savedCurrentScope.isStrictOptionEnabled(
+                        org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8);
+        savedPragmaMutationScope = SpecialBlockParser.getCompileTimePragmaMutationScope();
+        savedPragmaMutationScopeUtf8 = savedPragmaMutationScope != null
+                && savedPragmaMutationScope.isStrictOptionEnabled(
+                        org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8);
 
         // Save and clear the eval runtime context so that modules loaded via require/do
         // during eval STRING execution don't see the eval's captured variables.
@@ -455,6 +465,27 @@ public class PerlLanguageProvider {
             if (savedCurrentScope != null && !isTopLevelScript) {
                 if (completedContext != null) {
                     lastNestedCompilationScope.set(completedContext.symbolTable);
+                }
+                if (savedCurrentScopeUtf8) {
+                    savedCurrentScope.enableStrictOption(
+                            org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8);
+                } else {
+                    savedCurrentScope.disableStrictOption(
+                            org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8);
+                }
+                // Import::Into can invoke utf8->import::into while a required
+                // module is compiling. In that case the lexical pragma target
+                // is the enclosing `use` scope, which can differ from the
+                // current parser scope restored above.
+                if (savedPragmaMutationScope != null
+                        && savedPragmaMutationScope != savedCurrentScope) {
+                    if (savedPragmaMutationScopeUtf8) {
+                        savedPragmaMutationScope.enableStrictOption(
+                                org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8);
+                    } else {
+                        savedPragmaMutationScope.disableStrictOption(
+                                org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8);
+                    }
                 }
                 SpecialBlockParser.setCurrentScope(savedCurrentScope);
             }

@@ -4,10 +4,17 @@ Release history of PerlOnJava. See the
 [Project Status and Roadmap](roadmap.md#current-project-status) for current
 priorities and future plans.
 
-## v5.44.2: Perl 5.42.2, CPAN Modules, and Interpreter Compatibility
+## Work in progress
 
-- Synchronize Perl 5.42.2 core and dual-life modules, including imported syntax
-  and Unicode tables.
+- Preserve byte-key identity in constructed hashes, indirect UTF-8 imports and
+  source decoding across nested `require`, and imported-sub variable diagnostics
+  in string `eval`.
+- Retain lexical IO handles captured by interpreter-fallback closures.
+
+## v5.44.2: CPAN Modules, and Interpreter Compatibility
+
+- Synchronize Perl core and dual-life modules, including imported syntax and
+  Unicode tables.
 - Expand `Object::Pad` support for classes, roles, field attributes, constructor
   parameters, and MOP introspection.
 - Extend `Function::Parameters` with named arguments, typed signatures, method
@@ -151,7 +158,8 @@ priorities and future plans.
   - Fix scoped `%^H` guard destruction.
   - [Multiplicity — per-runtime isolation for concurrent Perl interpreters](https://github.com/fglock/PerlOnJava/pull/480): `PerlRuntime` with `ThreadLocal`-based isolation; all mutable state (globals, I/O, regex, caller stack, method caches) moved to per-runtime instances; 122/126 concurrent interpreter tests pass; pending closure/method dispatch optimization
   - Moose - most tests pass
-  - XML::LibXML - some tests pass
+  - Fix XML::LibXML XPath empty results and diagnostics, programmatic attribute
+    ordering and canonicalization, CDATA serialization, and namespace access.
   - PerlIO
     - `get_layers`
   - Term::ReadLine

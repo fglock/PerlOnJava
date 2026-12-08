@@ -71,9 +71,9 @@ PerlOnJava implements most core Perl features with some key differences:
 
 🚧 Partially Supported:
 - Some core modules and pragmas
-- Platform-dependent native file operations and interpreter handle cleanup
+- Platform-dependent native file operations
 - Overload coverage beyond the specifically implemented operators below
-- Source filters: closure filters work; method filters and true streaming remain incomplete
+- Source filters use buffered input. Closure and object filters are supported.
 
 ❌ Not Supported:
 - Native C/XS binaries (documented Java replacements and pure-Perl fallbacks are supported)
@@ -269,7 +269,8 @@ my @copy = @{$z};         # ERROR
   temporary glob and restores the outer binding and selected-handle lookup.
   Focused coverage includes `local_glob_filehandle.t` and
   `selected_glob_localization_restores_io.t` in `src/test/resources/unit`.
-- 🚧  **Variable attributes**: `my $x : attr` supported via `MODIFY_SCALAR_ATTRIBUTES` etc.
+- ✅ **Custom variable attributes** use the package's `MODIFY_SCALAR_ATTRIBUTES`,
+  `MODIFY_ARRAY_ATTRIBUTES`, and `MODIFY_HASH_ATTRIBUTES` hooks.
 
 ---
 
@@ -296,7 +297,8 @@ my @copy = @{$z};         # ERROR
 - ✅  **Object stringification**: Shows OBJECT not HASH properly.
 - ✅  **Field defaults**: Default values for fields work.
 - ✅  **Field inheritance**: Parent class fields are inherited.
-- 🟡  **`__CLASS__`**: Compile-time evaluation only, not runtime.
+- ✅ **`__CLASS__`** resolves to the active class in methods and field
+  initializer expressions, including inherited methods and initializers.
 - ✅ **Constructor parameter validation**: Generated class constructors reject
   unknown parameters; focused coverage includes
   `src/test/resources/unit/class_unknown_constructor_parameter.t`.
@@ -399,7 +401,10 @@ my @copy = @{$z};         # ERROR
 - ✅  **`lvalue` subroutines**: Subroutines with attribute `:lvalue` are supported.
 - ✅  **`Forcing main package`**: Identifiers starting with `::` are in `main` package.
 - ✅  **Lexical subroutines**: Subroutines declared `my`, `state`, or `our` are supported.
-- 🚧  **Subroutine attributes**: `:lvalue`, `:prototype`, and custom attributes via `MODIFY_CODE_ATTRIBUTES`/`FETCH_CODE_ATTRIBUTES`; custom CODE hooks receive the `attributes::import` caller frame required by lexical handlers.
+- ✅ **Subroutine attributes** support `:lvalue`, `:prototype`, and custom
+  attributes via `MODIFY_CODE_ATTRIBUTES` and `FETCH_CODE_ATTRIBUTES`.
+  Custom CODE hooks receive the `attributes::import` caller frame required
+  by lexical handlers.
 - ✅  **CORE operator references**: `\&CORE::X` returns callable CODE refs for built-in functions with correct prototypes: `my $r = \&CORE::length; $r->("hello")`
 
 ---
@@ -585,11 +590,12 @@ in this capability matrix.
   - 2-argument forms: `<-`, `-`, `>-`, `filename`
   - 3-argument forms with explicit modes
   - In-memory files
-  - support for pipe input and output like: `-|`, `|-`, `ls|`, `|sort`.
-    - # forking patterns with `exec`:
-        my $pid = open FH, "-|"; if ($pid) {...} else { exec @cmd }
-        my $pid = open FH, "-|"; unless ($pid) { exec @cmd } ...
-        open FH, "-|" or exec @cmd;
+  - Command pipes such as `open $fh, '-|', @cmd` and `open $fh, '|-', @cmd`.
+  - 🟡 Commandless pipe opens such as `open $fh, '-|'` and `open $fh, '|-'`
+    support common fork-open patterns through `exec` interception or replay
+    in a child JVM. Replay can repeat work performed before the `open`.
+    See the [fork emulation plan](../../dev/design/fork_open_emulation.md)
+    for the existing pipe-open strategies.
   - ✅ file descriptor duplication modes: `<&`, `>&`, `<&=`, `>&=` (duplicate existing file descriptors)
 
 - ✅  **`readline`**: Reading lines from filehandles
@@ -601,6 +607,11 @@ in this capability matrix.
 - ✅  **`sysopen`**: File opening.
 - ✅  **`eof`**: End-of-file detection
 - ✅  **`close`**: Closing filehandles
+- ✅ **Lexical filehandle cleanup** flushes buffered writes and closes
+  descriptors for ordinary files when the last lexical handle goes out of
+  scope on both backends.
+  See the [scope probe](../../dev/tools/feature-audit/autoclose_scope.t) and
+  [descriptor probe](../../dev/tools/feature-audit/autoclose_fd.t).
 - ✅  **`unlink`**: File deletion
 - ✅  **`readpipe`**: Command output capture
 - ✅  **`fileno`**: File descriptor retrieval
@@ -748,23 +759,33 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - ✅ **bytes** pragma: lexical octet semantics and scope restoration are
   implemented; focused coverage includes `bytes_scope_interpreter.t` and
   `bytes_regex_substitution.t` in `src/test/resources/unit`.
-- 🚧  **feature** pragma
-  - ✅ Features implemented: `fc`, `say`, `current_sub`, `isa`, `state`, `try`, `defer`, `bitwise`, `postderef`, `postderef_qq`, `evalbytes`, `unicode_eval`, `refaliasing`, `module_true`, `signatures`, `class`, `keyword_all`, `keyword_any`.
-  - ✅ `unicode_strings` (see the [audit probe](../../dev/tools/feature-audit/unicode_strings.t)).
+- ✅ **feature** pragma supports lexical feature selection and version bundles.
+  Supported features include `fc`, `say`, `current_sub`, `isa`, `state`,
+  `try`, `defer`, `bitwise`, `postderef_qq`, `evalbytes`, `unicode_eval`,
+  `refaliasing`, `declared_refs`, `module_true`, `signatures`, `class`,
+  `keyword_all`, `keyword_any`, `smartmatch`, and `switch`. Postfix
+  dereferencing is available without a feature flag. See the
+  [audit probe for `unicode_strings`](../../dev/tools/feature-audit/unicode_strings.t).
 - ✅ **warnings** pragma: lexical categories, fatality policy, warning masks,
   and scope restoration; see [Compiler Usability](#compiler-usability).
-- 🚧  **attributes** pragma: `MODIFY_*_ATTRIBUTES`/`FETCH_*_ATTRIBUTES` callbacks for subroutines and variables.
-- 🚧  **bignum** and **bigint** pragmas: basic checks pass on the JVM backend; the interpreter loses `bigint` precision and does not complete the basic `bignum` probe within the audit timeout. See the [bignum](../../dev/tools/feature-audit/numeric_bignum.t) and [bigint](../../dev/tools/feature-audit/numeric_bigint.t) probes.
+- ✅ **attributes** pragma supports custom `MODIFY_*_ATTRIBUTES` and
+  `FETCH_*_ATTRIBUTES` hooks for subroutines and variables.
+- ✅ **bignum** and **bigint** support arbitrary-precision division and
+  integer arithmetic, respectively, on both backends. See the
+  [bignum](../../dev/tools/feature-audit/numeric_bignum.t) and
+  [bigint](../../dev/tools/feature-audit/numeric_bigint.t) probes.
 - ✅  **bigrat** pragma: isolated rational-arithmetic probe passes on all backends; see the [audit probe](../../dev/tools/feature-audit/numeric_bigrat.t).
 - ✅  **encoding** pragma: the supported encoding pragma forms pass the native/JVM/interpreter audit batch.
 - ✅  **integer** pragma: native-width arithmetic and bitwise behavior pass the native/JVM/interpreter audit batch.
-- ❌  **locale** pragma
+- 🟡 **locale** pragma supports lexical locale hints and locale-sensitive
+  regular expressions. The regex runtime uses the active `LC_CTYPE`
+  setting. Other built-ins have partial locale support.
 - ❌  **ops** pragma
 - ✅  **re** pragma: `is_regexp`, `regexp_pattern`, `optimization`, `strict`,
   `eval`, `taint`, debug modes, and complete lexical regex defaults/cancellation.
   See [Regular Expressions](#regular-expressions) for supported flags and
   documented boundaries.
-- 🚧  **vmsish** pragma.
+- N/A **vmsish** is a no-op on non-VMS hosts.
 - ✅  **subs** pragma.
 - 🚧  **builtin** pragma:
   - ✅ Implemented: `true` `false` `is_bool` `inf` `nan` `weaken` `unweaken` `is_weak` `blessed` `refaddr` `reftype` `created_as_string` `created_as_number` `stringify` `ceil` `floor` `indexed` `trim` `is_tainted`.
@@ -816,15 +837,14 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - ✅  **Encode** module.
 - ✅  **Env** module
 - ✅  **Errno** module.
-- ✅  **Exporter**: `@EXPORT_OK`, `@EXPORT`, `%EXPORT_TAGS` are implemented.
-  - ❌ Missing: export `*glob`.
+- ✅ **Exporter** supports `@EXPORT_OK`, `@EXPORT`, `%EXPORT_TAGS`, and
+  whole-typeglob exports such as `*name`.
 - ✅  **ExtUtils::MakeMaker** module: PerlOnJava version installs pure Perl modules directly.
 - ✅  **Fcntl** module
 - ✅  **FileHandle** module
-- 🟡  **Filter::Simple and Filter::Util::Call**: closure filters installed by
-  `use`, `FILTER`, and `FILTER_ONLY` are supported. Object/method filters are
-  not yet applied, and `filter_read` uses buffered line-oriented emulation
-  rather than Perl's incremental source stream. See the
+- 🟡 **Filter::Simple and Filter::Util::Call** support `FILTER`,
+  `FILTER_ONLY`, and closure and object filters registered with `filter_add`.
+  `filter_read` operates on buffered, line-oriented input. See the
   [source-filter design notes](../../dev/design/source_filters.md).
 - ✅  **File::Basename** use the same version as Perl.
 - ✅  **File::Find** use the same version as Perl.
@@ -876,16 +896,21 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - ✅  **Socket** module: IPv4/IPv6 socket constants and functions, including
   sockaddr packing, address presentation conversion, `getaddrinfo`, and
   `getnameinfo`.
-- ⚠️  **Want** compatibility subset: scalar/list/void and lvalue contexts,
+- 🟡  **Want** compatibility subset: scalar/list/void and lvalue contexts,
   assignment RHS values, `lnoreturn`, and the non-lvalue predicates needed by
   JSONP; full op-tree introspection remains planned.
 - ✅  **Email::Address::XS** compatibility subset used by Email::Sender.
 - ✅  **Unicode::UCD** module.
 - 🟡 **XSLoader** module: loads supported Java replacements and pure-Perl
   fallbacks; it does not load arbitrary native C/XS binaries.
-- 🚧  **DynaLoader** placeholder module.
-- 🚧  **HTTP::Tiny** some features untested: proxy settings.
-- 🚧  **POSIX** module.
+- 🟡 **DynaLoader** routes `bootstrap` through `XSLoader`. Native
+  shared-library and symbol lookup functions report no match.
+- 🟡 **HTTP::Tiny** uses Java's `HttpClient` for HTTP and HTTPS, including
+  proxy configuration. On the Java transport, a generic proxy takes
+  precedence over per-scheme settings and bypasses the `no_proxy` check.
+- 🟡 **POSIX** provides a Java-backed subset that includes C99 math,
+  locale functions, time conversion, and host-dependent file descriptor
+  and terminal operations.
 - ✅ **POSIX::strptime 0.13** on 64-bit Linux and macOS, backed by libc `strptime`; Windows is unsupported.
 - ✅  **Unicode::Normalize**: canonical and compatibility normalization passes the focused audit batch.
 - ✅  **Archive::Tar** module.
@@ -899,18 +924,21 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 
 ### Non-core modules
 - 🟡 **XML::LibXML**: Java-backed XML DOM and parser APIs, with an
-  `XML::LibXML::Devel` opaque node identity bridge; native libxml2 pointers,
-  reference counts, and owner fixups are unavailable.
+  `XML::LibXML::Devel` opaque node identity bridge. XPath empty results and
+  diagnostics, programmatic attribute order, canonicalization, CDATA
+  serialization, and element namespace access have focused compatibility
+  coverage; native libxml2 pointers, reference counts, and owner fixups are
+  unavailable.
 - ✅ **Guard 1.023**: Java XS replacement for `scope_guard`, guard objects,
   cancellation, and cleanup exception routing through `$Guard::DIED`.
 - ✅ **Future::AsyncAwait**: native suspension, resumption, cancellation,
   signatures, `defer`, and `CANCEL` blocks. The documented upstream gate covers
   52 files and 221 assertions; see [Recently Completed](../about/roadmap.md#recently-completed).
-- 🟡 **Object::Pad**: core class, field (including legacy `has`), method,
-  parameter, inheritance, `:strict(params)`, and named `ADJUST :params`
-  syntax plus scalar `:accessor` fields are handled by PerlOnJava's native
-  class compiler; MOP class lookup, `name`, `superclasses`, and `add_method`
-  are supported, while other MOP extensions are not implemented.
+- 🟡 **Object::Pad** uses the native class compiler for classes, fields
+  (including legacy `has`), methods, inheritance, roles with `:does`,
+  `:repr(HASH)`, `BUILD`, `:strict(params)`, named `ADJUST :params`, and
+  field parameters and accessors, including scalar `:accessor` fields.
+  The MOP subset covers class lookup, `name`, `superclasses`, and `add_method`.
 - ✅  **JSON::DWIW**: relaxed JSON conversion implemented over the bundled
   pure-Perl `JSON::PP` backend.
 - ✅  **Class::MethodMaker**: upstream 2.25 pure-Perl accessor generator with
@@ -933,9 +961,10 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
   upstream-compatible ECB, CBC, and CFB1 modes.
 - ✅  **Crypt::Rijndael**: Java XS replacement backed by the JCA AES provider,
   with upstream-compatible ECB, CBC, CFB128, OFB, and CTR modes.
-- 🟡 **CryptX**: the upstream Perl bootstrap and a Java XS subset provide
-  base64 helpers, functional digests, and HMAC through JCA/Bouncy Castle;
-  stateful objects, ciphers, key APIs, and other XS families remain incomplete.
+- 🟡 **CryptX** provides binary and base64 helpers, functional digests and
+  HMAC, PBKDF2 key derivation, and functional ChaCha20-Poly1305 through the
+  Java XS bridge. Stateful objects and other cipher and key APIs remain
+  incomplete.
 - ✅  **Tie::Array::Packed**: Java XS replacement for packed tied-array
   storage, mutation, splicing, rotation, and binary search.
 - 🟡 **B::Flags**: portable OP/SV flag names over the bundled partial `B`
@@ -945,13 +974,14 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
   API is supplied by its pure-Perl fallback.
 - ✅  **Scalar::Type** module backed by PerlOnJava scalar metadata (replaces native XS).
 - ✅  **Scalar::Readonly** scalar read-only query and mutation functions are backed by Java in place of XS.
-- 🟡 **PadWalker**: `peek_sub`, `closed_over`, and `set_closed_over` use
-  runtime-maintained lexical metadata on both backends; caller-pad APIs are
-  not implemented.
-- 🟡 **Devel::Caller**: `caller_cv` and caller argument compatibility are
-  implemented for lexical tooling.
-- 🟡 **Devel::LexAlias**: local and captured lexical cells can be aliased on
-  both the JVM and interpreter backends.
+- ✅ **PadWalker** supports `peek_my`, `peek_our`, `var_name`, `peek_sub`,
+  `closed_over`, and `set_closed_over` using runtime-maintained lexical
+  metadata on both backends.
+- 🟡 **Devel::Caller** supports `caller_cv` and `caller_args`.
+  `called_with` and `caller_vars` expose argument values, and
+  `called_as_method` is a stub.
+- ✅ **Devel::LexAlias** aliases local and captured lexical cells through
+  code references and numeric caller levels on both backends.
 - ✅  **HTTP::CookieJar** module.
 - ✅  **JSON** module.
 - ✅  **Cpanel::JSON::XS** module (JSON::PP-backed shim; same bundled encoder/decoder stack as `JSON`).
@@ -1044,13 +1074,11 @@ maintenance contract.
 - 🟡  **Perl `XS` ecosystem**: native C/XS binaries cannot run on the JVM.
   PerlOnJava supports a documented set of Java replacements loaded through
   `XSLoader` and pure-Perl fallbacks; see [XS Compatibility](xs-compatibility.md).
-- 🚧  **Auto-close files**: Lexical buffered writes and fd closure pass on the JVM backend, but the interpreter backend still permits reopening the fd after the lexical handle goes out of scope. Explicit close and program-end cleanup remain supported. See the [scope probe](../../dev/tools/feature-audit/autoclose_scope.t) and [fd probe](../../dev/tools/feature-audit/autoclose_fd.t).
 - ❌  **Keywords related to the control flow of the Perl program**: `dump` operator.
 - 🟡  **DBM file support**: `dbmopen` and `dbmclose` are implemented with a
   PerlOnJava-native SQLite format supporting tied-hash persistence, iteration,
   binary values, deletion, clearing, existence checks, and reopen. Native
   Berkeley DB/SDBM/NDBM/GDBM file compatibility is not provided.
-- ❌  **Calling a class name** `package Test; Test->()` gives `Undefined subroutine &Test::Test called`.
 
 ---
 
@@ -1058,7 +1086,10 @@ maintenance contract.
 
 - ✅  **Cached string/numeric conversions**: Numification caching is implemented.
 - ✅  **Java segment size limitation**: A workaround is implemented to Java 64k bytes segment limit.
-- ❌  **Inline "constant" subroutines optimization**: Optimization for inline constants is not yet implemented.
-- ❌  **Overload optimization**: Preprocessing in overload should be cached.
-- ❌  **I/O optimization**: Use low-level readline to optimize input.
+- ✅ **Constant subroutine inlining** includes eligible constants installed
+  in `BEGIN` blocks.
+- ✅ **Overload metadata caching** caches operator lookup metadata by class
+  and invalidates it when method resolution changes.
+- ✅ **Buffered record reads** scan for single-character separators directly
+  in the regular-file channel's read-ahead buffer.
 - ❌  **I/O optimization**: Extract I/O buffering code (StandardIO.java) into a new layer, and add it at the top before other layers.
