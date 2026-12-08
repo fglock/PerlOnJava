@@ -159,6 +159,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
     private RuntimeScalar namedCharacterTranslator;
     private int trustedCalloutCount;
     private String compiledRegexCacheKey;
+    private String debugModifierKey;
     // Bare Is*/In* callbacks resolve in the package where the regex was
     // constructed, even when qr// is first matched later or in an ithread.
     private String userPropertyPackage = "main";
@@ -369,6 +370,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
         copy.namedCharacterTranslator = copyScalarOrNull(this.namedCharacterTranslator);
         copy.trustedCalloutCount = this.trustedCalloutCount;
         copy.compiledRegexCacheKey = this.compiledRegexCacheKey;
+        copy.debugModifierKey = this.debugModifierKey;
         copy.userPropertyPackage = this.userPropertyPackage;
         copy.userPropertyConstructedBeforeRun = this.userPropertyConstructedBeforeRun;
         copy.setExecutableCallbacks(callbacks);
@@ -1091,6 +1093,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                     ? new JoniRegexPattern.NamedCharacterCache(regex.namedCharacterTranslator)
                     : existingNamedCharacterCache;
             regex.trustedCalloutCount = trustedCalloutCount;
+            regex.debugModifierKey = modifiers;
             regex.compiledRegexCacheKey = cacheKey;
             regex.userPropertyPackage = UnicodeResolver.activeUserPropertyPackage();
             regex.lexicalDebugMode = lexicalDebugMode;
@@ -1497,9 +1500,13 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                         + "#debug=" + lexicalDebugMode
                         + "#propertyPackage=" + regex.userPropertyPackage;
                 boolean firstDeferredReport = !deferredPattern
-                        || state().reportedDebugCompilations.add(deferredReportKey);
+                        || state().reportedDebugCompilations().add(deferredReportKey);
                 if (compileCacheMiss && firstDeferredReport) {
                     regex.emitCompileDebugTrace(false);
+                }
+                if (!deferredPattern) {
+                    String reportKey = regex.compileDebugReportKey();
+                    state().reportedDebugCompilations().add(reportKey);
                 }
                 state().recordLiteralDebugCompilation(literalReportKey);
                 return regex;
@@ -1513,7 +1520,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                 regex.registerDebugLifecycle();
                 return regex;
             }
-            String debugReportKey = regex.compiledRegexCacheKey;
+            String debugReportKey = regex.compileDebugReportKey();
             if (regex.recursivePattern != null
                     && regex.recursivePattern.engineRegex()
                             .hasDeferredCharacterProperties()) {
@@ -1523,7 +1530,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                         + "#debug=" + lexicalDebugMode
                         + "#propertyPackage=" + regex.userPropertyPackage;
             }
-            boolean firstGlobalReport = state().reportedDebugCompilations
+            boolean firstGlobalReport = state().reportedDebugCompilations()
                     .add(debugReportKey);
             boolean deferredPattern = regex.recursivePattern != null
                     && regex.recursivePattern.engineRegex()
@@ -2208,6 +2215,24 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                 + "#propertyPackage=" + userPropertyPackage;
     }
 
+    /** One debug compile event represents all byte/Unicode variants of a literal. */
+    private String compileDebugReportKey() {
+        return "#compile=" + debugPatternDescription()
+                + "#modifiers=" + debugModifierKey
+                + "#debug=" + lexicalDebugMode
+                + "#callouts=" + trustedCalloutCount
+                + "#strict=" + lexicalReStrict
+                + (hasUserDefinedUnicodeProperty()
+                        ? "#propertyPackage=" + userPropertyPackage : "")
+                + "#charnames=" + (namedCharacterTranslator == null
+                        ? "" : namedCharacterTranslator.toString());
+    }
+
+    private boolean hasUserDefinedUnicodeProperty() {
+        return patternString != null
+                && USER_DEFINED_PROPERTY_PATTERN.matcher(patternString).find();
+    }
+
     private void emitCompileDebugTrace(boolean registerLifecycle) {
         if ((lexicalDebugMode & (LEXICAL_DEBUG_COMPILE
                 | LEXICAL_DEBUG_EXECUTE)) == 0) return;
@@ -2642,7 +2667,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
         if ((lexicalDebugMode & LEXICAL_DEBUG_COMPILE) == 0) return;
         String reportKey = (compiledRegexCacheKey == null
                 ? patternString : compiledRegexCacheKey) + "#resolved-property-program";
-        if (!state().reportedDebugCompilations.add(reportKey)) return;
+        if (!state().reportedDebugCompilations().add(reportKey)) return;
         registerDebugLifecycle();
         String optimizerDescription = recursivePattern == null
                 ? "" : recursivePattern.optimizerDebugDescription();

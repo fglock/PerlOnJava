@@ -22,6 +22,8 @@ public final class PerlThreadRegistry {
     private final ConcurrentHashMap<Long, PerlThreadControlBlock> threads = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, CompletableFuture<String>> userUnicodeProperties =
             new ConcurrentHashMap<>();
+    private final java.util.Set<String> regexDebugCompileReports =
+            ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<Long, PerlThreadControlBlock> terminalThreads = new ConcurrentHashMap<>();
 
     public long allocateId() {
@@ -65,6 +67,11 @@ public final class PerlThreadRegistry {
         return threads.size();
     }
 
+    /** Compile traces are reported once across the runtimes in this ithread family. */
+    public java.util.Set<String> regexDebugCompileReports() {
+        return regexDebugCompileReports;
+    }
+
     public long defaultStackSize() { return defaultStackSize.get(); }
     public void setDefaultStackSize(long value) { defaultStackSize.set(value); }
     public boolean defaultExitOnly() { return defaultExitOnly.get(); }
@@ -85,6 +92,7 @@ public final class PerlThreadRegistry {
             throw new IllegalStateException("Thread registry is not quiescent");
         }
         terminalThreads.clear();
+        regexDebugCompileReports.clear();
         nextId.set(1);
         defaultStackSize.set(0);
         defaultExitOnly.set(false);

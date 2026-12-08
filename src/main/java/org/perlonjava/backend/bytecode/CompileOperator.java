@@ -1380,7 +1380,7 @@ public class CompileOperator {
                 Node flagsNode = operand.elements.get(1);
                 if (flagsNode instanceof StringNode) {
                     String flags = ((StringNode) flagsNode).value;
-                    needsCallsiteCache = flags.contains("o") || flags.contains("?");
+                    needsCallsiteCache |= flags.contains("o") || flags.contains("?");
                 }
                 operand.elements.get(0).accept(bytecodeCompiler);
                 int patternReg = bytecodeCompiler.lastResultReg;

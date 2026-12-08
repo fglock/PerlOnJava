@@ -4,7 +4,6 @@ import org.perlonjava.runtime.regex.RegexMatcher;
 import org.perlonjava.runtime.regex.RuntimeRegex;
 
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -89,8 +88,6 @@ public final class RuntimeRegexState {
 
     /** Regex objects whose lexical debug lifecycle is active in this runtime. */
     public final List<RuntimeRegex> activeDebugRegexes = new ArrayList<>();
-    /** Compile traces already emitted in this runtime; inherited by ithreads. */
-    public final Set<String> reportedDebugCompilations = new LinkedHashSet<>();
     /**
      * Successful literal-validation traces awaiting their corresponding
      * runtime constructions. Counts preserve distinct same-source call sites.
@@ -158,7 +155,10 @@ public final class RuntimeRegexState {
         literalRegexTargets.clear();
         positionCache.clear();
         activeDebugRegexes.clear();
-        reportedDebugCompilations.clear();
+        if (PerlRuntime.current().perlThreadId() == 0) {
+            PerlRuntime.current().threadRegistry()
+                    .regexDebugCompileReports().clear();
+        }
         pendingLiteralDebugCompilations.clear();
         pendingFailedCompileDebugFrees.clear();
         clearMatchState();
@@ -166,6 +166,10 @@ public final class RuntimeRegexState {
 
     public void recordLiteralDebugCompilation(String key) {
         pendingLiteralDebugCompilations.merge(key, 1, Integer::sum);
+    }
+
+    public Set<String> reportedDebugCompilations() {
+        return PerlRuntime.current().threadRegistry().regexDebugCompileReports();
     }
 
     public boolean consumeLiteralDebugCompilation(String key) {
@@ -182,7 +186,9 @@ public final class RuntimeRegexState {
     /** Copy immutable regex metadata that Perl ithreads inherit at creation. */
     void snapshotInto(RuntimeRegexState target) {
         target.userUnicodePropertyCache.putAll(userUnicodePropertyCache);
-        target.reportedDebugCompilations.addAll(reportedDebugCompilations);
+        // Compile-report deduplication is held by the shared thread registry,
+        // so it also covers lazy literal validation that happens after this
+        // snapshot. The per-runtime pending lifecycle counts are copied below.
         // Literal validation happens while the parent compiles the source, but
         // the matching RuntimeRegex is constructed lazily when the call site
         // executes.  A child created between those two points inherits the

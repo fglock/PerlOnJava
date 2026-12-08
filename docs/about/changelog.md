@@ -12,6 +12,8 @@ priorities and future plans.
 - Retain lexical IO handles captured by interpreter-fallback closures.
 - Keep compile-time pragma changes inside string `eval` scoped to that eval.
 - Keep deferred owner-release metadata aligned during concurrent thread cleanup.
+- Keep literal regex compile traces stable across ithreads and cache static quote
+  sites.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
