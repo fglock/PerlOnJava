@@ -11,7 +11,8 @@ priorities and future plans.
   in string `eval`.
 - Retain lexical IO handles captured by interpreter-fallback closures.
 - Correct parser handling of scalar parentheses, prototype argument boundaries,
-  imported core-name subs, indirect constructors, and parenthesized loop labels.
+  imported core-name subs, indirect constructors, parenthesized loop labels,
+  and fat-comma arguments after prototype block callbacks.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
