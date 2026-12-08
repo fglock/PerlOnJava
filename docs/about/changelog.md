@@ -6,6 +6,8 @@ priorities and future plans.
 
 ## Work in progress
 
+- Preserve byte-string semantics through source literals, `use bytes`
+  operations, formatting, path construction, and raw reads.
 - Preserve byte-key identity in constructed hashes, indirect UTF-8 imports and
   source decoding across nested `require`, and imported-sub variable diagnostics
   in string `eval`.
