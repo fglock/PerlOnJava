@@ -160,7 +160,8 @@ priorities and future plans.
   - Fix scoped `%^H` guard destruction.
   - [Multiplicity — per-runtime isolation for concurrent Perl interpreters](https://github.com/fglock/PerlOnJava/pull/480): `PerlRuntime` with `ThreadLocal`-based isolation; all mutable state (globals, I/O, regex, caller stack, method caches) moved to per-runtime instances; 122/126 concurrent interpreter tests pass; pending closure/method dispatch optimization
   - Moose - most tests pass
-  - XML::LibXML - some tests pass
+  - Fix XML::LibXML XPath empty results and diagnostics, programmatic attribute
+    ordering and canonicalization, CDATA serialization, and namespace access.
   - PerlIO
     - `get_layers`
   - Term::ReadLine

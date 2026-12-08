@@ -367,6 +367,7 @@ public class XMLLibXML extends PerlModuleBase {
                 {"tagName",            "nodeName"},
                 {"lookupNamespaceURI", "elemLookupNamespaceURI"},
                 {"getNamespaces",      "elemGetNamespaces"},
+                {"getNamespace",       "localNS"},
                 {"removeAttributeNode","elemRemoveAttributeNode"},
                 // XS underscore aliases needed by original LibXML.pm Perl wrappers
                 {"_getAttribute",    "getAttribute"},
@@ -816,7 +817,8 @@ public class XMLLibXML extends PerlModuleBase {
             sb.append(xmlDecl).append('\n');
         }
         serializeRecursive(node, sb);
-        if (!sb.toString().endsWith("\n")) sb.append('\n');
+        if ((node instanceof Document || withDecl) && !sb.toString().endsWith("\n"))
+            sb.append('\n');
         return sb.toString();
     }
 
@@ -831,13 +833,9 @@ public class XMLLibXML extends PerlModuleBase {
             }
             case Node.ELEMENT_NODE: {
                 sb.append('<').append(node.getNodeName());
-                NamedNodeMap attrs = node.getAttributes();
-                if (attrs != null) {
-                    for (int i = 0; i < attrs.getLength(); i++) {
-                        Attr a = (Attr) attrs.item(i);
-                        sb.append(' ').append(a.getName())
-                          .append("=\"").append(escapeXmlAttr(a.getValue())).append('"');
-                    }
+                for (Attr a : orderedAttributes((Element) node)) {
+                    sb.append(' ').append(a.getName())
+                      .append("=\"").append(escapeXmlAttr(a.getValue())).append('"');
                 }
                 NodeList children = node.getChildNodes();
                 if (children == null || children.getLength() == 0) {
@@ -967,11 +965,11 @@ public class XMLLibXML extends PerlModuleBase {
             }
             // else: ud == null → no encoding declared, keep removeEncoding = true + US-ASCII
         }
-        // When the document contains EntityReference nodes, Java's Transformer drops them
-        // silently. Use our recursive serializer in that case to preserve &name; notation.
-        if (!format && withDecl && hasEntityReferenceNodes(node)) {
+        // The Transformer drops entity references and CDATA boundaries. Use the
+        // recursive serializer for either node type to preserve the DOM structure.
+        if (!format && (hasEntityReferenceNodes(node) || hasCDataSectionNodes(node))) {
             String xmlDecl = null;
-            if (!GlobalVariable.getGlobalVariable("XML::LibXML::skipXMLDeclaration").getBoolean()) {
+            if (withDecl && !GlobalVariable.getGlobalVariable("XML::LibXML::skipXMLDeclaration").getBoolean()) {
                 // Build XML declaration matching libxml2 format
                 Document declDoc = (node instanceof Document) ? (Document) node : node.getOwnerDocument();
                 String version = declDoc != null ? declDoc.getXmlVersion() : null;
@@ -983,7 +981,8 @@ public class XMLLibXML extends PerlModuleBase {
                     xmlDecl = "<?xml version=\"" + version + "\" encoding=\"" + enc + "\"?>";
                 }
             }
-            return serializeNodeRecursive(node, withDecl, xmlDecl);
+            return restoreParsedAttributeOrder(
+                serializeNodeRecursive(node, withDecl, xmlDecl), node);
         }
         try {
             TransformerFactory tf = TransformerFactory.newInstance();
@@ -1072,6 +1071,58 @@ public class XMLLibXML extends PerlModuleBase {
 
     private static final String ATTRIBUTE_ORDER_KEY = "__perlAttributeOrder__";
 
+    private static List<Attr> orderedAttributes(Element element) {
+        NamedNodeMap attrs = element.getAttributes();
+        Map<String, Attr> byName = new java.util.LinkedHashMap<>();
+        for (int i = 0; attrs != null && i < attrs.getLength(); i++) {
+            Attr attr = (Attr) attrs.item(i);
+            byName.put(attr.getName(), attr);
+        }
+        List<Attr> result = new ArrayList<>();
+        Object orderValue = element.getUserData(ATTRIBUTE_ORDER_KEY);
+        if (orderValue instanceof List<?> order) {
+            for (Object name : order) {
+                Attr attr = byName.remove(name);
+                if (attr != null) result.add(attr);
+            }
+        }
+        result.addAll(byName.values());
+        return namespaceDeclarationsFirst(result);
+    }
+
+    private static List<Attr> namespaceDeclarationsFirst(List<Attr> attrs) {
+        List<Attr> result = new ArrayList<>(attrs.size());
+        for (Attr attr : attrs)
+            if (isNamespaceDeclaration(attr.getName())) result.add(attr);
+        for (Attr attr : attrs)
+            if (!isNamespaceDeclaration(attr.getName())) result.add(attr);
+        return result;
+    }
+
+    private static boolean isNamespaceDeclaration(String name) {
+        return "xmlns".equals(name) || name.startsWith("xmlns:");
+    }
+
+    private static void recordAttributeOrder(Element element, String name) {
+        Object orderValue = element.getUserData(ATTRIBUTE_ORDER_KEY);
+        List<String> order = new ArrayList<>();
+        if (orderValue instanceof List<?> existing) {
+            for (Object item : existing) if (item instanceof String s) order.add(s);
+        }
+        if (!order.contains(name)) order.add(name);
+        element.setUserData(ATTRIBUTE_ORDER_KEY, order, null);
+    }
+
+    private static boolean hasCDataSectionNodes(Node root) {
+        if (root.getNodeType() == Node.CDATA_SECTION_NODE) return true;
+        NodeList children = root.getChildNodes();
+        if (children != null) {
+            for (int i = 0; i < children.getLength(); i++)
+                if (hasCDataSectionNodes(children.item(i))) return true;
+        }
+        return false;
+    }
+
     private static void recordParsedAttributeOrder(Document doc, String xml) {
         List<List<String>> parsed = new ArrayList<>();
         java.util.regex.Matcher tags = java.util.regex.Pattern
@@ -1123,6 +1174,14 @@ public class XMLLibXML extends PerlModuleBase {
                     List<String> names = new ArrayList<>();
                     for (Object name : order) if (values.containsKey(name)) names.add((String) name);
                     for (String name : values.keySet()) if (!names.contains(name)) names.add(name);
+                    List<String> nsNames = new ArrayList<>();
+                    List<String> regularNames = new ArrayList<>();
+                    for (String name : names) {
+                        if (isNamespaceDeclaration(name)) nsNames.add(name);
+                        else regularNames.add(name);
+                    }
+                    nsNames.addAll(regularNames);
+                    names = nsNames;
                     StringBuilder rebuilt = new StringBuilder("<").append(matcher.group(1));
                     for (String name : names)
                         rebuilt.append(' ').append(name).append("=\"").append(values.get(name)).append('"');
@@ -2314,7 +2373,9 @@ public class XMLLibXML extends PerlModuleBase {
                     String nsB = b.getNamespaceURI() != null ? b.getNamespaceURI() : "";
                     int cmp = nsA.compareTo(nsB);
                     if (cmp != 0) return cmp;
-                    return a.getLocalName().compareTo(b.getLocalName());
+                    String localA = a.getLocalName() != null ? a.getLocalName() : a.getName();
+                    String localB = b.getLocalName() != null ? b.getLocalName() : b.getName();
+                    return localA.compareTo(localB);
                 });
                 // Build a prefix map from namespace declarations on this element for proper output
                 Map<String, String> uriToPfx = new java.util.LinkedHashMap<>();
@@ -3694,10 +3755,12 @@ public class XMLLibXML extends PerlModuleBase {
             String nsUri = el.lookupNamespaceURI(prefix);
             if (nsUri != null) {
                 el.setAttributeNS(nsUri, name, val);
+                recordAttributeOrder(el, name);
                 return wrapNode(el.getAttributeNodeNS(nsUri, name.substring(colon + 1))).getList();
             }
         }
         el.setAttribute(name, val);
+        recordAttributeOrder(el, name);
         // Propagate DTD ID-attribute typing: if the document's DTD declares this
         // attribute as ID for this element type, mark the new attribute accordingly
         // so that Attr.isId() and Document.getElementById() work correctly.
@@ -3751,6 +3814,7 @@ public class XMLLibXML extends PerlModuleBase {
             }
         }
         el.setAttributeNS(ns, qname, val);
+        recordAttributeOrder(el, qname);
         // Ensure the prefix→namespace declaration exists on the element so that
         // Java's Transformer can find it without generating a redundant ns1 binding.
         if (ns != null && !ns.isEmpty() && qname.contains(":")) {
@@ -3759,6 +3823,7 @@ public class XMLLibXML extends PerlModuleBase {
             if (!el.hasAttributeNS("http://www.w3.org/2000/xmlns/", prefix)
                     && !el.hasAttribute(xmlnsAttr)) {
                 el.setAttributeNS("http://www.w3.org/2000/xmlns/", xmlnsAttr, ns);
+                recordAttributeOrder(el, xmlnsAttr);
             }
         }
         return scalarTrue.getList();
@@ -4868,6 +4933,7 @@ public class XMLLibXML extends PerlModuleBase {
             }
         } catch (XPathExpressionException e) {
             rethrowIfPerlDie(e);
+            throwInvalidXPathDiagnosticIfNeeded(e);
             throw new RuntimeException("XPath error in findnodes('" + expr + "'): " + e.getMessage(), e);
         }
         return results;
@@ -4946,12 +5012,10 @@ public class XMLLibXML extends PerlModuleBase {
         // Try NODESET first — only return if it actually has nodes
         try {
             NodeList nl = (NodeList) xp.evaluate(expr, contextNode, XPathConstants.NODESET);
-            if (nl.getLength() > 0) {
-                RuntimeList result = new RuntimeList();
-                result.add(new RuntimeScalar("XML::LibXML::NodeList"));
-                for (int i = 0; i < nl.getLength(); i++) result.add(wrapNode(nl.item(i)));
-                return result;
-            }
+            RuntimeList result = new RuntimeList();
+            result.add(new RuntimeScalar("XML::LibXML::NodeList"));
+            for (int i = 0; i < nl.getLength(); i++) result.add(wrapNode(nl.item(i)));
+            return result;
         } catch (XPathExpressionException e) {
             rethrowIfPerlDie(e);
             if (isFunctionNotFoundError(e)) {
@@ -5033,6 +5097,7 @@ public class XMLLibXML extends PerlModuleBase {
             throw new PerlDieException(new RuntimeScalar("XPath error: " + root.getMessage() + "\n"));
         }
         if (firstXPathError != null) {
+            throwInvalidXPathDiagnosticIfNeeded(firstXPathError);
             Throwable root = firstXPathError;
             while (root.getCause() != null) root = root.getCause();
             throw new PerlDieException(new RuntimeScalar("XPath error: " + root.getMessage() + "\n"));
@@ -5040,6 +5105,15 @@ public class XMLLibXML extends PerlModuleBase {
         RuntimeList result = new RuntimeList();
         result.add(new RuntimeScalar("XML::LibXML::NodeList"));
         return result;
+    }
+
+    private static void throwInvalidXPathDiagnosticIfNeeded(Throwable error) {
+        Throwable root = error;
+        while (root.getCause() != null) root = root.getCause();
+        String message = root.getMessage();
+        if (message != null && message.toLowerCase(java.util.Locale.ROOT).contains("expected")) {
+            throw new PerlDieException(new RuntimeScalar("XPath error : Invalid expression\n"));
+        }
     }
 
     private static RuntimeList nodeListToRuntimeList(NodeList nl, int ctx) {
