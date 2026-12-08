@@ -277,7 +277,7 @@ public class ParsePrimary {
 
                 // Check for local package override (only if explicitly imported/declared)
                 String fullName = parser.ctx.symbolTable.getCurrentPackage() + "::" + operator;
-                if (GlobalVariable.isSubs.getOrDefault(fullName, false)) {
+                if (isLocalCoreOperatorOverride(fullName)) {
                     // Example: 'use subs "hex"; sub hex { 456 } print hex("123"), "\n"'
                     // Or: 'use Time::HiRes "time"; print time, "\n"' (sub imported at BEGIN time)
                     parser.tokenIndex = startIndex;   // backtrack to reparse as subroutine
@@ -415,6 +415,19 @@ public class ParsePrimary {
         RuntimeScalar codeRef = GlobalVariable.getGlobalCodeRef(name);
         return GlobalVariable.isSubs.getOrDefault(name, false)
                 || (codeRef.value instanceof RuntimeCode code && code.isDeclared);
+    }
+
+    /**
+     * A stale imported-sub marker must not shadow CORE after a lexical pragma
+     * removes the imported CODE slot (for example, {@code no autodie}).
+     */
+    private static boolean isLocalCoreOperatorOverride(String name) {
+        if (!GlobalVariable.isSubs.getOrDefault(name, false)
+                || !GlobalVariable.existsGlobalCodeRef(name)) {
+            return false;
+        }
+        RuntimeScalar codeRef = GlobalVariable.getGlobalCodeRef(name);
+        return !(codeRef.value instanceof RuntimeCode code && code.isBuiltin);
     }
 
     static boolean isIsQuoteLikeOperator(String operator) {

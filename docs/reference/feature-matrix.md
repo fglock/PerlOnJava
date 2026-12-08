@@ -267,8 +267,10 @@ my @copy = @{$z};         # ERROR
   reports unsafe uses as warnings instead of rejecting them.
 - ✅ **Localized typeglob identity**: Whole-glob localization installs a
   temporary glob and restores the outer binding and selected-handle lookup.
-  Focused coverage includes `local_glob_filehandle.t` and
-  `selected_glob_localization_restores_io.t` in `src/test/resources/unit`.
+  Direct subroutine calls resolve through the localized CODE slot while the
+  scope is active. Focused coverage includes `local_glob_filehandle.t`,
+  `selected_glob_localization_restores_io.t`, and
+  `issue_2305_localized_typeglob_direct_call.t` in `src/test/resources/unit`.
 - ✅ **Custom variable attributes** use the package's `MODIFY_SCALAR_ATTRIBUTES`,
   `MODIFY_ARRAY_ATTRIBUTES`, and `MODIFY_HASH_ATTRIBUTES` hooks.
 
@@ -755,10 +757,14 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - ✅  **subs** pragma
 - ✅ **utf8** pragma: `use utf8` and `no utf8` control lexical source decoding,
   including nested scopes and eval compilation; see `utf8_pragma.t` and
-  `interpreter_begin_eval_utf8_scope.t` in `src/test/resources/unit`.
+  `interpreter_begin_eval_utf8_scope.t` in `src/test/resources/unit`. Source
+  literals without `use utf8` retain byte semantics in heredocs, regexes, and
+  transliteration; see `byte_string_utf8_flag_regressions.t` and
+  `source_regex_use_utf8_flag.t`.
 - ✅ **bytes** pragma: lexical octet semantics and scope restoration are
-  implemented; focused coverage includes `bytes_scope_interpreter.t` and
-  `bytes_regex_substitution.t` in `src/test/resources/unit`.
+  implemented, including byte-indexed `substr`; focused coverage includes
+  `bytes_scope_interpreter.t`, `bytes_regex_substitution.t`, and
+  `byte_string_utf8_flag_regressions.t` in `src/test/resources/unit`.
 - ✅ **feature** pragma supports lexical feature selection and version bundles.
   Supported features include `fc`, `say`, `current_sub`, `isa`, `state`,
   `try`, `defer`, `bitwise`, `postderef_qq`, `evalbytes`, `unicode_eval`,

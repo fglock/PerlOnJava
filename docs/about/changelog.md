@@ -6,6 +6,8 @@ priorities and future plans.
 
 ## Work in progress
 
+- Preserve byte-string semantics through source literals, `use bytes`
+  operations, formatting, path construction, and raw reads.
 - Preserve byte-key identity in constructed hashes, indirect UTF-8 imports and
   source decoding across nested `require`, and imported-sub variable diagnostics
   in string `eval`.
@@ -14,6 +16,13 @@ priorities and future plans.
 - Keep deferred owner-release metadata aligned during concurrent thread cleanup.
 - Keep literal regex compile traces stable across ithreads and cache static quote
   sites.
+- Release anonymous lexical filehandles at scope exit and retire returned
+  references between foreach statements.
+- Release callback captures at each while/for loop iteration boundary.
+- Correct parser handling of scalar parentheses, prototype argument boundaries,
+  imported core-name subs, indirect constructors, parenthesized loop labels,
+  and fat-comma arguments after prototype block callbacks.
+- Resolve interpreter direct calls through dynamically localized typeglobs.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 

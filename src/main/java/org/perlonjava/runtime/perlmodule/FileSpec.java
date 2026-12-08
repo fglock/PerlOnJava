@@ -6,6 +6,7 @@ import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
 import org.perlonjava.runtime.runtimetypes.RuntimeHash;
 import org.perlonjava.runtime.runtimetypes.RuntimeList;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalarType;
 import org.perlonjava.runtime.runtimetypes.RuntimeEnvironment;
 import org.perlonjava.runtime.runtimetypes.SystemUtils;
 
@@ -106,7 +107,22 @@ public class FileSpec extends PerlModuleBase {
             inputs[i] = args.get(i + 1);
         }
         // propagateTaint() may hand back a different scalar, so use its return value.
-        return result.propagateTaint(inputs).getList();
+        RuntimeScalar propagated = result.propagateTaint(inputs);
+        boolean byteStringInputs = true;
+        for (RuntimeScalar input : inputs) {
+            byteStringInputs &= input.type == RuntimeScalarType.BYTE_STRING;
+        }
+        if (byteStringInputs && canRepresentAsByteString(propagated.toString())) {
+            propagated.type = RuntimeScalarType.BYTE_STRING;
+        }
+        return propagated.getList();
+    }
+
+    private static boolean canRepresentAsByteString(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            if (value.charAt(i) > 0xFF) return false;
+        }
+        return true;
     }
 
     /**

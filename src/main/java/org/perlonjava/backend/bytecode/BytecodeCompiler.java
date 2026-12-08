@@ -9304,6 +9304,7 @@ public class BytecodeCompiler implements Visitor {
             }
 
             // Step 4: Continue point (next jumps here)
+            emit(Opcodes.MORTAL_STATEMENT_FLUSH);
             loopInfo.continuePc = bytecodeSize;
 
             // Step 5: Execute continue block if present
@@ -9394,6 +9395,7 @@ public class BytecodeCompiler implements Visitor {
             registerGotoLoopRanges(bodyStartPc, bytecodeSize);
 
             // Step 6: Continue point (next jumps here)
+            emit(Opcodes.MORTAL_STATEMENT_FLUSH);
             loopInfo.continuePc = bytecodeSize;
 
             // Step 7: Execute continue block if present

@@ -9,6 +9,7 @@ import org.perlonjava.runtime.perlmodule.Strict;
 import org.perlonjava.frontend.parser.SpecialBlockParser;
 import org.perlonjava.runtime.runtimetypes.*;
 import org.perlonjava.runtime.io.ClosedIOHandle;
+import org.perlonjava.runtime.WarningBitsRegistry;
 
 import java.math.BigInteger;
 
@@ -379,6 +380,10 @@ public class Operator {
         RuntimeScalar target = (RuntimeScalar) args[0];
         RuntimeScalar fetchedTarget = RuntimeScalar.fetchTiedOnce(target);
         String str = fetchedTarget.toString();
+        boolean bytesMode = (WarningBitsRegistry.getCallSiteHints() & Strict.HINT_BYTES) != 0;
+        if (bytesMode) {
+            str = StringOperators.toBytesString(fetchedTarget).toString();
+        }
         int strLength = PerlUtfString.codePointCountPerl(str);
 
         int size = args.length;
@@ -535,6 +540,9 @@ public class Operator {
         // scalar is replaced while the alias is still in scope.
         var lvalue = new RuntimeSubstrLvalue(
                 target, result, lvalueOffset, lvalueLength, !hasExplicitLength);
+        if (bytesMode) {
+            lvalue.type = RuntimeScalarType.BYTE_STRING;
+        }
 
         if (hasReplacement) {
             // When replacement is provided, save the extracted substring before modifying

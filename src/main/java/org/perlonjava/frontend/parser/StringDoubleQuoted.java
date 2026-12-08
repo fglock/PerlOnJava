@@ -16,6 +16,10 @@ import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Stack;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Parser for double-quoted strings with case modification and quotemeta support.
@@ -216,7 +220,17 @@ public class StringDoubleQuoted extends StringSegmentParser {
                 octets[i] = (byte) ch;
             }
             if (allOctets) {
-                input = new String(octets, java.nio.charset.StandardCharsets.UTF_8);
+                try {
+                    input = StandardCharsets.UTF_8.newDecoder()
+                            .onMalformedInput(CodingErrorAction.REPORT)
+                            .onUnmappableCharacter(CodingErrorAction.REPORT)
+                            .decode(ByteBuffer.wrap(octets)).toString();
+                } catch (CharacterCodingException ignored) {
+                    // This buffer can already contain decoded source characters
+                    // rather than UTF-8 octets. Leave it intact; the literal
+                    // segment encoder below will turn those characters into
+                    // source bytes once interpolation has been tokenized.
+                }
             }
         }
 

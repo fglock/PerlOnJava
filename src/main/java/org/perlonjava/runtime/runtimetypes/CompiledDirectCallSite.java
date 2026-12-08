@@ -78,6 +78,13 @@ final class CompiledDirectCallSite {
     }
 
     RuntimeScalar resolve() {
+        // A direct named call normally keeps the CV captured by its compiled
+        // call site. Whole-glob localization temporarily replaces the CODE
+        // slot, though, and Perl resolves calls inside that dynamic scope
+        // through the localized slot even when the original CV was pinned.
+        RuntimeScalar localized = GlobalVariable.getLocalizedCodeRefForDirectCall(name, null);
+        if (localized != null) return localized;
+
         RuntimeScalar visible = GlobalVariable.getVisibleGlobalCodeRefForDirectCall(name);
         RuntimeScalar compiledSlot = initialCodeSlot == null ? null : initialCodeSlot.get();
         if (!ownsRetiredTarget && GlobalVariable.isCodeRefRemovedByStashDelete(name)
