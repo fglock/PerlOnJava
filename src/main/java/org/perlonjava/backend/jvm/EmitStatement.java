@@ -863,6 +863,12 @@ public class EmitStatement {
             // Add continue label
             mv.visitLabel(continueLabel);
 
+            if (!node.isSimpleBlock) {
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/runtimetypes/MortalList",
+                        "flushStatementBoundary", "()V", false);
+            }
+
             // Execute continue block if it exists
             if (node.continueBlock != null) {
                 node.continueBlock.accept(voidVisitor);
@@ -995,6 +1001,9 @@ public class EmitStatement {
 
         // Continue label (for next iteration)
         mv.visitLabel(continueLabel);
+        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/MortalList",
+                "flushStatementBoundary", "()V", false);
 
         // Check if condition is a compile-time constant (e.g., "do {} until TRUE_CONST")
         String currentPackage = emitterVisitor.ctx.symbolTable.getCurrentPackage();

@@ -12,6 +12,9 @@ priorities and future plans.
   source decoding across nested `require`, and imported-sub variable diagnostics
   in string `eval`.
 - Retain lexical IO handles captured by interpreter-fallback closures.
+- Release anonymous lexical filehandles at scope exit and retire returned
+  references between foreach statements.
+- Release callback captures at each while/for loop iteration boundary.
 - Correct parser handling of scalar parentheses, prototype argument boundaries,
   imported core-name subs, indirect constructors, parenthesized loop labels,
   and fat-comma arguments after prototype block callbacks.
