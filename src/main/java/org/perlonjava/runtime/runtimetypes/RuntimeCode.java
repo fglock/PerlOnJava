@@ -2596,6 +2596,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return Collections.emptyMap();
     }
 
+    /**
+     * Return the lexical cells visible to the currently executing eval site.
+     * Dynamic caller frames can reuse a lexical name without belonging to the
+     * subroutine that compiled the eval, so they must not seed its lexical pad.
+     */
+    private static Map<String, RuntimeBase> snapshotEvalActiveLexicals() {
+        RuntimeCode currentCode = getActiveCodeAt(0);
+        return currentCode == null
+                ? Collections.emptyMap()
+                : snapshotActiveLexicals(currentCode);
+    }
+
     /** Return the nearest active cell for each lexical name across call frames. */
     public static Map<String, RuntimeBase> snapshotAllActiveLexicals() {
         PerlRuntime runtime = PerlRuntime.current();
@@ -3851,6 +3863,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // A missing aggregate element is represented by a proxy until a
             // write vivifies its backing slot. It is still a valid lvalue.
             if (scalar instanceof RuntimeScalarReadOnly) {
+                if (callContext == RuntimeContextType.LVALUE_LIST) return;
                 throw new PerlCompilerException("Can't return undef from lvalue subroutine");
             }
             if (scalar instanceof RuntimeBaseProxy) return;
@@ -7359,7 +7372,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         // Example: If @imports is at capturedEnv[5], its runtime value is at runtimeValues[5-3=2]
         //          (because both arrays skip 'this', '@_', and 'wantarray')
         Map<String, RuntimeBase> activeLexicals = "DB".equals(ctx.symbolTable.getCurrentPackage())
-                ? Map.of() : snapshotAllActiveLexicals();
+                ? Map.of() : snapshotEvalActiveLexicals();
         runtimeValues = mergeActiveLexicalsIntoEvalValues(
                 runtimeValues, ctx.capturedEnv, activeLexicals);
         EvalRuntimeContext runtimeCtx = new EvalRuntimeContext(
@@ -8030,7 +8043,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         runtimeValues = selectDbEvalRuntimeValues(runtimeValues, ctx.capturedEnv,
                 ctx.symbolTable.getCurrentPackage());
         Map<String, RuntimeBase> activeLexicals = "DB".equals(ctx.symbolTable.getCurrentPackage())
-                ? Map.of() : snapshotAllActiveLexicals();
+                ? Map.of() : snapshotEvalActiveLexicals();
         runtimeValues = mergeActiveLexicalsIntoEvalValues(
                 runtimeValues, ctx.capturedEnv, activeLexicals);
 

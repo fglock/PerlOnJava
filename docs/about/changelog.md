@@ -53,6 +53,8 @@ priorities and future plans.
 - Support Java 27 builds by requiring a compatible Gradle wrapper version.
 - Preserve Perl source locations and caller metadata through nested `eval`,
   callbacks, and interpreter fallback.
+- Keep string-eval lexicals bound to their defining subroutine and preserve
+  `undef` lvalues in list context.
 - Expose `B::GV::FILE` and `B::GV::LINE`, and improve debugger metadata for
   dynamically evaluated code.
 - Expand Perl-compatible regex and Unicode behavior, including transliteration,
