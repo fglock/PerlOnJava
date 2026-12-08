@@ -655,6 +655,7 @@ public class PrototypeArgs {
                 case '$' -> {
                     handleScalarArgument(parser, args, isOptional, needComma);
                     needComma = true;
+                    codeReferenceBlockJustParsed = false;
                 }
                 case '@', '%' -> {
                     if (codeReferenceBlockJustParsed) {
@@ -798,32 +799,28 @@ public class PrototypeArgs {
     private static void handleScalarArgument(Parser parser, ListNode args, boolean isOptional, boolean needComma) {
         Node arg = parseArgumentWithComma(parser, isOptional, needComma, "scalar argument");
         if (arg != null) {
-            String operatorName = parser.ctx.symbolTable.getCurrentSubroutine();
-            if ("open".equals(operatorName) && args.elements.size() == 1) {
-                arg = qualifyTwoArgOpenDupMode(parser, arg);
-            }
-            // Check if this is the first argument and might be a bareword filehandle
-            // For operators like truncate, seek, tell, eof, binmode, etc.
-            if (args.elements.isEmpty() && arg instanceof IdentifierNode idNode) {
-                if (isFilehandleOperator(operatorName)) {
-                    // Try to parse as bareword filehandle first
-                    Node filehandleNode = FileHandle.parseBarewordHandle(parser, idNode.name);
-                    if (filehandleNode != null) {
-                        // It's a known filehandle, use the typeglob reference
-                        filehandleNode.setAnnotation("context", "SCALAR");
-                        args.elements.add(filehandleNode);
-                        return;
-                    }
-                    // Not a known filehandle, but still allow bareword (will be treated as filename string)
-                    // Autovivify the filehandle in case it's used later
-                    GlobalVariable.vivifyGlobalIO(FileHandle.normalizeBarewordHandle(parser, idNode.name));
-                }
-            }
-            Node scalarArg = ParserNodeUtils.toScalarContext(arg);
-            copyArgumentStartIndex(arg, scalarArg);
-            scalarArg.setAnnotation("context", "SCALAR");
-            args.elements.add(scalarArg);
+            appendScalarArgument(parser, args, arg);
         }
+    }
+
+    private static void appendScalarArgument(Parser parser, ListNode args, Node arg) {
+        String operatorName = parser.ctx.symbolTable.getCurrentSubroutine();
+        if ("open".equals(operatorName) && args.elements.size() == 1) {
+            arg = qualifyTwoArgOpenDupMode(parser, arg);
+        }
+        if (args.elements.isEmpty() && arg instanceof IdentifierNode idNode && isFilehandleOperator(operatorName)) {
+            Node filehandleNode = FileHandle.parseBarewordHandle(parser, idNode.name);
+            if (filehandleNode != null) {
+                filehandleNode.setAnnotation("context", "SCALAR");
+                args.elements.add(filehandleNode);
+                return;
+            }
+            GlobalVariable.vivifyGlobalIO(FileHandle.normalizeBarewordHandle(parser, idNode.name));
+        }
+        Node scalarArg = ParserNodeUtils.toScalarContext(arg);
+        copyArgumentStartIndex(arg, scalarArg);
+        scalarArg.setAnnotation("context", "SCALAR");
+        args.elements.add(scalarArg);
     }
 
     /**
