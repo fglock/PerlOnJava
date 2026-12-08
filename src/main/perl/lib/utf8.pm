@@ -12,10 +12,12 @@ our $ascii_hint_bits = 0x00000010;  # Turned off when utf8 turned on
 sub import {
     $^H |= $utf8_hint_bits;
     $^H &= ~$ascii_hint_bits;
+    utf8::_native_import() if defined &utf8::_native_import;
 }
 
 sub unimport {
     $^H &= ~$utf8_hint_bits;
+    utf8::_native_unimport() if defined &utf8::_native_unimport;
 }
 
 __END__
