@@ -1061,38 +1061,65 @@ public class EmitSubroutine {
             }
         }
 
-        if (node.left instanceof OperatorNode operatorNode
-                && operatorNode.operator.equals("&")
-                && operatorNode.getBooleanAnnotation("directNamedCall")
-                && operatorNode.operand instanceof IdentifierNode identifierNode) {
-            Object resolvedName = operatorNode.getAnnotation("directNamedCallName");
+        OperatorNode directCallOperator = node.left instanceof OperatorNode operator
+                && operator.operator.equals("&") ? operator : null;
+        boolean directIdentifierCall = node.left instanceof IdentifierNode
+                && node.getBooleanAnnotation("directNamedCall");
+        boolean directOperatorCall = directCallOperator != null
+                && directCallOperator.operand instanceof IdentifierNode;
+        if (directIdentifierCall || directOperatorCall) {
+            IdentifierNode identifierNode = directIdentifierCall
+                    ? (IdentifierNode) node.left
+                    : (IdentifierNode) directCallOperator.operand;
+            Object resolvedName = node.getAnnotation("directNamedCallName");
+            if (!(resolvedName instanceof String) && directCallOperator != null) {
+                resolvedName = directCallOperator.getAnnotation("directNamedCallName");
+            }
             String directName = resolvedName instanceof String name
                     ? name
                     : NameNormalizer.normalizeVariableName(
                             identifierNode.name,
                             emitterVisitor.ctx.symbolTable.getCurrentPackage());
-            RuntimeScalar parseTimeCodeRef = operatorNode.getAnnotation("parseTimeCodeRef") instanceof RuntimeScalar codeRef
-                    ? codeRef
-                    : null;
+            Object parseTimeAnnotation = node.getAnnotation("parseTimeCodeRef");
+            if (!(parseTimeAnnotation instanceof RuntimeScalar)
+                    && directCallOperator != null) {
+                parseTimeAnnotation = directCallOperator.getAnnotation("parseTimeCodeRef");
+            }
+            RuntimeScalar parseTimeCodeRef = parseTimeAnnotation instanceof RuntimeScalar codeRef
+                    ? codeRef : null;
+            Object deferredTargetAnnotation = node.getAnnotation("deferredDirectCallTarget");
+            if (!(deferredTargetAnnotation instanceof RuntimeScalar)
+                    && directCallOperator != null) {
+                deferredTargetAnnotation = directCallOperator.getAnnotation("deferredDirectCallTarget");
+            }
             RuntimeScalar deferredCallTarget =
-                    operatorNode.getAnnotation("deferredDirectCallTarget") instanceof RuntimeScalar target
+                    deferredTargetAnnotation instanceof RuntimeScalar target
                             ? target : null;
-            RuntimeScalar emissionTimeCodeRef = parseTimeCodeRef == null
-                    ? null
-                    : GlobalVariable.getVisibleGlobalCodeRefForDirectCall(directName);
+            RuntimeScalar emissionTimeCodeRef =
+                    GlobalVariable.getVisibleGlobalCodeRefForDirectCall(directName);
             // Each generated CV owns one direct-call edge.  The callsite
             // descriptor carries the parse-time target only as metadata; the
             // RuntimeCode installs an owner identity when it receives this
             // pad-constant tree.
-            RuntimeScalar initialCallRef = parseTimeCodeRef != null
-                    ? deferredCallTarget != null ? deferredCallTarget : parseTimeCodeRef
-                    : emissionTimeCodeRef != null
-                            ? emissionTimeCodeRef
-                            : GlobalVariable.getGlobalCodeRefForFreshLookup(directName);
+            RuntimeScalar initialCallRef = deferredCallTarget != null
+                    ? deferredCallTarget
+                            : RuntimeCode.isCodeDefined(parseTimeCodeRef)
+                                            ? parseTimeCodeRef
+                                            : RuntimeCode.isCodeDefined(emissionTimeCodeRef)
+                                                    ? emissionTimeCodeRef
+                                                    : parseTimeCodeRef != null
+                                                            ? parseTimeCodeRef
+                                                            : emissionTimeCodeRef != null
+                                                                    ? emissionTimeCodeRef
+                                                                    : GlobalVariable.getGlobalCodeRefForFreshLookup(directName);
             boolean compileTimePinned = parseTimeCodeRef != null
+                    && RuntimeCode.isCodeDefined(parseTimeCodeRef)
                     && emissionTimeCodeRef != parseTimeCodeRef;
             boolean retainTargetIfDeletedBeforeCallsiteInstall =
-                    operatorNode.getBooleanAnnotation("retainTargetIfDeletedBeforeCallsiteInstall");
+                    node.getBooleanAnnotation("retainTargetIfDeletedBeforeCallsiteInstall")
+                            || directCallOperator != null
+                                    && directCallOperator.getBooleanAnnotation(
+                                            "retainTargetIfDeletedBeforeCallsiteInstall");
             RuntimeScalar descriptor = new RuntimeScalar();
             String className = emitterVisitor.ctx.javaClassInfo.javaClassName;
             int siteIndex = emitterVisitor.ctx.javaClassInfo.addPadConstant(descriptor);
@@ -1110,6 +1137,10 @@ public class EmitSubroutine {
                     "resolveCompiledDirectCallForActive",
                     "(Ljava/lang/String;Ljava/lang/String;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
                     false);
+        } else if (directIdentifierCall || directOperatorCall) {
+            // The direct-call site resolver above already placed its exact
+            // RuntimeScalar operand on the stack. Do not look up the package
+            // slot again after namespace cleanup has replaced that slot.
         } else if (node.left instanceof OperatorNode operatorNode
                 && operatorNode.operator.equals("&")
                 && operatorNode.operand instanceof IdentifierNode identifierNode) {

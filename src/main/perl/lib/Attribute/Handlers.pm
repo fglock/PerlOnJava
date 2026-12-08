@@ -286,8 +286,11 @@ sub _apply_handler_AH_ {
 	}
 
         # now call the handler with the $data decoded (maybe)
+	# The glob may now hold a replacement CV for a later same-named
+	# declaration. Attribute callbacks must receive the code reference that
+	# was supplied with this declaration, while $sym still identifies its name.
 	$pkg->$handler($sym,
-		       (ref $sym eq 'GLOB' ? *{$sym}{ref $ref}||$ref : $ref),
+		       $ref,
 		       $attr,
 		       $data,
 		       $phase,

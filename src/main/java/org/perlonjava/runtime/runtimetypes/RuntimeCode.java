@@ -2564,6 +2564,19 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return null;
     }
 
+    /** Keep active eval pads aligned when the interpreter replaces a scalar cell. */
+    public static void replaceActiveLexicalCell(RuntimeBase previous, RuntimeBase replacement) {
+        if (previous == null || replacement == null || previous == replacement
+                || PerlRuntime.currentOrNull() == null) return;
+        PerlRuntime runtime = PerlRuntime.current();
+        for (ActiveLexicalFrame frame : activeLexicalFrames(runtime.executionState())) {
+            for (Map.Entry<String, RuntimeBase> entry
+                    : new ArrayList<>(frame.cells().entrySet())) {
+                if (entry.getValue() == previous) frame.put(entry.getKey(), replacement);
+            }
+        }
+    }
+
     /** Return a stable snapshot of the live lexical cells for an active CV. */
     public static Map<String, RuntimeBase> snapshotActiveLexicals(RuntimeCode code) {
         if (code == null) return Collections.emptyMap();
@@ -2809,6 +2822,24 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
         }
         return selected;
+    }
+
+    /** Fill eval captures that are materialized only in the active lexical pad. */
+    private static Object[] mergeActiveLexicalsIntoEvalValues(
+            Object[] runtimeValues, String[] capturedEnv,
+            Map<String, RuntimeBase> activeLexicals) {
+        if (runtimeValues == null || capturedEnv == null || activeLexicals == null
+                || activeLexicals.isEmpty()) return runtimeValues;
+        Object[] merged = runtimeValues.clone();
+        for (int envIndex = 3; envIndex < capturedEnv.length; envIndex++) {
+            int runtimeIndex = envIndex - 3;
+            String name = capturedEnv[envIndex];
+            RuntimeBase activeCell = name == null ? null : activeLexicals.get(name);
+            if (activeCell != null && runtimeIndex < merged.length) {
+                merged[runtimeIndex] = activeCell;
+            }
+        }
+        return merged;
     }
 
     /** Return the active caller pad for an eval lexically compiled in package DB. */
@@ -3815,22 +3846,32 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
             return;
         }
-        if (!(value instanceof RuntimeScalarReadOnly scalar)) {
-            return;
-        }
-        if (scalar instanceof RuntimeScalarTemporary) {
-            WarnDie.warnWithCategory(
-                    new RuntimeScalar("Useless assignment to a temporary"),
-                    new RuntimeScalar(""), "void");
-            throw new PerlCompilerException("Can't return a temporary from lvalue subroutine");
-        }
-        if (scalar.type == RuntimeScalarType.UNDEF) {
-            if (callContext == RuntimeContextType.LVALUE) {
+        if (value instanceof RuntimeScalar scalar
+                && scalar.type == RuntimeScalarType.UNDEF) {
+            // A missing aggregate element is represented by a proxy until a
+            // write vivifies its backing slot. It is still a valid lvalue.
+            if (scalar instanceof RuntimeScalarReadOnly) {
+                throw new PerlCompilerException("Can't return undef from lvalue subroutine");
+            }
+            if (scalar instanceof RuntimeBaseProxy) return;
+            if (callContext == RuntimeContextType.LVALUE
+                    && (scalar instanceof RuntimeScalarReadOnly
+                            || !scalar.hasDurableLvalueStorage())) {
                 throw new PerlCompilerException("Can't return undef from lvalue subroutine");
             }
             return;
         }
-        throw new PerlCompilerException("Can't return a readonly value from lvalue subroutine");
+        if (value instanceof RuntimeScalar scalar) {
+            if (scalar instanceof RuntimeScalarTemporary) {
+                WarnDie.warnWithCategory(
+                        new RuntimeScalar("Useless assignment to a temporary"),
+                        new RuntimeScalar(""), "void");
+                throw new PerlCompilerException("Can't return a temporary from lvalue subroutine");
+            }
+            if (scalar instanceof RuntimeScalarReadOnly) {
+                throw new PerlCompilerException("Can't return a readonly value from lvalue subroutine");
+            }
+        }
     }
 
     protected RuntimeList lvalueConstantValue() {
@@ -3856,6 +3897,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         if (callContext != RuntimeContextType.LVALUE
                 || !(value instanceof RuntimeScalar scalar)
                 || scalar.type != RuntimeScalarType.UNDEF
+                || scalar instanceof RuntimeBaseProxy
+                || scalar instanceof RuntimeScalarReadOnly
                 || scalar.hasDurableLvalueStorage()) {
             return;
         }
@@ -5562,6 +5605,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             if (initialTarget == null && descriptor.value instanceof RuntimeCode code) {
                 initialTarget = code;
             }
+            if (initialTarget == null && initialSlot != null
+                    && initialSlot.value instanceof RuntimeCode code && code.defined()) {
+                initialTarget = code;
+            }
             if (initialTarget == null) {
                 RuntimeScalar visible = GlobalVariable.getVisibleGlobalCodeRefForDirectCall(name);
                 if (visible != null && visible.value instanceof RuntimeCode code) {
@@ -5666,18 +5713,32 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 }
             }
         }
-        return site == null
-                ? GlobalVariable.resolveRegisteredCompiledDirectCallSite(name, siteIndex)
-                : site.resolve();
+        if (site == null) {
+            // A runtime CV with no matching callsite has no compiled target
+            // edge of its own. An interpreted sub can nevertheless execute
+            // through a cloned owner whose pad table was not transferred;
+            // recover only a unique registered edge compiled against a slot
+            // that has since been replaced by stash cleanup.
+            RuntimeScalar fresh = GlobalVariable.getGlobalCodeRefForFreshLookup(name);
+            if (isCodeDefined(fresh)) return fresh;
+            return GlobalVariable.resolveRetainedDirectCallSite(name, siteIndex, fresh);
+        }
+        RuntimeScalar resolved = site.resolve();
+        if (!isCodeDefined(resolved) && site.wasCompiledAgainstReplacedSlot()) {
+            return GlobalVariable.resolveRetainedDirectCallSite(
+                    name, siteIndex, resolved);
+        }
+        return resolved;
     }
 
     /** JVM bytecode enters here with the currently executing CV at stack depth zero. */
     public static RuntimeScalar resolveCompiledDirectCallForActive(
             String name, String className, int siteIndex) {
         RuntimeCode active = getActiveCodeAt(0);
-        return active == null
-                ? GlobalVariable.resolveRegisteredCompiledDirectCallSite(name, siteIndex)
+        RuntimeScalar target = active == null
+                ? GlobalVariable.getGlobalCodeRefForFreshLookup(name)
                 : active.resolveCompiledDirectCallSite(className, siteIndex, name);
+        return target;
     }
 
     static void copyPadConstantTree(
@@ -6706,8 +6767,39 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         popSyntheticCallerFrame();
     }
 
-    private static void registerEvalRuntimeAlias(EvalRuntimeContext context, char sigil, String fullName, RuntimeBase value) {
-        context.aliases().add(new EvalRuntimeAlias(sigil, fullName, value));
+    private static RuntimeBase installEvalRuntimeAlias(
+            char sigil, String fullName, RuntimeBase value) {
+        return switch (sigil) {
+            case '$' -> {
+                if (value instanceof RuntimeScalar scalar) {
+                    RuntimeScalar previous = GlobalVariable.scalarSlots().get(fullName);
+                    GlobalVariable.aliasTemporaryGlobalVariable(fullName, scalar);
+                    yield previous;
+                }
+                yield null;
+            }
+            case '@' -> value instanceof RuntimeArray array
+                    ? GlobalVariable.globalArrays.put(fullName, array) : null;
+            case '%' -> value instanceof RuntimeHash hash
+                    ? GlobalVariable.globalHashes.put(fullName, hash) : null;
+            default -> null;
+        };
+    }
+
+    private static boolean isEvalRuntimeAliasPresent(EvalRuntimeAlias alias) {
+        return switch (alias.sigil) {
+            case '$' -> GlobalVariable.scalarSlots().get(alias.fullName) == alias.value;
+            case '@' -> GlobalVariable.globalArrays.get(alias.fullName) == alias.value;
+            case '%' -> GlobalVariable.globalHashes.get(alias.fullName) == alias.value;
+            default -> false;
+        };
+    }
+
+    private static void registerEvalRuntimeAlias(
+            EvalRuntimeContext context, char sigil, String fullName,
+            RuntimeBase value, RuntimeBase previousValue, boolean previousTemporary) {
+        context.aliases().add(new EvalRuntimeAlias(
+                sigil, fullName, value, previousValue, previousTemporary));
     }
 
     private static void deactivateEvalRuntimeAliases(EvalRuntimeContext context) {
@@ -6718,17 +6810,29 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             switch (alias.sigil) {
                 case '$' -> {
                     if (GlobalVariable.scalarSlots().get(alias.fullName) == alias.value) {
-                        GlobalVariable.scalarSlots().remove(alias.fullName);
+                        GlobalVariable.restoreTemporaryGlobalVariable(
+                                alias.fullName,
+                                alias.previousValue instanceof RuntimeScalar previous
+                                        ? previous : null,
+                                alias.previousTemporary);
                     }
                 }
                 case '@' -> {
                     if (GlobalVariable.globalArrays.get(alias.fullName) == alias.value) {
-                        GlobalVariable.globalArrays.remove(alias.fullName);
+                        if (alias.previousValue instanceof RuntimeArray previous) {
+                            GlobalVariable.globalArrays.put(alias.fullName, previous);
+                        } else {
+                            GlobalVariable.globalArrays.remove(alias.fullName);
+                        }
                     }
                 }
                 case '%' -> {
                     if (GlobalVariable.globalHashes.get(alias.fullName) == alias.value) {
-                        GlobalVariable.globalHashes.remove(alias.fullName);
+                        if (alias.previousValue instanceof RuntimeHash previous) {
+                            GlobalVariable.globalHashes.put(alias.fullName, previous);
+                        } else {
+                            GlobalVariable.globalHashes.remove(alias.fullName);
+                        }
                     }
                 }
             }
@@ -6741,16 +6845,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             if (alias.active) {
                 continue;
             }
-            boolean installed = switch (alias.sigil) {
-                case '$' -> alias.value instanceof RuntimeScalar scalar
-                        && GlobalVariable.scalarSlots().putIfAbsent(alias.fullName, scalar) == null;
-                case '@' -> alias.value instanceof RuntimeArray array
-                        && GlobalVariable.globalArrays.putIfAbsent(alias.fullName, array) == null;
-                case '%' -> alias.value instanceof RuntimeHash hash
-                        && GlobalVariable.globalHashes.putIfAbsent(alias.fullName, hash) == null;
-                default -> false;
-            };
-            alias.active = installed;
+            alias.previousTemporary = alias.sigil == '$'
+                    && GlobalVariable.isTemporaryGlobalAlias(alias.fullName);
+            alias.previousValue = installEvalRuntimeAlias(alias.sigil, alias.fullName, alias.value);
+            alias.active = isEvalRuntimeAliasPresent(alias);
         }
     }
 
@@ -7222,10 +7320,16 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         //
         // Example: If @imports is at capturedEnv[5], its runtime value is at runtimeValues[5-3=2]
         //          (because both arrays skip 'this', '@_', and 'wantarray')
+        Map<String, RuntimeBase> activeLexicals = "DB".equals(ctx.symbolTable.getCurrentPackage())
+                ? Map.of() : snapshotAllActiveLexicals();
+        runtimeValues = mergeActiveLexicalsIntoEvalValues(
+                runtimeValues, ctx.capturedEnv, activeLexicals);
         EvalRuntimeContext runtimeCtx = new EvalRuntimeContext(
                 runtimeValues,
                 ctx.capturedEnv,  // Variable names in same order as runtimeValues
-                evalTag
+                evalTag,
+                new ArrayList<>(),
+                activeLexicals
         );
         pushEvalRuntimeContext(runtimeCtx);
 
@@ -7396,27 +7500,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                 String packageName = PersistentVariable.beginPackage(beginId);
                                 String varNameWithoutSigil = entry.name().substring(1);
                                 String fullName = packageName + "::" + varNameWithoutSigil;
+                                boolean previousTemporary = entry.name().charAt(0) == '$'
+                                        && GlobalVariable.isTemporaryGlobalAlias(fullName);
 
-                                // Only install the alias (and schedule cleanup) if no other
-                                // alias is already in place for this key. See matching comment
-                                // below in the BytecodeInterpreter path.
-                                boolean installed = false;
-                                if (runtimeValue instanceof RuntimeArray) {
-                                    if (GlobalVariable.globalArrays.putIfAbsent(fullName, (RuntimeArray) runtimeValue) == null) {
-                                        installed = true;
-                                    }
-                                } else if (runtimeValue instanceof RuntimeHash) {
-                                    if (GlobalVariable.globalHashes.putIfAbsent(fullName, (RuntimeHash) runtimeValue) == null) {
-                                        installed = true;
-                                    }
-                                } else if (runtimeValue instanceof RuntimeScalar) {
-                                    if (GlobalVariable.scalarSlots().putIfAbsent(fullName, (RuntimeScalar) runtimeValue) == null) {
-                                        installed = true;
-                                    }
-                                }
-                                if (installed) {
-                                    registerEvalRuntimeAlias(runtimeCtx, entry.name().charAt(0), fullName, (RuntimeBase) runtimeValue);
-                                }
+                                RuntimeBase previous = installEvalRuntimeAlias(
+                                        entry.name().charAt(0), fullName, (RuntimeBase) runtimeValue);
+                                registerEvalRuntimeAlias(runtimeCtx, entry.name().charAt(0),
+                                        fullName, (RuntimeBase) runtimeValue, previous,
+                                        previousTemporary);
                             }
                         }
                     }
@@ -7900,12 +7991,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         // rather than the DB helper's own captured pad.
         runtimeValues = selectDbEvalRuntimeValues(runtimeValues, ctx.capturedEnv,
                 ctx.symbolTable.getCurrentPackage());
+        Map<String, RuntimeBase> activeLexicals = "DB".equals(ctx.symbolTable.getCurrentPackage())
+                ? Map.of() : snapshotAllActiveLexicals();
+        runtimeValues = mergeActiveLexicalsIntoEvalValues(
+                runtimeValues, ctx.capturedEnv, activeLexicals);
 
         // Store runtime values in ThreadLocal for BEGIN block support
         EvalRuntimeContext runtimeCtx = new EvalRuntimeContext(
                 runtimeValues,
                 ctx.capturedEnv,
-                evalTag
+                evalTag,
+                new ArrayList<>(),
+                activeLexicals
         );
         pushEvalRuntimeContext(runtimeCtx);
 
@@ -7997,24 +8094,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                     String packageName = PersistentVariable.beginPackage(beginId);
                                     String varNameWithoutSigil = entry.name().substring(1);
                                     String fullName = packageName + "::" + varNameWithoutSigil;
+                                    boolean previousTemporary = entry.name().charAt(0) == '$'
+                                            && GlobalVariable.isTemporaryGlobalAlias(fullName);
 
-                                    boolean installed = false;
-                                    if (runtimeValue instanceof RuntimeArray) {
-                                        if (GlobalVariable.globalArrays.putIfAbsent(fullName, (RuntimeArray) runtimeValue) == null) {
-                                            installed = true;
-                                        }
-                                    } else if (runtimeValue instanceof RuntimeHash) {
-                                        if (GlobalVariable.globalHashes.putIfAbsent(fullName, (RuntimeHash) runtimeValue) == null) {
-                                            installed = true;
-                                        }
-                                    } else if (runtimeValue instanceof RuntimeScalar) {
-                                        if (GlobalVariable.scalarSlots().putIfAbsent(fullName, (RuntimeScalar) runtimeValue) == null) {
-                                            installed = true;
-                                        }
-                                    }
-                                    if (installed) {
-                                        registerEvalRuntimeAlias(runtimeCtx, entry.name().charAt(0), fullName, (RuntimeBase) runtimeValue);
-                                    }
+                                    RuntimeBase previous = installEvalRuntimeAlias(
+                                            entry.name().charAt(0), fullName, (RuntimeBase) runtimeValue);
+                                    registerEvalRuntimeAlias(runtimeCtx, entry.name().charAt(0),
+                                            fullName, (RuntimeBase) runtimeValue, previous,
+                                            previousTemporary);
                                 }
                             }
                         }
@@ -8763,6 +8850,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             for (Field f : meta.capturedScalarFields) {
                 RuntimeScalar capturedVar = (RuntimeScalar) f.get(codeObject);
                 if (capturedVar != null) {
+                    // Tied scalar package roots have a live stash binding and
+                    // may represent readonly lexical wrappers whose pad cell
+                    // has already been released. A code-object field can read
+                    // them directly, but must not acquire a closure-pad owner.
+                    if (capturedVar.isPackageGlobalRoot
+                            && capturedVar.type == RuntimeScalarType.TIED_SCALAR) continue;
                     if (!seenScalars.add(capturedVar)) continue;
                     code.putClosedOverVariable(f.getName(), capturedVar);
                     captured.add(capturedVar);
@@ -14313,12 +14406,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         final char sigil;
         final String fullName;
         final RuntimeBase value;
+        RuntimeBase previousValue;
+        boolean previousTemporary;
         boolean active = true;
 
-        EvalRuntimeAlias(char sigil, String fullName, RuntimeBase value) {
+        EvalRuntimeAlias(
+                char sigil, String fullName, RuntimeBase value,
+                RuntimeBase previousValue, boolean previousTemporary) {
             this.sigil = sigil;
             this.fullName = fullName;
             this.value = value;
+            this.previousValue = previousValue;
+            this.previousTemporary = previousTemporary;
         }
     }
 
@@ -14330,10 +14429,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * match variables to their values.
      */
     public record EvalRuntimeContext(Object[] runtimeValues, String[] capturedEnv, String evalTag,
-                                     List<EvalRuntimeAlias> aliases) {
+                                     List<EvalRuntimeAlias> aliases,
+                                     Map<String, RuntimeBase> activeLexicals) {
 
         public EvalRuntimeContext(Object[] runtimeValues, String[] capturedEnv, String evalTag) {
-            this(runtimeValues, capturedEnv, evalTag, new ArrayList<>());
+            this(runtimeValues, capturedEnv, evalTag, new ArrayList<>(), Map.of());
         }
 
         /**
@@ -14352,8 +14452,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 if (varName.equals(capturedEnv[i])) {
                     int runtimeIndex = i - skipVariables;
                     if (runtimeIndex >= 0 && runtimeIndex < runtimeValues.length) {
-                        return runtimeValues[runtimeIndex];
+                        Object value = runtimeValues[runtimeIndex];
+                        return value != null ? value : activeLexicals.get(varName);
                     }
+                    return activeLexicals.get(varName);
                 }
             }
             return null;

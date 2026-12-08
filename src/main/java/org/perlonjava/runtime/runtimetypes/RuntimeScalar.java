@@ -581,11 +581,26 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     void initializeCompiledDirectCallCache(
             String name, int index, RuntimeCode target, boolean compileTimePinned) {
+        RuntimeScalar initialSlot = this.compiledDirectCallSiteName != null
+                && this.compiledDirectCallSiteName.equals(name)
+                && this.compiledDirectCallSiteIndex == index
+                        ? compiledDirectCallInitialSlot() : null;
+        initializeCompiledDirectCallCache(
+                name, index, target, compileTimePinned, initialSlot);
+    }
+
+    void initializeCompiledDirectCallCache(
+            String name,
+            int index,
+            RuntimeCode target,
+            boolean compileTimePinned,
+            RuntimeScalar initialSlot) {
         compiledDirectCallSiteName = name;
         compiledDirectCallSiteIndex = index;
         compiledDirectCallSiteDescriptor = false;
         compiledDirectCallCompileTimePinned = compileTimePinned;
-        compiledDirectCallInitialSlot = null;
+        compiledDirectCallInitialSlot = initialSlot == null
+                ? null : new WeakReference<>(initialSlot);
         compiledDirectCallInitialTarget = target == null ? null : new WeakReference<>(target);
         type = RuntimeScalarType.CODE;
         value = target;
@@ -883,6 +898,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     boolean hasDurableLvalueStorage() {
         return isPackageGlobalRoot
                 || MyVarCleanupStack.isRegistered(this)
+                || containerOwnerSnapshot().stream().anyMatch(this::isStoredInAnyContainer)
                 || isStoredInRegisteredContainerOwner()
                 || containerOwner == RuntimeCode.getCurrentArgs()
                 || this instanceof RuntimeBaseProxy;
