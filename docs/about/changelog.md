@@ -12,6 +12,10 @@ priorities and future plans.
   source decoding across nested `require`, and imported-sub variable diagnostics
   in string `eval`.
 - Retain lexical IO handles captured by interpreter-fallback closures.
+- Keep compile-time pragma changes inside string `eval` scoped to that eval.
+- Keep deferred owner-release metadata aligned during concurrent thread cleanup.
+- Keep literal regex compile traces stable across ithreads and cache static quote
+  sites.
 - Release anonymous lexical filehandles at scope exit and retire returned
   references between foreach statements.
 - Release callback captures at each while/for loop iteration boundary.
@@ -62,6 +66,8 @@ priorities and future plans.
 - Support Java 27 builds by requiring a compatible Gradle wrapper version.
 - Preserve Perl source locations and caller metadata through nested `eval`,
   callbacks, and interpreter fallback.
+- Keep string-eval lexicals bound to their defining subroutine and preserve
+  `undef` lvalues in list context.
 - Expose `B::GV::FILE` and `B::GV::LINE`, and improve debugger metadata for
   dynamically evaluated code.
 - Expand Perl-compatible regex and Unicode behavior, including transliteration,
@@ -163,6 +169,7 @@ priorities and future plans.
 - **Bundled Moose 2.4000 and Class::MOP 2.4000**: the upstream Moose source tree is shipped in `src/main/perl/lib/{Moose,Class/MOP}/`. Tested by installing `DBIx::Class` 0.082843 via `jcpan` (DBIx::Class itself uses `Moo`, fetched from CPAN) and running its test suite — it passes 100% (314 files / 13858 asserts). Upstream Moose's own test suite passes ~99% (≥396/478 files, ≥13413/13550 asserts). See [bundled modules](../reference/bundled-modules.md#moose--classmop) and [dev/modules/moose_support.md](../../dev/modules/moose_support.md) for the full status and the small set of remaining failure clusters (numeric-arg warnings, anon-class GC timing, threads/fork tests).
 
 - Work in Progress
+  - Preserve lexical values and code references in eval-generated functions, callbacks, and direct calls after namespace cleanup.
   - Fix scoped `%^H` guard destruction.
   - [Multiplicity — per-runtime isolation for concurrent Perl interpreters](https://github.com/fglock/PerlOnJava/pull/480): `PerlRuntime` with `ThreadLocal`-based isolation; all mutable state (globals, I/O, regex, caller stack, method caches) moved to per-runtime instances; 122/126 concurrent interpreter tests pass; pending closure/method dispatch optimization
   - Moose - most tests pass

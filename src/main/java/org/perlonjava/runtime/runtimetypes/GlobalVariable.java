@@ -194,6 +194,13 @@ public class GlobalVariable {
         }
     }
 
+    static boolean isCodeRefRemovedByStashDelete(String key) {
+        if (key == null) return false;
+        String resolved = resolveAliasedFqn(key);
+        return deletedCodeRefPins().contains(key)
+                || deletedCodeRefPins().contains(resolved);
+    }
+
     static void registerCompiledDirectCallSite(String key, CompiledDirectCallSite site) {
         if (key == null || site == null) return;
         Set<String> keys = compiledDirectCallSiteKeys(key);
@@ -216,6 +223,25 @@ public class GlobalVariable {
             site = globalState().findCompiledDirectCallSite(key, siteIndex);
         }
         return site == null ? getGlobalCodeRefForDirectCall(key) : site.resolve();
+    }
+
+    static RuntimeScalar resolveRetainedDirectCallSite(
+            String key, int siteIndex, RuntimeScalar visibleFallback) {
+        if (key == null) return visibleFallback;
+        String resolvedKey = resolveAliasedFqn(key);
+        RuntimeScalar result = null;
+        for (String candidateKey : resolvedKey.equals(key)
+                ? java.util.List.of(key) : java.util.List.of(resolvedKey, key)) {
+            var candidates = globalState().findCompiledDirectCallSites(candidateKey, siteIndex);
+            for (CompiledDirectCallSite site : candidates) {
+                if (!site.wasCompiledAgainstReplacedSlot()) continue;
+                RuntimeScalar target = site.resolve();
+                if (!RuntimeCode.isCodeDefined(target)) continue;
+                if (result != null && result.value != target.value) return visibleFallback;
+                result = target;
+            }
+        }
+        return result == null ? visibleFallback : result;
     }
 
     private static Set<String> compiledDirectCallSiteKeys(String key) {
@@ -1997,7 +2023,11 @@ public class GlobalVariable {
         } else {
             temporaryGlobalAliases().remove(key);
         }
-        globalVariables.put(key, var);
+        if (var == null) {
+            globalVariables.remove(key);
+        } else {
+            globalVariables.put(key, var);
+        }
     }
 
     public static void aliasForeachGlobalVariable(String key, RuntimeScalar var) {
@@ -2906,6 +2936,17 @@ public class GlobalVariable {
         return pinned != null ? pinned : getGlobalCodeRefForFreshLookup(key);
     }
 
+    /** Return a retained call target without creating or replacing a package slot. */
+    public static RuntimeScalar getPinnedCodeRefForDirectCall(String key) {
+        if (key == null) return null;
+        String resolvedKey = resolveAliasedFqn(key);
+        RuntimeScalar pinned = pinnedCodeRefs().get(resolvedKey);
+        if (pinned == null && !resolvedKey.equals(key)) {
+            pinned = pinnedCodeRefs().get(key);
+        }
+        return pinned;
+    }
+
     /**
      * Resolve an interpreter direct-call site.  A visible replacement always
      * wins; after the stash entry is deleted, retain the most recently visible
@@ -3266,6 +3307,11 @@ public class GlobalVariable {
         }
         if (deleted != null && deleted.value instanceof RuntimeCode removedCode) {
             removedCode.noteStashOwnerReleased();
+        }
+        if (deleted != null) {
+            for (String related : compiledDirectCallSiteKeys(key)) {
+                globalState().notifyCompiledDirectCallSites(related, deleted, null);
+            }
         }
         return deleted;
     }

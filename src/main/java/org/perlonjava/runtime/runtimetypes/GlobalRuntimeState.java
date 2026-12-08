@@ -296,6 +296,24 @@ public final class GlobalRuntimeState {
         return match;
     }
 
+    synchronized List<CompiledDirectCallSite> findCompiledDirectCallSites(
+            String key, int siteIndex) {
+        ArrayList<WeakReference<CompiledDirectCallSite>> sites = compiledDirectCallSites.get(key);
+        if (sites == null) return List.of();
+        ArrayList<CompiledDirectCallSite> matches = new ArrayList<>();
+        var iterator = sites.iterator();
+        while (iterator.hasNext()) {
+            CompiledDirectCallSite site = iterator.next().get();
+            if (site == null) {
+                iterator.remove();
+            } else if (site.index() == siteIndex) {
+                matches.add(site);
+            }
+        }
+        if (sites.isEmpty()) compiledDirectCallSites.remove(key);
+        return matches;
+    }
+
     void notifyCompiledDirectCallSites(
             String key, RuntimeScalar previous, RuntimeScalar replacement) {
         if (key == null) return;

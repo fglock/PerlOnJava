@@ -6858,12 +6858,19 @@ public class BytecodeCompiler implements Visitor {
                                     ? target : null;
                     RuntimeScalar emissionTimeCallRef =
                             GlobalVariable.getVisibleGlobalCodeRefForDirectCall(subName);
-                    RuntimeScalar initialCallRef = parseTimeCallRef != null
-                            ? deferredCallTarget != null ? deferredCallTarget : parseTimeCallRef
-                            : emissionTimeCallRef != null
-                                    ? emissionTimeCallRef
-                                    : GlobalVariable.getGlobalCodeRefForFreshLookup(subName);
+                    RuntimeScalar initialCallRef = deferredCallTarget != null
+                            ? deferredCallTarget
+                            : RuntimeCode.isCodeDefined(parseTimeCallRef)
+                                    ? parseTimeCallRef
+                                    : RuntimeCode.isCodeDefined(emissionTimeCallRef)
+                                            ? emissionTimeCallRef
+                                            : parseTimeCallRef != null
+                                                    ? parseTimeCallRef
+                                                    : emissionTimeCallRef != null
+                                                            ? emissionTimeCallRef
+                                            : GlobalVariable.getGlobalCodeRefForFreshLookup(subName);
                     boolean compileTimePinned = parseTimeCallRef != null
+                            && RuntimeCode.isCodeDefined(parseTimeCallRef)
                             && emissionTimeCallRef != parseTimeCallRef;
                     boolean retainTargetIfDeletedBeforeCallsiteInstall =
                             node.getBooleanAnnotation("retainTargetIfDeletedBeforeCallsiteInstall");

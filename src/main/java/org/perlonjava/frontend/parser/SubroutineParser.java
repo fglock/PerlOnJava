@@ -2636,6 +2636,13 @@ public class SubroutineParser {
                     if ("state".equals(entry.decl()) && ast != null && ast.id != 0) {
                         beginId = ast.id;
                         RuntimeCode.evalBeginIds().putIfAbsent(ast, beginId);
+                    } else if (ast == null && RuntimeCode.getEvalRuntimeContext() != null) {
+                        // Eval STRING gives AST-less captured pads a stable
+                        // identity based on the eval scope and lexical entry.
+                        // Using the shared null AST key here aliases them to an
+                        // unrelated BEGIN cell and generated named subs see an
+                        // empty or stale value.
+                        beginId = RuntimeCode.evalBeginId(entry);
                     } else {
                         beginId = RuntimeCode.evalBeginIds().computeIfAbsent(
                                 ast,

@@ -3075,6 +3075,7 @@ public class BytecodeInterpreter {
                                 // normal owner-slot cleanup after Perl code can observe it.
                                 if (sourceScalar.type == RuntimeScalarType.UNDEF
                                         || lexicalAssignmentMustPreserveSlot(target)
+                                        || RuntimeCode.isActiveLexicalCell(target)
                                         || (sourceScalar.type == RuntimeScalarType.GLOBREFERENCE
                                             && target instanceof RuntimeScalar)) {
                                     targetScalar = (RuntimeScalar) target;
@@ -3093,6 +3094,16 @@ public class BytecodeInterpreter {
                                         MortalList.deferDecrementIfNotCaptured(oldTarget);
                                     }
                                     registers[rd] = targetScalar;
+                                    RuntimeCode.replaceActiveLexicalCell(target, targetScalar);
+                                    // The active lexical pad mirrors register
+                                    // identity for eval STRING and other
+                                    // runtime lexical lookups. Keep it aligned
+                                    // when an ordinary assignment replaces
+                                    // the interpreter's scalar cell.
+                                    for (String variableName : code.myScalarNamesByRegister
+                                            .getOrDefault(rd, java.util.List.of())) {
+                                        code.bindActiveLexical(variableName, targetScalar);
+                                    }
                                 }
                             }
 

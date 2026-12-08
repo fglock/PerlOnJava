@@ -28,15 +28,34 @@ final class CompiledDirectCallSite {
                 ? visible : initialCodeSlot;
         this.initialCodeSlot = observedInitialSlot == null
                 ? null : new WeakReference<>(observedInitialSlot);
-        boolean targetWasRemovedBeforeInstallation = retainTargetIfDeletedBeforeInstall
-                && initialTarget != null
-                && initialTarget.defined()
+        RuntimeCode targetToOwn = initialTarget;
+        boolean initialSlotWasRemoved = observedInitialSlot != null
+                && observedInitialSlot != visible
                 && !RuntimeCode.isCodeDefined(visible);
+        if (initialSlotWasRemoved
+                && (targetToOwn == null || !targetToOwn.defined())
+                && GlobalVariable.isCodeRefRemovedByStashDelete(name)) {
+            // A lazily emitted CV can have parsed its call while the imported
+            // slot existed, then install this site after cleanup. The parse
+            // slot identity distinguishes that call from one parsed after the
+            // deletion, whose slot is the currently visible placeholder.
+            RuntimeScalar pinned = GlobalVariable.getPinnedCodeRefForDirectCall(name);
+            if (RuntimeCode.isCodeDefined(pinned)) {
+                targetToOwn = (RuntimeCode) pinned.value;
+            }
+        }
+        boolean targetWasRemovedBeforeInstallation = retainTargetIfDeletedBeforeInstall
+                && targetToOwn != null
+                && targetToOwn.defined()
+                && !RuntimeCode.isCodeDefined(visible);
+        targetWasRemovedBeforeInstallation |= targetToOwn != null
+                && targetToOwn.defined()
+                && initialSlotWasRemoved;
         RuntimeCode ownedTarget = compileTimePinned || targetWasRemovedBeforeInstallation
-                ? initialTarget : null;
+                ? targetToOwn : null;
         cachedRef.initializeCompiledDirectCallCache(
                 name, cachedRef.compiledDirectCallSiteIndex(), ownedTarget,
-                compileTimePinned);
+                compileTimePinned, observedInitialSlot);
         if (ownedTarget != null) {
             cachedRef.retainCodeSlotBinding();
             ownsRetiredTarget = true;
@@ -52,6 +71,12 @@ final class CompiledDirectCallSite {
         return cachedRef.compiledDirectCallSiteIndex();
     }
 
+    boolean wasCompiledAgainstReplacedSlot() {
+        RuntimeScalar initial = initialCodeSlot == null ? null : initialCodeSlot.get();
+        RuntimeScalar visible = GlobalVariable.getVisibleGlobalCodeRefForDirectCall(name);
+        return initial != null && initial != visible;
+    }
+
     RuntimeScalar resolve() {
         // A direct named call normally keeps the CV captured by its compiled
         // call site. Whole-glob localization temporarily replaces the CODE
@@ -61,11 +86,35 @@ final class CompiledDirectCallSite {
         if (localized != null) return localized;
 
         RuntimeScalar visible = GlobalVariable.getVisibleGlobalCodeRefForDirectCall(name);
+        RuntimeScalar compiledSlot = initialCodeSlot == null ? null : initialCodeSlot.get();
+        if (!ownsRetiredTarget && GlobalVariable.isCodeRefRemovedByStashDelete(name)
+                && compiledSlot != null && compiledSlot != visible
+                && !RuntimeCode.isCodeDefined(visible)) {
+            // A stash cleanup may happen after this site was installed but
+            // before it is first executed. The old parse-time slot identity
+            // distinguishes this edge from a new call compiled after cleanup.
+            RuntimeCode removedTarget = compiledSlot.value instanceof RuntimeCode code
+                    && code.defined() ? code : null;
+            if (removedTarget == null) {
+                RuntimeScalar pinned = GlobalVariable.getPinnedCodeRefForDirectCall(name);
+                if (RuntimeCode.isCodeDefined(pinned)) {
+                    removedTarget = (RuntimeCode) pinned.value;
+                }
+            }
+            if (removedTarget != null) {
+            cachedRef.initializeCompiledDirectCallCache(name,
+                    cachedRef.compiledDirectCallSiteIndex(), removedTarget, false);
+            cachedRef.retainCodeSlotBinding();
+            ownsRetiredTarget = true;
+            compileTimePinned = false;
+            explicitlyUndefined = false;
+            }
+        }
         if (explicitlyUndefined) {
             return visible == null ? new RuntimeScalar() : visible;
         }
-        RuntimeScalar compiledSlot = initialCodeSlot == null ? null : initialCodeSlot.get();
-        if (!hasPinnedConstantTarget()
+        if (!GlobalVariable.isCodeRefRemovedByStashDelete(name)
+                && !hasPinnedConstantTarget()
                 && (compileTimePinned || ownsRetiredTarget)
                 && visible != null && visible == compiledSlot
                 && !RuntimeCode.isCodeDefined(visible)) {

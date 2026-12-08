@@ -54,11 +54,17 @@ public class EvalStringHandler {
         final char sigil;
         final String fullName;
         final RuntimeBase value;
+        final RuntimeBase previousValue;
+        final boolean previousTemporary;
 
-        EvalSeedAlias(char sigil, String fullName, RuntimeBase value) {
+        EvalSeedAlias(
+                char sigil, String fullName, RuntimeBase value,
+                RuntimeBase previousValue, boolean previousTemporary) {
             this.sigil = sigil;
             this.fullName = fullName;
             this.value = value;
+            this.previousValue = previousValue;
+            this.previousTemporary = previousTemporary;
         }
     }
 
@@ -67,17 +73,29 @@ public class EvalStringHandler {
             switch (alias.sigil) {
                 case '$' -> {
                     if (GlobalVariable.scalarSlots().get(alias.fullName) == alias.value) {
-                        GlobalVariable.scalarSlots().remove(alias.fullName);
+                        GlobalVariable.restoreTemporaryGlobalVariable(
+                                alias.fullName,
+                                alias.previousValue instanceof RuntimeScalar previous
+                                        ? previous : null,
+                                alias.previousTemporary);
                     }
                 }
                 case '@' -> {
                     if (GlobalVariable.globalArrays.get(alias.fullName) == alias.value) {
-                        GlobalVariable.globalArrays.remove(alias.fullName);
+                        if (alias.previousValue instanceof RuntimeArray previous) {
+                            GlobalVariable.globalArrays.put(alias.fullName, previous);
+                        } else {
+                            GlobalVariable.globalArrays.remove(alias.fullName);
+                        }
                     }
                 }
                 case '%' -> {
                     if (GlobalVariable.globalHashes.get(alias.fullName) == alias.value) {
-                        GlobalVariable.globalHashes.remove(alias.fullName);
+                        if (alias.previousValue instanceof RuntimeHash previous) {
+                            GlobalVariable.globalHashes.put(alias.fullName, previous);
+                        } else {
+                            GlobalVariable.globalHashes.remove(alias.fullName);
+                        }
                     }
                 }
                 default -> {
@@ -434,6 +452,22 @@ public class EvalStringHandler {
             Map<String, Integer> adjustedRegistry = null;
             Map<String, Integer> registry = siteRegistry != null ? siteRegistry
                     : (currentCode != null ? currentCode.variableRegistry : null);
+            if (registry != null && currentCode != null
+                    && currentCode.closedOverVariables != null
+                    && !currentCode.closedOverVariables.isEmpty()) {
+                // A closure's lexical pad can contain cells that were not
+                // referenced by the enclosing eval call site itself. String
+                // eval is compiled in the active lexical scope, so retain
+                // those cells for generated named subs as well.
+                registry = new HashMap<>(registry);
+                int nextIndex = 3;
+                for (Integer index : registry.values()) {
+                    if (index != null) nextIndex = Math.max(nextIndex, index + 1);
+                }
+                for (String varName : currentCode.closedOverVariables.keySet()) {
+                    registry.putIfAbsent(varName, nextIndex++);
+                }
+            }
             // Perl gives eval STRING a special pad lookup when the eval site
             // was lexically compiled in package DB: use the active caller's
             // cells, not the DB helper's definition-time closure.  Deliberately
@@ -442,7 +476,15 @@ public class EvalStringHandler {
             Map<String, RuntimeBase> dbCallerLexicals = currentCode != null
                     ? RuntimeCode.getDbEvalCallerLexicals(currentCode.compilePackage)
                     : Map.of();
-            if (registry != null && registers != null) {
+            // A nested callback can carry a lexical in its closure even when
+            // the register index in the enclosing eval site's registry no
+            // longer addresses that cell. Prefer the active pad by name; the
+            // register array remains the fallback for values not materialized
+            // in the active lexical frame.
+            Map<String, RuntimeBase> activeLexicals = currentCode != null
+                    ? RuntimeCode.snapshotActiveLexicals(currentCode)
+                    : Map.of();
+            if (registry != null) {
                 List<Map.Entry<String, Integer>> sortedVars = new ArrayList<>(registry.entrySet());
                 sortedVars.sort(Map.Entry.comparingByValue());
                 List<RuntimeBase> capturedList = new ArrayList<>();
@@ -458,10 +500,17 @@ public class EvalStringHandler {
                     String varName = entry.getKey();
                     int parentRegIndex = entry.getValue();
                     if (parentRegIndex < 3) continue;
-                    if (parentRegIndex >= registers.length) continue;
+                    if ((registers == null || parentRegIndex >= registers.length)
+                            && !activeLexicals.containsKey(varName)
+                            && !dbCallerLexicals.containsKey(varName)) continue;
+                    RuntimeBase registerValue = registers != null
+                            && parentRegIndex < registers.length
+                            ? registers[parentRegIndex] : null;
                     RuntimeBase value = dbCallerLexicals.containsKey(varName)
                             ? dbCallerLexicals.get(varName)
-                            : registers[parentRegIndex];
+                                    : registerValue != null
+                                    ? registerValue
+                                    : activeLexicals.get(varName);
                     // An `our` scalar resolves by name at use time, as in Perl. A container
                     // captured earlier may have left its stash, so take the current one
                     // instead of re-linking the stale container.
@@ -501,17 +550,18 @@ public class EvalStringHandler {
                     String bareName = varName.substring(1);
                     String fullName = seedPkg + "::" + bareName;
                     if (sigil == '$' && value instanceof RuntimeScalar rs) {
-                        if (GlobalVariable.scalarSlots().putIfAbsent(fullName, rs) == null) {
-                            seedAliases.add(new EvalSeedAlias(sigil, fullName, rs));
-                        }
+                        RuntimeScalar previous = GlobalVariable.scalarSlots().get(fullName);
+                        boolean previousTemporary =
+                                GlobalVariable.isTemporaryGlobalAlias(fullName);
+                        GlobalVariable.aliasTemporaryGlobalVariable(fullName, rs);
+                        seedAliases.add(new EvalSeedAlias(
+                                sigil, fullName, rs, previous, previousTemporary));
                     } else if (sigil == '@' && value instanceof RuntimeArray ra) {
-                        if (GlobalVariable.globalArrays.putIfAbsent(fullName, ra) == null) {
-                            seedAliases.add(new EvalSeedAlias(sigil, fullName, ra));
-                        }
+                        RuntimeArray previous = GlobalVariable.globalArrays.put(fullName, ra);
+                        seedAliases.add(new EvalSeedAlias(sigil, fullName, ra, previous, false));
                     } else if (sigil == '%' && value instanceof RuntimeHash rh) {
-                        if (GlobalVariable.globalHashes.putIfAbsent(fullName, rh) == null) {
-                            seedAliases.add(new EvalSeedAlias(sigil, fullName, rh));
-                        }
+                        RuntimeHash previous = GlobalVariable.globalHashes.put(fullName, rh);
+                        seedAliases.add(new EvalSeedAlias(sigil, fullName, rh, previous, false));
                     } else {
                         // Sigil / value-type mismatch (e.g. captured as null).
                         // Skip the alias but still proceed to the symbol-table
@@ -625,7 +675,14 @@ public class EvalStringHandler {
             String savedRegexWarningBits = RegexQuoteMeta.getParserWarningBits();
             RegexQuoteMeta.setParserWarningBits(siteWarningBits);
             try {
-                ast = parser.parse();
+                SpecialBlockParser.setCurrentScope(symbolTable);
+                SpecialBlockParser.pushCompileTimeMutationScope(symbolTable);
+                try {
+                    ast = parser.parse();
+                } finally {
+                    SpecialBlockParser.popCompileTimeMutationScope();
+                    SpecialBlockParser.setCurrentScope(savedCurrentScope);
+                }
                 evalAst = ast;
             } finally {
                 RegexQuoteMeta.setParserWarningBits(savedRegexWarningBits);

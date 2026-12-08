@@ -1,15 +1,19 @@
 package org.perlonjava.runtime.runtimetypes;
 
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-import org.perlonjava.runtime.operators.Time;
-import org.perlonjava.runtime.regex.RuntimeRegex;
-
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.perlonjava.backend.bytecode.InterpreterState;
+import org.perlonjava.runtime.operators.Time;
+import org.perlonjava.runtime.regex.RuntimeRegex;
+import org.perlonjava.runtime.io.StandardIO;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -103,6 +107,40 @@ class PerlRuntimeRegexIsolationTest {
             assertSame(first, second);
             assertTrue(matches(first, "literal"));
         }
+    }
+
+    @Test
+    void lazyLiteralValidationAfterSnapshotPublishesOneCompileTraceToChild() {
+        PerlRuntime parent = new PerlRuntime();
+        PerlRuntime child;
+        String pattern = "[.;]+[\\'\\\"]+";
+        String debugCompile = String.valueOf(RuntimeRegex.INTERNAL_DEBUG_COMPILE_MARKER);
+        ByteArrayOutputStream parentStderr = new ByteArrayOutputStream();
+        ByteArrayOutputStream childStderr = new ByteArrayOutputStream();
+
+        try (PerlRuntime.Binding ignored = parent.bind()) {
+            child = snapshotChild(parent);
+            RuntimeIO.setStderr(new RuntimeIO(new StandardIO(parentStderr, false)));
+            RuntimeRegex.validateLiteralSyntax(pattern, debugCompile);
+            assertTrue(parentStderr.toString(StandardCharsets.ISO_8859_1)
+                    .contains("Compiling REx"));
+        }
+
+        try (PerlRuntime.Binding ignored = child.bind()) {
+            RuntimeIO.setStderr(new RuntimeIO(new StandardIO(childStderr, false)));
+            RuntimeScalar bytePattern = new RuntimeScalar(pattern);
+            bytePattern.type = RuntimeScalarType.BYTE_STRING;
+            RuntimeRegex.getQuotedRegex(bytePattern, new RuntimeScalar(debugCompile), 102);
+            assertFalse(childStderr.toString(StandardCharsets.ISO_8859_1)
+                    .contains("Compiling REx"),
+                    childStderr.toString(StandardCharsets.ISO_8859_1));
+        }
+    }
+
+    private static PerlRuntime snapshotChild(PerlRuntime parent) {
+        PerlThreadRegistry registry = parent.threadRegistry();
+        return parent.snapshotCloneForThread(registry, registry.allocateId(), List.of())
+                .runtime();
     }
 
     @Test
