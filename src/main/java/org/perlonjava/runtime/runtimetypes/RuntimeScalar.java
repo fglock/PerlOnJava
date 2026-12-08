@@ -6,6 +6,7 @@ import org.perlonjava.runtime.io.ClosedIOHandle;
 import org.perlonjava.runtime.io.IOHandle;
 import org.perlonjava.runtime.io.LayeredIOHandle;
 import org.perlonjava.runtime.io.NativeSocketIOHandle;
+import org.perlonjava.runtime.io.ScalarBackedIO;
 import org.perlonjava.runtime.io.SocketIO;
 import org.perlonjava.runtime.mro.InheritanceResolver;
 import org.perlonjava.runtime.operators.StringOperators;
@@ -7560,10 +7561,15 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     /** Release an IO holder while retiring the durable hash element that owns it. */
     public static void releaseIoOwnerFromHashSlot(RuntimeScalar scalar) {
         IoOwnerRelease ownerRelease = releaseIoOwnerSlot(scalar);
-        finishIoOwnerRelease(ownerRelease);
+        finishIoOwnerRelease(ownerRelease, true);
     }
 
     private static void finishIoOwnerRelease(IoOwnerRelease ownerRelease) {
+        finishIoOwnerRelease(ownerRelease, false);
+    }
+
+    private static void finishIoOwnerRelease(
+            IoOwnerRelease ownerRelease, boolean finalHashSlotRelease) {
         if (ownerRelease != null) {
             RuntimeGlob glob = ownerRelease.glob();
             if (ownerRelease.remainingHolders() <= 0 && isUnstashedIoGlob(glob)) {
@@ -7578,9 +7584,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     String className = NameNormalizer.getBlessStr(glob.blessId);
                     boolean hasDestroy = className != null
                             && DestroyDispatch.classHasDestroy(glob.blessId, className);
-                    if (isSocketIOHandle(io.ioHandle) || !hasDestroy) {
+                    if (isSocketIOHandle(io.ioHandle)
+                            || (!(io.ioHandle instanceof ScalarBackedIO)
+                                    && !finalHashSlotRelease && !hasDestroy)
+                            || (finalHashSlotRelease && !hasDestroy && glob.refCount <= 0)) {
                         io.close();
-                    } else {
+                    } else if (!finalHashSlotRelease || hasDestroy) {
                         io.unregisterFileno();
                     }
                 }
