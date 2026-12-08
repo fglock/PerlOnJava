@@ -267,8 +267,10 @@ my @copy = @{$z};         # ERROR
   reports unsafe uses as warnings instead of rejecting them.
 - ✅ **Localized typeglob identity**: Whole-glob localization installs a
   temporary glob and restores the outer binding and selected-handle lookup.
-  Focused coverage includes `local_glob_filehandle.t` and
-  `selected_glob_localization_restores_io.t` in `src/test/resources/unit`.
+  Direct subroutine calls resolve through the localized CODE slot while the
+  scope is active. Focused coverage includes `local_glob_filehandle.t`,
+  `selected_glob_localization_restores_io.t`, and
+  `issue_2305_localized_typeglob_direct_call.t` in `src/test/resources/unit`.
 - ✅ **Custom variable attributes** use the package's `MODIFY_SCALAR_ATTRIBUTES`,
   `MODIFY_ARRAY_ATTRIBUTES`, and `MODIFY_HASH_ATTRIBUTES` hooks.
 
