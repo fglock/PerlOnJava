@@ -675,7 +675,14 @@ public class EvalStringHandler {
             String savedRegexWarningBits = RegexQuoteMeta.getParserWarningBits();
             RegexQuoteMeta.setParserWarningBits(siteWarningBits);
             try {
-                ast = parser.parse();
+                SpecialBlockParser.setCurrentScope(symbolTable);
+                SpecialBlockParser.pushCompileTimeMutationScope(symbolTable);
+                try {
+                    ast = parser.parse();
+                } finally {
+                    SpecialBlockParser.popCompileTimeMutationScope();
+                    SpecialBlockParser.setCurrentScope(savedCurrentScope);
+                }
                 evalAst = ast;
             } finally {
                 RegexQuoteMeta.setParserWarningBits(savedRegexWarningBits);

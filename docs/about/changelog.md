@@ -10,6 +10,7 @@ priorities and future plans.
   source decoding across nested `require`, and imported-sub variable diagnostics
   in string `eval`.
 - Retain lexical IO handles captured by interpreter-fallback closures.
+- Keep compile-time pragma changes inside string `eval` scoped to that eval.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
