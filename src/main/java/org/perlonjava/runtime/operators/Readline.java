@@ -538,7 +538,7 @@ public class Readline {
         scalarValue.replace(offsetChars, scalarValue.length(), readData);
         scalarValue.setLength(newLength);
 
-        if (isByteData && scalar.type != RuntimeScalarType.STRING) {
+        if (isByteData && (offsetValue == 0 || scalar.type != RuntimeScalarType.STRING)) {
             String s = scalarValue.toString();
             boolean safe = true;
             for (int i = 0; safe && i < s.length(); i++) {

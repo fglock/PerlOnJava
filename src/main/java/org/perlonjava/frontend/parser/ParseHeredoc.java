@@ -186,6 +186,15 @@ public class ParseHeredoc {
             while (currentIndex < tokens.size()) {
                 LexerToken token = tokens.get(currentIndex);
 
+                // A lone carriage return inside a heredoc is data. The lexer
+                // emits CR and LF separately, so treat only a CR followed by
+                // LF as a line ending.
+                boolean carriageReturnData = token.type == LexerTokenType.NEWLINE
+                        && "\r".equals(token.text)
+                        && (currentIndex + 1 >= tokens.size()
+                            || tokens.get(currentIndex + 1).type != LexerTokenType.NEWLINE
+                            || !"\n".equals(tokens.get(currentIndex + 1).text));
+
                 // Debug: Log current token
                 if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("  Token[" + currentIndex + "]: type=" + token.type + ", text='" + token.text.replace("\n", "\\n") + "'");
 
@@ -198,15 +207,12 @@ public class ParseHeredoc {
                         && indent
                         && identifier.isEmpty()
                         && currentLine.chars().allMatch(Character::isWhitespace);
-                if (token.type == LexerTokenType.NEWLINE
+                if (token.type == LexerTokenType.NEWLINE && !carriageReturnData
                         || (!identifier.isEmpty() && token.type == LexerTokenType.EOF)
                         || eofIsIndentedEmptyTerminator) {
                     lastTokenWasNewline = (token.type == LexerTokenType.NEWLINE);
-                    // End of the current line — strip trailing \r for Windows CRLF compatibility
+                    // End of the current line. CRLF pairs are consumed together above.
                     String line = currentLine.toString();
-                    if (line.endsWith("\r")) {
-                        line = line.substring(0, line.length() - 1);
-                    }
                     if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("  Completed line: '" + line + "'");
                     lines.add(line);
                     currentLine.setLength(0); // Reset the current line
@@ -246,7 +252,10 @@ public class ParseHeredoc {
                         break;
                     }
 
-                    currentIndex++;
+                    currentIndex += "\r".equals(token.text)
+                            && currentIndex + 1 < tokens.size()
+                            && tokens.get(currentIndex + 1).type == LexerTokenType.NEWLINE
+                            && "\n".equals(tokens.get(currentIndex + 1).text) ? 2 : 1;
                 } else {
                     // Append the token to the current line
                     if (token.type == LexerTokenType.CONFLICT_MARKER) {

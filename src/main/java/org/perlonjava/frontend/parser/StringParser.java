@@ -1247,6 +1247,13 @@ public class StringParser {
         String replacementList = rawStr.buffers.get(1);
         String modifiers = rawStr.buffers.get(2);
 
+        if (!ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8)
+                && !ctx.compilerOptions.isUnicodeSource
+                && !ctx.compilerOptions.isByteStringSource) {
+            searchList = toSourceOctets(searchList);
+            replacementList = toSourceOctets(replacementList);
+        }
+
         rejectNamedSequencesInTransliteration(searchList);
         rejectNamedSequencesInTransliteration(replacementList);
 
@@ -1272,6 +1279,22 @@ public class StringParser {
 
         ListNode list = new ListNode(elements, rawStr.index);
         return new OperatorNode(operator, list, rawStr.index);
+    }
+
+    private static String toSourceOctets(String source) {
+        StringBuilder octets = new StringBuilder(source.length());
+        for (int i = 0; i < source.length();) {
+            int codePoint = source.codePointAt(i);
+            if (codePoint > 0x7f) {
+                byte[] encoded = new String(Character.toChars(codePoint))
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                for (byte value : encoded) octets.append((char) (value & 0xff));
+            } else {
+                octets.append((char) codePoint);
+            }
+            i += Character.charCount(codePoint);
+        }
+        return octets.toString();
     }
 
     private static void validateTransliterationEscapes(EmitterContext ctx, ParsedString rawStr,
