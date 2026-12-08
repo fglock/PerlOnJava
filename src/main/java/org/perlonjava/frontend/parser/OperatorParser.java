@@ -1320,7 +1320,13 @@ public class OperatorParser {
                     ? parser.getPrecedence("isa") + 1
                     : parser.getPrecedence("=~");
             int argumentIndex = parser.tokenIndex;
-            operand = parser.parseExpression(operandPrecedence);
+            // A parenthesized scalar operand is already a complete expression.
+            // Parsing it with the low precedence used by bare `scalar EXPR`
+            // would continue past the closing parenthesis and absorb following
+            // arithmetic (for example, `2 * scalar(keys %h) + 2`).
+            operand = operator.equals("scalar") && peek(parser).text.equals("(")
+                    ? ParsePrimary.parsePrimary(parser)
+                    : parser.parseExpression(operandPrecedence);
             // Check if operand is null (no argument provided)
             if (operand == null) {
                 throw new PerlCompilerException(currentIndex, "Not enough arguments for " + operator, parser.ctx.errorUtil);
@@ -1917,6 +1923,32 @@ public class OperatorParser {
         }
         int savedIndex = parser.tokenIndex;
         LexerToken next = TokenUtils.peek(parser);
+
+        // Parentheses are accepted around a bare loop label. Treat this form
+        // like `last LABEL` before ordinary expression parsing applies strict
+        // subs checks to LABEL.
+        if (next.text.equals("(")) {
+            TokenUtils.consume(parser);
+            LexerToken label = TokenUtils.peek(parser);
+            String subroutineName = parser.ctx.symbolTable.getCurrentPackage() + "::" + label.text;
+            if (label.type == IDENTIFIER
+                    && !GlobalVariable.isSubs.getOrDefault(subroutineName, false)
+                    && !GlobalVariable.isGlobalCodeRefDefined(subroutineName)) {
+                int labelIndex = parser.tokenIndex;
+                TokenUtils.consume(parser);
+                if (TokenUtils.peek(parser).text.equals(")")) {
+                    TokenUtils.consume(parser, OPERATOR, ")");
+                    LexerToken afterLabel = TokenUtils.peek(parser);
+                    if (afterLabel.type == EOF || ListParser.isListTerminator(parser, afterLabel)) {
+                        rejectNonAsciiByteSourceLabel(parser, label);
+                        ListNode labels = new ListNode(currentIndex);
+                        labels.elements.add(new IdentifierNode(label.text, labelIndex));
+                        return new OperatorNode(token.text, labels, currentIndex);
+                    }
+                }
+            }
+            parser.tokenIndex = savedIndex;
+        }
 
         // In Perl, `last FOO` / `next FOO` / `redo FOO` uses the bareword as
         // the literal loop label FOO. A constant subroutine named FOO must not

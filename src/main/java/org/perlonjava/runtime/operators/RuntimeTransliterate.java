@@ -260,9 +260,6 @@ public class RuntimeTransliterate {
         int searchLen = searchChars.size();
         int replaceLen = replaceChars.size();
 
-        // Debug: Track mapping index for proper assignment
-        int mappingIndex = 0;
-
         for (int i = 0; i < searchLen; i++) {
             long searchChar = searchChars.get(i);
 
@@ -271,10 +268,11 @@ public class RuntimeTransliterate {
                 continue;
             }
 
-            if (mappingIndex < replaceLen) {
-                // Direct mapping using the mapping index, not i
-                translationMap.put(searchChar, replaceChars.get(mappingIndex));
-                mappingIndex++;
+            if (i < replaceLen) {
+                // A duplicate search character keeps its first mapping, but
+                // still occupies its position in the source list. Later
+                // characters therefore use their original list index.
+                translationMap.put(searchChar, replaceChars.get(i));
             } else if (deleteUnmatched) {
                 // Delete this character (only when 'd' modifier is present)
                 deleteSet.add(searchChar);
