@@ -773,13 +773,15 @@ public class MortalList {
     private static void queueDeferredBase(LifecycleRuntimeState state, RuntimeBase base,
                                           RuntimeBase.PendingOwnerRelease ownerRelease,
                                           String transientOwnerKind, RuntimeScalar ownerScalar) {
-        state.pending.add(base);
-        state.pendingOwnerReleases.add(ownerRelease);
-        state.pendingOwnerScalars.add(ownerScalar == null ? null
-                : new java.lang.ref.WeakReference<>(ownerScalar));
-        state.pendingArgumentFrames.add(
-                RuntimeCode.argumentAliasFrameForOwner(ownerScalar));
-        state.pendingTransientOwnerKinds.add(transientOwnerKind);
+        Object argumentFrame = RuntimeCode.argumentAliasFrameForOwner(ownerScalar);
+        synchronized (state) {
+            state.pending.add(base);
+            state.pendingOwnerReleases.add(ownerRelease);
+            state.pendingOwnerScalars.add(ownerScalar == null ? null
+                    : new java.lang.ref.WeakReference<>(ownerScalar));
+            state.pendingArgumentFrames.add(argumentFrame);
+            state.pendingTransientOwnerKinds.add(transientOwnerKind);
+        }
     }
 
     public static void deferTiedObjectRelease(TiedVariableBase tiedVariable) {
@@ -1579,21 +1581,26 @@ public class MortalList {
                     state.pendingTiedReleases.get(tiedReleaseIdx++).releaseTiedObject();
                 }
                 while (pendingIdx < state.pending.size()) {
-                    int currentIndex = pendingIdx++;
-                    RuntimeBase.PendingOwnerRelease ownerRelease =
-                            state.pendingOwnerReleases.get(currentIndex);
-                    String transientOwnerKind =
-                            state.pendingTransientOwnerKinds.get(currentIndex);
-                    RuntimeBase base = state.pending.get(currentIndex);
+                    PendingOwnerEntry entry;
+                    synchronized (state) {
+                        if (pendingIdx >= state.pending.size()) break;
+                        int currentIndex = pendingIdx++;
+                        entry = new PendingOwnerEntry(
+                                state.pending.get(currentIndex),
+                                state.pendingOwnerReleases.get(currentIndex),
+                                state.pendingTransientOwnerKinds.get(currentIndex));
+                    }
+                    RuntimeBase base = entry.base();
                     boolean argumentAliasOwnsBase =
                             base.ownerSlotCount(PerlOwnerSlot.Kind.ARGUMENT_ALIAS) != 0
                                 && base.countedOwnerSlotCount() == 0;
                     if (argumentAliasOwnsBase) {
                         state.deferredArgumentOwnerReleases.add(
-                                new DeferredArgumentOwnerRelease(base, ownerRelease,
-                                        transientOwnerKind));
+                                new DeferredArgumentOwnerRelease(base, entry.ownerRelease(),
+                                        entry.transientOwnerKind()));
                     } else {
-                        processDeferredBase(base, false, ownerRelease, transientOwnerKind);
+                        processDeferredBase(base, false, entry.ownerRelease(),
+                                entry.transientOwnerKind());
                     }
                 }
                 while (ioReleaseIdx < state.pendingIoReleases.size()) {
@@ -2100,11 +2107,17 @@ public class MortalList {
             // use depth-first LIFO draining; this path can be nested inside a
             // destructor's count probe and must preserve its established order.
             while (pendingIdx < state.pending.size()) {
-                int currentIndex = pendingIdx++;
-                processDeferredBase(state.pending.get(currentIndex),
-                        clearWeakRefsForLocalBinding,
-                        state.pendingOwnerReleases.get(currentIndex),
-                        state.pendingTransientOwnerKinds.get(currentIndex));
+                PendingOwnerEntry entry;
+                synchronized (state) {
+                    if (pendingIdx >= state.pending.size()) break;
+                    int currentIndex = pendingIdx++;
+                    entry = new PendingOwnerEntry(
+                            state.pending.get(currentIndex),
+                            state.pendingOwnerReleases.get(currentIndex),
+                            state.pendingTransientOwnerKinds.get(currentIndex));
+                }
+                processDeferredBase(entry.base(), clearWeakRefsForLocalBinding,
+                        entry.ownerRelease(), entry.transientOwnerKind());
             }
         } finally {
             state.deferredReleaseDrainDepth--;
