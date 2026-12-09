@@ -885,6 +885,7 @@ public class MortalList {
     }
     private static void releaseTransientListAssignmentRhsAtBoundary(
             LifecycleRuntimeState state) {
+        if (state.pendingTransientListAssignmentRhsByFrame.isEmpty()) return;
         RuntimeCode executionCode = RuntimeCode.getActiveCodeAt(0);
         int executionDepth = RuntimeCode.currentExecutionDepth();
         LifecycleRuntimeState.TransientListAssignmentFrame frame =

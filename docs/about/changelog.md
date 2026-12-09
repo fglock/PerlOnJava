@@ -50,6 +50,7 @@ priorities and future plans.
 - Preserve `B::CV::START` for interpreter code bodies without line metadata.
 - Require exact Unicode character names for strict `\N{...}` lookups through the
   ICU fallback.
+- Avoid owner tracking for blessed hashes and arrays with only plain values.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 

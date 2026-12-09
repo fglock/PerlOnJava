@@ -170,12 +170,23 @@ public class ReferenceOperators {
                     referent.setBlessId(newBlessId);
                 }
             } else {
+                boolean canSkipTracking = referent instanceof RuntimeHash
+                        || referent instanceof RuntimeArray;
+                boolean registeredScalarOwner = MyVarCleanupStack.isRegistered(runtimeScalar)
+                        || runtimeScalar instanceof GlobalRuntimeScalar
+                        || GlobalVariable.scalarSlots().containsValue(runtimeScalar);
+                boolean observableLifetime = !canSkipTracking
+                        || registeredScalarOwner
+                        || referent.threadShared
+                        || DestroyDispatch.classHasDestroy(newBlessId, str)
+                        || WeakRefRegistry.hasWeakRefsTo(referent)
+                        || hasTrackedChildren(referent);
+                if (!observableLifetime) {
+                    referent.setBlessId(newBlessId);
+                } else {
                 // First bless (or previously untracked)
                 boolean wasAlreadyBlessed = referent.blessId != 0;
                 referent.setBlessId(newBlessId);
-                // Always activate tracking for blessed objects. Even without
-                // DESTROY, we need cascading cleanup of hash/array elements
-                // (e.g., Moo objects like BlockRunner that hold strong refs).
 
                 // Retroactively count references stored in existing elements.
                 // When the hash/array was created (e.g., bless { key => $ref }),
@@ -244,6 +255,7 @@ public class ReferenceOperators {
                         !WeakRefRegistry.isweak(runtimeScalar));
                 // Activate the mortal mechanism
                 MortalList.setActive(true);
+                }
             }
             if (referent instanceof RuntimeGlob glob) {
                 MyVarCleanupStack.retainBlessedGlobAliases(glob, referent);
@@ -263,6 +275,27 @@ public class ReferenceOperators {
             throw new PerlCompilerException("Can't bless non-reference value");
         }
         return runtimeScalar;
+    }
+
+    private static boolean hasTrackedChildren(RuntimeBase referent) {
+        Iterable<RuntimeScalar> children = referent instanceof RuntimeHash hash
+                ? hash.elements.values()
+                : referent instanceof RuntimeArray array ? array.elements : null;
+        if (children == null) return false;
+        for (RuntimeScalar childRef : children) {
+            if (childRef == null || !RuntimeScalarType.isReference(childRef)
+                    || !(childRef.value instanceof RuntimeBase child)) continue;
+            if (child.isRefCountTracked() || child.isWeaklyRefCountTracked()
+                    || WeakRefRegistry.hasWeakRefsTo(child)
+                    || child instanceof RuntimeIO || child instanceof RuntimeGlob
+                    || child instanceof RuntimeCode
+                    || child instanceof org.perlonjava.runtime.regex.RuntimeRegex) return true;
+            String childClass = child.blessId == 0 ? null : NameNormalizer.getBlessStr(child.blessId);
+            if (childClass != null && DestroyDispatch.classHasDestroy(child.blessId, childClass)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

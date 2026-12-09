@@ -2654,14 +2654,21 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
      * @return A scalar representing the array reference.
      */
     public RuntimeScalar createReferenceWithTrackedElements() {
-        // Birth-track anonymous arrays so setLarge() can
-        // accurately count strong references. Anonymous arrays are only
-        // reachable through references (no lexical variable slot), so
-        // refCount is complete and reaching 0 means truly no strong refs.
-        if (this.isRefCountUntracked()) {
+        // Count reference elements because owner counts may be observed by
+        // destructors and runtime-managed resources. Plain values need no
+        // per-element owner refresh or anonymous-array tracking.
+        boolean trackElements = false;
+        for (RuntimeScalar elem : this.elements) {
+            if (elem != null && RuntimeScalarType.isReference(elem)) {
+                trackElements = true;
+                break;
+            }
+        }
+        if (trackElements && this.isRefCountUntracked()) {
             this.startRefCountTracking();
         }
-        for (RuntimeScalar elem : this.elements) {
+        for (RuntimeScalar elem : trackElements ? this.elements : Collections.<RuntimeScalar>emptyList()) {
+            if (elem == null || !RuntimeScalarType.isReference(elem)) continue;
             RuntimeScalar.retainUnstashedIoForDurableSlot(elem);
             RuntimeScalar.incrementRefCountForContainerStore(
                     elem, PerlOwnerSlot.Kind.ARRAY_ELEMENT);
