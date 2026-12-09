@@ -10,12 +10,15 @@ my $BATCH_SIZE = {
     method_anchor => 1,
     closure_anchor => 1,
     closure => 512,
-    call_lexical => 512,
+    call_lexical_implicit => 512,
+    call_lexical_explicit => 512,
     call_literal => 512,
     closure_constant => 512,
     method_get_implicit => 512,
     method_get_self => 512,
     method_add_lexical => 512,
+    method_add_literal => 512,
+    method_add_unused_arg => 512,
     method_return_self => 512,
     object_construct_release => 512,
     dispatch => 256,
@@ -26,12 +29,15 @@ my $BATCH_SIZE = {
     json => 32,
 }->{$workload} // die "unknown workload: $workload\n";
 my %GENERAL_CHECKSUM = (
-    call_lexical => '2',
+    call_lexical_implicit => '2',
+    call_lexical_explicit => '2',
     call_literal => '18',
     closure_constant => '18',
     method_get_implicit => '23',
     method_get_self => '23',
     method_add_lexical => '24',
+    method_add_literal => '24',
+    method_add_unused_arg => '24',
     method_return_self => 'PerlOnJava::Bench::General',
     object_construct_release => '23',
 );
@@ -60,7 +66,8 @@ my $closure = sub { $closure_value * 3 + 2 };
 my $constant = 17;
 my $constant_closure = sub { $constant + 1 };
 
-sub bench_return_arg { $_[0] + 1 }
+sub bench_return_arg_implicit { $_[0] + 1 }
+sub bench_return_arg_explicit { return $_[0] + 1 }
 sub bench_return_literal { 18 }
 
 {
@@ -109,8 +116,11 @@ elsif ($workload eq 'closure_anchor') {
 elsif ($workload eq 'closure') {
     $perform_one = sub { $closure->() };
 }
-elsif ($workload eq 'call_lexical') {
-    $perform_one = sub { bench_return_arg($general_arg) };
+elsif ($workload eq 'call_lexical_implicit') {
+    $perform_one = sub { bench_return_arg_implicit($general_arg) };
+}
+elsif ($workload eq 'call_lexical_explicit') {
+    $perform_one = sub { bench_return_arg_explicit($general_arg) };
 }
 elsif ($workload eq 'call_literal') {
     $perform_one = sub { bench_return_literal() };
@@ -126,6 +136,12 @@ elsif ($workload eq 'method_get_self') {
 }
 elsif ($workload eq 'method_add_lexical') {
     $perform_one = sub { $general_object->add_lexical($general_arg) };
+}
+elsif ($workload eq 'method_add_literal') {
+    $perform_one = sub { $general_object->add_lexical(1) };
+}
+elsif ($workload eq 'method_add_unused_arg') {
+    $perform_one = sub { $general_object->add_lexical($general_arg, 0) };
 }
 elsif ($workload eq 'method_return_self') {
     $perform_one = sub { ref($general_object->return_self()) };
