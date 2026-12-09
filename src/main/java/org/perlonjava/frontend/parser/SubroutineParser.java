@@ -213,7 +213,7 @@ public class SubroutineParser {
         // A quoted argument cannot make an unresolved bareword a valid
         // indirect method call under strict subs. Check before creating a
         // pseudo CODE slot, which is only a deferred-resolution placeholder.
-        if (!isMethod && !hasParentheses
+        if (!isMethod && !peek(parser).text.equals("(")
                 && parser.ctx.symbolTable.isStrictOptionEnabled(
                         org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_SUBS)
                 && peek(parser).type == LexerTokenType.STRING
