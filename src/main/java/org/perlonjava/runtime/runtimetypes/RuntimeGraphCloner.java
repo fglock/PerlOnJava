@@ -811,6 +811,9 @@ public class RuntimeGraphCloner {
         target.isGlobalPackageHash = source.isGlobalPackageHash;
         target.isEnvironmentHash = source.isEnvironmentHash;
         target.classInstance = source.classInstance;
+        target.legalHashKeys = source.legalHashKeys == null
+                ? null : new java.util.LinkedHashSet<>(source.legalHashKeys);
+        target.svReadonlyKeyRestriction = source.svReadonlyKeyRestriction;
 
         if (source.threadShared && source.type == RuntimeHash.PLAIN_HASH) {
             // See cloneArray: class identity is local, contents are shared.
