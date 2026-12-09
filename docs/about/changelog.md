@@ -30,6 +30,7 @@ priorities and future plans.
 - Preserve overload results when string concatenation fetches a tied operand.
 - Preserve strict-subs syntax errors in dynamic calls and clear stale input context after localized glob restoration.
 - Preserve pending gzip input when inflation uses limited output buffers.
+- Keep imported CVs callable through cloned direct-call sites after namespace cleanup.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
