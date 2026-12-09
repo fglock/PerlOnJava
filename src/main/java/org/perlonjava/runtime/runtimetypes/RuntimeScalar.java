@@ -4785,7 +4785,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && isUnstashedIoGlob(newGlob)
                 && hasLiveIo(newGlob)
                 && durableIoDestination
-                && (!assignedFromArgumentAlias || assignedFromAcceptedSocketArgument)
+                && (!assignedFromArgumentAlias || assignedFromAcceptedSocketArgument
+                    || isNonSocketFileIo(newGlob))
                 && !transferDetachedIoOwner
                 && !preserveCurrentIoOwner) {
             replacementIoOwnerSlot = acquireIoOwnerSlot(newGlob);
@@ -7755,6 +7756,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             handle = layered.getDelegate();
         }
         return handle instanceof SocketIO || handle instanceof NativeSocketIOHandle;
+    }
+
+    private static boolean isNonSocketFileIo(RuntimeGlob glob) {
+        RuntimeScalar ioSlot = glob.getIO();
+        return ioSlot != null && ioSlot.value instanceof RuntimeIO io
+                && !isSocketIOHandle(io.ioHandle);
     }
 
     private static boolean isStreamSocketIOHandle(IOHandle handle) {
