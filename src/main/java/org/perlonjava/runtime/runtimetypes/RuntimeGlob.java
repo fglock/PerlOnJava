@@ -2444,6 +2444,22 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         // Any references captured during the local scope still point to the local glob,
         // which is now an independent orphaned glob (matching Perl 5 GV behavior).
         RuntimeGlob localizedGlob = GlobalVariable.getExistingGlobalIO(snap.globName);
+        RuntimeIO restoredIO = this.IO != null && this.IO.value instanceof RuntimeIO io
+                ? io : null;
+        RuntimeIO localizedIO = localizedGlob != null && localizedGlob != this
+                && localizedGlob.IO != null && localizedGlob.IO.value instanceof RuntimeIO io
+                        ? io : null;
+        if (localizedIO != null && localizedIO != restoredIO) {
+            // A localized glob's input handle stops being the active input
+            // when the old glob is restored. Do not let its retained readline
+            // record decorate a later, unrelated die in the caller.
+            if (RuntimeIO.getLastReadlineHandle() == localizedIO) {
+                RuntimeIO.setLastReadlineHandle(null);
+            }
+            if (RuntimeIO.getLastAccessedHandle() == localizedIO) {
+                RuntimeIO.setLastAccessedHandle(null);
+            }
+        }
         if (localizedGlob != null && localizedGlob != this
                 && localizedGlob.IO != null
                 && localizedGlob.IO.type == TIED_SCALAR

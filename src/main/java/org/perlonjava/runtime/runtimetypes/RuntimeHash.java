@@ -43,6 +43,8 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
     public Map<String, RuntimeScalar> elements;
     /** Null when ordinary hashes accept arbitrary keys; otherwise legal key set. */
     public Set<String> legalHashKeys;
+    /** True when {@code Internals::SvREADONLY} created {@link #legalHashKeys}. */
+    public boolean svReadonlyKeyRestriction;
     /** Values individually locked by Hash::Util. */
     public Set<String> lockedHashValues;
     /** Hash::Util lock_hash locks every current value as well as the key set. */

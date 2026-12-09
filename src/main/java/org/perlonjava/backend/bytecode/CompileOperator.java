@@ -396,6 +396,20 @@ public class CompileOperator {
         bc.lastResultReg = rd;
     }
 
+    /** Compile a bare regex endpoint in a scalar flip-flop as a match on {@code $_}. */
+    static int compileImplicitRegexMatch(BytecodeCompiler bc, OperatorNode quoteRegex) {
+        OperatorNode match = new OperatorNode("matchRegex", quoteRegex.operand, quoteRegex.getIndex());
+        match.annotations = quoteRegex.annotations;
+        int previousContext = bc.currentCallContext;
+        bc.currentCallContext = RuntimeContextType.SCALAR;
+        try {
+            visitMatchRegex(bc, match);
+            return bc.lastResultReg;
+        } finally {
+            bc.currentCallContext = previousContext;
+        }
+    }
+
     private static void visitReplaceRegex(BytecodeCompiler bc, OperatorNode node) {
         if (node.operand == null || !(node.operand instanceof ListNode args) || args.elements.size() < 3) {
             bc.throwCompilerException("replaceRegex requires pattern, replacement, and flags");

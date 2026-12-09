@@ -6,6 +6,7 @@ import org.perlonjava.runtime.runtimetypes.*;
 
 import java.lang.reflect.Field;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 
 /**
@@ -858,6 +859,10 @@ public class Internals extends PerlModuleBase {
                     // Handle hash reference (from \%hash via prototype or &-call)
                     else if (effectiveScalar.type == RuntimeScalarType.HASHREFERENCE
                             && effectiveScalar.value instanceof RuntimeHash hash) {
+                        if (hash.legalHashKeys == null) {
+                            hash.legalHashKeys = new LinkedHashSet<>(hash.elements.keySet());
+                            hash.svReadonlyKeyRestriction = true;
+                        }
                         hash.type = RuntimeHash.READONLY_HASH;
                     }
                     // Handle scalar reference: mark the *referent* (SvRV semantics).
@@ -892,6 +897,10 @@ public class Internals extends PerlModuleBase {
                     } else if (scalar.type == RuntimeScalarType.HASHREFERENCE && scalar.value instanceof RuntimeHash hash) {
                         if (hash.type == RuntimeHash.READONLY_HASH) {
                             hash.type = RuntimeHash.PLAIN_HASH;
+                            if (hash.svReadonlyKeyRestriction) {
+                                hash.legalHashKeys = null;
+                                hash.svReadonlyKeyRestriction = false;
+                            }
                         }
                     } else if (scalar.type == RuntimeScalarType.READONLY_SCALAR
                             && scalar.value instanceof RuntimeScalar inner) {

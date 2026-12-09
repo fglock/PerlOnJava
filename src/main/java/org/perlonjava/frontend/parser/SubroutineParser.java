@@ -210,6 +210,23 @@ public class SubroutineParser {
                 : NameNormalizer.normalizeVariableName(subName, parser.ctx.symbolTable.getCurrentPackage());
         boolean dynamicCoreGlobalCall = fullName.startsWith("CORE::GLOBAL::");
 
+        // A quoted argument cannot make an unresolved bareword a valid
+        // indirect method call under strict subs. Check before creating a
+        // pseudo CODE slot, which is only a deferred-resolution placeholder.
+        if (!isMethod && !peek(parser).text.equals("(")
+                && parser.ctx.symbolTable.isStrictOptionEnabled(
+                        org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_SUBS)
+                // Quoted Perl strings are tokenized as quote delimiters plus
+                // their contents, rather than as a single STRING token.
+                && (peek(parser).type == LexerTokenType.STRING
+                    || peek(parser).text.equals("'")
+                    || peek(parser).text.equals("\""))
+                && !CORE_PROTOTYPES.containsKey(subName)
+                && !GlobalVariable.existsGlobalCodeRef(fullName)
+                && !GlobalVariable.isSubs.getOrDefault(fullName, false)) {
+            parser.throwErrorAtToken(currentIndex, "syntax error");
+        }
+
         // Check if we are parsing a method;
         // Otherwise, check that the subroutine exists in the global namespace - then fetch prototype and attributes
         // Special case: For method calls to 'new', don't require existence check (for generated constructors)
@@ -435,6 +452,18 @@ public class SubroutineParser {
                     // known package we still accept indirect-object syntax above.
                     || (subExists && isPackage == null && !isKnownSub
                         && isDirectBarewordArgumentBoundary(token) && !qualifiedNewClass)
+                    // A known scalar-leading multi-argument prototype makes an
+                    // unqualified bareword followed by a scalar sigil an
+                    // ordinary first argument (for example, `is blessed $obj,
+                    // $class`). Keep the indirect constructor probe for `new`,
+                    // whose class-name syntax is intentionally ambiguous here.
+                    || (subExists && isPackage == null && !isKnownSub
+                        && prototype != null && prototype.length() > 1
+                        && prototype.charAt(0) == '$'
+                        && !sourceSubName.equals("new")
+                        && !packageName.contains("::")
+                        && token.type == LexerTokenType.OPERATOR
+                        && token.text.equals("$"))
                     // If packageName is not a known class and the next token is itself a
                     // bareword identifier, then `packageName` is more likely a method name
                     // (e.g. `new`) rather than a class — and the inner `packageName IDENT`
