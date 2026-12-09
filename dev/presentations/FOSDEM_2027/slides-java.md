@@ -164,21 +164,24 @@ sub make_counter {
     my $count = 0;
     return (sub { ++$count }, sub { $count });   # two closures, one variable
 }
-my ($inc, $get) = make_counter();
+my ($inc,  $get)  = make_counter();
+my ($inc2, $get2) = make_counter();              # a second call: a new, separate $count
 $inc->() for 1 .. 3;
 say $get->();                                    # 3
+say $get2->();                                   # 0
 ```
 
-- A Java lambda captures **values**, which is why they must be effectively final.
-- A Perl closure captures the **variable**. Both closures above see the same `$count`.
-- Because `$count` is already a heap box, the generated class simply holds a reference to that box.
-- This works across compilation units: code compiled later by `eval` captures variables of code compiled earlier.
+- A Java lambda captures **values**, so they must be effectively final. A Perl closure captures the **variable**: `$inc` and `$get` share one `$count`.
+- That variable is **closed over**: it outlives the call that created it, and each call gets its own. Private state without a class.
+- In the implementation: `my` allocates a new box each time it runs, and the closure holds a reference to that box.
 
 <div class="takeaway">The box that costs us in arithmetic is what makes closures cheap and correct.</div>
 
 Note:
 Each anonymous sub is its own generated class; creating a closure instantiates it with references to the captured boxes.
 Java programmers get the same effect by hand with a one-element array or an AtomicInteger.
+The closed-over variable is the point to land: after make_counter returns, $count has no name anywhere in the program, yet it is still alive and still mutable. Two calls give two independent counters.
+This also works across compilation units: code compiled later by eval captures variables of code compiled earlier. The eval slide shows it.
 
 ---
 
