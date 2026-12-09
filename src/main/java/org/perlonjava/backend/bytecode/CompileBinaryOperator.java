@@ -782,8 +782,17 @@ public class CompileBinaryOperator {
             }
         }
 
-        bytecodeCompiler.compileNode(node.left, -1, leftCtx);
-        int rs1 = bytecodeCompiler.lastResultReg;
+        boolean rangeOrFlipFlop = node.operator.equals("..") || node.operator.equals("...");
+        int rs1;
+        if (rangeOrFlipFlop && node.left instanceof OperatorNode regex
+                && "quoteRegex".equals(regex.operator)) {
+            // A bare regex endpoint in scalar range syntax is a match against $_,
+            // matching the JVM backend's flip-flop operand lowering.
+            rs1 = CompileOperator.compileImplicitRegexMatch(bytecodeCompiler, regex);
+        } else {
+            bytecodeCompiler.compileNode(node.left, -1, leftCtx);
+            rs1 = bytecodeCompiler.lastResultReg;
+        }
 
         int rightCtx;
         if (isListOp) {
@@ -804,15 +813,20 @@ public class CompileBinaryOperator {
             // backend by compiling it as a string constant.
             rightNode = new StringNode(identifier.name, identifier.getIndex());
         }
-        bytecodeCompiler.compileNode(rightNode, -1, rightCtx);
-        int rs2 = bytecodeCompiler.lastResultReg;
+        int rs2;
+        if (rangeOrFlipFlop && rightNode instanceof OperatorNode regex
+                && "quoteRegex".equals(regex.operator)) {
+            rs2 = CompileOperator.compileImplicitRegexMatch(bytecodeCompiler, regex);
+        } else {
+            bytecodeCompiler.compileNode(rightNode, -1, rightCtx);
+            rs2 = bytecodeCompiler.lastResultReg;
+        }
 
         // Emit opcode based on operator (delegated to helper method)
         // In list context, both forms are range operators.  In scalar context
         // both are stateful flip-flops; `...` only changes when the right
         // operand starts being considered.  Subroutine bodies start in
         // RUNTIME context, so defer that choice to the opcode handler.
-        boolean rangeOrFlipFlop = node.operator.equals("..") || node.operator.equals("...");
         int rd = rangeOrFlipFlop
                 ? CompileBinaryOperatorHelper.compileRangeOrFlipFlop(
                         bytecodeCompiler, node.operator, rs1, rs2, node.getIndex(), outerCtx,
