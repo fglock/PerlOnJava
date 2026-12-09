@@ -10,6 +10,14 @@ my $BATCH_SIZE = {
     method_anchor => 1,
     closure_anchor => 1,
     closure => 512,
+    call_lexical => 512,
+    call_literal => 512,
+    closure_constant => 512,
+    method_get_implicit => 512,
+    method_get_self => 512,
+    method_add_lexical => 512,
+    method_return_self => 512,
+    object_construct_release => 512,
     dispatch => 256,
     numeric => 64,
     string => 128,
@@ -17,6 +25,16 @@ my $BATCH_SIZE = {
     life => 1,
     json => 32,
 }->{$workload} // die "unknown workload: $workload\n";
+my %GENERAL_CHECKSUM = (
+    call_lexical => '2',
+    call_literal => '18',
+    closure_constant => '18',
+    method_get_implicit => '23',
+    method_get_self => '23',
+    method_add_lexical => '24',
+    method_return_self => 'PerlOnJava::Bench::General',
+    object_construct_release => '23',
+);
 
 my ($anchor_reset, $anchor_batch, $anchor_checksum);
 if ($workload eq 'method_anchor') {
@@ -39,6 +57,11 @@ elsif ($workload eq 'closure_anchor') {
 
 my $closure_value = 17;
 my $closure = sub { $closure_value * 3 + 2 };
+my $constant = 17;
+my $constant_closure = sub { $constant + 1 };
+
+sub bench_return_arg { $_[0] + 1 }
+sub bench_return_literal { 18 }
 
 {
     package PerlOnJava::Bench::Dispatch;
@@ -46,6 +69,16 @@ my $closure = sub { $closure_value * 3 + 2 };
 }
 my $dispatch_object = bless { value => 23 }, 'PerlOnJava::Bench::Dispatch';
 my $dispatch_method = $dispatch_object->can('read_hash');
+
+{
+    package PerlOnJava::Bench::General;
+    sub get_implicit { $_[0]->{value} }
+    sub get_self { my ($self) = @_; return $self->{value} }
+    sub add_lexical { my ($self, $value) = @_; return $self->{value} + $value }
+    sub return_self { my ($self) = @_; return $self }
+}
+my $general_object = bless { value => 23 }, 'PerlOnJava::Bench::General';
+my $general_arg = 1;
 
 our $NUMERIC_GLOBAL = 0;
 my $text_seed = 'PerlOnJava-performance-window';
@@ -75,6 +108,33 @@ elsif ($workload eq 'closure_anchor') {
 }
 elsif ($workload eq 'closure') {
     $perform_one = sub { $closure->() };
+}
+elsif ($workload eq 'call_lexical') {
+    $perform_one = sub { bench_return_arg($general_arg) };
+}
+elsif ($workload eq 'call_literal') {
+    $perform_one = sub { bench_return_literal() };
+}
+elsif ($workload eq 'closure_constant') {
+    $perform_one = sub { $constant_closure->() };
+}
+elsif ($workload eq 'method_get_implicit') {
+    $perform_one = sub { $general_object->get_implicit() };
+}
+elsif ($workload eq 'method_get_self') {
+    $perform_one = sub { $general_object->get_self() };
+}
+elsif ($workload eq 'method_add_lexical') {
+    $perform_one = sub { $general_object->add_lexical($general_arg) };
+}
+elsif ($workload eq 'method_return_self') {
+    $perform_one = sub { ref($general_object->return_self()) };
+}
+elsif ($workload eq 'object_construct_release') {
+    $perform_one = sub {
+        my $object = bless { value => 23 }, 'PerlOnJava::Bench::General';
+        return $object->{value};
+    };
 }
 elsif ($workload eq 'dispatch') {
     $perform_one = sub { $dispatch_method->($dispatch_object, 5) };
@@ -157,6 +217,13 @@ while (my $line = <STDIN>) {
         die "closure anchor checksum mismatch: got $checksum expected $anchor_checksum\n"
                 unless "$checksum" eq "$anchor_checksum";
         $reported_checksum = $anchor_checksum;
+        $checksum_verified = JSON::PP::true;
+    }
+    elsif (exists $GENERAL_CHECKSUM{$workload}) {
+        my $expected = $GENERAL_CHECKSUM{$workload};
+        die "$workload checksum mismatch: got $checksum expected $expected\n"
+                unless "$checksum" eq $expected;
+        $reported_checksum = $expected;
         $checksum_verified = JSON::PP::true;
     }
     my $units_per_operation = $workload eq 'life' ? 50
