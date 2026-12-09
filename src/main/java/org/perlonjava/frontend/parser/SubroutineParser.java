@@ -435,6 +435,18 @@ public class SubroutineParser {
                     // known package we still accept indirect-object syntax above.
                     || (subExists && isPackage == null && !isKnownSub
                         && isDirectBarewordArgumentBoundary(token) && !qualifiedNewClass)
+                    // A known scalar-leading multi-argument prototype makes an
+                    // unqualified bareword followed by a scalar sigil an
+                    // ordinary first argument (for example, `is blessed $obj,
+                    // $class`). Keep the indirect constructor probe for `new`,
+                    // whose class-name syntax is intentionally ambiguous here.
+                    || (subExists && isPackage == null && !isKnownSub
+                        && prototype != null && prototype.length() > 1
+                        && prototype.charAt(0) == '$'
+                        && !sourceSubName.equals("new")
+                        && !packageName.contains("::")
+                        && token.type == LexerTokenType.OPERATOR
+                        && token.text.equals("$"))
                     // If packageName is not a known class and the next token is itself a
                     // bareword identifier, then `packageName` is more likely a method name
                     // (e.g. `new`) rather than a class — and the inner `packageName IDENT`
