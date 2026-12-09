@@ -631,6 +631,17 @@ public class SubroutineParser {
                         currentIndex, invocantIndex);
             }
 
+            // Under strict subs, a bareword followed by a quoted string is
+            // parsed as a malformed indirect call (for example, `include
+            // 'template'`), not as a runtime call to an undeclared sub. Keep
+            // that distinction when this source is compiled by string eval.
+            if (!isMethod
+                    && parser.ctx.symbolTable.isStrictOptionEnabled(
+                            org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_SUBS)
+                    && peek(parser).type == LexerTokenType.STRING) {
+                parser.throwErrorAtToken(currentIndex, "syntax error");
+            }
+
             // Perl allows calling not-yet-declared subs without parentheses when the
             // following token is not an identifier (e.g. `skip "msg", 2;`).
             // This is heavily used by the perl5 test harness (test.pl) inside SKIP/TODO blocks.
