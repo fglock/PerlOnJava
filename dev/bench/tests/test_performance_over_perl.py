@@ -206,12 +206,15 @@ class AnchorWorkerTests(unittest.TestCase):
         root = MODULE_PATH.parents[2]
         worker = root / "dev/bench/performance_workload.pl"
         expected = {
-            "call_lexical": "2",
+            "call_lexical_implicit": "2",
+            "call_lexical_explicit": "2",
             "call_literal": "18",
             "closure_constant": "18",
             "method_get_implicit": "23",
             "method_get_self": "23",
             "method_add_lexical": "24",
+            "method_add_literal": "24",
+            "method_add_unused_arg": "24",
             "method_return_self": "PerlOnJava::Bench::General",
             "object_construct_release": "23",
         }
