@@ -131,6 +131,20 @@ and Life must meet that rule individually, and no scored workload may be below
 0.90x. Behavior, JVM/interpreter parity, memory safety, and lifecycle semantics
 remain separate correctness gates. See issue #1196 for its diagnostic matrix.
 
+The call anchors do not stand in for general call performance. The default
+portfolio also measures named calls with lexical arguments and literal
+returns, constant-body closures, getter and argument-taking methods, methods
+that return their receiver, and construction and release of a small blessed
+hash. A semantically equivalent perturbation of an anchor (a literal replaced
+by a lexical holding the same value, an implicit return replacing an explicit
+`return`, or one additional unused argument) is representative only when its
+per-operation cost is within 1.5 times the anchor. Otherwise report it as a
+separate call shape. Every measured PerlOnJava unit records whether it ran on
+the JVM or interpreter backend; interpreted units are ineligible for JVM
+performance summaries. The release regression guard compares each general
+call workload with the previous release JAR on the same runner and fails when
+the lower bound of the paired 95% interval falls below 0.8.
+
 ## Progress tracking
 
 ### Current status: method and Life remain below the blead criterion
