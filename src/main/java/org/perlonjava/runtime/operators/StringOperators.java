@@ -645,11 +645,11 @@ public class StringOperators {
     private static RuntimeScalar stringConcat(RuntimeScalar runtimeScalar, RuntimeScalar b,
                                               boolean warnLeftUninitialized,
                                               boolean warnRightUninitialized) {
-        RuntimeScalar overloaded = tryStringConcatOverload(runtimeScalar, b);
-        if (overloaded != null) return overloaded;
-
         RuntimeScalar aResolved = resolveTiedStringOperand(runtimeScalar);
         RuntimeScalar bResolved = resolveTiedStringOperand(b);
+        RuntimeScalar overloaded = tryStringConcatOverload(aResolved, bResolved);
+        if (overloaded != null) return overloaded;
+
         // Most callers select the warning-aware concat at compile time. Eval
         // STRING can change ${^WARNING_BITS} from a BEGIN block, after the
         // enclosing call site was compiled, so retain a cheap undef-only
@@ -1127,6 +1127,7 @@ public class StringOperators {
         StringBuilder sb = new StringBuilder();
         java.util.List<RuntimeScalar> resolvedElements = isStringInterpolation
                 ? new java.util.ArrayList<>() : null;
+        boolean hasBlessedElement = false;
         boolean hasExecutableValue = preserveRegexArrayParts || (isStringInterpolation
                 && RuntimeRegexTemplate.hasExecutableValue(separatorResolved));
         boolean start = true;
@@ -1152,6 +1153,7 @@ public class StringOperators {
                 // continue to use the stringified value accumulated below.
                 resolvedElements.add(materialized);
                 hasExecutableValue |= RuntimeRegexTemplate.hasExecutableValue(materialized);
+                hasBlessedElement |= RuntimeScalarType.blessedId(materialized) < 0;
             }
             if (RuntimeScalarType.effectiveType(resolved) == RuntimeScalarType.STRING) {
                 hasUtf8 = true;
@@ -1162,6 +1164,21 @@ public class StringOperators {
         if (hasExecutableValue) {
             return recordJoinTaint(RuntimeRegexTemplate.buildJoined(
                     separatorResolved, resolvedElements));
+        }
+        if (isStringInterpolation && hasBlessedElement) {
+            // Interpolated strings use Perl's concatenation overload when a
+            // blessed value appears among their parts. A join that stringifies
+            // each part first loses deferred values returned by tied FETCH.
+            RuntimeScalar interpolated = new RuntimeScalar("");
+            boolean firstPart = true;
+            for (RuntimeScalar part : resolvedElements) {
+                if (!firstPart) {
+                    interpolated = stringConcat(interpolated, separatorResolved);
+                }
+                interpolated = stringConcat(interpolated, part);
+                firstPart = false;
+            }
+            return recordJoinTaint(interpolated);
         }
         RuntimeScalar res = new RuntimeScalar(sb.toString());
         if (!hasUtf8) {

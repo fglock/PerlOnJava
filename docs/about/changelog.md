@@ -23,6 +23,7 @@ priorities and future plans.
   imported core-name subs, indirect constructors, parenthesized loop labels,
   and fat-comma arguments after prototype block callbacks.
 - Resolve interpreter direct calls through dynamically localized typeglobs.
+- Preserve overload results when string concatenation fetches a tied operand.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
