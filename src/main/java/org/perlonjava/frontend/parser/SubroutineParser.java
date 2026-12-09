@@ -216,7 +216,11 @@ public class SubroutineParser {
         if (!isMethod && !peek(parser).text.equals("(")
                 && parser.ctx.symbolTable.isStrictOptionEnabled(
                         org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_SUBS)
-                && peek(parser).type == LexerTokenType.STRING
+                // Quoted Perl strings are tokenized as quote delimiters plus
+                // their contents, rather than as a single STRING token.
+                && (peek(parser).type == LexerTokenType.STRING
+                    || peek(parser).text.equals("'")
+                    || peek(parser).text.equals("\""))
                 && !CORE_PROTOTYPES.containsKey(subName)
                 && !GlobalVariable.existsGlobalCodeRef(fullName)
                 && !GlobalVariable.isSubs.getOrDefault(fullName, false)) {

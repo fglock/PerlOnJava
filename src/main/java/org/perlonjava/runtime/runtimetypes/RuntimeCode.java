@@ -13959,6 +13959,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             ExecutionRuntimeState executionState = runtime.executionState();
             org.perlonjava.runtime.CompilationRuntimeState compilationState =
                     runtime.compilationState;
+            // Perl's delayed <$fh> diagnostic context belongs to the active
+            // subroutine; a read in a helper must not leak after it returns.
+            RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
             // Always push args for getCurrentArgs() support (used by List::Util::any/all/etc.)
             pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock, executionState);
             pushCallContext(callContext, executionState);
@@ -14055,6 +14058,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     popJvmClosureFrame(closureFrame);
                 }
                 popActiveCode(this, executionState, runtime.lifecycleState);
+                RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
                 popArgs(executionState); // also pops hasArgsStack — see popArgs() implementation
                 finishActiveCodeOwnerRelease();
                 if (DebugState.isDebugMode()) {
@@ -14165,6 +14169,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // Always push args for getCurrentArgs() support (used by List::Util::any/all/etc.)
             pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock);
             pushCallContext(callContext);
+            // Keep delayed readline diagnostics scoped to this call frame.
+            RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
             pushActiveCode(this);
 
             // hasArgs tracking for caller()[4]:
@@ -14250,6 +14256,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     popJvmClosureFrame(closureFrame);
                 }
                 popActiveCode(this);
+                RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
                 popArgs(); // also pops hasArgsStack — see popArgs() implementation
                 finishActiveCodeOwnerRelease();
                 if (DebugState.isDebugMode()) {
