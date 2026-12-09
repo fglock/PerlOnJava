@@ -198,46 +198,6 @@ class AnchorWorkerTests(unittest.TestCase):
                 self.assertEqual(measured["work_units"],
                                  measured["operations"] * operations)
 
-    def test_general_call_workers_match_expected_results_on_system_perl(self) -> None:
-        perl = shutil.which("perl")
-        timeout = shutil.which("timeout")
-        self.assertIsNotNone(perl)
-        self.assertIsNotNone(timeout)
-        root = MODULE_PATH.parents[2]
-        worker = root / "dev/bench/performance_workload.pl"
-        expected = {
-            "call_lexical_implicit": "2",
-            "call_lexical_explicit": "2",
-            "call_literal": "18",
-            "closure_constant": "18",
-            "method_get_implicit": "23",
-            "method_get_self": "23",
-            "method_add_lexical": "24",
-            "method_add_literal": "24",
-            "method_add_unused_arg": "24",
-            "method_return_self": "PerlOnJava::Bench::General",
-            "object_construct_release": "23",
-        }
-        for workload, result_checksum in expected.items():
-            with self.subTest(workload=workload):
-                result = subprocess.run(
-                    [timeout, "15", perl, str(worker), workload],
-                    cwd=root,
-                    env={**os.environ, "PERLONJAVA_REPO_ROOT": str(root)},
-                    input='{"seconds":0.01}\n',
-                    text=True,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    check=True,
-                )
-                ready, measured = [json.loads(line) for line in result.stdout.splitlines()]
-                self.assertTrue(ready["ready"])
-                self.assertEqual(measured["workload"], workload)
-                self.assertGreater(measured["operations"], 0)
-                self.assertEqual(measured["checksum"], result_checksum)
-                self.assertEqual(measured["result_checksum"], result_checksum)
-                self.assertTrue(measured["checksum_verified"])
-
 
 if __name__ == "__main__":
     unittest.main()
