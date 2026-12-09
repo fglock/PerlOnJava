@@ -1,6 +1,6 @@
 # Weaken & DESTROY - Architecture Guide
 
-**Last Updated:** 2026-07-24
+**Last Updated:** 2026-12-09
 **Status:** PRODUCTION READY
 - 841/841 Moo subtests (100%)
 - 13858/13858 DBIx::Class subtests across 314 test files (100%, 0 Dubious) — measured on branch `perf/dbic-safe-port` at `2ef41907d`
@@ -23,10 +23,12 @@ PerlOnJava implements Perl 5's `DESTROY` and `Scalar::Util::weaken` semantics
 using a **selective reference-counting overlay** on top of the JVM's tracing
 garbage collector. The JVM already handles memory reclamation (including
 circular references), so PerlOnJava does not need full Perl 5-style refcounting.
-Instead, it tracks refcounts only for the small subset of objects that require
-deterministic destruction: those blessed into a class with a `DESTROY` method,
-plus a few ancillary cases (anonymous containers, closures with captures).
-Everything else is left to the JVM GC with zero bookkeeping overhead. Weak
+Instead, it tracks refcounts only when Perl-visible lifetime behavior depends
+on deterministic release: objects blessed into a class with a `DESTROY`
+method, weakened objects, and aggregates whose stored references participate
+in observable destruction or resource ownership. An empty or plain-value
+blessed hash or array stays untracked. Everything else is left to JVM graph
+reachability with minimal bookkeeping. Weak
 references (`weaken()`) are tracked in a separate registry (`WeakRefRegistry`)
 and are cleared when a tracked object's refcount hits zero or when a
 reachability sweep determines the object is unreachable from Perl roots.
@@ -38,10 +40,10 @@ The system is designed around three principles:
    are guarded by cheap checks (`refCount >= 0`, `refCountOwned`, empty
    pending list) that short-circuit for untracked objects.
 
-2. **Correctness over completeness.** The system tracks only objects that
-   *need* tracking (blessed into a DESTROY class), avoiding the full Perl 5
-   reference-counting burden. Weak references are registered externally and
-   cleared as a side-effect of DESTROY.
+2. **Correctness over completeness.** The system tracks only objects whose
+   lifecycle is observable, avoiding the full Perl 5 reference-counting
+   burden. Weak references are registered externally and cleared when their
+   referent's lifetime ends.
 
 3. **Perl-semantics first.** Ownership that affects deterministic destruction
    is recorded at the Perl scalar boundary. The reachability walker
@@ -130,8 +132,8 @@ back-references) and cascade to break Moo's accessor inlining.
 
 | Value | Meaning |
 |-------|---------|
-| `-1` | **Untracked.** Default state. Object is unblessed or blessed into a class without DESTROY. No refCount bookkeeping occurs. `weaken()` transitions non-CODE objects to WEAKLY_TRACKED (-2) and registers the weak ref in WeakRefRegistry. CODE refs stay at -1. |
-| `0` | **Birth-tracked.** Freshly blessed into a DESTROY class, anonymous hash via `createReferenceWithTrackedElements()`, or closures with captures via `RuntimeCode.makeCodeObject()`. No variable holds a reference yet -- `setLarge()` will increment to 1 on first assignment. |
+| `-1` | **Untracked.** Default state. An object blessed into a class without DESTROY stays untracked unless it has weak observers, an existing counted owner, or observable aggregate children. `weaken()` transitions non-CODE objects to WEAKLY_TRACKED (-2) and registers the weak ref in WeakRefRegistry. CODE refs stay at -1. |
+| `0` | **Birth-tracked.** A fresh object blessed into a DESTROY class, an anonymous aggregate containing reference elements, or a closure with captures. No variable holds a reference yet -- `setLarge()` will increment to 1 on first assignment. |
 | `> 0` | **Tracked.** N strong references exist in named variables. Each `setLarge()` assignment increments; each scope exit or reassignment decrements. |
 | `-2` | **WEAKLY_TRACKED.** Entered when `weaken()` is called on an untracked non-CODE object (refCount == -1). A heuristic allowing weak ref clearing when a strong ref is explicitly dropped via `undefine()`. `setLarge()` and `scopeExitCleanup()` do NOT clear weak refs for this state — only explicit `undefine()`. |
 | `MIN_VALUE` | **Destroyed.** DESTROY has been called (or is in progress). Prevents double-destruction. |
@@ -264,6 +266,13 @@ changes or methods are redefined.
 **`classHasDestroy(blessId, className)`:** Checks (via cache) whether a class
 defines DESTROY or AUTOLOAD. Populates the `destroyClasses` BitSet on first
 lookup per class. Called by `bless()` to decide whether to activate tracking.
+Empty and plain-value blessed hashes and arrays remain untracked when the
+class has no observable destructor. Aggregates containing references retain
+owner tracking because destructor code, `B::SV::REFCNT`, and runtime-managed
+resources can observe those edges. If an untracked blessed aggregate later
+receives a tracked reference, its existing reference elements are reconciled
+before counted tracking starts. Method and `@ISA` cache invalidation keeps
+late destructor definitions visible to the release path.
 
 **`callDestroy(referent)` flow:**
 
@@ -329,7 +338,7 @@ decrements at statement boundaries so that temporaries survive long enough to
 be used.
 
 **The `active` field:** A `boolean` that is always `true`. Birth-tracked
-objects (anonymous hashes and closures with captures) need balanced refCount
+objects (anonymous aggregates with reference elements and closures with captures) need balanced refCount
 tracking from the start, so the mortal system cannot be lazily activated.
 Most operations are guarded by cheap checks (`refCount >= 0`,
 `refCountOwned`, empty pending list) that make the overhead negligible for

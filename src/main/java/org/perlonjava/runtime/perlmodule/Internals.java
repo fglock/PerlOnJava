@@ -682,9 +682,16 @@ public class Internals extends PerlModuleBase {
                 boolean pendingBlessTemporary = fieldOwnedMethodResult
                         && argumentFrameOwners == 0
                         && MortalList.hasPendingBlessTemporaryFor(base);
+                String referentClass = base.blessId == 0
+                        ? null : NameNormalizer.getBlessStr(base.blessId);
+                boolean referentHasDestroy = referentClass != null
+                        && DestroyDispatch.classHasDestroy(base.blessId, referentClass);
                 boolean activeArgumentOwner = fieldOwnedMethodResult
                         && argumentFrameOwners == 0
-                        && RuntimeCode.hasUncountedActiveHashArgumentOwner(base);
+                        && DestroyDispatch.isInsideDestroy()
+                        && !referentHasDestroy
+                        && (RuntimeCode.hasUncountedActiveHashArgumentOwner(base)
+                            || hasActiveUserArgumentOwner(base));
                 if (pendingBlessTemporary) {
                     // The first bless result remains a mortal Perl owner until
                     // its deferred temp boundary drains. The hash slot is a
@@ -692,9 +699,9 @@ public class Internals extends PerlModuleBase {
                     adjust++;
                 } else if (activeArgumentOwner) {
                     // This is an alternate signal for the same untracked
-                    // owner when the value is observed through an active hash
+                    // owner when the value is observed through an active user
                     // argument. Do not count it again when the bless mortal
-                    // already accounts for that owner.
+                    // already accounts for it.
                     adjust++;
                 }
             }
@@ -702,6 +709,28 @@ public class Internals extends PerlModuleBase {
             return new RuntimeScalar(reported).getList();
         }
         return new RuntimeScalar(1).getList();
+    }
+
+    private static boolean hasActiveUserArgumentOwner(RuntimeBase referent) {
+        if (referent == null || PerlRuntime.currentOrNull() == null) return false;
+        java.util.List<RuntimeArray> activeArgs = RuntimeCode.snapshotArgsStack();
+        for (int depth = 0; depth < activeArgs.size(); depth++) {
+            RuntimeCode activeCode = RuntimeCode.getActiveCodeAt(depth);
+            if (activeCode == null || activeCode.packageName == null
+                    || "B".equals(activeCode.packageName)
+                    || activeCode.packageName.startsWith("B::")
+                    || "Internals".equals(activeCode.packageName)) continue;
+            RuntimeArray arguments = activeArgs.get(depth);
+            for (int index = 0; index < arguments.elements.size(); index++) {
+                RuntimeScalar argument = arguments.elements.get(index);
+                if (argument == null || argument.value != referent
+                        || !RuntimeScalarType.isReference(argument)
+                        || WeakRefRegistry.isweak(argument)) continue;
+                if (index == 0 && "DESTROY".equals(activeCode.subName)) continue;
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Return a reference whose displayed address was observed in this runtime. */
