@@ -210,6 +210,19 @@ public class SubroutineParser {
                 : NameNormalizer.normalizeVariableName(subName, parser.ctx.symbolTable.getCurrentPackage());
         boolean dynamicCoreGlobalCall = fullName.startsWith("CORE::GLOBAL::");
 
+        // A quoted argument cannot make an unresolved bareword a valid
+        // indirect method call under strict subs. Check before creating a
+        // pseudo CODE slot, which is only a deferred-resolution placeholder.
+        if (!isMethod && !hasParentheses
+                && parser.ctx.symbolTable.isStrictOptionEnabled(
+                        org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_SUBS)
+                && peek(parser).type == LexerTokenType.STRING
+                && !CORE_PROTOTYPES.containsKey(subName)
+                && !GlobalVariable.existsGlobalCodeRef(fullName)
+                && !GlobalVariable.isSubs.getOrDefault(fullName, false)) {
+            parser.throwErrorAtToken(currentIndex, "syntax error");
+        }
+
         // Check if we are parsing a method;
         // Otherwise, check that the subroutine exists in the global namespace - then fetch prototype and attributes
         // Special case: For method calls to 'new', don't require existence check (for generated constructors)
@@ -629,17 +642,6 @@ public class SubroutineParser {
                 ListNode arguments = consumeArgsWithPrototype(parser, "@");
                 return makeIndirectCall(parser, invocant, "import", arguments,
                         currentIndex, invocantIndex);
-            }
-
-            // Under strict subs, a bareword followed by a quoted string is
-            // parsed as a malformed indirect call (for example, `include
-            // 'template'`), not as a runtime call to an undeclared sub. Keep
-            // that distinction when this source is compiled by string eval.
-            if (!isMethod
-                    && parser.ctx.symbolTable.isStrictOptionEnabled(
-                            org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_SUBS)
-                    && peek(parser).type == LexerTokenType.STRING) {
-                parser.throwErrorAtToken(currentIndex, "syntax error");
             }
 
             // Perl allows calling not-yet-declared subs without parentheses when the
