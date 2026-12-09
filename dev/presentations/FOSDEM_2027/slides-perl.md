@@ -212,12 +212,13 @@ jcpan -t Mojolicious          # run a distribution's tests without installing
 
 Installable and running today, among others:
 
-**Moo** · **Moose** (bundled) · **DBIx::Class** · **Catalyst** · **Mojolicious** · **Template Toolkit** · **WWW::Mechanize** · **Type::Tiny** · **Object::Pad** · **Future::AsyncAwait**
+**Moo** · **Moose** (bundled) · **DBIx::Class** · **Catalyst** · **Mojolicious** · **Dancer2** · **Template Toolkit** · **WWW::Mechanize** · **Type::Tiny** · **Object::Pad** · **Future::AsyncAwait**
 
 <div class="takeaway">The test is the one you already trust: the distribution's own test suite, run by <code>jcpan -t</code>.</div>
 
 Note:
 DBIx::Class 0.082843 passes its full test suite. Upstream Moose's own tests pass at about 99 percent.
+Dancer2 2.3.0 is the most recent addition: it joined the CPAN acceptance gate on 2026-12-07 (PR 2347), with a runnable example in examples/dancer2.
 Web applications run in a single process on a bundled PSGI server; there is no prefork server because there is no fork.
 
 ---
@@ -417,7 +418,7 @@ Releases follow Perl's version numbers: 5.44.2 is the current release.
 
 - Perl 5 on the JVM: one JAR, `jperl`, `jcpan`, `jprove`.
 - Since the workshop: deterministic **`DESTROY`** with **`weaken`**, **threads**, a **Perl-compatible regex engine**, and **`jcpan`**.
-- **Moose**, **DBIx::Class**, **Catalyst**, and **Mojolicious** install and run. **DBI** works over JDBC.
+- **Moose**, **DBIx::Class**, **Catalyst**, **Mojolicious**, and **Dancer2** install and run. **DBI** works over JDBC.
 - Evidence: 575 of 575 selected core test files; 70.9% of a random CPAN sample.
 - Not there yet: **`fork`**, and **speed**.
 
