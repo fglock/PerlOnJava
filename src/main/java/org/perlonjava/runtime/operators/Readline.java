@@ -53,6 +53,11 @@ public class Readline {
             }
         }
 
+        if (fileHandle != null && RuntimeScalarType.isReference(fileHandle)
+                && !isGlobReference(fileHandle)) {
+            throw new PerlCompilerException("Not a GLOB reference");
+        }
+
         RuntimeIO fh;
         if (fileHandle != null && fileHandle.isString()) {
             String name = NameNormalizer.normalizeVariableName(fileHandle.toString(), "main");
@@ -145,6 +150,18 @@ public class Readline {
             // Handle SCALAR context (original behavior)
             return readline(fh);
         }
+    }
+
+    private static boolean isGlobReference(RuntimeScalar scalar) {
+        if (scalar.type == RuntimeScalarType.GLOBREFERENCE) {
+            return true;
+        }
+        if (scalar.type != RuntimeScalarType.REFERENCE
+                || !(scalar.value instanceof RuntimeScalar referent)) {
+            return false;
+        }
+        return referent.type == RuntimeScalarType.GLOB
+                || referent.type == RuntimeScalarType.GLOBREFERENCE;
     }
 
     public static RuntimeScalar readline(RuntimeIO runtimeIO) {
