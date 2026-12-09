@@ -390,6 +390,10 @@ public class EmitterMethodCreator implements Opcodes {
             throw fallback;
         } catch (ArrayIndexOutOfBoundsException frameComputeCrash) {
             discardPendingFormatExpressions(ctx);
+            if (!USE_INTERPRETER_FALLBACK) {
+                discardUninstalledDirectCallDescriptors(ctx);
+                throw frameComputeCrash;
+            }
             // ASM frame computation failed - fall back to interpreter
             // This commonly happens with nested defers and complex control flow
             
