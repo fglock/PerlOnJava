@@ -22,9 +22,28 @@ from typing import Any
 
 WORKLOADS = (
     "method_anchor", "closure_anchor", "life",
+    "method_anchor_lexical", "method_anchor_unused", "closure_anchor_implicit",
     "closure", "dispatch", "numeric", "string", "regex", "json",
+    "call_lexical_implicit", "call_lexical_explicit", "call_literal",
+    "closure_constant", "method_get_implicit", "method_get_self",
+    "method_add_lexical", "method_add_literal", "method_add_unused_arg",
+    "method_return_self", "object_construct_release",
+    "small_array_construct_push",
 )
+ANCHOR_VARIANTS = {
+    "method_anchor": ("method_anchor_lexical", "method_anchor_unused"),
+    "closure_anchor": ("closure_anchor_implicit",),
+}
+GENERAL_CALL_WORKLOADS = (
+    "call_lexical_implicit", "call_lexical_explicit", "call_literal",
+    "closure_constant", "method_get_implicit", "method_get_self",
+    "method_add_lexical", "method_add_literal", "method_add_unused_arg",
+    "method_return_self", "object_construct_release",
+)
+ALLOCATION_WORKLOADS = ("small_array_construct_push",)
 WORKER = Path("dev/bench/performance_workload.pl")
+GENERAL_WORKER = Path("dev/bench/general_call_workload.pl")
+GENERAL_SHAPES = Path("dev/bench/general_call_shapes.pl")
 LIFE_SCRIPT = Path("examples/life_bitpacked.pl")
 METHOD_ANCHOR = Path("dev/bench/benchmark_method.pl")
 CLOSURE_ANCHOR = Path("dev/bench/benchmark_closure.pl")
@@ -107,6 +126,8 @@ def metadata(args: argparse.Namespace) -> dict[str, Any]:
         "git_commit": git_commit,
         "source_sha256": {
             str(WORKER): sha256(ROOT / WORKER),
+            str(GENERAL_WORKER): sha256(ROOT / GENERAL_WORKER),
+            str(GENERAL_SHAPES): sha256(ROOT / GENERAL_SHAPES),
             str(LIFE_SCRIPT): sha256(ROOT / LIFE_SCRIPT),
             str(METHOD_ANCHOR): sha256(ROOT / METHOD_ANCHOR),
             str(CLOSURE_ANCHOR): sha256(ROOT / CLOSURE_ANCHOR),
@@ -159,7 +180,9 @@ def metadata(args: argparse.Namespace) -> dict[str, Any]:
 
 def worker_command(engine: str, workload: str, args: argparse.Namespace) -> list[str]:
     executable = args.perl if engine == "perl" else args.jperl
-    command = [executable, str(WORKER), workload]
+    worker = (GENERAL_WORKER if workload in GENERAL_CALL_WORKLOADS + ALLOCATION_WORKLOADS
+              else WORKER)
+    command = [executable, str(worker), workload]
     timeout = shutil.which(args.timeout_command)
     if timeout is None:
         raise RuntimeError(f"timeout command not found: {args.timeout_command}")
@@ -215,6 +238,13 @@ def process_priority_satisfies_request(requested_nice: int | None,
     )
 
 
+def interpreter_fallback_notes(stderr: str) -> list[str]:
+    """Recognize current and previous-release fallback diagnostics."""
+    return [line.strip() for line in stderr.splitlines()
+            if "interpreter fallback" in line.lower()
+            or "using interpreter backend" in line.lower()]
+
+
 def stability(windows: list[dict[str, Any]]) -> dict[str, Any]:
     if len(windows) < 5:
         return {"stable": False, "slope": None, "coefficient_of_variation": None}
@@ -245,6 +275,8 @@ def run_engine(engine: str, workload: str, args: argparse.Namespace,
         environment["PERLONJAVA_JAR"] = str(Path(selected_jar).resolve())
     elif engine in {"candidate", "reference"}:
         environment.pop("PERLONJAVA_JAR", None)
+    if engine in {"jperl", "candidate", "reference"}:
+        environment["JPERL_SHOW_FALLBACK"] = "1"
     command = worker_command(engine, workload, args)
     with stderr_path.open("w", encoding="utf-8") as stderr_file:
         process = subprocess.Popen(
@@ -291,15 +323,25 @@ def run_engine(engine: str, workload: str, args: argparse.Namespace,
             if return_code != 0:
                 raise RuntimeError(f"{engine} worker exited {return_code}; see {stderr_path}")
 
+            fallback_notes = []
+            backend = "perl" if engine == "perl" else "jvm"
+            if engine != "perl" and stderr_path.is_file():
+                fallback_notes = interpreter_fallback_notes(stderr_path.read_text(
+                    encoding="utf-8", errors="replace"))
+                if fallback_notes:
+                    backend = "interpreter_fallback"
             return {
                 "engine": engine,
                 "workload": workload,
+                "backend": backend,
+                "fallback_notes": fallback_notes,
                 "stable": stable,
                 "priority_requested": requested_nice,
                 "priority_observed": observed_nice,
                 "priority_verified": priority_verified,
                 "command": command,
                 "ineligible_reason": (
+                    "interpreter fallback was observed" if fallback_notes else
                     "requested process niceness could not be verified"
                     if not priority_verified else None
                 ),
@@ -336,6 +378,62 @@ def bootstrap_interval(values: list[float], seed: int = 1196) -> list[float] | N
     return [low, high]
 
 
+def anchor_perturbations(pairs: list[dict[str, Any]], engine: str) -> dict[str, Any]:
+    """Compare per-operation costs only for eligible, checksum-matching runs."""
+    runs: dict[tuple[str, int], dict[str, Any]] = {}
+    for pair in pairs:
+        run = pair.get("engines", {}).get(engine)
+        if (run and pair.get("measurement_eligible", True)
+                and run.get("stable") and run.get("priority_verified", True)
+                and not run.get("fallback_notes") and run.get("measurements")
+                and all(window.get("checksum_verified") is True
+                        for window in run["measurements"])
+                and run.get("checksum") is not None):
+            runs[(pair["workload"], pair["pair_number"])] = run
+
+    result: dict[str, Any] = {}
+    for anchor, variants in ANCHOR_VARIANTS.items():
+        reports = {}
+        for variant in variants:
+            ratios = []
+            for (workload, number), baseline in runs.items():
+                comparison = runs.get((variant, number))
+                if workload != anchor or not comparison:
+                    continue
+                if baseline["checksum"] != comparison["checksum"]:
+                    continue
+                baseline_rate = statistics.median(
+                    item["work_units_per_second"] for item in baseline["measurements"])
+                variant_rate = statistics.median(
+                    item["work_units_per_second"] for item in comparison["measurements"])
+                if baseline_rate > 0 and variant_rate > 0:
+                    ratios.append(baseline_rate / variant_rate)
+            interval = bootstrap_interval(ratios)
+            within_limit = (interval[1] <= 1.5 if len(ratios) >= 7 and interval else None)
+            reports[variant] = {
+                "pairs": len(ratios),
+                "cost_ratio_geometric_mean": geometric_mean(ratios),
+                "bootstrap_95_percent_interval": interval,
+                "within_limit": within_limit,
+            }
+        verdicts = [report["within_limit"] for report in reports.values()]
+        representative = (False if False in verdicts else
+                          None if None in verdicts else True)
+        result[anchor] = {"representative": representative, "variants": reports}
+    return result
+
+
+def evidence_class(metadata: dict[str, Any], summary: dict[str, Any]) -> str:
+    """Only representative anchors can support the portfolio acceptance claim."""
+    if not metadata["protocol_eligibility"]["acceptance_protocol"]:
+        return "diagnostic_only"
+    reports = summary.get("anchor_perturbations", {})
+    if not all(reports.get(anchor, {}).get("representative") is True
+               for anchor in ANCHOR_VARIANTS):
+        return "diagnostic_only"
+    return "acceptance_candidate"
+
+
 def summarize(pairs: list[dict[str, Any]], workloads: tuple[str, ...],
               numerator_engine: str = "jperl",
               denominator_engine: str = "perl") -> dict[str, Any]:
@@ -353,6 +451,9 @@ def summarize(pairs: list[dict[str, Any]], workloads: tuple[str, ...],
             continue
         if (not denominator.get("priority_verified", True)
                 or not numerator.get("priority_verified", True)):
+            continue
+        if (denominator.get("fallback_notes") or numerator.get("fallback_notes")
+                or pair.get("measurement_eligible") is False):
             continue
         if not denominator["measurements"] or not numerator["measurements"]:
             continue
@@ -389,6 +490,15 @@ def summarize(pairs: list[dict[str, Any]], workloads: tuple[str, ...],
             groups[workload]["jperl_over_perl_geometric_mean"] = geometric_mean(values)
     return {
         "groups": groups,
+        "workload_tables": {
+            "anchors": {name: groups[name] for name in
+                        ("method_anchor", "closure_anchor", "life") if name in groups},
+            "general_calls": {name: groups[name] for name in GENERAL_CALL_WORKLOADS
+                              if name in groups},
+            "allocations": {name: groups[name] for name in ALLOCATION_WORKLOADS
+                            if name in groups},
+        },
+        "anchor_perturbations": anchor_perturbations(pairs, numerator_engine),
         "complete_portfolio_pairs": len(complete_pair_scores),
         "portfolio_numerator_over_denominator_geometric_mean": geometric_mean(complete_pair_scores),
         "portfolio_bootstrap_95_percent_interval": bootstrap_interval(complete_pair_scores),
@@ -406,8 +516,8 @@ def protocol_eligibility(args: argparse.Namespace) -> dict[str, Any]:
         reasons.append("PerlOnJava artifact comparison is attribution evidence, not Perl parity")
         if not getattr(args, "jperl_jar", None):
             reasons.append("candidate JAR is not pinned for artifact comparison")
-    if set(args.workloads) != {"method_anchor", "closure_anchor", "life"}:
-        reasons.append("workloads are not exactly the #1863 acceptance portfolio")
+    if not {"method_anchor", "closure_anchor", "life"}.issubset(args.workloads):
+        reasons.append("the #1863 acceptance portfolio is incomplete")
     if args.pairs < 7:
         reasons.append("fewer than seven independent process pairs requested")
     if args.initial_warmup_windows < 10 or args.max_warmup_windows < 60:
@@ -539,6 +649,8 @@ def main() -> int:
                 pair["checksum_match"]
                 and denominator_run.get("priority_verified", True)
                 and numerator_run.get("priority_verified", True)
+                and not denominator_run.get("fallback_notes")
+                and not numerator_run.get("fallback_notes")
             )
             denominator_rate = statistics.median(
                 [item["work_units_per_second"]
@@ -562,11 +674,8 @@ def main() -> int:
                 document["pairs"], tuple(args.workloads),
                 numerator_engine, denominator_engine,
             )
-            document["summary"]["evidence_class"] = (
-                "acceptance_candidate"
-                if document["metadata"]["protocol_eligibility"]["acceptance_protocol"]
-                else "diagnostic_only"
-            )
+            document["summary"]["evidence_class"] = evidence_class(
+                document["metadata"], document["summary"])
             document["metadata"]["host"]["load_average_after_pair"] = host_load()
             write_result(args.output, document)
 
@@ -575,11 +684,8 @@ def main() -> int:
         document["pairs"], tuple(args.workloads),
         numerator_engine, denominator_engine,
     )
-    document["summary"]["evidence_class"] = (
-        "acceptance_candidate"
-        if document["metadata"]["protocol_eligibility"]["acceptance_protocol"]
-        else "diagnostic_only"
-    )
+    document["summary"]["evidence_class"] = evidence_class(
+        document["metadata"], document["summary"])
     write_result(args.output, document)
     print(args.output)
     return 0

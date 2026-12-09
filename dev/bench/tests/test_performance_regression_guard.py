@@ -69,6 +69,14 @@ class PerformanceRegressionGuardTests(unittest.TestCase):
         self.assertIn("report numerator is not the candidate JAR", failures)
         self.assertIn("reference JAR hash is missing", failures)
 
+    def test_rejects_comparing_the_candidate_to_itself(self) -> None:
+        measured = report()
+        measured["metadata"]["comparison_reference_jar_sha256"] = measured["metadata"]["jar_sha256"]
+
+        failures = guard.regression_failures(measured)
+
+        self.assertIn("candidate and reference JAR hashes are identical", failures)
+
     def test_rejects_non_finite_interval_bounds(self) -> None:
         measured = report()
         measured["summary"]["groups"]["call_lexical_implicit"][

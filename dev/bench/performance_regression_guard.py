@@ -43,6 +43,9 @@ def regression_failures(
         failures.append("candidate JAR hash is missing")
     if not metadata.get("comparison_reference_jar_sha256"):
         failures.append("reference JAR hash is missing")
+    if (metadata.get("jar_sha256")
+            and metadata.get("jar_sha256") == metadata.get("comparison_reference_jar_sha256")):
+        failures.append("candidate and reference JAR hashes are identical")
 
     groups = summary.get("groups", {})
     for workload in workloads:
