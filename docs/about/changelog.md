@@ -28,6 +28,7 @@ priorities and future plans.
   keys.
 - Preserve overload results when string concatenation fetches a tied operand.
 - Preserve strict-subs syntax errors in dynamic calls and clear stale input context after localized glob restoration.
+- Avoid owner tracking for blessed hashes and arrays with only plain values.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 

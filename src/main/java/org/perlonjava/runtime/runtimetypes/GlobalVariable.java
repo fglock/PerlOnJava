@@ -1038,6 +1038,24 @@ public class GlobalVariable {
         return false;
     }
 
+    /** Whether a global aggregate directly stores the referent, including legacy raw slots. */
+    static boolean hasDirectPackageRootReference(RuntimeBase referent) {
+        if (referent == null || PerlRuntime.currentOrNull() == null) return false;
+        for (RuntimeArray array : globalArrays.values()) {
+            for (RuntimeScalar scalar : array.elements) {
+                if (scalar != null && scalar.value == referent
+                        && !WeakRefRegistry.isweak(scalar)) return true;
+            }
+        }
+        for (RuntimeHash hash : globalHashes.values()) {
+            for (RuntimeScalar scalar : hash.elements.values()) {
+                if (scalar != null && scalar.value == referent
+                        && !WeakRefRegistry.isweak(scalar)) return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Materializes the stash hashes implied by a package declaration.
      *

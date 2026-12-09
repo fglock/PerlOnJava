@@ -4058,6 +4058,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             RuntimeBase aggregateOwner,
             Runnable publish,
             Consumer<Collection<RuntimeScalar>> releaseDisplaced) {
+        if (aggregateOwner != null && aggregateOwner.blessId != 0
+                && aggregateOwner.isRefCountUntracked()
+                && (ownerKind == PerlOwnerSlot.Kind.ARRAY_ELEMENT
+                    || ownerKind == PerlOwnerSlot.Kind.HASH_ELEMENT)) {
+            aggregateOwner.activateBlessedAggregateTrackingFor(replacements);
+        }
         Set<RuntimeScalar> retained = IdentityTokenMap.newSet();
         // Keep storage order for the association pass: array membership lookups
         // are cheap for neighbouring elements and linear for scattered ones.
