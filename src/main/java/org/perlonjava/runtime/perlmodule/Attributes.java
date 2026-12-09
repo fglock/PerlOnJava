@@ -464,6 +464,16 @@ public class Attributes extends PerlModuleBase {
             finalizeCompileTimeAttributes(compiled);
             return compileTimeRef;
         }
+        if (compiled.capturedScalars != null || compiled.capturedAggregates != null) {
+            // A closure expression can execute more than once. Each execution
+            // owns a distinct pad, while the attribute handler retains the
+            // compile-time prototype rather than any one runtime closure.
+            placeholder.isClosurePrototype = true;
+            transferCompileTimeBuiltinAttributes(
+                    compiled, compileTimeAttributes, deferredConst);
+            finalizeCompileTimeAttributes(compiled);
+            return compiledRef;
+        }
         placeholder.adoptDefinitionFrom(compiled);
         transferCompileTimeBuiltinAttributes(
                 placeholder, compileTimeAttributes, deferredConst);
