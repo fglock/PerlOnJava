@@ -1018,6 +1018,21 @@ public class BytecodeInterpreter {
                                 RuntimeScalar.fetchTiedOnce((RuntimeScalar) registers[valueReg]);
                             }
 
+                            case Opcodes.FORK -> {
+                                int resultReg = bytecode[pc];
+                                pc = executeSystemOps(opcode, bytecode, pc, registers);
+                                if (registers[resultReg] instanceof RuntimeControlFlowList flow) {
+                                    int nextPc = handleCallControlFlow(flow, resultReg, callContext,
+                                            pc, code, frame, registers, savedLocalLevel, false);
+                                    if (nextPc == CALL_FLOW_RETURN_RESULT) return flow;
+                                    if (nextPc == CALL_FLOW_RETURN_VALUE) {
+                                        RuntimeBase retVal = flow.getReturnValue();
+                                        return retVal != null ? retVal.getList() : new RuntimeList();
+                                    }
+                                    pc = nextPc;
+                                }
+                            }
+
                             // Handlers that only read frame state; see executeOpcodeGroup0.
                             case Opcodes.NOP, Opcodes.MORTAL_FLUSH, Opcodes.MORTAL_STATEMENT_FLUSH, Opcodes.UNBIND_ACTIVE_LEXICAL, Opcodes.SNAPSHOT_SCOPE_RESULT, Opcodes.PREPARE_SCOPE_RETURN, Opcodes.RETURN_SCOPE_CLEANUP, Opcodes.RETURN_SCOPE_CLEANUP_HASH, Opcodes.RETURN_SCOPE_CLEANUP_ARRAY, Opcodes.GOTO, Opcodes.GOTO_IF_FALSE, Opcodes.GOTO_IF_TRUE, Opcodes.GOTO_IF_FALSE_NO_OVERLOAD, Opcodes.GOTO_IF_TRUE_NO_OVERLOAD, Opcodes.ALIAS, Opcodes.ALIAS_PRESERVE_READONLY, Opcodes.ALIAS_LVALUE_REFERENCE, Opcodes.ALIAS_AGGREGATE_LVALUE_REFERENCE, Opcodes.ALIAS_GLOBAL_SCALAR, Opcodes.ALIAS_GLOBAL_ARRAY, Opcodes.ALIAS_GLOBAL_HASH, Opcodes.LOAD_CONST, Opcodes.REGISTER_FORMAT, Opcodes.LOAD_INT, Opcodes.LOAD_STRING, Opcodes.LOAD_BYTE_STRING, Opcodes.LOAD_VSTRING, Opcodes.GLOB_OP, Opcodes.LOAD_UNDEF, Opcodes.LOAD_UNDEF_READONLY, Opcodes.MATERIALIZE_LEXICAL_SCALAR, Opcodes.INITIALIZE_LEXICAL_SCALAR, Opcodes.FOREACH_ALIAS_RETAIN, Opcodes.FOREACH_ALIAS_RELEASE, Opcodes.UNDEFINE_SCALAR, Opcodes.UNDEFINE_SCALAR_LVALUE, Opcodes.MY_SCALAR, Opcodes.REGISTER_MY_VAR, Opcodes.APPLY_LEXICAL_ALIAS, Opcodes.BIND_ACTIVE_LEXICAL, Opcodes.LOAD_GLOBAL_SCALAR, Opcodes.STORE_GLOBAL_SCALAR, Opcodes.RESTORE_FOREACH_GLOBAL_SCALAR, Opcodes.REJECT_READONLY_CAPTURE_ASSIGNMENT, Opcodes.STORE_GLOBAL_ARRAY, Opcodes.STORE_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_ARRAY, Opcodes.LOAD_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_CODE, Opcodes.STORE_GLOBAL_CODE, Opcodes.UNDEFINE_GLOBAL_CODE, Opcodes.UNDEFINE_CODE_REF, Opcodes.SET_SCALAR, Opcodes.COPY_DO_BLOCK_RESULT, Opcodes.REGEX_CALLBACK, Opcodes.REGEX_TEMPLATE, Opcodes.ASSIGN_LEXICAL_SCALAR, Opcodes.RELEASE_CONSUMED_TEMP, Opcodes.ADD_SCALAR, Opcodes.ADD_SCALAR_WARN, Opcodes.ADD_ASSIGN_SCALAR_WARN, Opcodes.SUB_SCALAR, Opcodes.MUL_SCALAR, Opcodes.DIV_SCALAR, Opcodes.MOD_SCALAR, Opcodes.POW_SCALAR, Opcodes.NEG_SCALAR, Opcodes.INTEGER_ADD, Opcodes.INTEGER_SUBTRACT, Opcodes.INTEGER_MULTIPLY,
                                  Opcodes.INTEGER_BITWISE_AND, Opcodes.INTEGER_BITWISE_OR,
@@ -1053,7 +1068,7 @@ public class BytecodeInterpreter {
                                  Opcodes.STATE_INIT_HASH, Opcodes.STATE_RETRIEVE_SCALAR,
                                  Opcodes.STATE_RETRIEVE_ARRAY, Opcodes.STATE_IS_INITIALIZED,
                                  Opcodes.STATE_MARK_INITIALIZED, Opcodes.STATE_ALIAS_ARRAY,
-                                 Opcodes.STATE_ALIAS_HASH, Opcodes.STATE_RETRIEVE_HASH, Opcodes.CHOWN, Opcodes.WAITPID, Opcodes.FORK, Opcodes.GETPPID, Opcodes.GETPGRP,
+                                 Opcodes.STATE_ALIAS_HASH, Opcodes.STATE_RETRIEVE_HASH, Opcodes.CHOWN, Opcodes.WAITPID, Opcodes.GETPPID, Opcodes.GETPGRP,
                                  Opcodes.SETPGRP, Opcodes.GETPRIORITY, Opcodes.SETPRIORITY, Opcodes.GETSOCKOPT,
                                  Opcodes.SETSOCKOPT, Opcodes.SYSCALL, Opcodes.SEMGET, Opcodes.SEMOP, Opcodes.MSGGET,
                                  Opcodes.MSGSND, Opcodes.MSGRCV, Opcodes.SHMGET, Opcodes.SHMREAD, Opcodes.SHMWRITE,
