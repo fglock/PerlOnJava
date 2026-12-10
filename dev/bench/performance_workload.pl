@@ -216,6 +216,42 @@ else {
 }
 choose_workload();
 
+sub backend_report {
+    my @units = (run_worker => \&run_worker, perform_one => $perform_one);
+    if ($workload =~ /^method_anchor(?:_lexical|_unused)?$/) {
+        my $loop = $workload eq 'method_anchor_lexical' ? \&main::loop_method_call_lexical
+            : $workload eq 'method_anchor_unused' ? \&main::loop_method_call_unused
+            : \&main::loop_method_call;
+        push @units, loop => $loop, callee => \&Foo::add;
+    } elsif ($workload eq 'closure_anchor' || $workload eq 'closure_anchor_implicit') {
+        push @units, callee => ($workload eq 'closure_anchor'
+            ? main::benchmark_closure_target() : main::benchmark_closure_implicit_target());
+        push @units, loop => \&main::loop_call_closure if $workload eq 'closure_anchor';
+    } elsif ($workload eq 'closure') {
+        push @units, callee => $closure;
+    } elsif ($workload eq 'dispatch') {
+        push @units, callee => $dispatch_method;
+    } elsif ($workload eq 'life') {
+        push @units, callee => \&main::benchmark_life_flat64,
+            kernel => \&main::next_generation_flat64_into,
+            count => \&main::count_live_cells_flat;
+    } elsif ($workload eq 'json') {
+        push @units, callee => $json_encoder->can('decode');
+    }
+    my @backends;
+    while (@units) {
+        my ($name, $code) = splice(@units, 0, 2);
+        my $backend = !defined($code) ? 'unknown'
+            : defined(&Internals::jperl_cv_backend)
+                ? Internals::jperl_cv_backend($code) : 'unavailable';
+        push @backends, qq("$name":"$backend");
+    }
+    my $main_backend = defined(&Internals::jperl_main_backend)
+        ? Internals::jperl_main_backend() : 'unavailable';
+    push @backends, qq("main_program":"$main_backend");
+    return join(',', @backends);
+}
+
 sub run_worker {
 $| = 1;
 print qq({"ready":true,"workload":"$workload"}\n);
@@ -286,10 +322,14 @@ while (my $line = <STDIN>) {
         s/([\x00-\x1f])/sprintf('\\u%04x', ord($1))/ge;
     }
     my $verified = $checksum_verified ? 'true' : 'false';
+    my $unit_backends = backend_report();
+    my $probe_available = defined(&Internals::jperl_cv_backend)
+        && defined(&Internals::jperl_main_backend) ? 'true' : 'false';
     print qq({"workload":"$workload","target_seconds":$seconds,"wall_seconds":$wall_seconds,)
         . qq("cpu_seconds":$cpu_seconds,"operations":$operations,"operation_units":$units_per_operation,)
         . qq("work_units":) . ($operations * $units_per_operation)
-        . qq(,"checksum":"$safe_checksum","result_checksum":"$safe_result","checksum_verified":$verified}\n);
+        . qq(,"checksum":"$safe_checksum","result_checksum":"$safe_result","checksum_verified":$verified,)
+        . qq("backend_probe_available":$probe_available,"unit_backends":{$unit_backends}}\n);
 
 }
 }

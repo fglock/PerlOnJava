@@ -122,6 +122,13 @@ priority, warmup windows, measurements, checksums, and paired confidence
 intervals. Launch order is randomized with a recorded seed and balanced across
 both engines for each workload. A requested priority that cannot be verified
 makes the pair ineligible for its summary.
+Each PerlOnJava window reports the backend of the main program and the hot
+worker, loop, and callee units applicable to its workload. Missing, interpreted,
+unknown, or inconsistent candidate units make the pair ineligible. A reference
+JAR predating the probes reports unavailable units and still uses fallback
+diagnostics. To compare two historical JARs that both predate the probes, use
+`--allow-unavailable-candidate-backends`; that result is diagnostic only and
+cannot pass the release regression guard.
 
 The exact `origin/master` directional baseline, initial inactive fast-path
 experiment, corrected fast-path comparisons, and pooled-argument measurements

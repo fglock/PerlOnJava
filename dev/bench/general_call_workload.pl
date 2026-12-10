@@ -52,11 +52,14 @@ sub serve {
         die "$workload checksum mismatch: got $result expected $expected\n"
                 unless "$result" eq $expected;
         my $unit_backends = backend_report();
+        my $probe_available = defined(&Internals::jperl_cv_backend)
+            && defined(&Internals::jperl_main_backend) ? 'true' : 'false';
         # Names and checksums come from the fixed workload table, not input.
         print qq({"workload":"$workload","target_seconds":$seconds,"wall_seconds":$elapsed,)
             . qq("cpu_seconds":$cpu,"operations":$operations,"operation_units":1,)
             . qq("work_units":$operations,"checksum":"$result","result_checksum":"$result",)
-            . qq("checksum_verified":true,"unit_backends":{$unit_backends}}\n);
+            . qq("checksum_verified":true,"backend_probe_available":$probe_available,)
+            . qq("unit_backends":{$unit_backends}}\n);
     }
 }
 
