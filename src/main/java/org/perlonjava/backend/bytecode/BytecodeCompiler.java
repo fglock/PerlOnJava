@@ -9,6 +9,7 @@ import org.perlonjava.frontend.analysis.FindDeclarationVisitor;
 import org.perlonjava.frontend.analysis.LValueVisitor;
 import org.perlonjava.frontend.analysis.RegexUsageDetector;
 import org.perlonjava.frontend.analysis.Visitor;
+import org.perlonjava.frontend.analysis.LocalScopeOrder;
 import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.frontend.semantic.SymbolTable;
@@ -2518,6 +2519,17 @@ public class BytecodeCompiler implements Visitor {
         // block exit and transient objects are destroyed before the caller proceeds.
         boolean flushAtScopeExit = !isSubroutineBlock
                 && (isDoBlock ? freshDoBlockScope : outerResultReg < 0);
+        // Lexicals are released before `local` values are restored only when the
+        // block's save-stack order requires it (see LocalScopeOrder); otherwise the
+        // restoration comes first, as on the JVM backend.
+        boolean restoreLocalsBeforeLexicals = needsLocalRestore
+                && !node.getBooleanAnnotation("interpreterDelayLocalRestoreUntilContinue")
+                && !LocalScopeOrder.releaseLexicalsBeforeLocals(node);
+        if (restoreLocalsBeforeLexicals) {
+            emit(Opcodes.POP_LOCAL_LEVEL);
+            emitReg(localLevelReg);
+            emitRefreshVisibleOurVariables();
+        }
         exitScope(flushAtScopeExit, freshDoBlockScope);
         if (blockLoopInfo != null) {
             emit(Opcodes.POP_CONTROL_BLOCK);
@@ -2543,7 +2555,7 @@ public class BytecodeCompiler implements Visitor {
         if (needsLocalRestore) {
             if (node.getBooleanAnnotation("interpreterDelayLocalRestoreUntilContinue")) {
                 node.setAnnotation("interpreterDelayedLocalLevelReg", localLevelReg);
-            } else {
+            } else if (!restoreLocalsBeforeLexicals) {
                 emit(Opcodes.POP_LOCAL_LEVEL);
                 emitReg(localLevelReg);
                 emitRefreshVisibleOurVariables();
@@ -5849,9 +5861,15 @@ public class BytecodeCompiler implements Visitor {
                     // the element through the local-aware proxy path instead
                     // of silently dropping non-sigil list elements.
                     if (element instanceof BinaryOperatorNode binaryElement) {
+                        // A hash slice is a list of lvalues; scalar context would
+                        // localize only its last element.
+                        boolean hashSliceElement = binaryElement.operator.equals("{")
+                                && binaryElement.left instanceof OperatorNode sliceOp
+                                && sliceOp.operator.equals("@");
                         beginLocalHashLvalueCompile();
                         try {
-                            compileNode(binaryElement, -1, RuntimeContextType.SCALAR);
+                            compileNode(binaryElement, -1, hashSliceElement
+                                    ? RuntimeContextType.LIST : RuntimeContextType.SCALAR);
                         } finally {
                             endLocalHashLvalueCompile();
                         }
