@@ -316,6 +316,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             return args;
         }
 
+        @Override
+        public RuntimeArray getArrayOfAlias() {
+            return toRuntimeArray();
+        }
+
         public void finish() {
             ownerState.callArgumentFrames.remove(this);
             Throwable failure = null;
@@ -12555,8 +12560,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeScalar runtimeScalar, String subroutineName,
             CallArguments stagedArguments, int callContext) {
         try {
+            // Preserve argument-alias side effects before the apply path
+            // rechecks the direct-call target.
+            stagedArguments.toRuntimeArray();
             return apply(runtimeScalar, subroutineName,
-                    (RuntimeBase) stagedArguments.toRuntimeArray(), callContext);
+                    (RuntimeBase) stagedArguments, callContext);
         } finally {
             stagedArguments.finish();
         }
