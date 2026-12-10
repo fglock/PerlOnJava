@@ -49,6 +49,12 @@ priorities and future plans.
   aggregate reference cycles.
 - Add `meta::get_package`, `meta::get_this_package`, and immediate
   subpackage enumeration for the partial metaprogramming API.
+- Initialize every JVM local slot the emitter allocates, so nested-loop code that
+  failed bytecode verification no longer falls back to the interpreter, and make
+  `JPERL_DISABLE_INTERPRETER_FALLBACK` fatal for subroutine-instantiation
+  `VerifyError`.
+- Release lexicals declared after a `local` before restoring it at block exit on
+  the JVM backend, matching Perl's save-stack order.
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
 - Run CPAN test scripts with PerlOnJava when resolving `#!/usr/bin/env perl`.
