@@ -1340,7 +1340,6 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     private boolean hasStrongValueSlot(
             boolean requireLiveContainer, boolean requirePersistentContainer) {
         PerlRuntime runtime = PerlRuntime.currentOrNull();
-        boolean registeredLexical = runtime != null && MyVarCleanupStack.isRegistered(this);
         boolean liveOwningContainer;
         RuntimeBase currentOwner = containerOwner;
         if (currentOwner != null && isStoredInContainer(currentOwner)) {
@@ -1356,7 +1355,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 || localBindingExists
                 || hasCodeSlotBinding()
                 || hasClosureCaptureOwner()
-                || registeredLexical
+                || (runtime != null && MyVarCleanupStack.isRegistered(this))
                 || mortalReturnValueOwner
                 || tiedHandlerValueOwner
                 || stagedValueOwner
@@ -4758,13 +4757,17 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // cleanup responsibility to the destination lexical instead of creating
         // an ownerless extra holder.  The detached source is only an expression
         // temporary and does not receive normal lexical scope cleanup.
-        boolean durableIoDestination = hasIoOwner()
+        // Only glob references carry an IO owner, so the destination and source
+        // classification below is irrelevant for every other value.
+        boolean globValue = value.type == GLOBREFERENCE;
+        boolean durableIoDestination = globValue && (hasIoOwner()
                 || containerOwner != null
                 || isPackageGlobalRoot
-                || MyVarCleanupStack.isRegistered(this);
-        boolean assignedFromArgumentAlias = RuntimeCode.isCurrentArgumentAlias(value)
+                || MyVarCleanupStack.isRegistered(this));
+        boolean assignedFromArgumentAlias = globValue
+                && (RuntimeCode.isCurrentArgumentAlias(value)
                 || (!value.hasIoOwner()
-                    && RuntimeCode.isArgumentFrameActive(value.copiedFromArgumentFrame));
+                    && RuntimeCode.isArgumentFrameActive(value.copiedFromArgumentFrame)));
         boolean assignedFromAcceptedSocketArgument = assignedFromArgumentAlias
                 && isAcceptedSocket(value);
         boolean preserveCurrentIoOwner = this == value && hasIoOwner()
@@ -5244,14 +5247,16 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // Entries below the current MortalList mark belong to the caller, and
         // must survive through nested calls such as chained AUTOLOAD dispatch.
         // Cost when MortalList.active is false: one boolean check (trivially predicted).
-        MortalList.pushTemporaryRoot(this);
-        MortalList.pushTemporaryRoot(value);
-        try {
-            if (explicitUndef) MortalList.flush();
-            else MortalList.flushAboveMark();
-        } finally {
-            MortalList.popTemporaryRoot(value);
-            MortalList.popTemporaryRoot(this);
+        if (explicitUndef || MortalList.flushAboveMarkHasWork()) {
+            MortalList.pushTemporaryRoot(this);
+            MortalList.pushTemporaryRoot(value);
+            try {
+                if (explicitUndef) MortalList.flush();
+                else MortalList.flushAboveMark();
+            } finally {
+                MortalList.popTemporaryRoot(value);
+                MortalList.popTemporaryRoot(this);
+            }
         }
         if (isPackageGlobalRoot && globalCodeRefFqn != null) {
             boolean invalidate = preAssignType != this.type || preAssignValue != this.value;

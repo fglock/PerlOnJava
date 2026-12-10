@@ -2326,6 +2326,30 @@ public class MortalList {
         refreshBoundaryWork(state);
     }
 
+    /**
+     * True when {@link #flushAboveMark()} could release anything. Callers that
+     * protect operands with temporary roots around the flush can skip that
+     * work when this is false, because the flush would return immediately.
+     */
+    static boolean flushAboveMarkHasWork() {
+        if (runtimesWithBoundaryWork.get() == 0) return false;
+        LifecycleRuntimeState state = state();
+        if (!state.mortalActive || state.flushing || state.flushSuppressed) return false;
+        if (state.deferredCapturesMayBeReady
+                || !state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
+            return true;
+        }
+        boolean marked = state.hasMortalMarks();
+        int mark = marked ? state.marks[state.markDepth - 1] : 0;
+        int tiedMark = marked ? state.tiedReleaseMarks[state.markDepth - 1] : 0;
+        int ioMark = marked ? state.ioReleaseMarks[state.markDepth - 1] : 0;
+        int untrackedMark = marked ? state.untrackedReturnOwnerMarks[state.markDepth - 1] : 0;
+        return state.pending.size() > mark
+                || state.pendingTiedReleases.size() > tiedMark
+                || state.pendingIoReleases.size() > ioMark
+                || state.pendingUntrackedReturnOwnerReleases.size() > untrackedMark;
+    }
+
     /** Advance Perl statement-lifetime temporaries at a compiled statement end. */
     public static void flushStatementBoundary() {
         if (runtimesWithBoundaryWork.get() == 0) return;

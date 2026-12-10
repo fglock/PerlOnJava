@@ -558,7 +558,8 @@ public class GlobalVariable {
             // argument frame. Preserve the saved package slot for restoration,
             // and do not turn the temporary alias into a package owner.
             boolean temporaryScalarAlias = value instanceof RuntimeScalar scalar
-                    && temporaryGlobalAliases().get(key) == scalar;
+                    && (temporaryGlobalAliases().get(key) == scalar
+                    || foreachGlobalAliases().get(key) == scalar);
             if (!temporaryScalarAlias) markPackageGlobalRoot(value);
             T previous = delegate().put(key, value);
             if (!temporaryScalarAlias) {
@@ -1082,14 +1083,21 @@ public class GlobalVariable {
             return;
         }
 
-        StringBuilder stashName = new StringBuilder();
-        for (String part : normalized.split("::")) {
-            if (part.isEmpty()) {
-                continue;
+        // Walk the "::"-separated prefixes without a regex split. Empty segments
+        // add nothing to the stash name, so a prefix is only reported when its
+        // segment is non-empty, matching the previous split-based loop.
+        StringBuilder stashName = new StringBuilder(normalized.length() + 2);
+        int start = 0;
+        int length = normalized.length();
+        while (start <= length) {
+            int end = normalized.indexOf("::", start);
+            if (end < 0) end = length;
+            if (end > start) {
+                stashName.append(normalized, start, end).append("::");
+                getGlobalHash(stashName.toString());
+                packageExistsCache.put(stashName.substring(0, stashName.length() - 2), true);
             }
-            stashName.append(part).append("::");
-            getGlobalHash(stashName.toString());
-            packageExistsCache.put(stashName.substring(0, stashName.length() - 2), true);
+            start = end + 2;
         }
         packageExistsCache.put(packageName, true);
     }
@@ -3140,7 +3148,14 @@ public class GlobalVariable {
         }
     }
 
+    /**
+     * Set once any runtime localizes a CODE slot. Until then direct calls skip the
+     * per-runtime localization lookups, which otherwise cost two state lookups per call.
+     */
+    private static volatile boolean codeRefLocalizationUsed;
+
     static void enterLocalizedCodeRef(String key, RuntimeScalar displacedCodeRef) {
+        codeRefLocalizationUsed = true;
         localizedCodeRefDepth().merge(key, 1, Integer::sum);
         if (displacedCodeRef != null) {
             displacedCodeRef.retainCodeSlotBinding();
@@ -3175,6 +3190,7 @@ public class GlobalVariable {
     }
 
     public static RuntimeScalar getLocalizedCodeRefForDirectCall(String key, RuntimeScalar fallback) {
+        if (!codeRefLocalizationUsed) return fallback;
         if ((key == null || key.isEmpty()) && fallback != null) {
             ArrayList<String> bindings = displacedLocalizedCodeRefs().get(fallback);
             if (bindings != null && !bindings.isEmpty()) key = bindings.getLast();

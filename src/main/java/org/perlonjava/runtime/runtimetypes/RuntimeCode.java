@@ -3491,12 +3491,46 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         Set<RuntimeScalar> aliases = executionState.pristineArgsIdentityIndex.get(frame);
         if (aliases != null) return aliases;
         if (frame.isEmpty()) return Set.of();
-        aliases = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (RuntimeScalar argument : frame) {
-            if (argument != null) aliases.add(argument);
+        if (frame.size() <= SMALL_ARGUMENT_FRAME) {
+            aliases = new SmallIdentitySet(frame);
+        } else {
+            aliases = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (RuntimeScalar argument : frame) {
+                if (argument != null) aliases.add(argument);
+            }
         }
         executionState.pristineArgsIdentityIndex.put(frame, aliases);
         return aliases;
+    }
+
+    private static final int SMALL_ARGUMENT_FRAME = 8;
+
+    /** Immutable identity set over a short argument frame; cheaper than a hash map per call. */
+    private static final class SmallIdentitySet extends java.util.AbstractSet<RuntimeScalar> {
+        private final RuntimeScalar[] members;
+
+        SmallIdentitySet(List<RuntimeScalar> frame) {
+            members = frame.stream().filter(java.util.Objects::nonNull)
+                    .toArray(RuntimeScalar[]::new);
+        }
+
+        @Override
+        public boolean contains(Object candidate) {
+            for (RuntimeScalar member : members) {
+                if (member == candidate) return true;
+            }
+            return false;
+        }
+
+        @Override
+        public Iterator<RuntimeScalar> iterator() {
+            return java.util.Arrays.asList(members).iterator();
+        }
+
+        @Override
+        public int size() {
+            return members.length;
+        }
     }
 
     /** Resolve the explicit source frame associated with a queued scalar owner. */
