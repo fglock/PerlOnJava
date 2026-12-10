@@ -79,9 +79,25 @@ while (my $line = <STDIN>) {
         }
     }
 
+    my $elapsed = clock_gettime(CLOCK_MONOTONIC) - $started;
+    # Inspect code after timing: backend probes must not enter the measured loop.
+    my %unit_backends = (
+        main_program => defined(&Internals::jperl_main_backend)
+            ? Internals::jperl_main_backend() : 'unavailable',
+    );
+    if ($kind eq 'closure' || $kind eq 'method') {
+        my $callee = $kind eq 'closure' ? $closure : \&ThreeEngineBenchObject::tick;
+        $unit_backends{callee} = defined(&Internals::jperl_cv_backend)
+            ? Internals::jperl_cv_backend($callee) : 'unavailable';
+    }
+    # Each eval compiles a fresh string, for which there is no CV to inspect
+    # after the timed window. Do not infer its backend from the caller.
+    $unit_backends{eval_code} = 'unavailable' if $kind eq 'eval-string';
+
     print encode_json({
         operations => $operations,
         checksum => "$sink",
-        elapsed => clock_gettime(CLOCK_MONOTONIC) - $started,
+        elapsed => $elapsed,
+        unit_backends => \%unit_backends,
     }), "\n";
 }

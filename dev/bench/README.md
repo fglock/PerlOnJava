@@ -87,6 +87,12 @@ windows, and seven one-second measurement windows per engine. The JSON output
 contains raw samples and must stay outside the repository. The published
 summary and methodology are in
 [`three_engine_comparison.md`](three_engine_comparison.md).
+Each PerlOnJava window records the backend of its main program and, for the
+closure and method workloads, the called subroutine. A run with a non-JVM,
+missing, or inconsistent measured-unit backend is excluded from comparisons.
+The eval-string workload currently reports its dynamically compiled code as
+unavailable: it has no retained code reference to inspect after timing, so its
+PerlOnJava result is ineligible until that backend can be observed.
 
 For the #1863 acceptance anchors, compare the original method-call loop, the
 original captured-closure loop, and bit-packed Life. Pin the standard Perl
