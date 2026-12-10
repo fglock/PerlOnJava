@@ -1398,6 +1398,7 @@ public class EmitStatement {
         // @_ is at local variable slot 1 in subroutines (declared as "our" in symbol table)
         // This ensures the defer block sees the same @_ as the enclosing scope
         mv.visitVarInsn(Opcodes.ALOAD, 1);
+        EmitVariable.materializeArguments(mv);
         // Stack: RuntimeScalar, RuntimeArray (@_)
 
         // Create a new DeferBlock with the code reference and captured @_
