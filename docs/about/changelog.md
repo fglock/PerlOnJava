@@ -29,6 +29,7 @@ priorities and future plans.
 - Preserve overload results when string concatenation fetches a tied operand.
 - Preserve strict-subs syntax errors in dynamic calls and clear stale input context after localized glob restoration.
 - Avoid owner tracking for blessed hashes and arrays with only plain values.
+- Report the source and cause when JVM compilation falls back to the interpreter.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
