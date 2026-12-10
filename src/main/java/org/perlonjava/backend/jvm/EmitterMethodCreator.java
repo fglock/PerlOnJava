@@ -712,10 +712,19 @@ public class EmitterMethodCreator implements Opcodes {
             int preInitTempLocalsStart = lexicalPadLength;
             int preInitTempLocalsCount = tempCountVisitor.getMaxTempCount()
                     + TempLocalCountVisitor.LOCAL_SLOT_SAFETY_MARGIN;
+            // The estimate above can undercount, and a slot read before its first
+            // store fails verification. Initialize the estimated range here and
+            // emit the exact remainder in a block at the end of the method, once
+            // the allocator's high-water mark is known.
             for (int i = preInitTempLocalsStart; i < preInitTempLocalsStart + preInitTempLocalsCount; i++) {
                 mv.visitInsn(Opcodes.ACONST_NULL);
                 mv.visitVarInsn(Opcodes.ASTORE, i);
             }
+            final int preInitTempLocalsEstimatedEnd = preInitTempLocalsStart + preInitTempLocalsCount;
+            final Label deferredSlotInit = new Label();
+            final Label bodyStartAfterSlotInit = new Label();
+            mv.visitJumpInsn(Opcodes.GOTO, deferredSlotInit);
+            mv.visitLabel(bodyStartAfterSlotInit);
 
             // Determine whether this sub needs full scope-exit cleanup emission
             // or can use a minimal null-store fast path. See CleanupNeededVisitor
@@ -1584,6 +1593,14 @@ public class EmitterMethodCreator implements Opcodes {
                     "(Lorg/perlonjava/runtime/runtimetypes/ExecutionRuntimeState;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)V",
                     false);
             mv.visitInsn(Opcodes.ARETURN); // Returns an Object
+
+            mv.visitLabel(deferredSlotInit);
+            for (int i = preInitTempLocalsEstimatedEnd;
+                 i < ctx.symbolTable.getCurrentLocalVariableIndex(); i++) {
+                mv.visitInsn(Opcodes.ACONST_NULL);
+                mv.visitVarInsn(Opcodes.ASTORE, i);
+            }
+            mv.visitJumpInsn(Opcodes.GOTO, bodyStartAfterSlotInit);
 
             mv.visitMaxs(0, 0); // Automatically computed
             mv.visitEnd();
