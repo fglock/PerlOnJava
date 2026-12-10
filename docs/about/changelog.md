@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Preserve the source package across nested imports and generated evals.
 - Avoid repeated overload stringification during array interpolation.
 
 - Preserve byte-string semantics through source literals, `use bytes`
