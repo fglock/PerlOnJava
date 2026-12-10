@@ -5492,11 +5492,12 @@ public class BytecodeInterpreter {
                             }
 
                             case Opcodes.EVAL_END -> {
+                                int evalResultReg = bytecode[pc++];
                                 // Finish deferred lexical releases while the
                                 // eval body's $@ is still visible to DESTROY.
                                 // The success result clears $@ only after those
                                 // callbacks have observed the active value.
-                                MortalList.flushAboveMark();
+                                RuntimeCode.flushEvalResult(registers[evalResultReg]);
 
                                 // A successful eval clears errors from nested evals.
                                 // Operators that need eval to expose a failure throw and
