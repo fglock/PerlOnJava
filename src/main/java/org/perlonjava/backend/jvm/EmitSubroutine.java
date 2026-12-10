@@ -2078,6 +2078,7 @@ public class EmitSubroutine {
         mv.visitJumpInsn(Opcodes.IF_ICMPNE, notGoto);
         if (emitterVisitor.ctx.javaClassInfo.gotoLabelStack != null)
         for (GotoLabels gotoLabels : emitterVisitor.ctx.javaClassInfo.gotoLabelStack) {
+            if (gotoLabels.pendingEntry) continue;
             Label nextGotoCheck = new Label();
             mv.visitVarInsn(Opcodes.ALOAD, emitterVisitor.ctx.javaClassInfo.controlFlowTempSlot);
             mv.visitTypeInsn(Opcodes.CHECKCAST,

@@ -519,6 +519,8 @@ public class EmitStatement {
         List<String> branchLabels = new ArrayList<>();
         EmitBlock.collectIfChainLabels(node, branchLabels);
         int branchLabelsPushed = EmitBlock.pushNewGotoLabels(emitterVisitor.ctx.javaClassInfo, branchLabels);
+        List<GotoLabels> pendingBranchLabels =
+                EmitBlock.markPendingEntry(emitterVisitor.ctx.javaClassInfo, branchLabelsPushed);
 
         // Enter a new scope in the symbol table
         int scopeIndex = emitterVisitor.ctx.symbolTable.enterScope();
@@ -583,6 +585,7 @@ public class EmitStatement {
         if (needConditionValue) {
             emitterVisitor.ctx.mv.visitInsn(Opcodes.POP); // discard DUPed condition value
         }
+        EmitBlock.releasePendingEntry(pendingBranchLabels, node.thenBranch);
         node.thenBranch.accept(branchVisitor(emitterVisitor, node.thenBranch));
 
         // Jump to the end label after executing the then branch
@@ -593,6 +596,7 @@ public class EmitStatement {
 
         // Visit the else branch if it exists
         if (node.elseBranch != null) {
+            EmitBlock.releasePendingEntry(pendingBranchLabels, node.elseBranch);
             node.elseBranch.accept(branchVisitor(emitterVisitor, node.elseBranch));
         } else if (!needConditionValue) {
             // VOID context, no value needed on stack
