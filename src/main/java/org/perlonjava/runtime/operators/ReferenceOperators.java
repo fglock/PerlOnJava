@@ -174,7 +174,10 @@ public class ReferenceOperators {
                         || referent instanceof RuntimeArray;
                 boolean registeredScalarOwner = MyVarCleanupStack.isRegistered(runtimeScalar)
                         || runtimeScalar instanceof GlobalRuntimeScalar
-                        || GlobalVariable.scalarSlots().containsValue(runtimeScalar);
+                        // Package slots maintain an identity owner index. Temporary
+                        // map/grep aliases intentionally do not acquire that owner.
+                        || runtimeScalar.ownerSlotCount(PerlOwnerSlot.Kind.PACKAGE_SCALAR_SLOT) != 0
+                        || GlobalVariable.isTemporaryGlobalAliasValue(runtimeScalar);
                 boolean observableLifetime = !canSkipTracking
                         || registeredScalarOwner
                         || referent.threadShared
