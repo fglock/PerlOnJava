@@ -167,12 +167,17 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 new java.util.ArrayList<>();
         private int size;
         private final ExecutionRuntimeState ownerState;
-        private final int argumentDepth;
+        private int argumentDepth;
         private RuntimeArray materializedArguments;
 
         private CallArguments(int capacity, ExecutionRuntimeState executionState) {
             values = capacity <= 0 ? EMPTY_CALL_ARGUMENTS : new RuntimeBase[capacity];
             ownerState = executionState;
+            argumentDepth = ownerState.argsStack.size();
+            ownerState.callArgumentFrames.add(this);
+        }
+
+        private void restartEmpty() {
             argumentDepth = ownerState.argsStack.size();
             ownerState.callArgumentFrames.add(this);
         }
@@ -12486,15 +12491,28 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                               RuntimeBase[] args, int callContext,
                                               String callerPackage, String callerFile,
                                               int callerLine, ExecutionRuntimeState executionState) {
-        CallArguments stagedArguments = newCallArguments(args.length, executionState);
+        CallArguments stagedArguments = args.length == 0
+                ? executionState.recycledEmptyCallArguments : null;
+        if (stagedArguments == null) {
+            stagedArguments = newCallArguments(args.length, executionState);
+        } else {
+            executionState.recycledEmptyCallArguments = null;
+            stagedArguments.restartEmpty();
+        }
+        boolean completed = false;
         try {
             for (RuntimeBase arg : args) {
                 stagedArguments.add(arg);
             }
-            return applyAtLocation(runtimeScalar, subroutineName, stagedArguments,
+            RuntimeList result = applyAtLocation(runtimeScalar, subroutineName, stagedArguments,
                     callContext, callerPackage, callerFile, callerLine, executionState);
+            completed = true;
+            return result;
         } finally {
             stagedArguments.finish();
+            if (completed && args.length == 0 && executionState.recycledEmptyCallArguments == null) {
+                executionState.recycledEmptyCallArguments = stagedArguments;
+            }
         }
     }
 
