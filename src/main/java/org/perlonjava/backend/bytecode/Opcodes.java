@@ -559,8 +559,8 @@ public class Opcodes {
 
     /**
      * EVAL_END: Mark end of successful eval block
-     * Format: [EVAL_END]
-     * Effect: Clear $@ = "" (nested evals may have set it)
+     * Format: [EVAL_END] [resultReg]
+     * Effect: Flush eval temporaries while retaining the result, then clear $@.
      */
     public static final short EVAL_END = 85;
 
