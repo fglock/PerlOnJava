@@ -61,6 +61,8 @@ public class EmitterMethodCreator implements Opcodes {
     // read with System.getenv() on every method compilation; the native
     // lookup is ~200ns per call and added up across thousands of compiled
     // subs during module load.
+    private static final boolean COALESCE_LOCAL_SLOTS =
+            System.getenv("JPERL_DISABLE_SLOT_COALESCING") == null;
     private static final boolean ASM_DEBUG =
             System.getenv("JPERL_ASM_DEBUG") != null;
     private static final String ASM_DEBUG_CLASS_FILTER =
@@ -612,13 +614,16 @@ public class EmitterMethodCreator implements Opcodes {
 
             // Create the public "apply" method for the generated class
             if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("Create the method");
-            ctx.mv =
-                    cw.visitMethod(
-                            Opcodes.ACC_PUBLIC,
-                            "apply",
-                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
-                            null,
-                            new String[]{"java/lang/Exception"});
+            // Buffer the method so unused slot numbers can be reused before ASM
+            // computes frames; see LocalSlotCoalescer.
+            final org.objectweb.asm.tree.MethodNode applyNode = new org.objectweb.asm.tree.MethodNode(
+                    Opcodes.ASM9,
+                    Opcodes.ACC_PUBLIC,
+                    "apply",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
+                    null,
+                    new String[]{"java/lang/Exception"});
+            ctx.mv = applyNode;
             mv = ctx.mv;
 
             // Generate the subroutine block
@@ -1604,6 +1609,11 @@ public class EmitterMethodCreator implements Opcodes {
 
             mv.visitMaxs(0, 0); // Automatically computed
             mv.visitEnd();
+            if (COALESCE_LOCAL_SLOTS) {
+                // Slots 0..2 are this, @_ and the call context.
+                LocalSlotCoalescer.coalesce(applyNode, 3);
+            }
+            applyNode.accept(cw);
 
             // Initialize warning metadata and the compiled format-expression
             // templates collected while the apply method was emitted.
