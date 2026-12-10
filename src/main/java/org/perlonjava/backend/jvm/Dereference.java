@@ -1110,6 +1110,7 @@ public class Dereference {
             int holdSlot = -1;
             boolean pooledHold = false;
             Label holdStart = null;
+            int holdRangeOuter = 0;
             if (holdInvocantDuringArguments) {
                 holdSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
                 pooledHold = holdSlot >= 0;
@@ -1127,6 +1128,7 @@ public class Dereference {
                 emitterVisitor.ctx.javaClassInfo.activeMethodInvocantHoldSlots.push(holdSlot);
                 holdStart = new Label();
                 mv.visitLabel(holdStart);
+                holdRangeOuter = emitterVisitor.ctx.javaClassInfo.enterProtectedRange();
             }
 
             method.accept(scalarVisitor);
@@ -1226,6 +1228,7 @@ public class Dereference {
                 Label argumentsFailure = new Label();
                 Label argumentsReady = new Label();
                 mv.visitLabel(argumentsStart);
+                final int argumentsRangeOuter = emitterVisitor.ctx.javaClassInfo.enterProtectedRange();
                 if (argCount == 0) mv.visitInsn(Opcodes.NOP);
                 for (int index = 0; index < argCount; index++) {
                     int argSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
@@ -1240,6 +1243,7 @@ public class Dereference {
                             "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V", false);
                     if (pooledArg) emitterVisitor.ctx.javaClassInfo.releaseSpillSlot();
                 }
+                emitterVisitor.ctx.javaClassInfo.exitProtectedRange(argumentsRangeOuter);
                 mv.visitLabel(argumentsEnd);
                 mv.visitJumpInsn(Opcodes.GOTO, argumentsReady);
                 mv.visitLabel(argumentsFailure);
@@ -1319,6 +1323,7 @@ public class Dereference {
                 // the temporary owner, matching RELEASE_METHOD_INVOCANT in
                 // the interpreter. Exceptions from argument evaluation or
                 // dispatch abandon the hold immediately and rethrow unchanged.
+                emitterVisitor.ctx.javaClassInfo.exitProtectedRange(holdRangeOuter);
                 Label holdEnd = new Label();
                 Label holdHandler = new Label();
                 Label afterHoldCleanup = new Label();
@@ -1359,12 +1364,12 @@ public class Dereference {
                 // Get or create a block-level dispatcher for the current loop state
                 emitterVisitor.ctx.javaClassInfo.ensureGotoCollections();
                 String loopStateSignature = emitterVisitor.ctx.javaClassInfo.getLoopStateSignature();
-                Label blockDispatcher = emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(loopStateSignature);
+                Label blockDispatcher = emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature));
                 boolean isFirstUse = (blockDispatcher == null);
 
                 if (isFirstUse) {
                     blockDispatcher = new Label();
-                    emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.put(loopStateSignature, blockDispatcher);
+                    emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.put(emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature), blockDispatcher);
                 }
 
                 Label notControlFlow = new Label();
