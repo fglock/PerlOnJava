@@ -103,7 +103,31 @@ def parse_response(process: subprocess.Popen[str], workload: str,
         "checksum": actual,
         "elapsed_seconds": elapsed,
         "operations_per_second": operations / elapsed,
+        "unit_backends": result.get("unit_backends", {}),
     }
+
+
+def measured_unit_backends(workload: str, windows: list[dict[str, Any]]) -> dict[str, str]:
+    """Require an observation for every measured unit in every window."""
+    required = {"main_program"}
+    if workload in {"closure", "method"}:
+        required.add("callee")
+    if workload == "eval-string":
+        required.add("eval_code")
+    observed: dict[str, set[str]] = {unit: set() for unit in required}
+    for window in windows:
+        units = window.get("unit_backends")
+        if not isinstance(units, dict):
+            units = {}
+        for unit in required:
+            value = units.get(unit, "unavailable")
+            observed[unit].add(value if isinstance(value, str) else "unknown")
+    return {unit: next(iter(values)) if len(values) == 1 else "mixed"
+            for unit, values in observed.items()}
+
+
+def run_is_eligible(run: dict[str, Any]) -> bool:
+    return not run.get("fallback_notes") and not run.get("ineligible_reasons")
 
 
 def command_for(engine: str, workload: str, args: argparse.Namespace) -> list[str]:
@@ -171,6 +195,15 @@ def run_engine(
     fallback_notes = [line.strip() for line in stderr.splitlines()
                       if "interpreter fallback" in line.lower()
                       or "using interpreter backend" in line.lower()]
+    unit_backends = measured_unit_backends(workload, warmup + measurements)
+    ineligible_reasons = []
+    if engine == "perlonjava":
+        ineligible_reasons.extend(
+            f"measured unit {name} has backend {backend}"
+            for name, backend in sorted(unit_backends.items()) if backend != "jvm"
+        )
+        if fallback_notes:
+            ineligible_reasons.append("interpreter fallback was reported")
     return {
         "launch_order": order,
         "command": command_for(engine, workload, args),
@@ -180,8 +213,10 @@ def run_engine(
             item["operations_per_second"] for item in measurements
         ),
         "stderr": stderr.strip(),
-        "backend": ("interpreter_fallback" if fallback_notes else "jvm")
+        "backend": ("jvm" if not ineligible_reasons else "ineligible")
         if engine == "perlonjava" else engine,
+        "unit_backends": unit_backends if engine == "perlonjava" else {},
+        "ineligible_reasons": ineligible_reasons,
         "fallback_notes": fallback_notes,
     }
 
@@ -208,15 +243,15 @@ def summarize_pairs(pairs: list[dict[str, Any]], seed: int) -> dict[str, Any]:
     }
     for engine in ENGINES:
         rates = [pair["engines"][engine]["median_operations_per_second"]
-                 for pair in pairs if not pair["engines"][engine].get("fallback_notes")]
+                 for pair in pairs if run_is_eligible(pair["engines"][engine])]
         summary["mean_operations_per_second"][engine] = statistics.mean(rates) if rates else None
     for offset, (name, (numerator, denominator)) in enumerate(comparisons.items()):
         ratios = [
             pair["engines"][numerator]["median_operations_per_second"]
             / pair["engines"][denominator]["median_operations_per_second"]
             for pair in pairs
-            if not pair["engines"][numerator].get("fallback_notes")
-            and not pair["engines"][denominator].get("fallback_notes")
+            if run_is_eligible(pair["engines"][numerator])
+            and run_is_eligible(pair["engines"][denominator])
         ]
         summary["comparisons"][name] = {
             "paired_speedups": ratios,
