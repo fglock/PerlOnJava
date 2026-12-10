@@ -22,6 +22,10 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
         return frame == null ? null : materialize(frame);
     }
 
+    Object peekFrame() {
+        return frames.peek();
+    }
+
     RuntimeArray getAt(int depth) {
         if (depth < 0) return null;
         int index = 0;

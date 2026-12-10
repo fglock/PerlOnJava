@@ -1895,6 +1895,44 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return active;
     }
 
+    /** Capture the current argument frame before evaluating a subscript. */
+    public static Object captureArgumentFrame(RuntimeArray arguments) {
+        if (arguments != null) return arguments;
+        Object frame = PerlRuntime.current().executionState().argsStack.peekFrame();
+        if (frame == null) throw new IllegalStateException("missing active argument frame");
+        return frame;
+    }
+
+    /** Read an existing scalar alias without constructing an unobserved array. */
+    public static RuntimeScalar getArgumentElement(Object frame, int index) {
+        if (frame instanceof CallArguments staged) {
+            RuntimeArray array = staged.materializedArgumentsIfPresent();
+            if (array == null && staged.hasPlainScalarArguments()) {
+                int normalized = index < 0 ? staged.size + index : index;
+                if (normalized >= 0 && normalized < staged.size) {
+                    return (RuntimeScalar) staged.values[normalized];
+                }
+            }
+            return staged.toRuntimeArray().get(index);
+        }
+        return ((RuntimeArray) frame).get(index);
+    }
+
+    public static RuntimeScalar getArgumentElement(Object frame, RuntimeScalar index) {
+        if (frame instanceof CallArguments staged && staged.materializedArgumentsIfPresent() == null
+                && staged.hasPlainScalarArguments() && index != null
+                && index.getClass() == RuntimeScalar.class && index.type == INTEGER) {
+            int value = index.getInt();
+            int normalized = value < 0 ? staged.size + value : value;
+            if (normalized >= 0 && normalized < staged.size) {
+                return (RuntimeScalar) staged.values[normalized];
+            }
+        }
+        RuntimeArray array = frame instanceof CallArguments staged
+                ? staged.toRuntimeArray() : (RuntimeArray) frame;
+        return array.get(index);
+    }
+
     /**
      * Return the current call frame's argument array for {@code goto &sub}.
      *
