@@ -321,6 +321,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             return args;
         }
 
+        RuntimeArray materializedArgumentsIfPresent() {
+            return materializedArguments;
+        }
+
         @Override
         public RuntimeArray getArrayOfAlias() {
             return toRuntimeArray();
@@ -1632,7 +1636,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * Push/pop is handled by RuntimeCode.apply() methods.
      * Access via getCurrentArgs() for Java-implemented functions that need caller's @_.
      */
-    private static Deque<RuntimeArray> argsStack() {
+    private static ArgumentFrameStack argsStack() {
         return PerlRuntime.current().executionState().argsStack;
     }
 
@@ -1864,7 +1868,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * @return The current @_ array, or null if not in a subroutine
      */
     public static RuntimeArray getCurrentArgs() {
-        Deque<RuntimeArray> stack = argsStack();
+        ArgumentFrameStack stack = argsStack();
         return stack.isEmpty() ? null : stack.peek();
     }
 
@@ -1924,12 +1928,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     /** Return the active call's live @_ array at the given stack depth. */
     public static RuntimeArray getActiveArgsAt(int depth) {
-        if (depth < 0) return null;
-        int i = 0;
-        for (RuntimeArray args : argsStack()) {
-            if (i++ == depth) return args;
-        }
-        return null;
+        return argsStack().getAt(depth);
     }
 
     /** Resolve {@code __CLASS__} from the active method or constructor invocant. */
@@ -2928,13 +2927,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * @return The caller's @_ array, or null if not available
      */
     public static RuntimeArray getCallerArgs() {
-        Deque<RuntimeArray> stack = argsStack();
-        if (stack.size() < 2) {
-            return null;
-        }
-        // Convert to array to access by index (skip top element)
-        RuntimeArray[] arr = stack.toArray(new RuntimeArray[0]);
-        return arr[1];
+        return argsStack().getAt(1);
     }
 
     /**
@@ -3168,13 +3161,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         PerlRuntime runtime = PerlRuntime.currentOrNull();
         if (runtime == null) return;
         ExecutionRuntimeState state = runtime.executionState();
-        Iterator<RuntimeArray> argumentFrames = state.argsStack.iterator();
+        Iterator<Object> argumentFrames = state.argsStack.rawFrames();
         Iterator<List<RuntimeScalar.ArgumentAliasOwner>> ownerFrames =
                 state.argumentAliasOwnerFrames.iterator();
         while (argumentFrames.hasNext() && ownerFrames.hasNext()) {
-            RuntimeArray activeArgs = argumentFrames.next();
+            Object activeArgs = argumentFrames.next();
             List<RuntimeScalar.ArgumentAliasOwner> owners = ownerFrames.next();
-            if (activeArgs != args) continue;
+            if (!ArgumentFrameStack.ownsMaterializedArray(activeArgs, args)) continue;
             RuntimeScalar.ArgumentAliasOwner aliasOwnerToRelease = null;
             for (Iterator<RuntimeScalar.ArgumentAliasOwner> iterator = owners.iterator();
                     iterator.hasNext();) {
@@ -3280,13 +3273,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private static void popArgs(ExecutionRuntimeState executionState) {
-        Deque<RuntimeArray> stack = executionState.argsStack;
+        ArgumentFrameStack stack = executionState.argsStack;
         boolean inheritedArgumentFrame = !executionState.inheritedArgumentFrames.isEmpty()
                 && executionState.inheritedArgumentFrames.pop();
         RuntimeArray exitedArgs = null;
         Throwable failure = null;
         if (!inheritedArgumentFrame && !stack.isEmpty()) {
-            exitedArgs = stack.pop();
+            exitedArgs = stack.popIfMaterialized();
             if (!executionState.argumentAliasOwnerFrames.isEmpty()) {
                 failure = releaseArgumentAliasOwners(
                         executionState.argumentAliasOwnerFrames.pop(), failure);
