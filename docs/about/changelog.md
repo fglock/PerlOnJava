@@ -13,6 +13,7 @@ priorities and future plans.
   in string `eval`.
 - Retain lexical IO handles captured by interpreter-fallback closures.
 - Keep anonymous filehandles alive when stored through methods or attributes.
+- Preserve anonymous filehandles returned through nested scalar calls.
 - Skip unsupported fork calls in nested no-plan Test::More subtests.
 - Keep compile-time pragma changes inside string `eval` scoped to that eval.
 - Keep deferred owner-release metadata aligned during concurrent thread cleanup.
