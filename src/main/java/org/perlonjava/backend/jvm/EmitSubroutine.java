@@ -1394,6 +1394,8 @@ public class EmitSubroutine {
         Label argumentsFailure = stagedArguments ? new Label() : null;
         Label argumentsReady = stagedArguments ? new Label() : null;
         if (stagedArguments) mv.visitLabel(argumentsStart);
+        final int stagedRangeOuter = stagedArguments
+                ? emitterVisitor.ctx.javaClassInfo.enterProtectedRange() : 0;
         try {
             for (int index = 0; index < argCount; index++) {
                 int argSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
@@ -1451,6 +1453,7 @@ public class EmitSubroutine {
                     savedArgumentCallerLineOverride;
         }
         if (stagedArguments) {
+            emitterVisitor.ctx.javaClassInfo.exitProtectedRange(stagedRangeOuter);
             mv.visitLabel(argumentsEnd);
             mv.visitJumpInsn(Opcodes.GOTO, argumentsReady);
             mv.visitLabel(argumentsFailure);
@@ -1575,12 +1578,12 @@ public class EmitSubroutine {
             // Get or create a block-level dispatcher for the current loop state
             emitterVisitor.ctx.javaClassInfo.ensureGotoCollections();
             String loopStateSignature = emitterVisitor.ctx.javaClassInfo.getLoopStateSignature();
-            Label blockDispatcher = emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(loopStateSignature);
+            Label blockDispatcher = emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature));
             boolean isFirstUse = (blockDispatcher == null);
 
             if (isFirstUse) {
                 blockDispatcher = new Label();
-                emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.put(loopStateSignature, blockDispatcher);
+                emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.put(emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature), blockDispatcher);
             }
 
             Label notControlFlow = new Label();
@@ -1878,12 +1881,12 @@ public class EmitSubroutine {
         emitterVisitor.ctx.javaClassInfo.ensureGotoCollections();
         String loopStateSignature = emitterVisitor.ctx.javaClassInfo.getLoopStateSignature();
         Label blockDispatcher =
-                emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(loopStateSignature);
+                emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature));
         boolean isFirstUse = blockDispatcher == null;
         if (isFirstUse) {
             blockDispatcher = new Label();
             emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.put(
-                    loopStateSignature, blockDispatcher);
+                    emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature), blockDispatcher);
         }
 
         Label notControlFlow = new Label();

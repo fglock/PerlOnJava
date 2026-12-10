@@ -141,7 +141,7 @@ final class LocalSlotCoalescer {
             int op = insn.getOpcode();
             if (insn instanceof JumpInsnNode j) {
                 int target = list.indexOf(j.label);
-                succ[i] = op == Opcodes.GOTO ? new int[]{target} : fallAnd(i, n, target);
+                succ[i] = op == Opcodes.GOTO ? placed(target) : fallAnd(i, n, target);
             } else if (insn instanceof TableSwitchInsnNode ts) {
                 succ[i] = switchTargets(list, ts.dflt, ts.labels);
             } else if (insn instanceof LookupSwitchInsnNode ls) {
@@ -154,7 +154,10 @@ final class LocalSlotCoalescer {
         }
         List<int[]> ranges = new ArrayList<>();
         for (TryCatchBlockNode tcb : method.tryCatchBlocks) {
-            ranges.add(new int[]{list.indexOf(tcb.start), list.indexOf(tcb.end), list.indexOf(tcb.handler)});
+            int[] range = {list.indexOf(tcb.start), list.indexOf(tcb.end), list.indexOf(tcb.handler)};
+            if (range[0] >= 0 && range[1] >= 0 && range[2] >= 0) {
+                ranges.add(range);
+            }
         }
 
         // Backward liveness to a fixed point.
@@ -298,17 +301,35 @@ final class LocalSlotCoalescer {
         }
     }
 
+    /** A jump to a label that was never placed in the method is unreachable code. */
+    private static int[] placed(int target) {
+        return target >= 0 ? new int[]{target} : new int[0];
+    }
+
     private static int[] fallAnd(int i, int n, int target) {
-        return i + 1 < n ? new int[]{i + 1, target} : new int[]{target};
+        int[] next = i + 1 < n ? new int[]{i + 1} : new int[0];
+        if (target < 0) {
+            return next;
+        }
+        int[] both = java.util.Arrays.copyOf(next, next.length + 1);
+        both[next.length] = target;
+        return both;
     }
 
     private static int[] switchTargets(InsnList list, LabelNode dflt, List<LabelNode> labels) {
         int[] result = new int[labels.size() + 1];
-        result[0] = list.indexOf(dflt);
-        for (int k = 0; k < labels.size(); k++) {
-            result[k + 1] = list.indexOf(labels.get(k));
+        int count = 0;
+        int target = list.indexOf(dflt);
+        if (target >= 0) {
+            result[count++] = target;
         }
-        return result;
+        for (LabelNode label : labels) {
+            target = list.indexOf(label);
+            if (target >= 0) {
+                result[count++] = target;
+            }
+        }
+        return java.util.Arrays.copyOf(result, count);
     }
 
     private static int slotOf(AbstractInsnNode insn) {
