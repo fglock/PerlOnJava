@@ -679,7 +679,9 @@ public class EmitVariable {
                             false);
                 } else if (emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(HINT_STRICT_REFS)) {
                     node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
-                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar", "hashDeref", "()Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;", false);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                            node.getBooleanAnnotation("explicitStrictHashDereference") ? "hashDerefExplicitStrict" : "hashDeref",
+                            "()Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;", false);
                 } else {
                     // no strict refs - allow symbolic references
                     node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
@@ -960,6 +962,21 @@ public class EmitVariable {
                 && identifier.name.equals("!");
     }
 
+    /**
+     * An assignment source `%$ref` is an rvalue dereference: under strict refs an
+     * undefined `$ref` dies instead of autovivifying, as in the interpreter backend.
+     */
+    private static void markExplicitStrictHashDereference(Node source) {
+        while (source instanceof ListNode list && list.elements.size() == 1) {
+            source = list.elements.getFirst();
+        }
+        if (source instanceof OperatorNode dereference
+                && dereference.operator.equals("%")
+                && !(dereference.operand instanceof IdentifierNode)) {
+            dereference.setAnnotation("explicitStrictHashDereference", true);
+        }
+    }
+
     static void handleAssignOperator(EmitterVisitor emitterVisitor, BinaryOperatorNode node) {
         BinaryOperatorNode normalized = normalizeLocalizedDeclaredReferenceSlice(node);
         if (normalized != node) {
@@ -967,6 +984,7 @@ public class EmitVariable {
             return;
         }
         Dereference.markStoreTargetDereferences(node.left);
+        markExplicitStrictHashDereference(node.right);
         EmitterContext ctx = emitterVisitor.ctx;
 
         var readOnlyCandidate = ctx.javaClassInfo.readOnlyArgumentCandidate;
