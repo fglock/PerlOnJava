@@ -90,9 +90,10 @@ summary and methodology are in
 Each PerlOnJava window records the backend of its main program and, for the
 closure and method workloads, the called subroutine. A run with a non-JVM,
 missing, or inconsistent measured-unit backend is excluded from comparisons.
-The eval-string workload currently reports its dynamically compiled code as
-unavailable: it has no retained code reference to inspect after timing, so its
-PerlOnJava result is ineligible until that backend can be observed.
+For the eval-string workload, the runner enables a runtime observation before
+timing and reads the backends actually executed after each window. An eval
+running through the interpreter makes the PerlOnJava result ineligible; string
+eval uses the interpreter by default.
 
 For the #1863 acceptance anchors, compare the original method-call loop, the
 original captured-closure loop, and bit-packed Life. Pin the standard Perl

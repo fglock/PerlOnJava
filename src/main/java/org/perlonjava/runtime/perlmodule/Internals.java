@@ -63,6 +63,8 @@ public class Internals extends PerlModuleBase {
             internals.registerMethod("jperl_cv_start_location", "jperlCvStartLocation", "$");
             internals.registerMethod("jperl_cv_backend", "jperlCvBackend", "$");
             internals.registerMethod("jperl_main_backend", "jperlMainBackend", "");
+            internals.registerMethod("jperl_eval_backend_start", "jperlEvalBackendStart", "");
+            internals.registerMethod("jperl_eval_backend_stop", "jperlEvalBackendStop", "");
             internals.registerMethod("jperl_cv_forward_reference_package", "jperlCvForwardReferencePackage", "$");
             internals.registerMethod("jperl_cv_deparse_info", "jperlCvDeparseInfo", "$");
             internals.registerMethod("jperl_cv_is_constant", "jperlCvIsConstant", "$");
@@ -1310,6 +1312,15 @@ public class Internals extends PerlModuleBase {
             outermost = code;
         }
         return new RuntimeScalar(outermost == null ? "unknown" : codeBackend(outermost)).getList();
+    }
+
+    public static RuntimeList jperlEvalBackendStart(RuntimeArray args, int ctx) {
+        RuntimeCode.startEvalBackendObservation();
+        return new RuntimeList();
+    }
+
+    public static RuntimeList jperlEvalBackendStop(RuntimeArray args, int ctx) {
+        return new RuntimeScalar(RuntimeCode.stopEvalBackendObservation()).getList();
     }
 
     private static String codeBackend(RuntimeCode code) {

@@ -28,6 +28,10 @@ if ($kind eq 'numeric') {
 
 while (my $line = <STDIN>) {
     my $request = decode_json($line);
+    my $observe_eval = $kind eq 'eval-string' && $ENV{JPERL_REPORT_EVAL_BACKEND}
+        && defined(&Internals::jperl_eval_backend_start)
+        && defined(&Internals::jperl_eval_backend_stop);
+    Internals::jperl_eval_backend_start() if $observe_eval;
     my $started = clock_gettime(CLOCK_MONOTONIC);
     my $deadline = $started + $request->{seconds};
     my $operations = 0;
@@ -90,9 +94,10 @@ while (my $line = <STDIN>) {
         $unit_backends{callee} = defined(&Internals::jperl_cv_backend)
             ? Internals::jperl_cv_backend($callee) : 'unavailable';
     }
-    # Each eval compiles a fresh string, for which there is no CV to inspect
-    # after the timed window. Do not infer its backend from the caller.
-    $unit_backends{eval_code} = 'unavailable' if $kind eq 'eval-string';
+    if ($kind eq 'eval-string') {
+        $unit_backends{eval_code} = $observe_eval
+            ? Internals::jperl_eval_backend_stop() : 'unavailable';
+    }
 
     print encode_json({
         operations => $operations,
