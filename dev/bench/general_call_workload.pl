@@ -5,7 +5,7 @@ use Time::HiRes qw(time);
 my $workload = shift @ARGV;
 my $root = $ENV{PERLONJAVA_REPO_ROOT} // '.';
 require "$root/dev/bench/general_call_shapes.pl";
-my ($batch, $expected) = PerlOnJava::Bench::CallShapes::get_batch($workload);
+my ($batch, $expected, $callee) = PerlOnJava::Bench::CallShapes::get_batch($workload);
 
 sub measure {
     my ($function, $seconds) = @_;
@@ -23,6 +23,22 @@ sub measure {
             ($after[0] + $after[1]) - ($before[0] + $before[1]));
 }
 
+sub backend_report {
+    my @units = (measure => \&measure, serve => \&serve, batch => $batch);
+    push @units, callee => $callee if defined $callee;
+    my @backends;
+    while (@units) {
+        my ($name, $code) = splice(@units, 0, 2);
+        my $backend = defined(&Internals::jperl_cv_backend)
+                ? Internals::jperl_cv_backend($code) : 'unavailable';
+        push @backends, qq("$name":"$backend");
+    }
+    my $main_backend = defined(&Internals::jperl_main_backend)
+            ? Internals::jperl_main_backend() : 'unavailable';
+    push @backends, qq("main_program":"$main_backend");
+    return join(',', @backends);
+}
+
 sub serve {
     $| = 1;
     print qq({"ready":true,"workload":"$workload"}\n);
@@ -35,11 +51,12 @@ sub serve {
         my ($operations, $result, $elapsed, $cpu) = measure($batch, $seconds);
         die "$workload checksum mismatch: got $result expected $expected\n"
                 unless "$result" eq $expected;
+        my $unit_backends = backend_report();
         # Names and checksums come from the fixed workload table, not input.
         print qq({"workload":"$workload","target_seconds":$seconds,"wall_seconds":$elapsed,)
             . qq("cpu_seconds":$cpu,"operations":$operations,"operation_units":1,)
             . qq("work_units":$operations,"checksum":"$result","result_checksum":"$result",)
-            . qq("checksum_verified":true}\n);
+            . qq("checksum_verified":true,"unit_backends":{$unit_backends}}\n);
     }
 }
 
