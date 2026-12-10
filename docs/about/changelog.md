@@ -49,6 +49,9 @@ priorities and future plans.
   aggregate reference cycles.
 - Add `meta::get_package`, `meta::get_this_package`, and immediate
   subpackage enumeration for the partial metaprogramming API.
+- Reuse JVM local slots whose live ranges do not overlap in generated `apply`
+  methods, so large main programs stay within ASM's frame-computation limit
+  instead of falling back to the interpreter.
 - Initialize every JVM local slot the emitter allocates, so nested-loop code that
   failed bytecode verification no longer falls back to the interpreter, and make
   `JPERL_DISABLE_INTERPRETER_FALLBACK` fatal for subroutine-instantiation
