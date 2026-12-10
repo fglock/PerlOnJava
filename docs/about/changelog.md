@@ -6,6 +6,9 @@ priorities and future plans.
 
 ## Work in progress
 
+- Reuse JVM local slots whose live ranges do not overlap in generated `apply`
+  methods, so large main programs stay within ASM's frame-computation limit
+  instead of falling back to the interpreter.
 - Initialize every JVM local slot the emitter allocates, so nested-loop code that
   failed bytecode verification no longer falls back to the interpreter, and make
   `JPERL_DISABLE_INTERPRETER_FALLBACK` fatal for subroutine-instantiation
