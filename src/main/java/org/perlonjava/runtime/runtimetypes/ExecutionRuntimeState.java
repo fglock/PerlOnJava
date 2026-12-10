@@ -153,6 +153,8 @@ public final class ExecutionRuntimeState {
     /** Call-site packages pending association with the CV entered for each call context. */
     public final Deque<String> pendingCallerPackages = new ArrayDeque<>();
     public int evalDepth;
+    /** Bit mask of observed eval backends, or -1 when observation is disabled. */
+    int observedEvalBackends = -1;
     /** Compact stash entries materialized by an eval-held CODE assignment. */
     public final ArrayList<LinkedHashMap<String, RuntimeScalar>> evalPseudoConstantScopes =
             new ArrayList<>();

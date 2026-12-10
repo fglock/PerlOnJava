@@ -1537,6 +1537,43 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         state.evalPseudoConstantScopes.add(null);  // lazy: allocate only when a sub is promoted
     }
 
+    /** Start observing backends used by subsequent string eval executions. */
+    public static void startEvalBackendObservation() {
+        PerlRuntime.current().executionState().observedEvalBackends = 0;
+    }
+
+    /** Stop observation and report all backends seen since it was started. */
+    public static String stopEvalBackendObservation() {
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        int observed = state.observedEvalBackends;
+        state.observedEvalBackends = -1;
+        return switch (observed) {
+            case 1 -> "jvm";
+            case 2 -> "interpreter";
+            case 3 -> "mixed";
+            default -> "unknown";
+        };
+    }
+
+    /** Enter an actual string-eval body, recording its backend when requested. */
+    public static void incrementEvalDepthForCode(RuntimeCode code) {
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        if (state.observedEvalBackends >= 0) {
+            if (code == null || code.isBuiltin || code.compilerSupplier != null
+                    || (code.subroutine == null && code.methodHandle == null
+                        && !(code instanceof InterpretedCode))) {
+                state.observedEvalBackends |= 4;
+            } else if (code instanceof InterpretedCode || code.codeObject instanceof InterpretedCode
+                    || code.subroutine instanceof InterpretedCode) {
+                state.observedEvalBackends |= 2;
+            } else {
+                state.observedEvalBackends |= 1;
+            }
+        }
+        state.evalDepth++;
+        state.evalPseudoConstantScopes.add(null);
+    }
+
     public static void decrementEvalDepth() {
         ExecutionRuntimeState state = PerlRuntime.current().executionState();
         java.util.LinkedHashMap<String, RuntimeScalar> promotions =
@@ -8612,7 +8649,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
             // Execute the interpreted code
             // Track eval depth for $^S support
-            incrementEvalDepth();
+            incrementEvalDepthForCode(interpretedCode);
             pushActiveEvalSource(evalFilename, evalString);
             try {
                 // Eval STRING is an execution boundary: resolve a goto &sub
@@ -12265,7 +12302,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     // Eval STRING must allow next/last/redo to propagate to the enclosing scope.
     // The caller is responsible for handling RuntimeControlFlowList markers.
     public static RuntimeList applyEval(RuntimeScalar runtimeScalar, RuntimeArray a, int callContext) {
-        incrementEvalDepth();
+        incrementEvalDepthForCode(runtimeScalar != null && runtimeScalar.type == RuntimeScalarType.CODE
+                && runtimeScalar.value instanceof RuntimeCode code ? code : null);
         try {
             RuntimeList result = apply(runtimeScalar, a, callContext);
             result = resolveTailCalls(result, callContext);

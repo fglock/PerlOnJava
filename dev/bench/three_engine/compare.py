@@ -150,6 +150,7 @@ def run_engine(
     env = env.copy()
     if engine == "perlonjava":
         env["JPERL_SHOW_FALLBACK"] = "1"
+        env["JPERL_REPORT_EVAL_BACKEND"] = "1"
     stderr_file = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
     process = subprocess.Popen(
         command_for(engine, workload, args),
