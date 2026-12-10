@@ -3020,6 +3020,9 @@ public class SubroutineParser {
                 // but the verifier rejected it at link time due to StackMapTable inconsistencies
                 // (e.g., local variable slot type conflicts in complex methods).
                 // Fall back to interpreter for this subroutine.
+                if (System.getenv("JPERL_DISABLE_INTERPRETER_FALLBACK") != null) {
+                    throw ve;
+                }
                 boolean showFallback = System.getenv("JPERL_SHOW_FALLBACK") != null;
                 if (showFallback) {
                     System.err.println("Note: JVM VerifyError during subroutine instantiation, recompiling with interpreter.");
