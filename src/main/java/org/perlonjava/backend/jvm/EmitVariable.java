@@ -55,6 +55,12 @@ import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_VARS;
  * </ul>
  */
 public class EmitVariable {
+    static void materializeArguments(MethodVisitor mv) {
+        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/RuntimeCode", "materializeJvmArguments",
+                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;)Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;",
+                false);
+    }
 
     private static boolean isBuiltinSpecialLengthOneVar(String sigil, String name) {
         if (!"$".equals(sigil) || name == null || name.length() != 1) {
@@ -618,6 +624,9 @@ public class EmitVariable {
                 } else {
                     emitLexicalVariableCell(mv, sigil, symbolEntry);
                 }
+                if (symbolEntry.name().equals("@_")) {
+                    materializeArguments(mv);
+                }
             }
 
             // ===== CONTEXT CONVERSION =====
@@ -779,6 +788,8 @@ public class EmitVariable {
                 if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("EmitVariable: about to call RuntimeCode.apply for &$var");
 
                 mv.visitVarInsn(Opcodes.ALOAD, 1);  // push @_ to stack
+
+                EmitVariable.materializeArguments(mv);
                 emitterVisitor.pushCallContext();   // push call context to stack
                 mv.visitMethodInsn(
                         Opcodes.INVOKESTATIC,
@@ -996,6 +1007,7 @@ public class EmitVariable {
 
                 genericGuard = new Label();
                 guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+                EmitVariable.materializeArguments(guardedMv);
                 guardedMv.visitLdcInsn(readOnlyCandidate.hashArgumentIndex());
                 guardedMv.visitLdcInsn(readOnlyCandidate.integerArgumentIndex());
                 guardedMv.visitLdcInsn(readOnlyCandidate.hashKeys().getFirst());
@@ -1013,6 +1025,7 @@ public class EmitVariable {
                 for (Map.Entry<String, Integer> entry
                         : readOnlyCandidate.argumentIndices().entrySet()) {
                     guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+                    EmitVariable.materializeArguments(guardedMv);
                     guardedMv.visitLdcInsn(entry.getValue());
                     guardedMv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
                             "org/perlonjava/runtime/runtimetypes/RuntimeArray",
@@ -1023,6 +1036,7 @@ public class EmitVariable {
                 }
                 for (String key : readOnlyCandidate.hashKeys()) {
                     guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+                    EmitVariable.materializeArguments(guardedMv);
                     guardedMv.visitVarInsn(Opcodes.ALOAD, hashArgumentSlot);
                     guardedMv.visitLdcInsn(key);
                     guardedMv.visitMethodInsn(Opcodes.INVOKESTATIC,
@@ -1038,6 +1052,7 @@ public class EmitVariable {
                 guardedMv.visitLabel(genericGuard);
             }
             guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+            EmitVariable.materializeArguments(guardedMv);
             boolean arrayBackedCandidate = !readOnlyCandidate.arrayIndices().isEmpty();
             if (arrayBackedCandidate) {
                 guardedMv.visitLdcInsn(readOnlyCandidate.hashArgumentIndex());
@@ -1073,6 +1088,7 @@ public class EmitVariable {
             guardedMv.visitJumpInsn(Opcodes.IFEQ, fallback);
             for (Map.Entry<String, Integer> entry : readOnlyCandidate.argumentIndices().entrySet()) {
                 guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+                EmitVariable.materializeArguments(guardedMv);
                 guardedMv.visitLdcInsn(entry.getValue());
                 guardedMv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
                         "org/perlonjava/runtime/runtimetypes/RuntimeArray",
@@ -1086,6 +1102,7 @@ public class EmitVariable {
                 guardedMv.visitVarInsn(Opcodes.ISTORE, flagSlot);
                 for (String key : readOnlyCandidate.hashKeys()) {
                     guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+                    EmitVariable.materializeArguments(guardedMv);
                     guardedMv.visitVarInsn(Opcodes.ALOAD, hashArgumentSlot);
                     guardedMv.visitLdcInsn(key);
                     guardedMv.visitMethodInsn(Opcodes.INVOKESTATIC,

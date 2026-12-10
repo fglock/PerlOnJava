@@ -1255,6 +1255,7 @@ public class EmitSubroutine {
         if (node.left instanceof SubroutineNode subNode && subNode.useTryCatch) {
             mv.visitVarInsn(Opcodes.ALOAD, codeRefSlot);
             mv.visitVarInsn(Opcodes.ALOAD, 1);  // caller's @_ (slot 1) - shared, not copied
+            EmitVariable.materializeArguments(mv);
             pushApplyCallContext(emitterVisitor, node);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/RuntimeCode",
@@ -1297,6 +1298,7 @@ public class EmitSubroutine {
         if (node.getBooleanAnnotation("shareCallerArgs")) {
             mv.visitVarInsn(Opcodes.ALOAD, codeRefSlot);
             mv.visitVarInsn(Opcodes.ALOAD, 1);  // caller's @_ (slot 1) - shared, not copied
+            EmitVariable.materializeArguments(mv);
             pushApplyCallContext(emitterVisitor, node);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/RuntimeCode",
