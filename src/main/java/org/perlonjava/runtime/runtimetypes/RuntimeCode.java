@@ -9237,7 +9237,6 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeScalar method, CallArguments args, String autoboxBindings, int context) {
         if (autoboxBindings != null || invocant == null || method == null
                 || invocant.getClass() != RuntimeScalar.class
-                || args.size != 0
                 || args.size >= args.values.length || !args.hasPlainScalarArguments()
                 || DebugState.isDebugMode() || context == RuntimeContextType.METHOD_CODEREF) return null;
         int blessId = methodInvocantBlessId(invocant, method);
@@ -9250,6 +9249,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         instanceof org.perlonjava.backend.jvm.CustomClassLoader)
                 || code.isBuiltin || code.isMapGrepBlock || code.isEvalBlock
                 || code.isClassMethod || code.isClosurePrototype || code.constantValue != null
+                || code.stableHashMutationMethodKeys != null
                 || code.autoloadVariableName != null || !code.signatureNamedParams.isEmpty()
                 || "%".equals(code.signatureSlurpySigil)
                 || (code.boundRuntime != null && code.boundRuntime != runtime)) return null;
