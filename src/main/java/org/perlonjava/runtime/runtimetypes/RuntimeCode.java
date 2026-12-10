@@ -3012,6 +3012,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         Deque<List<RuntimeScalar>> stack = executionState.pristineArgsStack;
         if (stack.isEmpty()) return;
         List<RuntimeScalar> frame = stack.pop();
+        // An index is built only when argument identity is queried. Without
+        // one there is nothing to retire, even if the same frame is active
+        // elsewhere on the stack (as with the shared empty snapshot).
+        if (!executionState.pristineArgsIdentityIndex.containsKey(frame)) return;
         boolean stillActive = false;
         for (List<RuntimeScalar> activeFrame : stack) {
             if (activeFrame == frame) {
