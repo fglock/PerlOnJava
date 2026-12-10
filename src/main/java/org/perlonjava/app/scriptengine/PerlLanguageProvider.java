@@ -1019,7 +1019,8 @@ public class PerlLanguageProvider {
                 // Use the pre-compiled interpreter code directly.
                 boolean showFallback = System.getenv("JPERL_SHOW_FALLBACK") != null;
                 if (showFallback) {
-                    System.err.println("Note: Using interpreter fallback (ASM frame compute crash).");
+                    System.err.println(fallbackDiagnostic(ctx, ast,
+                            fallback.getCause() != null ? fallback.getCause() : fallback, "main program"));
                 }
                 EmitterMethodCreator.discardUninstalledDirectCallDescriptors(ctx);
                 return fallback.interpretedCode;

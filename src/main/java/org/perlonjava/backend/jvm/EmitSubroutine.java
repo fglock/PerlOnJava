@@ -391,7 +391,7 @@ public class EmitSubroutine {
             } catch (VerifyError | ClassFormatError verificationFailure) {
                 InterpretedCode interpreted = EmitterMethodCreator.compileToInterpreter(
                         node.block, subCtx, node.useTryCatch);
-                throw new InterpreterFallbackException(interpreted, newEnv);
+                throw new InterpreterFallbackException(interpreted, newEnv, verificationFailure);
             } catch (NoSuchMethodException reflectionFailure) {
                 throw new PerlCompilerException(
                         "Failed to resolve generated subroutine: "
@@ -625,6 +625,9 @@ public class EmitSubroutine {
             }
         } catch (InterpreterFallbackException fallback) {
             // JVM compilation failed (e.g., ASM frame crash) - use InterpretedCode instead
+            if (System.getenv("JPERL_SHOW_FALLBACK") != null && fallback.getCause() != null) {
+                System.err.println(EmitterMethodCreator.fallbackDiagnostic(subCtx, node, fallback));
+            }
             if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("Using interpreter fallback for subroutine");
             
             // Set CvSTASH on the InterpretedCode if not already set
