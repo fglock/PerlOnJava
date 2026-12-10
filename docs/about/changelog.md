@@ -108,6 +108,7 @@ priorities and future plans.
   runtime behavior, including nested structures and cyclic references; reject
   missing base packages when their only symbol is `@ISA`.
 - Avoid owner tracking for blessed hashes and arrays with only plain values.
+- Report the source and cause when JVM compilation falls back to the interpreter.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
