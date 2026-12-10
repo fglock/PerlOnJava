@@ -938,8 +938,16 @@ public class EmitBlock {
             }
         }
 
-        Local.localTeardown(localRecord, mv,
-                emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
+        // Perl unwinds its save stack in reverse order: when every `local` is
+        // established before the first lexical declaration, the lexicals are
+        // released (and may run DESTROY) while the localized values are still
+        // in effect.
+        boolean releaseLexicalsBeforeLocals = localRecord.needsCleanup()
+                && localPrecedesLexicals(node);
+        if (!releaseLexicalsBeforeLocals) {
+            Local.localTeardown(localRecord, mv,
+                    emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
+        }
 
         if (regexStateLocal >= 0) {
             mv.visitVarInsn(Opcodes.ALOAD, regexStateLocal);
@@ -1008,9 +1016,30 @@ public class EmitBlock {
             }
             mv.visitVarInsn(Opcodes.ALOAD, returnedLvalueSlot);
         }
+        if (releaseLexicalsBeforeLocals) {
+            Local.localTeardown(localRecord, mv,
+                    emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
+        }
         emitterVisitor.ctx.symbolTable.exitScope(scopeIndex);
         emitPostBlockStrictOptions(mv, node);
         if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("generateCodeBlock end");
+    }
+
+    private static boolean isDeclaration(Node statement, String operator) {
+        if (statement instanceof BinaryOperatorNode assign && assign.operator.equals("=")) {
+            statement = assign.left;
+        }
+        return statement instanceof OperatorNode op && op.operator.equals(operator);
+    }
+
+    /** True when the block's first top-level `local` precedes every top-level `my`. */
+    private static boolean localPrecedesLexicals(AbstractNode node) {
+        if (!(node instanceof BlockNode block)) return false;
+        for (Node element : block.elements) {
+            if (isDeclaration(element, "local")) return true;
+            if (isDeclaration(element, "my")) return false;
+        }
+        return false;
     }
 
     private static void emitPostBlockStrictOptions(MethodVisitor mv, AbstractNode node) {

@@ -20,6 +20,12 @@ priorities and future plans.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
 
+- Initialize every JVM local slot the emitter allocates, so nested-loop code that
+  failed bytecode verification no longer falls back to the interpreter, and make
+  `JPERL_DISABLE_INTERPRETER_FALLBACK` fatal for subroutine-instantiation
+  `VerifyError`.
+- Release lexicals declared after a `local` before restoring it at block exit on
+  the JVM backend, matching Perl's save-stack order.
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
 - Preserve byte-key identity in constructed hashes, indirect UTF-8 imports and
