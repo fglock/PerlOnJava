@@ -144,11 +144,14 @@ pairs and the upper bound of the bootstrapped 95% interval for the cost ratio
 to be at most 1.5. Missing measurements leave the verdict undetermined. The
 anchor and general-call groups are also reported separately. General-call
 workers record the backend of the main program, timing loop, batch and callee
-outside each timed window. An interpreted, unknown or inconsistent observed
-unit makes its pair ineligible, as do interpreter-fallback diagnostics. Older
-release JARs without the per-unit probe report those units as unavailable and
-retain the fallback-diagnostic check; they cannot provide direct per-unit
-backend verification. The release regression guard compares each general
+outside each timed window. The anchor and other portfolio workers likewise
+report the measured program, loop and callee units. Missing, interpreted,
+unknown or inconsistent candidate units make a pair ineligible, as do
+interpreter-fallback diagnostics. Older reference JARs without the per-unit
+probe report those units as unavailable and retain the fallback-diagnostic
+check; they cannot provide direct per-unit backend verification. An explicit
+diagnostic option allows unavailable candidate probes for historical JARs,
+but the release guard rejects such reports. The release regression guard compares each general
 call workload with the previous release JAR on the same runner and fails when
 the lower bound of the paired 95% interval falls below 0.8.
 

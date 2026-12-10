@@ -23,6 +23,8 @@ sub make_implicit_closure {
     return sub { $u + $v + $w + $a + $b + $c };
 }
 my $implicit_f = make_implicit_closure(10, 20, 30);
+sub benchmark_closure_target { return $f }
+sub benchmark_closure_implicit_target { return $implicit_f }
 my $sink = 0;
 
 sub loop_call_closure {

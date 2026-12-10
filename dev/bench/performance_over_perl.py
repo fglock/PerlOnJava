@@ -173,6 +173,8 @@ def metadata(args: argparse.Namespace) -> dict[str, Any]:
             "stability_cv_limit": args.stability_cv_limit,
             "requested_nice": args.nice if args.nice >= 0 else None,
             "launch_order_seed": args.launch_order_seed,
+            "allow_unavailable_candidate_backends": getattr(
+                args, "allow_unavailable_candidate_backends", False),
         },
         "protocol_eligibility": protocol_eligibility(args),
     }
@@ -245,28 +247,75 @@ def interpreter_fallback_notes(stderr: str) -> list[str]:
             or "using interpreter backend" in line.lower()]
 
 
-def measured_unit_backends(windows: list[dict[str, Any]]) -> dict[str, str]:
+def required_backend_units(workload: str) -> set[str]:
+    if workload in GENERAL_CALL_WORKLOADS + ALLOCATION_WORKLOADS:
+        units = {"main_program", "serve", "measure", "batch"}
+        if workload != "small_array_construct_push":
+            units.add("callee")
+        return units
+    units = {"main_program", "run_worker", "perform_one"}
+    if workload in {"method_anchor", "method_anchor_lexical", "method_anchor_unused"}:
+        units.update({"loop", "callee"})
+    elif workload == "closure_anchor":
+        units.update({"loop", "callee"})
+    elif workload in {"closure_anchor_implicit", "closure", "dispatch", "json"}:
+        units.add("callee")
+    elif workload == "life":
+        units.update({"callee", "kernel", "count"})
+    return units
+
+
+def measured_unit_backends(windows: list[dict[str, Any]],
+                           required: set[str] | None = None) -> dict[str, str]:
     """Combine the backend observations emitted outside timed worker loops."""
     observed: dict[str, set[str]] = {}
     for window in windows:
         units = window.get("unit_backends")
         if not isinstance(units, dict):
-            continue
+            units = {}
         for name, backend in units.items():
             if isinstance(name, str) and isinstance(backend, str):
                 observed.setdefault(name, set()).add(backend)
+        for name in required or ():
+            if name not in units:
+                observed.setdefault(name, set()).add("unavailable")
+            elif not isinstance(units[name], str):
+                observed.setdefault(name, set()).add("unknown")
     return {name: next(iter(values)) if len(values) == 1 else "mixed"
             for name, values in observed.items()}
 
 
-def unit_backend_ineligible_reason(engine: str, units: dict[str, str]) -> str | None:
-    if engine == "perl" or not units:
+def unit_backend_ineligible_reason(engine: str, units: dict[str, str],
+                                   allow_unavailable_candidate: bool = False,
+                                   probe_available: bool | None = None) -> str | None:
+    if engine == "perl":
         return None
+    if not units:
+        return "no measured unit backends were reported"
+    if probe_available is False and any(backend != "unavailable" for backend in units.values()):
+        return "backend reports contradict unavailable probes"
+    legacy_reference = engine == "reference" and probe_available is not True and all(
+        backend == "unavailable" for backend in units.values())
+    legacy_candidate = allow_unavailable_candidate and probe_available is not True and all(
+        backend == "unavailable" for backend in units.values())
+    allowed = {"jvm", "unavailable"} if legacy_reference or legacy_candidate else {"jvm"}
     invalid = {name: backend for name, backend in units.items()
-               if backend not in {"jvm", "unavailable"}}
+               if backend not in allowed}
     if invalid:
         return "measured unit backend is not JVM: " + ", ".join(
             f"{name}={backend}" for name, backend in sorted(invalid.items()))
+    return None
+
+
+def measured_probe_availability(windows: list[dict[str, Any]]) -> bool | None:
+    values = [window.get("backend_probe_available") for window in windows]
+    if not values or any(type(value) is not bool for value in values):
+        return None
+    observed = set(values)
+    if observed == {True}:
+        return True
+    if observed == {False}:
+        return False
     return None
 
 
@@ -355,10 +404,17 @@ def run_engine(engine: str, workload: str, args: argparse.Namespace,
                     encoding="utf-8", errors="replace"))
                 if fallback_notes:
                     backend = "interpreter_fallback"
-            unit_backends = measured_unit_backends(warmup + measured)
+            unit_backends = measured_unit_backends(
+                warmup + measured, required_backend_units(workload))
+            probe_available = measured_probe_availability(warmup + measured)
             if engine == "perl":
                 unit_backends = {name: "perl" for name in unit_backends}
-            unit_reason = unit_backend_ineligible_reason(engine, unit_backends)
+            unit_reason = unit_backend_ineligible_reason(
+                engine, unit_backends,
+                getattr(args, "allow_unavailable_candidate_backends", False),
+                probe_available)
+            if engine != "perl" and probe_available is None:
+                unit_reason = "measured backend probe availability is missing or inconsistent"
             if unit_reason and not fallback_notes:
                 backend = ("interpreter" if "interpreter" in unit_backends.values()
                            else "unknown")
@@ -368,6 +424,7 @@ def run_engine(engine: str, workload: str, args: argparse.Namespace,
                 "backend": backend,
                 "fallback_notes": fallback_notes,
                 "unit_backends": unit_backends,
+                "backend_probe_available": probe_available,
                 "stable": stable,
                 "priority_requested": requested_nice,
                 "priority_observed": observed_nice,
@@ -546,6 +603,8 @@ def summarize(pairs: list[dict[str, Any]], workloads: tuple[str, ...],
 
 def protocol_eligibility(args: argparse.Namespace) -> dict[str, Any]:
     reasons = []
+    if getattr(args, "allow_unavailable_candidate_backends", False):
+        reasons.append("candidate measured-unit backends may be unavailable")
     if getattr(args, "reference_jperl_jar", None):
         reasons.append("PerlOnJava artifact comparison is attribution evidence, not Perl parity")
         if not getattr(args, "jperl_jar", None):
@@ -597,6 +656,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--jperl-jar", help="pin the PerlOnJava candidate JAR")
     parser.add_argument("--reference-jperl-jar",
                         help="also compare against this PerlOnJava JAR in paired runs")
+    parser.add_argument("--allow-unavailable-candidate-backends", action="store_true",
+                        help="diagnostic only: allow a legacy candidate JAR without backend probes")
     parser.add_argument("--timeout-command", default="timeout")
     parser.add_argument("--process-timeout-seconds", type=int, default=900)
     parser.add_argument("--nice", type=int, default=19,
