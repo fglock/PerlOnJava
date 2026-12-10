@@ -320,6 +320,7 @@ public class EmitRegex {
         // Push the caller's @_ so $_[0] etc. work in s/// replacement
         // @_ is at local variable slot 1 in subroutines
         emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ALOAD, 1);
+        EmitVariable.materializeArguments(emitterVisitor.ctx.mv);
 
         // Create the replacement regex (4-argument version with caller's @_).
         // Substitution carries lexical `use bytes` on the regex object so the
