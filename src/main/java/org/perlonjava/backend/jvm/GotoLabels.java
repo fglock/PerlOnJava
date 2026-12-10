@@ -18,6 +18,15 @@ public class GotoLabels {
     public Label gotoLabel;
 
     /**
+     * True while the construct that contains this label has been announced but its
+     * code is not being emitted yet (for example the branches of an `if` while its
+     * condition is emitted). A jump to such a label would enter the construct
+     * without running the initialization that precedes it, so call-site goto
+     * dispatchers must not offer it.
+     */
+    public boolean pendingEntry;
+
+    /**
      * Creates a new GotoLabels instance.
      *
      * @param labelName The name of the label in source code

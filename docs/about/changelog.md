@@ -6,6 +6,13 @@ priorities and future plans.
 
 ## Work in progress
 
+- Fix JVM goto dispatchers offering labels of an `if` branch from the condition
+  (verifier failure that made `JSON::PP::_string` fall back to the interpreter),
+  and make `local(@h{...})` inside a parenthesized list restore every key on the
+  interpreter backend.
+- Release lexicals and restore `local` values in Perl's order on both backends,
+  keeping lexicals alive past the restoration when the block's last statement
+  leaves a call result pending.
 - Fix JVM-backend verifier fallbacks in `Test::More`: dispatcher sharing across
   exception ranges, `++(...)` list operands, `local(LIST)` operand-stack leak and
   duplicate goto labels. `my %h = %$undef` now dies under strict refs on the JVM

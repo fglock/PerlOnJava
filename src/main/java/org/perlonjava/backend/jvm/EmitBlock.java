@@ -9,6 +9,7 @@ import org.perlonjava.backend.jvm.astrefactor.LargeBlockRefactorer;
 import org.perlonjava.frontend.analysis.EmitterVisitor;
 import org.perlonjava.frontend.analysis.RegexUsageDetector;
 import org.perlonjava.frontend.analysis.DoBlockResultAnalysis;
+import org.perlonjava.frontend.analysis.LocalScopeOrder;
 import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.runtime.perlmodule.Warnings;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
@@ -93,7 +94,7 @@ public class EmitBlock {
         }
     }
 
-    private static void collectStatementLabelNamesRecursive(Node node, List<String> out) {
+    static void collectStatementLabelNamesRecursive(Node node, List<String> out) {
         if (node == null) return;
         if (node instanceof LabelNode labelNode) {
             out.add(labelNode.label);
@@ -535,6 +536,35 @@ public class EmitBlock {
         }
     }
 
+    /**
+     * Marks the {@code count} most recently pushed goto labels as not yet enterable;
+     * see {@link GotoLabels#pendingEntry}.
+     */
+    static List<GotoLabels> markPendingEntry(JavaClassInfo javaClassInfo, int count) {
+        List<GotoLabels> marked = new ArrayList<>();
+        if (javaClassInfo.gotoLabelStack == null) return marked;
+        for (GotoLabels label : javaClassInfo.gotoLabelStack) {
+            if (marked.size() >= count) break;
+            label.pendingEntry = true;
+            marked.add(label);
+        }
+        return marked;
+    }
+
+    /** Makes the labels declared inside {@code branch} enterable once its code is emitted. */
+    static void releasePendingEntry(List<GotoLabels> marked, Node branch) {
+        if (branch == null || marked.isEmpty()) return;
+        List<String> names = new ArrayList<>();
+        if (branch instanceof IfNode chain) {
+            collectIfChainLabels(chain, names);
+        } else {
+            collectStatementLabelNamesRecursive(branch, names);
+        }
+        for (GotoLabels label : marked) {
+            if (names.contains(label.labelName)) label.pendingEntry = false;
+        }
+    }
+
     static int pushNewGotoLabels(JavaClassInfo javaClassInfo, List<String> labelNames) {
         int pushed = 0;
         for (String labelName : labelNames) {
@@ -943,7 +973,7 @@ public class EmitBlock {
         // released (and may run DESTROY) while the localized values are still
         // in effect.
         boolean releaseLexicalsBeforeLocals = localRecord.needsCleanup()
-                && localPrecedesLexicals(node);
+                && LocalScopeOrder.releaseLexicalsBeforeLocals(node);
         if (!releaseLexicalsBeforeLocals) {
             Local.localTeardown(localRecord, mv,
                     emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
@@ -1023,23 +1053,6 @@ public class EmitBlock {
         emitterVisitor.ctx.symbolTable.exitScope(scopeIndex);
         emitPostBlockStrictOptions(mv, node);
         if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("generateCodeBlock end");
-    }
-
-    private static boolean isDeclaration(Node statement, String operator) {
-        if (statement instanceof BinaryOperatorNode assign && assign.operator.equals("=")) {
-            statement = assign.left;
-        }
-        return statement instanceof OperatorNode op && op.operator.equals(operator);
-    }
-
-    /** True when the block's first top-level `local` precedes every top-level `my`. */
-    private static boolean localPrecedesLexicals(AbstractNode node) {
-        if (!(node instanceof BlockNode block)) return false;
-        for (Node element : block.elements) {
-            if (isDeclaration(element, "local")) return true;
-            if (isDeclaration(element, "my")) return false;
-        }
-        return false;
     }
 
     private static void emitPostBlockStrictOptions(MethodVisitor mv, AbstractNode node) {
