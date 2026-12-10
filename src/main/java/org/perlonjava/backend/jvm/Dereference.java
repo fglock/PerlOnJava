@@ -1154,7 +1154,7 @@ public class Dereference {
             // its existing ordering and larger calls do not consume locals.
             ListNode paramList = ListNode.makeList(arguments);
             int argCount = paramList.elements.size();
-            boolean directRuntimeArray = argCount <= 5
+            boolean directRuntimeArray = argCount > 0 && argCount <= 5
                     && paramList.elements.stream().allMatch(argument ->
                             argument instanceof NumberNode || argument instanceof StringNode);
 
@@ -1211,8 +1211,9 @@ public class Dereference {
                     if (pooledArgSlots[index]) emitterVisitor.ctx.javaClassInfo.releaseSpillSlot();
                 }
             } else {
-                if (argCount <= 127) mv.visitIntInsn(Opcodes.BIPUSH, argCount);
-                else mv.visitIntInsn(Opcodes.SIPUSH, argCount);
+                int stagedCapacity = argCount + 1;
+                if (stagedCapacity <= 127) mv.visitIntInsn(Opcodes.BIPUSH, stagedCapacity);
+                else mv.visitIntInsn(Opcodes.SIPUSH, stagedCapacity);
                 mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/RuntimeCode", "newCallArguments",
                         "(I)Lorg/perlonjava/runtime/runtimetypes/RuntimeCode$CallArguments;", false);
@@ -1225,6 +1226,7 @@ public class Dereference {
                 Label argumentsFailure = new Label();
                 Label argumentsReady = new Label();
                 mv.visitLabel(argumentsStart);
+                if (argCount == 0) mv.visitInsn(Opcodes.NOP);
                 for (int index = 0; index < argCount; index++) {
                     int argSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
                     boolean pooledArg = argSlot >= 0;

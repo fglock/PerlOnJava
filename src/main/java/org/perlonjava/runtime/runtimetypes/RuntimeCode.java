@@ -405,6 +405,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             return true;
         }
 
+        private void prependMethodInvocant(RuntimeScalar invocant) {
+            int previousSize = size;
+            add(invocant);
+            System.arraycopy(values, 0, values, 1, previousSize);
+            values[0] = invocant;
+        }
+
         /** Release a partially evaluated call that will never enter its callee. */
         public Throwable abandon(Throwable failure) {
             Throwable pendingFailure = attemptCleanup(failure, this::finish);
@@ -9214,10 +9221,72 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                          CallArguments args, String autoboxBindings,
                                          int callContext) {
         try {
+            RuntimeCode deferred = deferredCachedMethod(callsiteId, runtimeScalar, method,
+                    args, autoboxBindings, callContext);
+            if (deferred != null) {
+                return invokeDeferredCachedMethod(deferred, runtimeScalar, args, callContext);
+            }
             return callCached(callsiteId, runtimeScalar, method, currentSub,
                     args.toRuntimeArray(), autoboxBindings, callContext);
         } finally {
             args.finish();
+        }
+    }
+
+    private static RuntimeCode deferredCachedMethod(int callsiteId, RuntimeScalar invocant,
+            RuntimeScalar method, CallArguments args, String autoboxBindings, int context) {
+        if (autoboxBindings != null || invocant == null || method == null
+                || invocant.getClass() != RuntimeScalar.class
+                || args.size != 0
+                || args.size >= args.values.length || !args.hasPlainScalarArguments()
+                || DebugState.isDebugMode() || context == RuntimeContextType.METHOD_CODEREF) return null;
+        int blessId = methodInvocantBlessId(invocant, method);
+        if (blessId == 0) return null;
+        PerlRuntime runtime = PerlRuntime.current();
+        RuntimeCode code = runtime.runtimeCodeState().cachedInlineMethod(
+                callsiteId, blessId, System.identityHashCode(method.value));
+        if (code == null || code.compilerSupplier != null || code.codeObject == null
+                || !(code.codeObject.getClass().getClassLoader()
+                        instanceof org.perlonjava.backend.jvm.CustomClassLoader)
+                || code.isBuiltin || code.isMapGrepBlock || code.isEvalBlock
+                || code.isClassMethod || code.isClosurePrototype || code.constantValue != null
+                || code.autoloadVariableName != null || !code.signatureNamedParams.isEmpty()
+                || "%".equals(code.signatureSlurpySigil)
+                || (code.boundRuntime != null && code.boundRuntime != runtime)) return null;
+        return code;
+    }
+
+    private static RuntimeList invokeDeferredCachedMethod(RuntimeCode code, RuntimeScalar invocant,
+            CallArguments args, int callContext) {
+        PerlRuntime runtime = PerlRuntime.current();
+        ExecutionRuntimeState state = runtime.executionState();
+        int cleanupMark = MyVarCleanupStack.pushMark(state);
+        try {
+            MethodInvocantLease hold = acquireInternalMethodInvocantHold(invocant);
+            RuntimeScalar.ArgumentAliasOwner alias = hold == null
+                    ? acquireUntrackedMethodInvocantAlias(invocant, null) : null;
+            try {
+                args.prependMethodInvocant(methodInvocantArgument(invocant));
+                MortalList.pushMark(runtime.lifecycleState);
+                try {
+                    return applyCachedMethod(code, null, callContext, runtime, args);
+                } finally {
+                    MortalList.popMark(runtime.lifecycleState);
+                }
+            } finally {
+                try { if (hold != null) hold.release(false); }
+                finally { releaseMethodInvocantAlias(alias); }
+            }
+        } catch (RuntimeException e) {
+            if (!(e instanceof PerlExitException)) {
+                MyVarCleanupStack.unwindTo(cleanupMark, state);
+                MortalList.flush();
+            }
+            throw e;
+        } finally {
+            if (state.myVarCleanupStack.size() > cleanupMark) {
+                MyVarCleanupStack.popMark(cleanupMark, state);
+            }
         }
     }
 
@@ -9570,6 +9639,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     private static RuntimeList applyCachedMethod(
             RuntimeCode code, RuntimeArray args, int callContext,
             PerlRuntime cachedRuntime) {
+        return applyCachedMethod(code, args, callContext, cachedRuntime, null);
+    }
+
+    private static RuntimeList applyCachedMethod(
+            RuntimeCode code, RuntimeArray args, int callContext,
+            PerlRuntime cachedRuntime, CallArguments staged) {
         int foreachSourceOwnerDepth = MortalList.foreachSourceOwnerDepth();
         try {
             RuntimeList result = withMethodHasArgs(code, () -> {
@@ -9579,7 +9654,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 if (cachedRuntime != null && code.compilerSupplier == null
                         && (code.boundRuntime == null || code.boundRuntime == cachedRuntime)
                         && code.constantValue == null) {
-                    return code.apply(args, callContext, cachedRuntime);
+                    return code.apply(args, callContext, cachedRuntime, staged);
                 }
                 return code.apply(args, callContext);
             });
@@ -14066,10 +14141,15 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private RuntimeList apply(RuntimeArray a, int callContext, PerlRuntime cachedRuntime) {
+        return apply(a, callContext, cachedRuntime, null);
+    }
+
+    private RuntimeList apply(RuntimeArray a, int callContext, PerlRuntime cachedRuntime,
+            CallArguments staged) {
         if (boundRuntime != null && cachedRuntime != boundRuntime
                 && PerlRuntime.currentOrNull() != boundRuntime) {
             try (PerlRuntime.Binding ignored = boundRuntime.bind()) {
-                return apply(a, callContext, null);
+                return apply(a, callContext, null, staged);
             }
         }
         requireClassMethodInstance(this, a);
@@ -14162,7 +14242,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // subroutine; a read in a helper must not leak after it returns.
             RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
             // Always push args for getCurrentArgs() support (used by List::Util::any/all/etc.)
-            pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock, executionState);
+            if (staged == null) {
+                pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock, executionState);
+            } else {
+                pushStagedArgs(staged, executionState);
+            }
             pushCallContext(callContext, executionState);
             pushActiveCode(this, executionState);
 
