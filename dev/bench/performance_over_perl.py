@@ -245,6 +245,31 @@ def interpreter_fallback_notes(stderr: str) -> list[str]:
             or "using interpreter backend" in line.lower()]
 
 
+def measured_unit_backends(windows: list[dict[str, Any]]) -> dict[str, str]:
+    """Combine the backend observations emitted outside timed worker loops."""
+    observed: dict[str, set[str]] = {}
+    for window in windows:
+        units = window.get("unit_backends")
+        if not isinstance(units, dict):
+            continue
+        for name, backend in units.items():
+            if isinstance(name, str) and isinstance(backend, str):
+                observed.setdefault(name, set()).add(backend)
+    return {name: next(iter(values)) if len(values) == 1 else "mixed"
+            for name, values in observed.items()}
+
+
+def unit_backend_ineligible_reason(engine: str, units: dict[str, str]) -> str | None:
+    if engine == "perl" or not units:
+        return None
+    invalid = {name: backend for name, backend in units.items()
+               if backend not in {"jvm", "unavailable"}}
+    if invalid:
+        return "measured unit backend is not JVM: " + ", ".join(
+            f"{name}={backend}" for name, backend in sorted(invalid.items()))
+    return None
+
+
 def stability(windows: list[dict[str, Any]]) -> dict[str, Any]:
     if len(windows) < 5:
         return {"stable": False, "slope": None, "coefficient_of_variation": None}
@@ -330,11 +355,19 @@ def run_engine(engine: str, workload: str, args: argparse.Namespace,
                     encoding="utf-8", errors="replace"))
                 if fallback_notes:
                     backend = "interpreter_fallback"
+            unit_backends = measured_unit_backends(warmup + measured)
+            if engine == "perl":
+                unit_backends = {name: "perl" for name in unit_backends}
+            unit_reason = unit_backend_ineligible_reason(engine, unit_backends)
+            if unit_reason and not fallback_notes:
+                backend = ("interpreter" if "interpreter" in unit_backends.values()
+                           else "unknown")
             return {
                 "engine": engine,
                 "workload": workload,
                 "backend": backend,
                 "fallback_notes": fallback_notes,
+                "unit_backends": unit_backends,
                 "stable": stable,
                 "priority_requested": requested_nice,
                 "priority_observed": observed_nice,
@@ -342,6 +375,7 @@ def run_engine(engine: str, workload: str, args: argparse.Namespace,
                 "command": command,
                 "ineligible_reason": (
                     "interpreter fallback was observed" if fallback_notes else
+                    unit_reason if unit_reason else
                     "requested process niceness could not be verified"
                     if not priority_verified else None
                 ),
@@ -651,6 +685,8 @@ def main() -> int:
                 and numerator_run.get("priority_verified", True)
                 and not denominator_run.get("fallback_notes")
                 and not numerator_run.get("fallback_notes")
+                and not denominator_run.get("ineligible_reason")
+                and not numerator_run.get("ineligible_reason")
             )
             denominator_rate = statistics.median(
                 [item["work_units_per_second"]
