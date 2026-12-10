@@ -1106,10 +1106,12 @@ public class EmitStatement {
 
         // Start of try block
         mv.visitLabel(tryStart);
+        final int tryRangeOuter = emitterVisitor.ctx.javaClassInfo.enterProtectedRange();
         node.tryBlock.accept(emitterVisitor);
         if (resultSlot >= 0) {
             mv.visitVarInsn(Opcodes.ASTORE, resultSlot);
         }
+        emitterVisitor.ctx.javaClassInfo.exitProtectedRange(tryRangeOuter);
         mv.visitLabel(tryEnd);
 
         // Jump to finally block if try completes without exception

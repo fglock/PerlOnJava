@@ -252,6 +252,12 @@ public class EmitOperatorLocal {
                                 : RuntimeContextType.VOID;
                 handleLocal(emitterVisitor.with(childContext),
                         new OperatorNode("local", varToLocalize, node.tokenIndex));
+                if (childContext != RuntimeContextType.VOID) {
+                    // The element's own value is not part of this list's result;
+                    // leaving it would make the operand stack depth differ between
+                    // paths that merge later (for example at an eval handler).
+                    mv.visitInsn(Opcodes.POP);
+                }
             }
 
             // Return the list with references if isDeclaredReference is set

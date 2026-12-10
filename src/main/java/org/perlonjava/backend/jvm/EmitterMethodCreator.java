@@ -1613,7 +1613,18 @@ public class EmitterMethodCreator implements Opcodes {
                 // Slots 0..2 are this, @_ and the call context.
                 LocalSlotCoalescer.coalesce(applyNode, 3);
             }
-            applyNode.accept(cw);
+            try {
+                applyNode.accept(cw);
+            } catch (RuntimeException frameFailure) {
+                if (asmDebug) {
+                    // Frame computation failed: the finished class does not exist, so
+                    // print the method as emitted.
+                    org.objectweb.asm.util.Textifier textifier = new org.objectweb.asm.util.Textifier();
+                    applyNode.accept(new org.objectweb.asm.util.TraceMethodVisitor(textifier));
+                    textifier.print(new PrintWriter(System.err, true));
+                }
+                throw frameFailure;
+            }
 
             // Initialize warning metadata and the compiled format-expression
             // templates collected while the apply method was emitted.

@@ -28,6 +28,14 @@ public class EmitLabel {
         } else {
             // Generate the actual label in the bytecode
             ctx.mv.visitLabel(targetLabel.gotoLabel);
+            // Nested blocks can register the same name more than once. Place every
+            // registration here so a dispatcher jump to an outer one has a target.
+            for (GotoLabels registered : ctx.javaClassInfo.gotoLabelStack) {
+                if (registered != targetLabel && registered.labelName.equals(node.label)
+                        && registered.gotoLabel != targetLabel.gotoLabel) {
+                    ctx.mv.visitLabel(registered.gotoLabel);
+                }
+            }
         }
 
         EmitterContext.fixupContext(ctx);

@@ -330,6 +330,31 @@ public class JavaClassInfo {
     public Map<String, Label> blockDispatcherLabels;
 
     /**
+     * Identifier of the innermost JVM exception range that is open while code is
+     * emitted, or 0 outside any. A block dispatcher is emitted inline at its first
+     * use, so it must not be shared with call sites outside that range: the range's
+     * handler would then merge frames from paths that never entered the range.
+     */
+    private int protectedRangeId;
+    private int protectedRangeCounter;
+
+    /** Opens a protected range; returns the value to pass to {@link #exitProtectedRange}. */
+    public int enterProtectedRange() {
+        int previous = protectedRangeId;
+        protectedRangeId = ++protectedRangeCounter;
+        return previous;
+    }
+
+    public void exitProtectedRange(int previous) {
+        protectedRangeId = previous;
+    }
+
+    /** Key under which a dispatcher for the given loop state may be shared. */
+    public String blockDispatcherKey(String loopStateSignature) {
+        return protectedRangeId == 0 ? loopStateSignature : loopStateSignature + "@range" + protectedRangeId;
+    }
+
+    /**
      * Constants referenced via backslash (e.g., \"yay") inside this subroutine.
      * When the CODE slot of a glob is replaced, weak references to these constants
      * are cleared to emulate Perl 5's "optree reaping" behavior.

@@ -1765,7 +1765,13 @@ public class EmitOperator {
         if (operator.equals("not") || operator.equals("!")) {
             BooleanCallContext.markDirectCall(node.operand);
         }
-        node.operand.accept(emitterVisitor.with(operandContext));
+        Node operand = node.operand;
+        if (operandContext == RuntimeContextType.LVALUE
+                && operand instanceof ListNode parenthesized && parenthesized.elements.size() == 1) {
+            // `++($h->{k})`: the parentheses do not change which scalar is modified.
+            operand = parenthesized.elements.getFirst();
+        }
+        operand.accept(emitterVisitor.with(operandContext));
         OperatorHandler operatorHandler = OperatorHandler.get(operator);
         if (operatorHandler != null) {
             emitOperatorWithKey(operator, node, emitterVisitor);
