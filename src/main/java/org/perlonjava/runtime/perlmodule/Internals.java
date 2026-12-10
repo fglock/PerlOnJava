@@ -61,6 +61,10 @@ public class Internals extends PerlModuleBase {
             // such as Pod::Coverage can skip imported helpers.
             internals.registerMethod("jperl_is_imported_sub", "jperl_is_imported_sub", "$");
             internals.registerMethod("jperl_cv_start_location", "jperlCvStartLocation", "$");
+            internals.registerMethod("jperl_cv_backend", "jperlCvBackend", "$");
+            internals.registerMethod("jperl_main_backend", "jperlMainBackend", "");
+            internals.registerMethod("jperl_eval_backend_start", "jperlEvalBackendStart", "");
+            internals.registerMethod("jperl_eval_backend_stop", "jperlEvalBackendStop", "");
             internals.registerMethod("jperl_cv_forward_reference_package", "jperlCvForwardReferencePackage", "$");
             internals.registerMethod("jperl_cv_deparse_info", "jperlCvDeparseInfo", "$");
             internals.registerMethod("jperl_cv_is_constant", "jperlCvIsConstant", "$");
@@ -682,9 +686,16 @@ public class Internals extends PerlModuleBase {
                 boolean pendingBlessTemporary = fieldOwnedMethodResult
                         && argumentFrameOwners == 0
                         && MortalList.hasPendingBlessTemporaryFor(base);
+                String referentClass = base.blessId == 0
+                        ? null : NameNormalizer.getBlessStr(base.blessId);
+                boolean referentHasDestroy = referentClass != null
+                        && DestroyDispatch.classHasDestroy(base.blessId, referentClass);
                 boolean activeArgumentOwner = fieldOwnedMethodResult
                         && argumentFrameOwners == 0
-                        && RuntimeCode.hasUncountedActiveHashArgumentOwner(base);
+                        && DestroyDispatch.isInsideDestroy()
+                        && !referentHasDestroy
+                        && (RuntimeCode.hasUncountedActiveHashArgumentOwner(base)
+                            || hasActiveUserArgumentOwner(base));
                 if (pendingBlessTemporary) {
                     // The first bless result remains a mortal Perl owner until
                     // its deferred temp boundary drains. The hash slot is a
@@ -692,9 +703,9 @@ public class Internals extends PerlModuleBase {
                     adjust++;
                 } else if (activeArgumentOwner) {
                     // This is an alternate signal for the same untracked
-                    // owner when the value is observed through an active hash
+                    // owner when the value is observed through an active user
                     // argument. Do not count it again when the bless mortal
-                    // already accounts for that owner.
+                    // already accounts for it.
                     adjust++;
                 }
             }
@@ -702,6 +713,28 @@ public class Internals extends PerlModuleBase {
             return new RuntimeScalar(reported).getList();
         }
         return new RuntimeScalar(1).getList();
+    }
+
+    private static boolean hasActiveUserArgumentOwner(RuntimeBase referent) {
+        if (referent == null || PerlRuntime.currentOrNull() == null) return false;
+        java.util.List<RuntimeArray> activeArgs = RuntimeCode.snapshotArgsStack();
+        for (int depth = 0; depth < activeArgs.size(); depth++) {
+            RuntimeCode activeCode = RuntimeCode.getActiveCodeAt(depth);
+            if (activeCode == null || activeCode.packageName == null
+                    || "B".equals(activeCode.packageName)
+                    || activeCode.packageName.startsWith("B::")
+                    || "Internals".equals(activeCode.packageName)) continue;
+            RuntimeArray arguments = activeArgs.get(depth);
+            for (int index = 0; index < arguments.elements.size(); index++) {
+                RuntimeScalar argument = arguments.elements.get(index);
+                if (argument == null || argument.value != referent
+                        || !RuntimeScalarType.isReference(argument)
+                        || WeakRefRegistry.isweak(argument)) continue;
+                if (index == 0 && "DESTROY".equals(activeCode.subName)) continue;
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Return a reference whose displayed address was observed in this runtime. */
@@ -1258,6 +1291,46 @@ public class Internals extends PerlModuleBase {
             file = defFile;
         }
         return new RuntimeList(new RuntimeScalar(file), new RuntimeScalar(line));
+    }
+
+    /** Return the implementation backend of a Perl code reference when known. */
+    public static RuntimeList jperlCvBackend(RuntimeArray args, int ctx) {
+        if (args.isEmpty() || args.get(0) == null) return new RuntimeScalar("unknown").getList();
+        RuntimeScalar value = args.get(0).scalar();
+        if (value.type != RuntimeScalarType.CODE || !(value.value instanceof RuntimeCode code)) {
+            return new RuntimeScalar("unknown").getList();
+        }
+        return new RuntimeScalar(codeBackend(code)).getList();
+    }
+
+    /** Return the backend of the outermost active Perl program. */
+    public static RuntimeList jperlMainBackend(RuntimeArray args, int ctx) {
+        RuntimeCode outermost = null;
+        for (int depth = 0; ; depth++) {
+            RuntimeCode code = RuntimeCode.getActiveCodeAt(depth);
+            if (code == null) break;
+            outermost = code;
+        }
+        return new RuntimeScalar(outermost == null ? "unknown" : codeBackend(outermost)).getList();
+    }
+
+    public static RuntimeList jperlEvalBackendStart(RuntimeArray args, int ctx) {
+        RuntimeCode.startEvalBackendObservation();
+        return new RuntimeList();
+    }
+
+    public static RuntimeList jperlEvalBackendStop(RuntimeArray args, int ctx) {
+        return new RuntimeScalar(RuntimeCode.stopEvalBackendObservation()).getList();
+    }
+
+    private static String codeBackend(RuntimeCode code) {
+        if (code instanceof InterpretedCode || code.codeObject instanceof InterpretedCode
+                || code.subroutine instanceof InterpretedCode) {
+            return "interpreter";
+        }
+        if (code.isBuiltin) return "native";
+        if (code.subroutine != null || code.methodHandle != null) return "jvm";
+        return "unknown";
     }
 
     /** Return the source package retained by an undefined named coderef. */

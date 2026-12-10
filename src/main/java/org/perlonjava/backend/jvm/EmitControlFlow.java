@@ -101,6 +101,7 @@ public class EmitControlFlow {
         EmitterContext ctx = emitterVisitor.ctx;
         if (isAtUnderscore(argsNode)) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, 1);
+            EmitVariable.materializeArguments(ctx.mv);
             ctx.mv.visitLdcInsn(ctx.symbolTable.getCurrentPackage());
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/RuntimeCode",

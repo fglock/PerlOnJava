@@ -131,6 +131,30 @@ and Life must meet that rule individually, and no scored workload may be below
 0.90x. Behavior, JVM/interpreter parity, memory safety, and lifecycle semantics
 remain separate correctness gates. See issue #1196 for its diagnostic matrix.
 
+The call anchors do not stand in for general call performance. The default
+portfolio also measures named calls with lexical arguments and literal
+returns, constant-body closures, getter and argument-taking methods, methods
+that return their receiver, and construction and release of a small blessed
+hash. A semantically equivalent perturbation of an anchor (a literal replaced
+by a lexical holding the same value, an implicit return replacing an explicit
+`return`, or one additional unused argument) is representative only when its
+per-operation cost is within 1.5 times the anchor. The report compares matching
+process pairs with identical checksums; it requires at least seven eligible
+pairs and the upper bound of the bootstrapped 95% interval for the cost ratio
+to be at most 1.5. Missing measurements leave the verdict undetermined. The
+anchor and general-call groups are also reported separately. General-call
+workers record the backend of the main program, timing loop, batch and callee
+outside each timed window. The anchor and other portfolio workers likewise
+report the measured program, loop and callee units. Missing, interpreted,
+unknown or inconsistent candidate units make a pair ineligible, as do
+interpreter-fallback diagnostics. Older reference JARs without the per-unit
+probe report those units as unavailable and retain the fallback-diagnostic
+check; they cannot provide direct per-unit backend verification. An explicit
+diagnostic option allows unavailable candidate probes for historical JARs,
+but the release guard rejects such reports. The release regression guard compares each general
+call workload with the previous release JAR on the same runner and fails when
+the lower bound of the paired 95% interval falls below 0.8.
+
 ## Progress tracking
 
 ### Current status: method and Life remain below the blead criterion

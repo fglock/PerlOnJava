@@ -390,6 +390,10 @@ public class EmitterMethodCreator implements Opcodes {
             throw fallback;
         } catch (ArrayIndexOutOfBoundsException frameComputeCrash) {
             discardPendingFormatExpressions(ctx);
+            if (!USE_INTERPRETER_FALLBACK) {
+                discardUninstalledDirectCallDescriptors(ctx);
+                throw frameComputeCrash;
+            }
             // ASM frame computation failed - fall back to interpreter
             // This commonly happens with nested defers and complex control flow
             
@@ -434,7 +438,7 @@ public class EmitterMethodCreator implements Opcodes {
             InterpretedCode interpretedCode = compileToInterpreter(ast, ctx, useTryCatch);
             discardUninstalledDirectCallDescriptors(ctx);
             String[] envNames = ctx.capturedEnv != null ? ctx.capturedEnv : ctx.symbolTable.getVariableNames();
-            throw new InterpreterFallbackException(interpretedCode, envNames);
+            throw new InterpreterFallbackException(interpretedCode, envNames, frameComputeCrash);
         } catch (PerlCompilerException compileError) {
             discardPendingFormatExpressions(ctx);
             if (asmDebug && causedByAsmFrameMerge(compileError)) {
@@ -2312,7 +2316,7 @@ public class EmitterMethodCreator implements Opcodes {
         } catch (MethodTooLargeException e) {
             if (USE_INTERPRETER_FALLBACK) {
                 if (SHOW_FALLBACK) {
-                    System.err.println("Note: Method too large, using interpreter backend.");
+                    System.err.println(fallbackDiagnostic(ctx, ast, e));
                 }
                 RuntimeCode code = compileToInterpreter(ast, ctx, useTryCatch);
                 discardUninstalledDirectCallDescriptors(ctx);
@@ -2324,7 +2328,7 @@ public class EmitterMethodCreator implements Opcodes {
         } catch (VerifyError | ClassFormatError e) {
             if (USE_INTERPRETER_FALLBACK) {
                 if (SHOW_FALLBACK) {
-                    System.err.println("Note: JVM " + e.getClass().getSimpleName() + " (" + e.getMessage().split("\n")[0] + "), using interpreter backend.");
+                    System.err.println(fallbackDiagnostic(ctx, ast, e));
                 }
                 RuntimeCode code = compileToInterpreter(ast, ctx, useTryCatch);
                 discardUninstalledDirectCallDescriptors(ctx);
@@ -2336,8 +2340,7 @@ public class EmitterMethodCreator implements Opcodes {
         } catch (PerlCompilerException e) {
             if (USE_INTERPRETER_FALLBACK && needsInterpreterFallback(e)) {
                 if (SHOW_FALLBACK) {
-                    System.err.println("Note: JVM compilation needs interpreter fallback (" + e.getMessage().split("\n")[0] + ").");
-                    e.printStackTrace(System.err);
+                    System.err.println(fallbackDiagnostic(ctx, ast, e));
                 }
                 RuntimeCode code = compileToInterpreter(ast, ctx, useTryCatch);
                 discardUninstalledDirectCallDescriptors(ctx);
@@ -2347,15 +2350,14 @@ public class EmitterMethodCreator implements Opcodes {
         } catch (InterpreterFallbackException e) {
             // InterpreterFallbackException already carries the InterpretedCode
             if (SHOW_FALLBACK) {
-                System.err.println("Note: Using interpreter fallback (ASM frame compute crash).");
+                System.err.println(fallbackDiagnostic(ctx, ast, e));
             }
             discardUninstalledDirectCallDescriptors(ctx);
             return preservePristineArgsSnapshotMetadata(e.interpretedCode, ctx);
         } catch (RuntimeException e) {
             if (USE_INTERPRETER_FALLBACK && needsInterpreterFallback(e)) {
                 if (SHOW_FALLBACK) {
-                    System.err.println("Note: JVM compilation needs interpreter fallback (" + getRootMessage(e) + ").");
-                    e.printStackTrace(System.err);
+                    System.err.println(fallbackDiagnostic(ctx, ast, e));
                 }
                 RuntimeCode code = compileToInterpreter(ast, ctx, useTryCatch);
                 discardUninstalledDirectCallDescriptors(ctx);
@@ -2363,6 +2365,33 @@ public class EmitterMethodCreator implements Opcodes {
             }
             throw e;
         }
+    }
+
+    /** Describe the compilation unit and actual exception responsible for fallback. */
+    public static String fallbackDiagnostic(EmitterContext ctx, Node ast, Throwable failure) {
+        Object name = ast == null ? null : ast.getAnnotation("compiledSubroutineName");
+        if (name == null && ast instanceof SubroutineNode subroutine) name = subroutine.name;
+        String unit = name instanceof String s && !s.isEmpty()
+                ? "subroutine " + s : "anonymous subroutine";
+        String file = ctx != null && ctx.compilerOptions != null
+                && ctx.compilerOptions.fileName != null
+                ? ctx.compilerOptions.fileName : "<unknown>";
+        int line = -1;
+        if (ctx != null && ctx.errorUtil != null && ast != null) {
+            try {
+                line = ctx.errorUtil.getSourceLocationAccurate(ast.getIndex()).lineNumber();
+            } catch (RuntimeException ignored) {
+                // Diagnostic output must not prevent interpreter fallback.
+            }
+        }
+        Throwable cause = failure.getCause() != null && failure instanceof InterpreterFallbackException
+                ? failure.getCause() : failure;
+        String detail = cause.getClass().getSimpleName();
+        if (cause.getMessage() != null && !cause.getMessage().isBlank()) {
+            detail += ": " + cause.getMessage().split("\\R", 2)[0];
+        }
+        return "Note: Interpreter fallback for " + unit + " at " + file + ":" + line
+                + " due to " + detail;
     }
 
     private static <T extends RuntimeCode> T preservePristineArgsSnapshotMetadata(

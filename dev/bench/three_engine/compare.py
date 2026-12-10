@@ -16,6 +16,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -77,11 +78,13 @@ def checksum(workload: str, operations: int) -> int:
     raise ValueError(workload)
 
 
-def parse_response(process: subprocess.Popen[str], workload: str) -> dict[str, Any]:
+def parse_response(process: subprocess.Popen[str], workload: str,
+                   stderr_file: Any) -> dict[str, Any]:
     assert process.stdout is not None
     line = process.stdout.readline()
     if not line:
-        stderr = process.stderr.read() if process.stderr else ""
+        stderr_file.seek(0)
+        stderr = stderr_file.read()
         raise RuntimeError(f"{workload} worker exited without a result: {stderr[-2000:]}")
     result = json.loads(line)
     operations = int(result["operations"])
@@ -100,7 +103,31 @@ def parse_response(process: subprocess.Popen[str], workload: str) -> dict[str, A
         "checksum": actual,
         "elapsed_seconds": elapsed,
         "operations_per_second": operations / elapsed,
+        "unit_backends": result.get("unit_backends", {}),
     }
+
+
+def measured_unit_backends(workload: str, windows: list[dict[str, Any]]) -> dict[str, str]:
+    """Require an observation for every measured unit in every window."""
+    required = {"main_program"}
+    if workload in {"closure", "method"}:
+        required.add("callee")
+    if workload == "eval-string":
+        required.add("eval_code")
+    observed: dict[str, set[str]] = {unit: set() for unit in required}
+    for window in windows:
+        units = window.get("unit_backends")
+        if not isinstance(units, dict):
+            units = {}
+        for unit in required:
+            value = units.get(unit, "unavailable")
+            observed[unit].add(value if isinstance(value, str) else "unknown")
+    return {unit: next(iter(values)) if len(values) == 1 else "mixed"
+            for unit, values in observed.items()}
+
+
+def run_is_eligible(run: dict[str, Any]) -> bool:
+    return not run.get("fallback_notes") and not run.get("ineligible_reasons")
 
 
 def command_for(engine: str, workload: str, args: argparse.Namespace) -> list[str]:
@@ -120,13 +147,18 @@ def run_engine(
     args: argparse.Namespace,
     env: dict[str, str],
 ) -> dict[str, Any]:
+    env = env.copy()
+    if engine == "perlonjava":
+        env["JPERL_SHOW_FALLBACK"] = "1"
+        env["JPERL_REPORT_EVAL_BACKEND"] = "1"
+    stderr_file = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
     process = subprocess.Popen(
         command_for(engine, workload, args),
         cwd=ROOT,
         env=env,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stderr=stderr_file,
         text=True,
         bufsize=1,
     )
@@ -135,7 +167,7 @@ def run_engine(
     def window() -> dict[str, Any]:
         process.stdin.write(json.dumps({"seconds": args.window_seconds}) + "\n")
         process.stdin.flush()
-        return parse_response(process, workload)
+        return parse_response(process, workload, stderr_file)
 
     warmup = []
     measurements = []
@@ -151,7 +183,9 @@ def run_engine(
         except subprocess.TimeoutExpired:
             process.kill()
             return_code = process.wait()
-        stderr = process.stderr.read() if process.stderr else ""
+        stderr_file.seek(0)
+        stderr = stderr_file.read()
+        stderr_file.close()
 
     if return_code != 0:
         raise RuntimeError(
@@ -159,6 +193,18 @@ def run_engine(
         )
     if len(measurements) != args.measurement_windows:
         raise RuntimeError(f"{engine}/{workload} did not complete all measurement windows")
+    fallback_notes = [line.strip() for line in stderr.splitlines()
+                      if "interpreter fallback" in line.lower()
+                      or "using interpreter backend" in line.lower()]
+    unit_backends = measured_unit_backends(workload, warmup + measurements)
+    ineligible_reasons = []
+    if engine == "perlonjava":
+        ineligible_reasons.extend(
+            f"measured unit {name} has backend {backend}"
+            for name, backend in sorted(unit_backends.items()) if backend != "jvm"
+        )
+        if fallback_notes:
+            ineligible_reasons.append("interpreter fallback was reported")
     return {
         "launch_order": order,
         "command": command_for(engine, workload, args),
@@ -168,6 +214,11 @@ def run_engine(
             item["operations_per_second"] for item in measurements
         ),
         "stderr": stderr.strip(),
+        "backend": ("jvm" if not ineligible_reasons else "ineligible")
+        if engine == "perlonjava" else engine,
+        "unit_backends": unit_backends if engine == "perlonjava" else {},
+        "ineligible_reasons": ineligible_reasons,
+        "fallback_notes": fallback_notes,
     }
 
 
@@ -188,24 +239,27 @@ def summarize_pairs(pairs: list[dict[str, Any]], seed: int) -> dict[str, Any]:
         "perlonjava_over_jruby": ("perlonjava", "jruby"),
     }
     summary: dict[str, Any] = {
-        "mean_operations_per_second": {
-            engine: statistics.mean(
-                pair["engines"][engine]["median_operations_per_second"] for pair in pairs
-            )
-            for engine in ENGINES
-        },
+        "mean_operations_per_second": {},
         "comparisons": {},
     }
+    for engine in ENGINES:
+        rates = [pair["engines"][engine]["median_operations_per_second"]
+                 for pair in pairs if run_is_eligible(pair["engines"][engine])]
+        summary["mean_operations_per_second"][engine] = statistics.mean(rates) if rates else None
     for offset, (name, (numerator, denominator)) in enumerate(comparisons.items()):
         ratios = [
             pair["engines"][numerator]["median_operations_per_second"]
             / pair["engines"][denominator]["median_operations_per_second"]
             for pair in pairs
+            if run_is_eligible(pair["engines"][numerator])
+            and run_is_eligible(pair["engines"][denominator])
         ]
         summary["comparisons"][name] = {
             "paired_speedups": ratios,
-            "geometric_mean": math.exp(statistics.mean(math.log(value) for value in ratios)),
-            "bootstrap_95_percent_interval": paired_geomean_ci(ratios, seed + offset),
+            "geometric_mean": math.exp(statistics.mean(math.log(value) for value in ratios))
+            if ratios else None,
+            "bootstrap_95_percent_interval": paired_geomean_ci(ratios, seed + offset)
+            if ratios else None,
         }
     return summary
 
@@ -330,11 +384,14 @@ def main() -> int:
         temporary.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
         temporary.replace(args.output)
         ratios = report["workloads"][workload]["summary"]["comparisons"]
+        def display_ratio(name: str) -> str:
+            value = ratios[name]["geometric_mean"]
+            return f"{value:.3f}x" if value is not None else "ineligible"
         print(
             f"[{workload}] geometric mean: "
-            f"PerlOnJava/Perl={ratios['perlonjava_over_perl']['geometric_mean']:.3f}x, "
-            f"JRuby/Perl={ratios['jruby_over_perl']['geometric_mean']:.3f}x, "
-            f"PerlOnJava/JRuby={ratios['perlonjava_over_jruby']['geometric_mean']:.3f}x",
+            f"PerlOnJava/Perl={display_ratio('perlonjava_over_perl')}, "
+            f"JRuby/Perl={display_ratio('jruby_over_perl')}, "
+            f"PerlOnJava/JRuby={display_ratio('perlonjava_over_jruby')}",
             file=sys.stderr,
             flush=True,
         )

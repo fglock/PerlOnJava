@@ -26,6 +26,23 @@ sub loop_method_call {
     }
 }
 
+sub loop_method_call_lexical {
+    my $i = 0;
+    my $one = 1;
+    while ($i < 20000) {
+        $sink += $o->add($one);
+        $i++;
+    }
+}
+
+sub loop_method_call_unused {
+    my $i = 0;
+    while ($i < 20000) {
+        $sink += $o->add(1, 0);
+        $i++;
+    }
+}
+
 sub benchmark_method_reset {
     $o->{x} = 1;
     $o->{y} = 2;
@@ -34,6 +51,18 @@ sub benchmark_method_reset {
 sub benchmark_method_batch {
     $sink = 0;
     loop_method_call();
+    return $sink;
+}
+
+sub benchmark_method_lexical_batch {
+    $sink = 0;
+    loop_method_call_lexical();
+    return $sink;
+}
+
+sub benchmark_method_unused_batch {
+    $sink = 0;
+    loop_method_call_unused();
     return $sink;
 }
 

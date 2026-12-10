@@ -603,6 +603,7 @@ public class EmitEval {
 
         // Push @_ (the current subroutine's arguments)
         mv.visitVarInsn(Opcodes.ALOAD, 1);
+        EmitVariable.materializeArguments(mv);
         // Stack: [RuntimeScalar(String), String, Object[], RuntimeArray(@_)]
 
         // Push the calling context (scalar, list, or void)
@@ -774,6 +775,7 @@ public class EmitEval {
 
         // Push @_ (the current subroutine's arguments) for the eval to access
         mv.visitVarInsn(Opcodes.ALOAD, 1);
+        EmitVariable.materializeArguments(mv);
         // Stack: [RuntimeScalar(Code), RuntimeArray(@_)]
 
         // Push the calling context (scalar, list, or void)

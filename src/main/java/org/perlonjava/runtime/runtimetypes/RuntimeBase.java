@@ -47,6 +47,58 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
         refCountTrackingState = RefCountTrackingState.TRACKED;
     }
 
+    /** Activate a blessed aggregate when a newly stored edge becomes observable. */
+    void activateBlessedAggregateTrackingFor(
+            java.util.Collection<RuntimeScalar> incomingValues) {
+        if (blessId == 0 || !isRefCountUntracked()
+                || (!(this instanceof RuntimeHash) && !(this instanceof RuntimeArray))
+                || GlobalVariable.isPackageRootedAggregate(this)
+                || GlobalVariable.hasDirectPackageRootReference(this)) return;
+
+        String className = NameNormalizer.getBlessStr(blessId);
+        boolean needed = className != null
+                && DestroyDispatch.classHasDestroy(blessId, className);
+        if (!needed && incomingValues != null) {
+            for (RuntimeScalar value : incomingValues) {
+                if (hasObservableReference(value)) {
+                    needed = true;
+                    break;
+                }
+            }
+        }
+        if (!needed) return;
+
+        if (this instanceof RuntimeHash hash) {
+            for (RuntimeScalar value : hash.elements.values()) {
+                RuntimeScalar.incrementRefCountForContainerStore(
+                        value, PerlOwnerSlot.Kind.HASH_ELEMENT);
+            }
+        } else if (this instanceof RuntimeArray array) {
+            for (RuntimeScalar value : array.elements) {
+                RuntimeScalar.incrementRefCountForContainerStore(
+                        value, PerlOwnerSlot.Kind.ARRAY_ELEMENT);
+            }
+        }
+        startRefCountTracking();
+        promoteUntrackedScalarOwners();
+        DestroyDispatch.registerIfDestroyable(this, blessId);
+        MortalList.setActive(true);
+    }
+
+    private static boolean hasObservableReference(RuntimeScalar value) {
+        if (value == null || !RuntimeScalarType.isReference(value)
+                || !(value.value instanceof RuntimeBase child)) return false;
+        if (child.isRefCountTracked() || child.isWeaklyRefCountTracked()
+                || WeakRefRegistry.hasWeakRefsTo(child)
+                || child instanceof RuntimeIO || child instanceof RuntimeGlob
+                || child instanceof RuntimeCode
+                || child instanceof org.perlonjava.runtime.regex.RuntimeRegex) return true;
+        String childClass = child.blessId == 0
+                ? null : NameNormalizer.getBlessStr(child.blessId);
+        return childClass != null
+                && DestroyDispatch.classHasDestroy(child.blessId, childClass);
+    }
+
     /** Leave the selective bridge after its owner identities have been rebuilt. */
     public void markRefCountUntracked() {
         refCount = 0;
