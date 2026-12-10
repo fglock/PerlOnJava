@@ -6,6 +6,10 @@ priorities and future plans.
 
 ## Work in progress
 
+- Fix JVM-backend verifier fallbacks in `Test::More`: dispatcher sharing across
+  exception ranges, `++(...)` list operands, `local(LIST)` operand-stack leak and
+  duplicate goto labels. `my %h = %$undef` now dies under strict refs on the JVM
+  backend, as on the interpreter and in Perl.
 - Reuse JVM local slots whose live ranges do not overlap in generated `apply`
   methods, so large main programs stay within ASM's frame-computation limit
   instead of falling back to the interpreter.

@@ -6368,6 +6368,13 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
      * @throws PerlCompilerException if the scalar contains a string (when strict refs
      *                               is in use) or any other non-hash-reference value
      */
+    public RuntimeHash hashDerefExplicitStrict() {
+        if (type == UNDEF) {
+            throw new PerlCompilerException("Can't use an undefined value as a HASH reference");
+        }
+        return hashDeref();
+    }
+
     public RuntimeHash hashDeref() {
         // Check if object is eligible for overloading (blessed objects)
         int blessId = blessedId(this);
