@@ -74,7 +74,21 @@ sub get_batch {
         object_construct_release => '23',
         small_array_construct_push => '4',
     );
-    return ($batches{$workload} || die("unknown workload: $workload\n"), $expected{$workload});
+    my %callees = (
+        call_lexical_implicit => \&arg_implicit,
+        call_lexical_explicit => \&arg_explicit,
+        call_literal => \&literal,
+        closure_constant => $closure,
+        method_get_implicit => \&PerlOnJava::Bench::General::implicit,
+        method_get_self => \&PerlOnJava::Bench::General::self,
+        method_add_lexical => \&PerlOnJava::Bench::General::add,
+        method_add_literal => \&PerlOnJava::Bench::General::add,
+        method_add_unused_arg => \&PerlOnJava::Bench::General::add,
+        method_return_self => \&PerlOnJava::Bench::General::receiver,
+        object_construct_release => \&PerlOnJava::Bench::General::new,
+    );
+    return ($batches{$workload} || die("unknown workload: $workload\n"),
+            $expected{$workload}, $callees{$workload});
 }
 
 1;

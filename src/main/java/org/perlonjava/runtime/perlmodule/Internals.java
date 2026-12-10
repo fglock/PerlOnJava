@@ -61,6 +61,8 @@ public class Internals extends PerlModuleBase {
             // such as Pod::Coverage can skip imported helpers.
             internals.registerMethod("jperl_is_imported_sub", "jperl_is_imported_sub", "$");
             internals.registerMethod("jperl_cv_start_location", "jperlCvStartLocation", "$");
+            internals.registerMethod("jperl_cv_backend", "jperlCvBackend", "$");
+            internals.registerMethod("jperl_main_backend", "jperlMainBackend", "");
             internals.registerMethod("jperl_cv_forward_reference_package", "jperlCvForwardReferencePackage", "$");
             internals.registerMethod("jperl_cv_deparse_info", "jperlCvDeparseInfo", "$");
             internals.registerMethod("jperl_cv_is_constant", "jperlCvIsConstant", "$");
@@ -1287,6 +1289,37 @@ public class Internals extends PerlModuleBase {
             file = defFile;
         }
         return new RuntimeList(new RuntimeScalar(file), new RuntimeScalar(line));
+    }
+
+    /** Return the implementation backend of a Perl code reference when known. */
+    public static RuntimeList jperlCvBackend(RuntimeArray args, int ctx) {
+        if (args.isEmpty() || args.get(0) == null) return new RuntimeScalar("unknown").getList();
+        RuntimeScalar value = args.get(0).scalar();
+        if (value.type != RuntimeScalarType.CODE || !(value.value instanceof RuntimeCode code)) {
+            return new RuntimeScalar("unknown").getList();
+        }
+        return new RuntimeScalar(codeBackend(code)).getList();
+    }
+
+    /** Return the backend of the outermost active Perl program. */
+    public static RuntimeList jperlMainBackend(RuntimeArray args, int ctx) {
+        RuntimeCode outermost = null;
+        for (int depth = 0; ; depth++) {
+            RuntimeCode code = RuntimeCode.getActiveCodeAt(depth);
+            if (code == null) break;
+            outermost = code;
+        }
+        return new RuntimeScalar(outermost == null ? "unknown" : codeBackend(outermost)).getList();
+    }
+
+    private static String codeBackend(RuntimeCode code) {
+        if (code instanceof InterpretedCode || code.codeObject instanceof InterpretedCode
+                || code.subroutine instanceof InterpretedCode) {
+            return "interpreter";
+        }
+        if (code.isBuiltin) return "native";
+        if (code.subroutine != null || code.methodHandle != null) return "jvm";
+        return "unknown";
     }
 
     /** Return the source package retained by an undefined named coderef. */

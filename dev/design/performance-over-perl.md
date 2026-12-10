@@ -142,9 +142,13 @@ per-operation cost is within 1.5 times the anchor. The report compares matching
 process pairs with identical checksums; it requires at least seven eligible
 pairs and the upper bound of the bootstrapped 95% interval for the cost ratio
 to be at most 1.5. Missing measurements leave the verdict undetermined. The
-anchor and general-call groups are also reported separately. Each PerlOnJava
-worker records observed fallback diagnostics, and pairs with such diagnostics
-are ineligible for JVM performance summaries. The release regression guard compares each general
+anchor and general-call groups are also reported separately. General-call
+workers record the backend of the main program, timing loop, batch and callee
+outside each timed window. An interpreted, unknown or inconsistent observed
+unit makes its pair ineligible, as do interpreter-fallback diagnostics. Older
+release JARs without the per-unit probe report those units as unavailable and
+retain the fallback-diagnostic check; they cannot provide direct per-unit
+backend verification. The release regression guard compares each general
 call workload with the previous release JAR on the same runner and fails when
 the lower bound of the paired 95% interval falls below 0.8.
 
