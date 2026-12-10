@@ -51,6 +51,7 @@ priorities and future plans.
 - Require exact Unicode character names for strict `\N{...}` lookups through the
   ICU fallback.
 - Avoid owner tracking for blessed hashes and arrays with only plain values.
+- Report the source and cause when JVM compilation falls back to the interpreter.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
