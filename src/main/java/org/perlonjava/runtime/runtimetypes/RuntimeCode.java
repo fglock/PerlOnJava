@@ -2251,10 +2251,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         // it. Once a slot release reaches this point, capture liveness comes
         // from the remaining owner identities and non-scalar CODE roots.
         if (PerlRuntime.currentOrNull() == null
-                || hasPerlOwnerForCaptureOtherThan(null)
                 || (padConstantOwnerSlots.isEmpty()
                     && codeTemplateOwnerSlots.isEmpty()
-                    && compiledDirectCallSiteOwners.isEmpty())) {
+                    && compiledDirectCallSiteOwners.isEmpty())
+                || hasPerlOwnerForCaptureOtherThan(null)) {
             return;
         }
         clearPadConstantWeakRefs();
@@ -9466,23 +9466,30 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             return callCached(callsiteId, runtimeScalar.tiedFetch(), method,
                     currentSub, methodArgs, autoboxBindings, callContext);
         }
-        MethodInvocantLease pjMethodInvHold = acquireInternalMethodInvocantHold(runtimeScalar);
+        int blessId = methodInvocantBlessId(runtimeScalar, method);
+        int methodHash = 0;
+        RuntimeCodeRuntimeState runtimeCodeState = null;
+        RuntimeCode cachedCode = null;
+        if (blessId != 0) {
+            methodHash = System.identityHashCode(method.value);
+            runtimeCodeState = methodRuntime.runtimeCodeState();
+            cachedCode = runtimeCodeState.cachedInlineMethod(callsiteId, blessId, methodHash);
+            if (cachedCode != null
+                    && cachedCode.subroutine == null && cachedCode.methodHandle == null) {
+                cachedCode = null;
+            }
+        }
+        boolean deferInvocantHold = cachedCode != null
+                && canDeferStableHashMethodInvocantHold(cachedCode, callContext);
+        MethodInvocantLease pjMethodInvHold = deferInvocantHold
+                ? null : acquireInternalMethodInvocantHold(runtimeScalar);
         RuntimeScalar.ArgumentAliasOwner argumentAliasHold =
-                pjMethodInvHold == null ? acquireUntrackedMethodInvocantAlias(runtimeScalar, null) : null;
+                deferInvocantHold || pjMethodInvHold != null
+                        ? null : acquireUntrackedMethodInvocantAlias(runtimeScalar, null);
         try {
-            int blessId = methodInvocantBlessId(runtimeScalar, method);
-            int methodHash = 0;
-            RuntimeCodeRuntimeState runtimeCodeState = null;
-            if (blessId != 0) {
-                methodHash = System.identityHashCode(method.value);
-                runtimeCodeState = methodRuntime.runtimeCodeState();
-                RuntimeCode cachedCode = runtimeCodeState.cachedInlineMethod(
-                        callsiteId, blessId, methodHash);
-                if (cachedCode != null
-                        && (cachedCode.subroutine != null || cachedCode.methodHandle != null)) {
-                    return invokeCachedMethodHit(cachedCode, runtimeScalar, method,
-                            methodArgs, callContext, blessId, methodRuntime);
-                }
+            if (cachedCode != null) {
+                return invokeCachedMethodHit(cachedCode, runtimeScalar, method,
+                        methodArgs, callContext, blessId, methodRuntime, deferInvocantHold);
             }
             return callCachedMethodMiss(callsiteId, runtimeScalar, method, currentSub,
                     methodArgs, callContext, blessId, methodHash,
@@ -9509,10 +9516,30 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 : 0;
     }
 
+    /**
+     * Whether a cached stable hash method may run before its invocant hold.
+     * The compiler proved that the body calls no subroutine and touches only
+     * literal hash fields and an integer argument; the runtime argument check
+     * then proves no overloading, tie or warning can run Perl code. Without a
+     * __DIE__ handler nothing can release the invocant during the call, so the
+     * hold is taken only if the call falls back to the general path.
+     */
+    private static boolean canDeferStableHashMethodInvocantHold(
+            RuntimeCode code, int callContext) {
+        boolean stableShape = code.stableHashMutationShapeFinalized
+                ? code.stableHashMutationShapeEligible
+                : hasStableHashMutationMethodShape(code);
+        return stableShape
+                && callContext == RuntimeContextType.SCALAR
+                && code.autoloadVariableName == null
+                && !DebugState.isDebugMode()
+                && !WarnDie.dieHandlerMayRun();
+    }
+
     private static RuntimeList invokeCachedMethodHit(
             RuntimeCode code, RuntimeScalar runtimeScalar, RuntimeScalar method,
             RuntimeArray methodArgs, int callContext, int blessId,
-            PerlRuntime methodRuntime) {
+            PerlRuntime methodRuntime, boolean invocantHoldDeferred) {
         RuntimeArray args = methodArgs;
         String[] stableHashKeys = code.stableHashMutationMethodKeys;
         boolean stableMethodArgumentRecycle = callContext == RuntimeContextType.SCALAR
@@ -9541,7 +9568,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             if (stableHashFastPath) {
                 return invokeStableHashMutationMethodHit(code, args, callContext, methodRuntime);
             }
-            return invokeGeneralCachedMethodHit(code, args, callContext, methodRuntime);
+            if (!invocantHoldDeferred) {
+                return invokeGeneralCachedMethodHit(code, args, callContext, methodRuntime);
+            }
+            MethodInvocantLease hold = acquireInternalMethodInvocantHold(runtimeScalar);
+            RuntimeScalar.ArgumentAliasOwner alias = hold == null
+                    ? acquireUntrackedMethodInvocantAlias(runtimeScalar, null) : null;
+            try {
+                return invokeGeneralCachedMethodHit(code, args, callContext, methodRuntime);
+            } finally {
+                try { if (hold != null) hold.release(false); }
+                finally { releaseMethodInvocantAlias(alias); }
+            }
         } catch (Throwable e) {
             if (e instanceof RuntimeException) throw (RuntimeException) e;
             throw new RuntimeException(e);

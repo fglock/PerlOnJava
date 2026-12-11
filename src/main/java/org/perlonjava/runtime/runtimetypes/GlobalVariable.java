@@ -1563,11 +1563,12 @@ public class GlobalVariable {
 
     static boolean isSymbolGensymName(String key) {
         if (key == null) return false;
-        String name = key.startsWith("main::") ? key.substring("main::".length()) : key;
+        int start = key.startsWith("main::") ? "main::".length() : 0;
         String prefix = "Symbol::GEN";
-        if (!name.startsWith(prefix) || name.length() == prefix.length()) return false;
-        for (int i = prefix.length(); i < name.length(); i++) {
-            if (!Character.isDigit(name.charAt(i))) return false;
+        int digits = start + prefix.length();
+        if (!key.startsWith(prefix, start) || key.length() == digits) return false;
+        for (int i = digits; i < key.length(); i++) {
+            if (!Character.isDigit(key.charAt(i))) return false;
         }
         return true;
     }
@@ -1592,7 +1593,8 @@ public class GlobalVariable {
                 runtime.showStandardIOGlob(key);
                 invalidateStashEnumerationCache();
             }
-            if (hiddenIORefsAfterStashDelete().remove(key)) {
+            Set<String> hidden = hiddenIORefsAfterStashDelete();
+            if (!hidden.isEmpty() && hidden.remove(key)) {
                 refreshPackageIoGlobOwner(key);
                 invalidateStashEnumerationCache();
             }
