@@ -991,13 +991,70 @@ public class EmitterMethodCreator implements Opcodes {
                 // End of try-catch block is emitted AFTER the epilogue/trampoline.
                 // --------------------------------
             } else {
-                // No try-catch block is used
+                // No eval try-catch block is used. A subroutine that skips
+                // MyVarCleanupStack registration still needs its lexicals
+                // retired when an operator throws, so record them and cover
+                // the body with a handler that costs nothing on normal exit.
+                boolean retireUnregisteredLexicals =
+                        Boolean.TRUE.equals(ast.getAnnotation("blockIsSubroutine"))
+                        && !ctx.javaClassInfo.cleanupNeeded;
+                Label bodyStart = null;
+                if (retireUnregisteredLexicals) {
+                    ctx.javaClassInfo.evalCleanupLocals = new java.util.ArrayList<>();
+                    ctx.javaClassInfo.evalCleanupScalarNames = new java.util.HashMap<>();
+                    bodyStart = new Label();
+                    mv.visitLabel(bodyStart);
+                }
 
                 ast.accept(visitor);
 
                 // Normal fallthrough return: spill and jump with empty operand stack.
                 mv.visitVarInsn(Opcodes.ASTORE, returnValueSlot);
                 mv.visitJumpInsn(Opcodes.GOTO, ctx.javaClassInfo.returnLabel);
+
+                if (retireUnregisteredLexicals) {
+                    java.util.List<Integer> bodyLocals = new java.util.ArrayList<>(
+                            new java.util.LinkedHashSet<>(ctx.javaClassInfo.evalCleanupLocals));
+                    java.util.Map<Integer, String> bodyScalarNames =
+                            ctx.javaClassInfo.evalCleanupScalarNames;
+                    ctx.javaClassInfo.evalCleanupLocals = null;
+                    ctx.javaClassInfo.evalCleanupScalarNames = null;
+                    if (!bodyLocals.isEmpty()) {
+                        Label bodyEnd = new Label();
+                        Label bodyHandler = new Label();
+                        mv.visitLabel(bodyEnd);
+                        mv.visitLabel(bodyHandler);
+                        // Stack: [Throwable]
+                        mv.visitLdcInsn(bodyLocals.size());
+                        mv.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/Object");
+                        for (int i = 0; i < bodyLocals.size(); i++) {
+                            mv.visitInsn(Opcodes.DUP);
+                            mv.visitLdcInsn(i);
+                            mv.visitVarInsn(Opcodes.ALOAD, bodyLocals.get(i));
+                            mv.visitInsn(Opcodes.AASTORE);
+                        }
+                        mv.visitLdcInsn(bodyLocals.size());
+                        mv.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/String");
+                        for (int i = 0; i < bodyLocals.size(); i++) {
+                            String name = bodyScalarNames.get(bodyLocals.get(i));
+                            if (name == null) continue;
+                            mv.visitInsn(Opcodes.DUP);
+                            mv.visitLdcInsn(i);
+                            mv.visitLdcInsn(name);
+                            mv.visitInsn(Opcodes.AASTORE);
+                        }
+                        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                                "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                                "retireUnregisteredLexicalsOnThrow",
+                                "(Ljava/lang/Throwable;[Ljava/lang/Object;[Ljava/lang/String;)Ljava/lang/Throwable;",
+                                false);
+                        mv.visitInsn(Opcodes.ATHROW);
+                        // Registered after the body so handlers emitted inside
+                        // it precede this one in the exception table.
+                        mv.visitTryCatchBlock(bodyStart, bodyEnd, bodyHandler,
+                                "java/lang/Throwable");
+                    }
+                }
 
                 // Handle the return value
                 if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("Return the last value");

@@ -5630,6 +5630,38 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
     }
 
+    /**
+     * Exception handler for generated subroutines whose lexicals are not
+     * registered on {@link MyVarCleanupStack} (see CleanupNeededVisitor).
+     * Any operator can throw, so without this a lexical that copied a
+     * reference argument would keep its referent's count after the frame is
+     * gone. $SIG{__DIE__} runs first because Perl calls it before unwinding,
+     * while these lexicals still own their values. Non-local returns and
+     * exit keep their established handling at the call boundary.
+     *
+     * @return the throwable the generated handler must rethrow
+     */
+    public static Throwable retireUnregisteredLexicalsOnThrow(
+            Throwable thrown, Object[] locals, String[] scalarNames) {
+        if (thrown instanceof PerlNonLocalReturnException
+                || thrown instanceof PerlExitException
+                || thrown instanceof PerlThreadExitException) {
+            return thrown;
+        }
+        if (thrown instanceof RuntimeException runtimeException) {
+            thrown = WarnDie.maybeInvokeUnhandledDieHandler(runtimeException);
+        }
+        for (int i = 0; i < locals.length; i++) {
+            Object local = locals[i];
+            if (local == null) continue;
+            MortalList.evalExceptionScopeCleanup(local);
+            if (scalarNames[i] != null && local instanceof RuntimeBase cell) {
+                unbindCurrentActiveLexical(cell, scalarNames[i]);
+            }
+        }
+        return thrown;
+    }
+
     /** Unbind the innermost exact name/cell binding when a backend unwinds a scope. */
     public static void unbindCurrentActiveLexical(RuntimeBase cell, String variableName) {
         if (cell == null || variableName == null || PerlRuntime.currentOrNull() == null) return;
