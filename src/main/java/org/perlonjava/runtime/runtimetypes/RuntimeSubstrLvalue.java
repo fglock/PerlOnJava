@@ -59,6 +59,73 @@ public class RuntimeSubstrLvalue extends RuntimeBaseProxy {
     }
 
     /**
+     * The proxy's visible value is the extracted substring, kept current by
+     * the parent observer.  RuntimeBaseProxy's default would copy the whole
+     * parent string into the proxy before a compound assignment is applied.
+     */
+    @Override
+    public void vivifyLvalue() {
+    }
+
+    /**
+     * Auto-increment and decrement apply to the substring, then store the
+     * result back through {@link #set}.  RuntimeBaseProxy's defaults would
+     * modify the whole parent string instead.
+     */
+    private RuntimeScalar autoModify(int delta, boolean postfix, boolean integer) {
+        RuntimeScalar previous = new RuntimeScalar(this);
+        RuntimeScalar updated = new RuntimeScalar(this);
+        if (integer) {
+            updated = delta > 0 ? updated.integerPreAutoIncrement() : updated.integerPreAutoDecrement();
+        } else {
+            updated = delta > 0 ? updated.preAutoIncrement() : updated.preAutoDecrement();
+        }
+        set(updated);
+        return postfix ? previous : this;
+    }
+
+    @Override
+    public RuntimeScalar preAutoIncrement() { return autoModify(1, false, false); }
+
+    @Override
+    public RuntimeScalar postAutoIncrement() { return autoModify(1, true, false); }
+
+    @Override
+    public RuntimeScalar preAutoDecrement() { return autoModify(-1, false, false); }
+
+    @Override
+    public RuntimeScalar postAutoDecrement() { return autoModify(-1, true, false); }
+
+    @Override
+    public RuntimeScalar integerPreAutoIncrement() { return autoModify(1, false, true); }
+
+    @Override
+    public RuntimeScalar integerPostAutoIncrement() { return autoModify(1, true, true); }
+
+    @Override
+    public RuntimeScalar integerPreAutoDecrement() { return autoModify(-1, false, true); }
+
+    @Override
+    public RuntimeScalar integerPostAutoDecrement() { return autoModify(-1, true, true); }
+
+    /** chop and chomp remove characters from the substring, not the parent. */
+    @Override
+    public RuntimeScalar chop() {
+        RuntimeScalar copy = new RuntimeScalar(this);
+        RuntimeScalar removed = copy.chop();
+        set(copy);
+        return removed;
+    }
+
+    @Override
+    public RuntimeScalar chomp() {
+        RuntimeScalar copy = new RuntimeScalar(this);
+        RuntimeScalar removed = copy.chomp();
+        set(copy);
+        return removed;
+    }
+
+    /**
      * Marks this lvalue as out-of-bounds. Assignment will die.
      */
     public RuntimeSubstrLvalue setOutOfBounds() {
