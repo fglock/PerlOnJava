@@ -28,14 +28,10 @@ public class BitwiseOperators {
     private static void warnUninitializedBitwiseOperands(
             RuntimeScalar left, RuntimeScalar right, String operation, char symbol) {
         if (!COMPOUND_BITWISE_ASSIGNMENT.get() && !left.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar(
-                            "Use of uninitialized value in bitwise " + operation + " (" + symbol + ")"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(left, "bitwise " + operation + " (" + symbol + ")");
         }
         if (!right.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar(
-                            "Use of uninitialized value in bitwise " + operation + " (" + symbol + ")"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(right, "bitwise " + operation + " (" + symbol + ")");
         }
     }
 
@@ -230,12 +226,10 @@ public class BitwiseOperators {
 
         // Check for uninitialized values and generate warnings
         if (!val1.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in bitwise and (&)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(val1, "bitwise and (&)");
         }
         if (!val2.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in bitwise and (&)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(val2, "bitwise and (&)");
         }
 
         // In Perl, bitwise ops dispatch based on internal type flags (SvNIOKp):
@@ -506,6 +500,10 @@ public class BitwiseOperators {
                 runtimeScalar.type == RuntimeScalarType.TIED_SCALAR ? runtimeScalar.tiedFetch() :
                         runtimeScalar.type == RuntimeScalarType.READONLY_SCALAR ? (RuntimeScalar) runtimeScalar.value : runtimeScalar;
 
+        if (WarnDie.isUndefinedOperand(val)) {
+            WarnDie.warnUninitialized(runtimeScalar, "1's complement (~)");
+        }
+
         // In Perl, ~$val dispatches based on internal type flags (SvNIOKp):
         // - If the operand has a numeric type (IOK/NOK), use numeric NOT
         // - If it's a string, use string NOT (character-by-character)
@@ -552,6 +550,10 @@ public class BitwiseOperators {
         RuntimeScalar val = runtimeScalar.type < RuntimeScalarType.TIED_SCALAR ? runtimeScalar :
                 runtimeScalar.type == RuntimeScalarType.TIED_SCALAR ? runtimeScalar.tiedFetch() :
                         runtimeScalar.type == RuntimeScalarType.READONLY_SCALAR ? (RuntimeScalar) runtimeScalar.value : runtimeScalar;
+
+        if (WarnDie.isUndefinedOperand(val)) {
+            WarnDie.warnUninitialized(runtimeScalar, "1's complement (~)");
+        }
 
         // In Perl, ~$val dispatches based on internal type flags (SvNIOKp):
         // - If the operand has a numeric type (IOK/NOK), use numeric NOT
@@ -736,12 +738,10 @@ public class BitwiseOperators {
         // Check for uninitialized values and generate warnings
         // Use getDefinedBoolean() to handle tied scalars correctly
         if (!runtimeScalar.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in left bitshift (<<)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(runtimeScalar, "left bitshift (<<)");
         }
         if (!arg2.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in left bitshift (<<)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(arg2, "left bitshift (<<)");
         }
 
         // Convert string type to number if necessary
@@ -847,12 +847,10 @@ public class BitwiseOperators {
         // Check for uninitialized values and generate warnings
         // Use getDefinedBoolean() to handle tied scalars correctly
         if (!runtimeScalar.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in right bitshift (>>)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(runtimeScalar, "right bitshift (>>)");
         }
         if (!arg2.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in right bitshift (>>)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(arg2, "right bitshift (>>)");
         }
 
         // Convert string type to number if necessary
@@ -937,12 +935,10 @@ public class BitwiseOperators {
         runtimeScalar = RuntimeScalar.fetchTiedOnce(runtimeScalar);
         arg2 = RuntimeScalar.fetchTiedOnce(arg2);
         if (!runtimeScalar.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in left bitshift (<<)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(runtimeScalar, "left bitshift (<<)");
         }
         if (!arg2.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in left bitshift (<<)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(arg2, "left bitshift (<<)");
         }
 
         if (runtimeScalar.isString()) {
@@ -982,12 +978,10 @@ public class BitwiseOperators {
         runtimeScalar = RuntimeScalar.fetchTiedOnce(runtimeScalar);
         arg2 = RuntimeScalar.fetchTiedOnce(arg2);
         if (!runtimeScalar.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in right bitshift (>>)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(runtimeScalar, "right bitshift (>>)");
         }
         if (!arg2.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in right bitshift (>>)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(arg2, "right bitshift (>>)");
         }
 
         if (runtimeScalar.isString()) {
