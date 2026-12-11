@@ -700,7 +700,12 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
         }
         if (ownerSlots.add(slot)) {
             PerlOwnerSlot.Kind kind = slot.kind();
-            untrackedReferentOwnersNeedRecheck = true;
+            // An ACTIVE_CODE slot is held only for the duration of one call
+            // and is released before the frame returns, so its add/release
+            // pair leaves the untracked reference owners exactly as they were.
+            if (kind != PerlOwnerSlot.Kind.ACTIVE_CODE) {
+                untrackedReferentOwnersNeedRecheck = true;
+            }
             adjustIndexedOwnerSlotCount(kind, 1);
             if (PerlOwnerSlot.isCountedKind(kind)) countedOwnerSlots++;
             if (PerlOwnerSlot.isPerlOwnerKind(kind)) perlStrongOwnerSlots++;

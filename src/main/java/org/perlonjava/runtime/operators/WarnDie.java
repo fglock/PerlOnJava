@@ -58,6 +58,12 @@ public class WarnDie {
         return "DEFAULT".equals(s) || "IGNORE".equals(s);
     }
 
+    /** Whether a die at this point could run a Perl-level __DIE__ handler. */
+    public static boolean dieHandlerMayRun() {
+        RuntimeScalar sig = getGlobalHash("main::SIG").get("__DIE__");
+        return sig != null && sig.getDefinedBoolean();
+    }
+
     /** A localized CODE slot may remain declared while its callable body is absent. */
     private static boolean hasUsableSigHandler(RuntimeScalar sig) {
         if (sig == null || !sig.getDefinedBoolean()) {
