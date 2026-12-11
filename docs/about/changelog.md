@@ -15,9 +15,10 @@ priorities and future plans.
   indexing, lexical-owner release, mortal flush guards, package stash name parsing, closure
   active-code owner rechecks, invocant holds for proven stable hash-field methods).
 - Skip lexical-cell materialization on JVM reads that follow a dominating `my` statement.
-- Compute small integer expressions (`+ - * & | ^ ~` over scalar variables and integer
+- Compute small integer expressions (`+ - * & | ^ ~ << >>` over scalar variables and integer
   literals) with native 64-bit arithmetic on the JVM backend when the operands are plain
-  integers, falling back to the regular operators otherwise.
+  integers, falling back to the regular operators otherwise; use this path for bit-packed
+  Life's Braille lookup indices and cache the rendered character pairs.
 - Cache class-name method calls (`Class->new`) per call site on the JVM backend.
 - Fix a class name given as a string with a trailing `::` (`"Foo::"->method`, `can`,
   `isa`, `DOES`, `VERSION`) resolving to package `Foo` instead of the package `Foo::`.
