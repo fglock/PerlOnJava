@@ -71,6 +71,8 @@ public class JavaClassInfo {
 
     /** Optional proven read-only {@code my (...) = @_} fast path for this generated CV. */
     public ReadOnlyArgumentUnpackAnalysis.Candidate readOnlyArgumentCandidate;
+    /** Unit root whose dominated scalar declarations may skip read materialization. */
+    public org.perlonjava.frontend.astnode.Node lexicalDominanceRoot;
     /** Runtime flag set when the live argument cells satisfy the fast-path guards. */
     public int readOnlyArgumentFlagSlot = -1;
     /** Borrowed argument cells cached in JVM locals for fast scalar reads. */
