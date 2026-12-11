@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 /**
  * Native JVM evaluation of small integer expressions.
  *
- * <p>An expression of at least two {@code + - * & | ^ ~} operators whose
+ * <p>An expression with at least two {@code + - * & | ^ ~ << >>} operators whose
  * leaves are scalar variables and integer literals is emitted twice: a guarded
  * native path and the regular operator path. Each variable is read once and
  * checked by {@link org.perlonjava.runtime.operators.IntegerExpressionFastPath};
@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
  */
 final class EmitIntegerExpression {
 
-    private static final int MAX_OPERATORS = 12;
+    private static final int MAX_OPERATORS = 16;
     private static final int MAX_VARIABLES = 8;
     private static final Pattern PLAIN_NAME =
             Pattern.compile("[A-Za-z_][A-Za-z_0-9]*(?:::[A-Za-z_][A-Za-z_0-9]*)*");
@@ -66,7 +66,7 @@ final class EmitIntegerExpression {
      */
     static boolean tryEmitValue(EmitterVisitor emitterVisitor, BinaryOperatorNode expression) {
         if (emitterVisitor.ctx.contextType != RuntimeContextType.SCALAR) return false;
-        Shape shape = qualify(emitterVisitor, expression);
+        Shape shape = qualify(emitterVisitor, expression, false);
         if (shape == null) return false;
 
         MethodVisitor mv = emitterVisitor.ctx.mv;
@@ -91,7 +91,7 @@ final class EmitIntegerExpression {
                                             Node target, Node expression) {
         Node root = unwrap(expression);
         if (!(root instanceof BinaryOperatorNode binary)) return false;
-        Shape shape = qualify(emitterVisitor, binary);
+        Shape shape = qualify(emitterVisitor, binary, true);
         if (shape == null) return false;
 
         EmitterContext ctx = emitterVisitor.ctx;
@@ -228,6 +228,25 @@ final class EmitIntegerExpression {
             emitLeaf(mv, operand, shape, scalarSlots);
             return;
         }
+        if (isShift(binary.operator)) {
+            emitWord(mv, binary.left, shape, scalarSlots, exits, depth);
+            emitSigned(mv, binary.right, shape, scalarSlots, exits, depth + 1);
+
+            // Negative counts reverse direction in Perl, while counts of 64
+            // or more produce zero. Those cases use the regular operator path.
+            mv.visitInsn(Opcodes.DUP2);
+            mv.visitInsn(Opcodes.LCONST_0);
+            mv.visitInsn(Opcodes.LCMP);
+            mv.visitJumpInsn(Opcodes.IFLT, exits.at(depth + 2));
+            mv.visitInsn(Opcodes.DUP2);
+            mv.visitLdcInsn(64L);
+            mv.visitInsn(Opcodes.LCMP);
+            mv.visitJumpInsn(Opcodes.IFGE, exits.at(depth + 2));
+            mv.visitInsn(Opcodes.L2I);
+            mv.visitInsn(binary.operator.equals("<<")
+                    ? Opcodes.LSHL : Opcodes.LUSHR);
+            return;
+        }
         if (!isBitwise(binary)) {
             // An IV's two's-complement bits are its unsigned cast.
             emitSigned(mv, binary, shape, scalarSlots, exits, depth);
@@ -254,12 +273,13 @@ final class EmitIntegerExpression {
         mv.visitMethodInsn(Opcodes.INVOKESTATIC, HELPER, "wordValue", "(" + SCALAR + ")J", false);
     }
 
-    private static Shape qualify(EmitterVisitor emitterVisitor, BinaryOperatorNode expression) {
+    private static Shape qualify(EmitterVisitor emitterVisitor, BinaryOperatorNode expression,
+                                 boolean allowSingleOperator) {
         if (emitterVisitor.ctx.javaClassInfo.integerExpressionFallbackDepth > 0) return null;
         if (emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(Strict.HINT_INTEGER)) return null;
         Shape shape = new Shape();
         if (!collect(expression, shape, !isBitwise(expression))) return null;
-        return shape.operators >= 2 ? shape : null;
+        return shape.operators >= (allowSingleOperator ? 1 : 2) ? shape : null;
     }
 
     /** {@code signed} says whether the node's value is an arithmetic operand. */
@@ -271,6 +291,10 @@ final class EmitIntegerExpression {
             Object useInteger = binary.getAnnotation("useInteger");
             if (useInteger != null && !Boolean.FALSE.equals(useInteger)) return false;
             if (++shape.operators > MAX_OPERATORS) return false;
+            if (isShift(binary.operator)) {
+                return collect(binary.left, shape, false)
+                        && collect(binary.right, shape, true);
+            }
             boolean operandsSigned = !isBitwise(binary);
             return collect(binary.left, shape, operandsSigned)
                     && collect(binary.right, shape, operandsSigned);
@@ -338,8 +362,12 @@ final class EmitIntegerExpression {
 
     private static boolean isBitwiseOperator(String operator) {
         return switch (operator) {
-            case "&", "|", "^", "binary&", "binary|", "binary^" -> true;
+            case "&", "|", "^", "binary&", "binary|", "binary^", "<<", ">>" -> true;
             default -> false;
         };
+    }
+
+    private static boolean isShift(String operator) {
+        return operator.equals("<<") || operator.equals(">>");
     }
 }
