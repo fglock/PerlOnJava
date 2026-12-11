@@ -430,6 +430,12 @@ public class CompileAssignment {
             return false;
         }
         String sourceName = NameNormalizer.normalizeVariableName(idNode.name, bc.getCurrentPackage());
+        // CORE:: builtin wrappers are generated lazily when \&CORE::name is
+        // evaluated, so an undefined CORE slot here is not a forward
+        // declaration. The general \& path creates the wrapper at runtime.
+        if (sourceName.startsWith("CORE::") && !sourceName.startsWith("CORE::GLOBAL::")) {
+            return false;
+        }
         RuntimeScalar source = GlobalVariable.getGlobalCodeRef(sourceName);
         if (!(source.value instanceof RuntimeCode code) || code.defined()) {
             return false;
