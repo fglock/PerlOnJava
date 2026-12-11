@@ -88,7 +88,7 @@ The second engine exists because generating a JVM class for every eval string is
 | Regex engine | Java's engine plus a translation layer; no recursion, no variable-length lookbehind | A Perl-compatible engine with both, and control verbs |
 | CPAN | Copy pure-Perl modules by hand | `jcpan install`; Moose bundled |
 | Core tests | About 200,000 | 680,762 planned checks, 575 of 575 selected files |
-| Taint mode | Partial | `-T` on both engines |
+| Taint mode | Partial | `-T` works |
 | `fork` | No | Still no |
 
 <div class="takeaway">Two of the three items the workshop deck listed as incompatible with the JVM are now implemented.</div>
@@ -396,7 +396,7 @@ Modules installed by jcpan go to a PerlOnJava-specific directory, not into perl'
 
 In priority order:
 
-1. **Compatibility:** the long tail in perl's test suite, with both engines kept in agreement.
+1. **Compatibility:** the long tail in perl's test suite.
 2. **CPAN:** fix the reusable causes behind the failing 29%, port more XS modules to Java.
 3. **Speed:** call overhead, memory use, startup. A speed claim must come with a repeatable measurement.
 4. **`fork`:** pseudo-processes on threads, the approach perl uses on Windows.
