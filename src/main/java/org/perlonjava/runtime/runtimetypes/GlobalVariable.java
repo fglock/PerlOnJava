@@ -3413,8 +3413,11 @@ public class GlobalVariable {
             return cached;
         }
 
-        // Ensure we have the :: suffix for the prefix check
-        final String prefix = className.endsWith("::") ? className : className + "::";
+        // The class string "Foo::" names its own package, whose symbols are
+        // "Foo::::name"; only the root-namespace spellings are already a
+        // symbol prefix.
+        final String prefix = className.equals("::") || className.equals("main::::")
+                ? className : className + "::";
 
         // Check if any code references exist directly in this class (not in sub-packages).
         // A key like "Foo::Bar::baz" belongs to package "Foo::Bar", not "Foo".

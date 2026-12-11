@@ -233,6 +233,47 @@ public class NameNormalizer {
     }
 
     /**
+     * The canonical spelling of a package name: Perl ignores a leading "::"
+     * and a leading "main::" that qualifies a further name, at any depth, so
+     * "main::Foo", "::Foo" and "::main::Foo" all name package Foo. "main",
+     * "main::", "::" and names whose next segment is empty are unchanged.
+     */
+    public static String canonicalPackageName(String packageName) {
+        String name = packageName;
+        while (true) {
+            if (name.length() > 2 && name.startsWith("::") && name.charAt(2) != ':') {
+                name = name.substring(2);
+            } else if (name.length() > 6 && name.startsWith("main::") && name.charAt(6) != ':') {
+                name = name.substring(6);
+            } else {
+                return name;
+            }
+        }
+    }
+
+    /**
+     * The canonical spelling of a qualified symbol name. Root qualifiers are
+     * dropped only while the remainder still names a nested package, so
+     * "main::Foo::x" and "::Foo::x" become "Foo::x" while "::x" becomes
+     * "main::x" and "main::x" is unchanged.
+     */
+    static String canonicalQualifiedName(String name) {
+        while (true) {
+            String rest;
+            if (name.length() > 2 && name.startsWith("::") && name.charAt(2) != ':') {
+                rest = name.substring(2);
+                if (!rest.contains("::")) return "main::" + rest;
+            } else if (name.length() > 6 && name.startsWith("main::") && name.charAt(6) != ':') {
+                rest = name.substring(6);
+                if (!rest.contains("::")) return name;
+            } else {
+                return name.startsWith("::") ? "main" + name : name;
+            }
+            name = rest;
+        }
+    }
+
+    /**
      * Normalizes a Perl variable name by ensuring it includes the default package if not already specified.
      *
      * @param variable       The variable name to normalize, without sigil. This should be a Perl variable name, potentially without a package.
@@ -280,9 +321,9 @@ public class NameNormalizer {
         }
 
         StringBuilder normalized = new StringBuilder(variable.length() + defaultPackage.length() + 2);
-        if (variable.startsWith("::")) {
-            // $::x
-            normalized.append("main").append(variable);
+        if (variable.startsWith("::") || variable.startsWith("main::")) {
+            // $::x is $main::x, and $main::Foo::x and $::Foo::x are $Foo::x.
+            normalized.append(canonicalQualifiedName(variable));
         } else if (variable.contains("::")) {
             // If already in a package, return as-is
             normalized.append(variable);
@@ -297,6 +338,11 @@ public class NameNormalizer {
 
         // Convert to string and store in cache
         String normalizedStr = normalized.toString();
+        if (!variable.contains("::")
+                && (defaultPackage.startsWith("::") || defaultPackage.startsWith("main::"))) {
+            // A package declared as main::Foo stores its symbols under Foo::.
+            normalizedStr = canonicalQualifiedName(normalizedStr);
+        }
         nameCache.put(cacheKey, normalizedStr);
 
         return normalizedStr;

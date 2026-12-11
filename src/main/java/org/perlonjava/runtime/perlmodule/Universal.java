@@ -158,7 +158,7 @@ public class Universal extends PerlModuleBase {
                 return can(new RuntimeArray(new RuntimeList((RuntimeScalar) object.value, args.get(1))), ctx);
             case UNDEF:
                 if (object.getDefinedBoolean()) {
-                    perlClassName = object.toString();
+                    perlClassName = NameNormalizer.canonicalPackageName(object.toString());
                     if (perlClassName.isEmpty()) {
                         return new RuntimeScalar(false).getList();
                     }
@@ -166,7 +166,7 @@ public class Universal extends PerlModuleBase {
                 }
                 return new RuntimeScalar(false).getList();
             default:
-                perlClassName = object.toString();
+                perlClassName = NameNormalizer.canonicalPackageName(object.toString());
                 if (perlClassName.isEmpty()) {
                     return new RuntimeScalar(false).getList();
                 }
@@ -415,14 +415,14 @@ public class Universal extends PerlModuleBase {
                     perlClassName = NameNormalizer.getBlessStr(io.blessId);
                     break;
                 }
-                perlClassName = object.toString();
+                perlClassName = NameNormalizer.canonicalPackageName(object.toString());
                 if (perlClassName.isEmpty()) {
                     return new RuntimeScalar(false).getList();
                 }
                 break;
             case UNDEF:
                 if (object.getDefinedBoolean()) {
-                    perlClassName = object.toString();
+                    perlClassName = NameNormalizer.canonicalPackageName(object.toString());
                     if (perlClassName.isEmpty()) {
                         return new RuntimeScalar(false).getList();
                     }
@@ -430,7 +430,7 @@ public class Universal extends PerlModuleBase {
                 }
                 return new RuntimeScalar(false).getList();
             default:
-                perlClassName = object.toString();
+                perlClassName = NameNormalizer.canonicalPackageName(object.toString());
                 if (perlClassName.isEmpty()) {
                     return new RuntimeScalar(false).getList();
                 }
@@ -490,12 +490,8 @@ public class Universal extends PerlModuleBase {
         // This is needed because isa("main::Foo") should match a class blessed as "Foo"
         String normalizedArg = argString;
         // First normalize old-style ' separator to ::
-        normalizedArg = NameNormalizer.normalizePackageName(normalizedArg);
-        if (normalizedArg.startsWith("main::")) {
-            normalizedArg = normalizedArg.substring(6);
-        } else if (normalizedArg.startsWith("::")) {
-            normalizedArg = normalizedArg.substring(2);
-        }
+        normalizedArg = NameNormalizer.canonicalPackageName(
+                NameNormalizer.normalizePackageName(normalizedArg));
 
         // Direct match first (most common path — no aliasing involved).
         if (containsAliasEquivalentClass(linearizedClasses, normalizedArg)) {
@@ -622,7 +618,7 @@ public class Universal extends PerlModuleBase {
                 return VERSION(new RuntimeArray(new RuntimeList((RuntimeScalar) object.value, wantVersion)), ctx);
             case UNDEF:
                 if (object.getDefinedBoolean()) {
-                    perlClassName = object.toString();
+                    perlClassName = NameNormalizer.canonicalPackageName(object.toString());
                     if (perlClassName.isEmpty()) {
                         throw new PerlCompilerException("Object is not blessed into a package");
                     }
@@ -630,7 +626,7 @@ public class Universal extends PerlModuleBase {
                 }
                 throw new PerlCompilerException("Object is undefined");
             default:
-                perlClassName = object.toString();
+                perlClassName = NameNormalizer.canonicalPackageName(object.toString());
                 if (perlClassName.isEmpty()) {
                     throw new PerlCompilerException("Object is not blessed into a package");
                 }
