@@ -169,15 +169,23 @@ bugs:
   class-name strings, `bless`, `isa`/`can`/`DOES`, and qualified symbols
   (`@{"main::Other::ISA"}`, `&{"main::Other::f"}`); the "perhaps you forgot to
   load" hint was missing for a missing package named with a trailing `::`.
-  Fix: commit `bc82015c8` on local branch `fix/package-root-qualifiers`
-  (worktree `/tmp/poj-wt-dom`), test `package_name_root_qualifiers.t` (55
-  tests: Perl passes, gate8 fails 24, fix passes both backends). A 90-file
-  perl5 comparison (glob, stash, method, UNIVERSAL, mro, ref, local, sub,
-  caller) matched gate8 after a parser follow-up for `my Foo:: $x`. The next
-  commit, `25556d3b4`, skips repeated stash setup in `bless`: in a CPU
+  Fix: commit `96e3f6efc` on local branch `perf/classcache2` (worktree
+  `/tmp/poj-wt-dom`), test `package_name_root_qualifiers.t` (60 tests: Perl
+  passes, gate8 fails 24). The first gate run failed `class_lvalue_method.t`
+  because unqualified names in a package declared as `main::Foo` were stored
+  under `main::Foo::`; `normalizeVariableName` now canonicalizes them, and the
+  test covers it (the previous build fails 1, the fix passes both backends). A
+  90-file perl5 comparison and a 16-file recheck matched gate8. The next
+  commit, `49f1304c9`, skips repeated stash setup in `bless`: in a CPU
   profile of object_construct_release, `bless` fell from 7.9% to 5.2% of
-  samples (throughput runs are too noisy on this host to resolve it). Both need `make` and bundled gates, then
-  cherry-picking onto the PR branch.
+  samples (throughput runs are too noisy on this host to resolve it). Both
+  need `make` and bundled gates, then cherry-picking onto the PR branch. Run
+  the gate from a checkout outside `/tmp`: `unit/cwd.t` fails under the
+  `/tmp` -> `/private/tmp` symlink on system Perl as well, so it is not a
+  regression.
+- `__PACKAGE__` after `package main::Foo` when the `Foo` stash already
+  exists: Perl reports the name the stash was created with (`Foo`), while
+  PerlOnJava reports the declared spelling (`main::Foo`). No test or fix yet.
 - Uninitialized-value warnings (delegated to a background agent on local
   branch `fix/uninit-warning-gaps` from `740f82d20`; check whether it exists
   and is complete before redoing): missing variable names for
