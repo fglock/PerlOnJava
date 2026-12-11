@@ -2417,7 +2417,11 @@ public class CompileOperator {
             if (staticTarget.pc != null) {
                 bc.patchIntOffset(patchPc, staticTarget.pc);
             } else {
-                bc.pendingGotos.add(new Object[] { patchPc, staticTarget });
+                // The label may lie past lexical declarations that this
+                // jump skips; record the source's scope chain so the label
+                // can reset exactly those registers.
+                bc.pendingGotos.add(new Object[] { patchPc, staticTarget,
+                        bc.symbolTable.getAllScopedEntries() });
             }
             bc.lastResultReg = -1;
             return;
