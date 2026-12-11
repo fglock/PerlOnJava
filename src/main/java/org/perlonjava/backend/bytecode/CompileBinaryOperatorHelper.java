@@ -119,31 +119,37 @@ public class CompileBinaryOperatorHelper {
         boolean useInteger = isIntegerEnabled(bytecodeCompiler, useIntegerOverride);
         switch (operator) {
             case "+" -> {
-                bytecodeCompiler.emit(useInteger ? Opcodes.INTEGER_ADD
+                boolean warnUninit = bytecodeCompiler.isUninitializedWarningsEnabled();
+                bytecodeCompiler.emit(useInteger ? (warnUninit ? Opcodes.INTEGER_ADD_WARN : Opcodes.INTEGER_ADD)
                         : noOverload ? Opcodes.ADD_NO_OVERLOAD
-                        : (bytecodeCompiler.isUninitializedWarningsEnabled()
-                            ? Opcodes.ADD_SCALAR_WARN : Opcodes.ADD_SCALAR));
+                        : (warnUninit ? Opcodes.ADD_SCALAR_WARN : Opcodes.ADD_SCALAR));
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(rs1);
                 bytecodeCompiler.emitReg(rs2);
             }
             case "-" -> {
-                bytecodeCompiler.emit(useInteger ? Opcodes.INTEGER_SUBTRACT
-                        : noOverload ? Opcodes.SUB_NO_OVERLOAD : Opcodes.SUB_SCALAR);
+                boolean warnUninit = bytecodeCompiler.isUninitializedWarningsEnabled();
+                bytecodeCompiler.emit(useInteger ? (warnUninit ? Opcodes.INTEGER_SUBTRACT_WARN : Opcodes.INTEGER_SUBTRACT)
+                        : noOverload ? Opcodes.SUB_NO_OVERLOAD
+                        : (warnUninit ? Opcodes.SUB_SCALAR_WARN : Opcodes.SUB_SCALAR));
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(rs1);
                 bytecodeCompiler.emitReg(rs2);
             }
             case "*" -> {
-                bytecodeCompiler.emit(useInteger ? Opcodes.INTEGER_MULTIPLY
-                        : noOverload ? Opcodes.MUL_NO_OVERLOAD : Opcodes.MUL_SCALAR);
+                boolean warnUninit = bytecodeCompiler.isUninitializedWarningsEnabled();
+                bytecodeCompiler.emit(useInteger ? (warnUninit ? Opcodes.INTEGER_MULTIPLY_WARN : Opcodes.INTEGER_MULTIPLY)
+                        : noOverload ? Opcodes.MUL_NO_OVERLOAD
+                        : (warnUninit ? Opcodes.MUL_SCALAR_WARN : Opcodes.MUL_SCALAR));
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(rs1);
                 bytecodeCompiler.emitReg(rs2);
             }
             case "%" -> {
                 bytecodeCompiler.emit(noOverload ? Opcodes.MOD_NO_OVERLOAD
-                        : (useInteger ? Opcodes.INTEGER_MOD : Opcodes.MOD_SCALAR));
+                        : useInteger ? Opcodes.INTEGER_MOD
+                        : (bytecodeCompiler.isUninitializedWarningsEnabled()
+                            ? Opcodes.MOD_SCALAR_WARN : Opcodes.MOD_SCALAR));
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(rs1);
                 bytecodeCompiler.emitReg(rs2);
@@ -154,13 +160,17 @@ public class CompileBinaryOperatorHelper {
                 // eval catch formats $@ from the failing #line-mapped operation,
                 // rather than from the catch/resume statement that follows it.
                 bytecodeCompiler.emitWithToken(noOverload ? Opcodes.DIV_NO_OVERLOAD
-                        : (useInteger ? Opcodes.INTEGER_DIV : Opcodes.DIV_SCALAR), tokenIndex);
+                        : useInteger ? Opcodes.INTEGER_DIV
+                        : (bytecodeCompiler.isUninitializedWarningsEnabled()
+                            ? Opcodes.DIV_SCALAR_WARN : Opcodes.DIV_SCALAR), tokenIndex);
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(rs1);
                 bytecodeCompiler.emitReg(rs2);
             }
             case "**" -> {
-                bytecodeCompiler.emit(noOverload ? Opcodes.POW_NO_OVERLOAD : Opcodes.POW_SCALAR);
+                bytecodeCompiler.emit(noOverload ? Opcodes.POW_NO_OVERLOAD
+                        : (bytecodeCompiler.isUninitializedWarningsEnabled()
+                            ? Opcodes.POW_SCALAR_WARN : Opcodes.POW_SCALAR));
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(rs1);
                 bytecodeCompiler.emitReg(rs2);

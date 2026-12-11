@@ -22,6 +22,8 @@ priorities and future plans.
   regex capture variables once per concatenation operand.
 - Fix interpreter lexicals skipped by a forward `goto` keeping a stale register value
   instead of reading as undefined.
+- Fix missing "Use of uninitialized value" warnings on the interpreter backend for
+  `-`, `*`, `/`, `%`, `**`, unary minus, and `use integer` `+`, `-`, `*`.
 - Run `$SIG{__DIE__}` before unwinding inside `eval`, and release leaf-sub lexicals
   when a sub exits by an exception, so `DESTROY` runs for objects held only there.
 - Benchmark tooling: measure the release reference JAR as shipped; interpreter-fallback

@@ -459,6 +459,38 @@ public class Disassemble {
                         int rsNeg = interpretedCode.bytecode[pc++];
                         sb.append("NEG_SCALAR r").append(rd).append(" = -r").append(rsNeg).append("\n");
                         break;
+                    case Opcodes.NEG_SCALAR_WARN:
+                        rd = interpretedCode.bytecode[pc++];
+                        int rsNegWarn = interpretedCode.bytecode[pc++];
+                        sb.append("NEG_SCALAR_WARN r").append(rd).append(" = -r").append(rsNegWarn).append("\n");
+                        break;
+                    case Opcodes.ADD_SCALAR_WARN:
+                    case Opcodes.SUB_SCALAR_WARN:
+                    case Opcodes.MUL_SCALAR_WARN:
+                    case Opcodes.DIV_SCALAR_WARN:
+                    case Opcodes.MOD_SCALAR_WARN:
+                    case Opcodes.POW_SCALAR_WARN:
+                    case Opcodes.INTEGER_ADD_WARN:
+                    case Opcodes.INTEGER_SUBTRACT_WARN:
+                    case Opcodes.INTEGER_MULTIPLY_WARN: {
+                        rd = interpretedCode.bytecode[pc++];
+                        rs1 = interpretedCode.bytecode[pc++];
+                        rs2 = interpretedCode.bytecode[pc++];
+                        String warnName = switch (opcode) {
+                            case Opcodes.ADD_SCALAR_WARN -> "ADD_SCALAR_WARN";
+                            case Opcodes.SUB_SCALAR_WARN -> "SUB_SCALAR_WARN";
+                            case Opcodes.MUL_SCALAR_WARN -> "MUL_SCALAR_WARN";
+                            case Opcodes.DIV_SCALAR_WARN -> "DIV_SCALAR_WARN";
+                            case Opcodes.MOD_SCALAR_WARN -> "MOD_SCALAR_WARN";
+                            case Opcodes.POW_SCALAR_WARN -> "POW_SCALAR_WARN";
+                            case Opcodes.INTEGER_ADD_WARN -> "INTEGER_ADD_WARN";
+                            case Opcodes.INTEGER_SUBTRACT_WARN -> "INTEGER_SUBTRACT_WARN";
+                            default -> "INTEGER_MULTIPLY_WARN";
+                        };
+                        sb.append(warnName).append(" r").append(rd).append(" = r")
+                                .append(rs1).append(", r").append(rs2).append("\n");
+                        break;
+                    }
                     case Opcodes.INTEGER_ADD:
                     case Opcodes.INTEGER_SUBTRACT:
                     case Opcodes.INTEGER_MULTIPLY:
