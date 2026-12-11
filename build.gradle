@@ -151,23 +151,33 @@ tasks.buildDeb {
 group = 'org.perlonjava'
 version = '5.44.2'
 
-// CycloneDX SBOM generation configuration
-cyclonedxBom {
-    // Production runtime dependencies are the contents of the standalone JAR;
-    // test and annotation configurations do not belong in the shipped SBOM.
+// CycloneDX metadata shared by the direct and aggregate SBOMs.
+def sbomOrganization = new org.cyclonedx.model.OrganizationalEntity()
+sbomOrganization.name = "PerlOnJava Project"
+sbomOrganization.urls = ["https://github.com/fglock/PerlOnJava"]
+
+// Scan only production runtime dependencies for the project SBOM.
+cyclonedxDirectBom {
     includeConfigs = ["runtimeClasspath"]
-    projectType = "application"
-    schemaVersion = "1.5"
+    projectType = org.cyclonedx.model.Component.Type.APPLICATION
+    schemaVersion = org.cyclonedx.Version.VERSION_15
     includeLicenseText = false
     includeBomSerialNumber = true
-    outputName = "bom"
-    outputFormat = "all"  // Generate both JSON and XML
     componentName = "perlonjava"
     componentVersion = project.version
-    organizationalEntity = { oe ->
-        oe.name = "PerlOnJava Project"
-        oe.urls = ["https://github.com/fglock/PerlOnJava"]
-    }
+    organizationalEntity = sbomOrganization
+}
+
+// Preserve the path consumed by mergeSbomGradle and the packaging tasks.
+cyclonedxBom {
+    projectType = org.cyclonedx.model.Component.Type.APPLICATION
+    schemaVersion = org.cyclonedx.Version.VERSION_15
+    includeBomSerialNumber = true
+    componentName = "perlonjava"
+    componentVersion = project.version
+    organizationalEntity = sbomOrganization
+    jsonOutput = layout.buildDirectory.file("reports/bom.json")
+    xmlOutput = layout.buildDirectory.file("reports/bom.xml")
 }
 
 // Git info injection - injects commit ID and date into Configuration.java before compilation
@@ -1037,27 +1047,9 @@ versionCatalogUpdate {
     keep {
         keepUnusedVersions = true
     }
-    // Pin cyclonedx plugin to current 2.x version.
-    //
-    // cyclonedx 3.x is NOT compatible with this build for four reasons:
-    //   1. schemaVersion changed from string "1.5" to enum "VERSION_15"
-    //   2. outputName/outputFormat properties were removed; output is now
-    //      configured via jsonOutput/xmlOutput file properties, and the
-    //      default path moved from build/reports/bom.json to
-    //      build/reports/cyclonedx/bom.json (breaks the mergeSbom task)
-    //   3. organizationalEntity closure API was removed from the aggregate
-    //      task (CyclonedxAggregateTask)
-    //   4. Gradle 9.x triggers "No XmlService implementation found" at
-    //      runtime due to a missing Maven API dependency in the plugin
-    //
-    // To unpin: upgrade Gradle first, then adapt the cyclonedxBom block
-    // and mergeSbom input path above to the 3.x API. See:
-    //   https://github.com/CycloneDX/cyclonedx-gradle-plugin (v3 README)
-    //
     // Pin shadow to 9.3.x - shadow 9.4.x introduces a classpath conflict
-    // that triggers "No XmlService implementation found" from the cyclonedx
-    // plugin. Unpin after cyclonedx is upgraded to 3.x.
+    // that prevents the CycloneDX plugin from finding its XML service.
     pin {
-        plugins = [libs.plugins.cyclonedx, libs.plugins.shadow]
+        plugins = [libs.plugins.shadow]
     }
 }
