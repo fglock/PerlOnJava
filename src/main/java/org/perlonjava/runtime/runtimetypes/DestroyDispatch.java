@@ -146,6 +146,9 @@ public class DestroyDispatch {
      * Called when inheritance changes (@ISA modified, methods redefined).
      * Clears both the destroyClasses BitSet and the DESTROY method cache.
      */
+    /** Cache marker for a class whose method resolution found no DESTROY. */
+    private static final RuntimeScalar NO_DESTROY_METHOD = new RuntimeScalar();
+
     public static void invalidateCache() {
         state().destroyClasses.clear();
         state().destroyClassesChecked.clear();
@@ -345,12 +348,15 @@ public class DestroyDispatch {
         int destroyBlessId = referent.blessId;
         // Use cached method if available
         RuntimeScalar destroyMethod = state.destroyMethodCache.get(referent.blessId);
-        if (destroyMethod == null) {
+        if (destroyMethod == NO_DESTROY_METHOD) {
+            destroyMethod = null;
+        } else if (destroyMethod == null) {
             destroyMethod = InheritanceResolver.findMethodInHierarchy(
                     "DESTROY", className, null, 0);
-            if (destroyMethod != null) {
-                state.destroyMethodCache.put(referent.blessId, destroyMethod);
-            }
+            // Cache absence too; invalidateCache() runs when @ISA, DESTROY or
+            // AUTOLOAD changes, which are the only inputs to this lookup.
+            state.destroyMethodCache.put(referent.blessId,
+                    destroyMethod == null ? NO_DESTROY_METHOD : destroyMethod);
         }
 
         if (destroyMethod == null || !RuntimeCode.isCodeDefined(destroyMethod)) {

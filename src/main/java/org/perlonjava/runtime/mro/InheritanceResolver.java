@@ -282,7 +282,7 @@ public class InheritanceResolver {
                     || k.equals(leaf)
                     || k.equals(leaf + "\0noautoload");
         });
-        if ("DESTROY".equals(leaf)) {
+        if ("DESTROY".equals(leaf) || "AUTOLOAD".equals(leaf)) {
             DestroyDispatch.invalidateCache();
         }
     }
