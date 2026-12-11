@@ -12,6 +12,14 @@ priorities and future plans.
 - Skip lexical-cell materialization on JVM reads that follow a dominating `my` statement.
 - Fix interpreter temporaries sharing a register with a lexical, which let exception unwinding
   destroy a still-referenced object (for example a method invocant held in a hash).
+- Skip parent-observer registration for `substr` results consumed in scalar or void
+  context and for four-argument `substr`, removing quadratic refresh work when a
+  string is reassigned in a `substr` loop. Cache the absence of a `DESTROY` method
+  per class.
+- Fix `.=`, `x=`, `+=`, `++`, `--`, `chop` and `chomp` on a `substr` lvalue modifying
+  the whole parent string instead of the substring.
+- Run `$SIG{__DIE__}` before unwinding inside `eval`, and release leaf-sub lexicals
+  when a sub exits by an exception, so `DESTROY` runs for objects held only there.
 - Benchmark tooling: measure the release reference JAR as shipped; interpreter-fallback
   diagnostics no longer disqualify runs whose per-unit backend reports are available.
 - Fix JVM goto dispatchers offering labels of an `if` branch from the condition
