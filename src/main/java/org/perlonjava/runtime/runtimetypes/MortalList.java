@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -885,14 +886,34 @@ public class MortalList {
     }
     private static void releaseTransientListAssignmentRhsAtBoundary(
             LifecycleRuntimeState state) {
-        if (state.pendingTransientListAssignmentRhsByFrame.isEmpty()) return;
+        Map<LifecycleRuntimeState.TransientListAssignmentFrame,
+                LifecycleRuntimeState.TransientListAssignmentQueue> pending =
+                state.pendingTransientListAssignmentRhsByFrame;
+        if (pending.isEmpty()) return;
         RuntimeCode executionCode = RuntimeCode.getActiveCodeAt(0);
         int executionDepth = RuntimeCode.currentExecutionDepth();
-        LifecycleRuntimeState.TransientListAssignmentFrame frame =
-                new LifecycleRuntimeState.TransientListAssignmentFrame(
-                        executionCode, executionDepth);
-        LifecycleRuntimeState.TransientListAssignmentQueue queue =
-                state.pendingTransientListAssignmentRhsByFrame.get(frame);
+        LifecycleRuntimeState.TransientListAssignmentFrame frame = null;
+        LifecycleRuntimeState.TransientListAssignmentQueue queue = null;
+        if (pending.size() <= 4) {
+            // Usually only an outer frame has pending entries. Compare the
+            // few keys directly instead of building and hashing a probe key
+            // at every statement boundary.
+            for (Map.Entry<LifecycleRuntimeState.TransientListAssignmentFrame,
+                    LifecycleRuntimeState.TransientListAssignmentQueue> entry
+                    : pending.entrySet()) {
+                LifecycleRuntimeState.TransientListAssignmentFrame key = entry.getKey();
+                if (key.executionDepth == executionDepth
+                        && key.executionCode == executionCode) {
+                    frame = key;
+                    queue = entry.getValue();
+                    break;
+                }
+            }
+        } else {
+            frame = new LifecycleRuntimeState.TransientListAssignmentFrame(
+                    executionCode, executionDepth);
+            queue = pending.get(frame);
+        }
         if (queue == null) return;
         queue.drainAtBoundary(state.statementBoundarySequence);
         if (queue.isEmpty()) {
