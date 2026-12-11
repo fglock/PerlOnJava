@@ -244,8 +244,13 @@ public class UnicodeResolver {
             // names and all aliases represented by duplicate code-point rows.
             codePoint = PerlUnicodeScalarNameData.codePoint(name);
             if (codePoint == -1) {
-                // Preserve ICU's algorithmic CJK/Hangul and loose-name fallback.
+                // Keep ICU's algorithmic CJK/Hangul names, but require its
+                // canonical spelling. Perl's :full mode is exact, while ICU's
+                // name lookup also accepts loose spellings.
                 codePoint = UCharacter.getCharFromName(name);
+                if (codePoint >= 0 && !name.equals(UCharacter.getName(codePoint))) {
+                    codePoint = -1;
+                }
             }
 
             if (codePoint == -1) {
