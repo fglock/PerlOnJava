@@ -1963,7 +1963,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         String ref = "GLOB(0x" + referenceAddressHex() + ")";
         return (blessId == 0
                 ? ref
-                : NameNormalizer.getBlessStr(blessId) + "=" + ref);
+                : NameNormalizer.getBlessDisplayStr(blessId) + "=" + ref);
     }
 
     /**

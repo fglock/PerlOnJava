@@ -2730,7 +2730,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         String ref = refType + "(0x" + referenceAddressHex() + ")";
         return (blessId == 0
                 ? ref
-                : NameNormalizer.getBlessStr(blessId) + "=" + ref);
+                : NameNormalizer.getBlessDisplayStr(blessId) + "=" + ref);
     }
 
     /**
