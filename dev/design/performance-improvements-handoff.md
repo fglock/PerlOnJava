@@ -163,19 +163,19 @@ and confirm the test passes on both the JVM and interpreter backends. Remove
 an entry from this list only when its test and fix are on the PR branch. Open
 bugs:
 
-- Package names with root qualifiers (in progress, not yet on the PR): Perl
-  treats `main::Foo`, `::Foo` and `::main::Foo` as `Foo` for class-name
-  strings, `bless`, `isa`/`can`/`DOES`, and qualified symbols, so
-  `UNIVERSAL::isa('main::Other', 'Base')`, `ref(bless {}, 'main::Other')`,
-  `@{"main::Other::ISA"}` and `&{"main::Other::f"}` all differ from Perl. The
-  "perhaps you forgot to load" hint is missing for a missing package named
-  with a trailing `::`. A fix and the test `package_name_root_qualifiers.t`
-  (51 tests: Perl passes, gate8 fails 24, fix passes both backends) are
-  uncommitted in worktree `/tmp/poj-wt-dom` (`NameNormalizer`,
-  `GlobalVariable.isPackageLoaded`, `Universal`, `ReferenceOperators.bless`,
-  `RuntimeCode.normalizeClassNameInvocant`). If that worktree is gone, redo
-  the fix from this description; the broad perl5 comparison (glob, stash,
-  method, UNIVERSAL, mro, ref, local, sub, caller tests) had not finished.
+- Package names with root qualifiers (fixed locally, not yet gated or on the
+  PR): Perl treats `main::Foo`, `::Foo` and `::main::Foo` as `Foo` for
+  class-name strings, `bless`, `isa`/`can`/`DOES`, and qualified symbols
+  (`@{"main::Other::ISA"}`, `&{"main::Other::f"}`); the "perhaps you forgot to
+  load" hint was missing for a missing package named with a trailing `::`.
+  Fix: commit `bc82015c8` on local branch `fix/package-root-qualifiers`
+  (worktree `/tmp/poj-wt-dom`), test `package_name_root_qualifiers.t` (55
+  tests: Perl passes, gate8 fails 24, fix passes both backends). A 90-file
+  perl5 comparison (glob, stash, method, UNIVERSAL, mro, ref, local, sub,
+  caller) matched gate8 after a parser follow-up for `my Foo:: $x`. The next
+  commit, `25556d3b4`, skips repeated stash setup in `bless`; its speedup is
+  not yet measured (host too busy). Both need `make` and bundled gates, then
+  cherry-picking onto the PR branch.
 - Uninitialized-value warnings (delegated to a background agent on local
   branch `fix/uninit-warning-gaps` from `740f82d20`; check whether it exists
   and is complete before redoing): missing variable names for
