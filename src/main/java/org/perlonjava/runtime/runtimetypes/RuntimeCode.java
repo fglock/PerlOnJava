@@ -14994,7 +14994,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         String ref = "CODE(0x" + canonical.referenceAddressHex() + ")";
         return (blessId == 0
                 ? ref
-                : NameNormalizer.getBlessStr(blessId) + "=" + ref);
+                : NameNormalizer.getBlessDisplayStr(blessId) + "=" + ref);
     }
 
     /**

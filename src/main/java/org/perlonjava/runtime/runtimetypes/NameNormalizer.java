@@ -24,6 +24,8 @@ public class NameNormalizer {
     public static final class State {
         final Map<String, Integer> blessIdCache = new java.util.HashMap<>();
         final Map<Integer, String> blessStrCache = new java.util.HashMap<>();
+        /** Canonical package name to the root-qualified spelling its stash was created with. */
+        final Map<String, String> stashNames = new java.util.concurrent.ConcurrentHashMap<>();
         final Map<Integer, Integer> effectiveBlessIdCache = new java.util.HashMap<>();
         int lastEffectiveBlessId;
         int lastEffectiveBlessResult;
@@ -222,6 +224,40 @@ public class NameNormalizer {
         State state = state();
         Integer id = state.blessIdCache.get(className);
         return id != null && "__ANON__".equals(state.blessStrCache.get(id));
+    }
+
+    private static volatile boolean rootQualifiedStashNamesSeen;
+
+    /**
+     * The name Perl reports for the stash a package spelling refers to.
+     * Perl names a stash once, with the spelling that created it, so
+     * "package main::Foo" reports "main::Foo" when it creates Foo:: and
+     * "Foo" when Foo:: already exists; later spellings, including the plain
+     * one, report that first name. Symbols always live under the canonical
+     * name.
+     */
+    public static String stashName(String spelling) {
+        String canonical = canonicalPackageName(spelling);
+        if (canonical == spelling && !rootQualifiedStashNamesSeen) {
+            return spelling;
+        }
+        Map<String, String> names = state().stashNames;
+        String name = names.get(canonical);
+        if (name != null) {
+            return name;
+        }
+        if (canonical == spelling || GlobalVariable.isPackageLoaded(canonical)) {
+            return canonical;
+        }
+        rootQualifiedStashNamesSeen = true;
+        name = names.putIfAbsent(canonical, spelling);
+        return name != null ? name : spelling;
+    }
+
+    /** The class name that ref, blessed and reference stringification report. */
+    public static String getBlessDisplayStr(int id) {
+        String className = getBlessStr(id);
+        return rootQualifiedStashNamesSeen && className != null ? stashName(className) : className;
     }
 
     public static String getBlessStrForClassName(String className) {

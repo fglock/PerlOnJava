@@ -123,7 +123,12 @@ public class ReferenceOperators {
             // is no longer affected — the underlying lifetime issues
             // that caused the detached-source errors are resolved.
             // bless {}, "main::Foo" blesses into Foo, as in Perl.
-            str = GlobalVariable.resolveStashAlias(NameNormalizer.canonicalPackageName(str));
+            String canonicalClass = NameNormalizer.canonicalPackageName(str);
+            if (canonicalClass != str) {
+                // Records the spelling a stash created here is named with.
+                NameNormalizer.stashName(str);
+            }
+            str = GlobalVariable.resolveStashAlias(canonicalClass);
             RuntimeBase referent = (RuntimeBase) runtimeScalar.value;
             if (!classConstruction && ClassRegistry.isClass(str)) {
                 throw new PerlCompilerException("Attempt to bless into a class");
@@ -340,7 +345,7 @@ public class ReferenceOperators {
                     str = "CODE";
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "CODE" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "CODE" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case GLOB:
@@ -369,7 +374,7 @@ public class ReferenceOperators {
                     str = "Regexp";
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "Regexp" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "Regexp" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case REFERENCE:
@@ -402,7 +407,7 @@ public class ReferenceOperators {
                     str = ref;
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? ref : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? ref : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case ARRAYREFERENCE:
@@ -410,7 +415,7 @@ public class ReferenceOperators {
                     str = "ARRAY";
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "ARRAY" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "ARRAY" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case HASHREFERENCE:
@@ -418,7 +423,7 @@ public class ReferenceOperators {
                     str = "HASH";
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "HASH" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "HASH" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case GLOBREFERENCE:
@@ -428,10 +433,10 @@ public class ReferenceOperators {
                     // IO slot access (*{$fh}{IO}) returns IO::Handle class in Perl 5
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
                     str = blessId == 0 ? ((RuntimeIO) runtimeScalar.value).perlReferenceClassName()
-                            : NameNormalizer.getBlessStr(blessId);
+                            : NameNormalizer.getBlessDisplayStr(blessId);
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "GLOB" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "GLOB" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case FORMAT:
@@ -439,7 +444,7 @@ public class ReferenceOperators {
                     str = "FORMAT";
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "FORMAT" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "FORMAT" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case READONLY_SCALAR:
