@@ -677,6 +677,12 @@ public class BytecodeCompiler implements Visitor {
     private int nextRegister = 3;  // 0=this, 1=@_, 2=wantarray
     private int baseRegisterForStatement = 3;  // Reset point after each statement
     private int maxRegisterEverUsed = 2;  // Track highest register ever allocated
+    // Registers bound to lexical variables. Exception unwinding and frame
+    // teardown treat every scope-cleanup register as a lexical slot for the
+    // whole frame (InterpretedCode.myVarRegisters), so a temporary must never
+    // share one: a temporary can alias a hash element or package variable, and
+    // cleaning it as a lexical would drop an owner that is still live.
+    private BitSet lexicalRegisters;
     // True when this compiler was constructed for eval STRING (has parentRegistry)
     private boolean isEvalString;
     boolean isSubroutineBody;
@@ -1031,7 +1037,7 @@ public class BytecodeCompiler implements Visitor {
         // declaration executes.  It must not share a register with a
         // temporary emitted in an earlier statement, because that temporary
         // may run after the jump and overwrite a refalias-installed cell.
-        int reg = allocateRegister();
+        int reg = allocateLexicalRegister();
         symbolTable.addVariableWithIndex(name, reg, declType);
         return reg;
     }
@@ -1049,6 +1055,7 @@ public class BytecodeCompiler implements Visitor {
      */
     private int reuseLexicalRegister(String name, String declType, int reg) {
         symbolTable.addVariableWithIndex(name, reg, declType);
+        markLexicalRegister(reg);
         nextRegister = Math.max(nextRegister, reg + 1);
         maxRegisterEverUsed = Math.max(maxRegisterEverUsed, reg);
         return reg;
@@ -1056,10 +1063,12 @@ public class BytecodeCompiler implements Visitor {
 
     void registerVariable(String name, int reg) {
         symbolTable.addVariableWithIndex(name, reg, "my");
+        markLexicalRegister(reg);
     }
 
     void registerStateScalarVariable(String name, int reg, int persistId) {
         symbolTable.addVariableWithIndex(name, reg, "state");
+        markLexicalRegister(reg);
         stateScalarPersistIds.put(name, persistId);
     }
 
@@ -1087,6 +1096,7 @@ public class BytecodeCompiler implements Visitor {
 
     void registerStateArrayVariable(String name, int reg, int persistId) {
         symbolTable.addVariableWithIndex(name, reg, "state");
+        markLexicalRegister(reg);
         stateArrayPersistIds.put(name, persistId);
     }
 
@@ -1101,6 +1111,7 @@ public class BytecodeCompiler implements Visitor {
 
     void registerStateHashVariable(String name, int reg, int persistId) {
         symbolTable.addVariableWithIndex(name, reg, "state");
+        markLexicalRegister(reg);
         stateHashPersistIds.put(name, persistId);
     }
 
@@ -4298,7 +4309,7 @@ public class BytecodeCompiler implements Visitor {
                     if (beginId != null) {
                         // BEGIN-captured variable: use RETRIEVE_BEGIN_* (destructive removal from global storage)
                         int persistId = beginId;
-                        int reg = op.equals("state") ? allocateStateVariableRegister() : allocateRegister();
+                        int reg = allocateLexicalRegister();
                         int nameIdx = addToStringPool(varName);
 
                         switch (sigil) {
@@ -4756,7 +4767,7 @@ public class BytecodeCompiler implements Visitor {
                             Integer beginId2 = RuntimeCode.evalBeginIds().get(sigilOp);
                             if (beginId2 != null) {
                                 int persistId = beginId2;
-                                int reg = op.equals("state") ? allocateStateVariableRegister() : allocateRegister();
+                                int reg = allocateLexicalRegister();
                                 int nameIdx = addToStringPool(varName);
 
                                 switch (sigil) {
@@ -7294,7 +7305,11 @@ public class BytecodeCompiler implements Visitor {
     private static final int REGISTER_LIMIT = 16 * 1024 * 1024;
 
     int allocateRegister() {
-        int reg = nextRegister++;
+        int reg = nextRegister;
+        if (lexicalRegisters != null) {
+            reg = lexicalRegisters.nextClearBit(reg);
+        }
+        nextRegister = reg + 1;
         if (reg > REGISTER_LIMIT) {
             throwCompilerException("Too many registers: exceeded " + REGISTER_LIMIT +
                     " register limit. Consider breaking this code into smaller subroutines.");
@@ -7313,8 +7328,28 @@ public class BytecodeCompiler implements Visitor {
      * an uninitialized state cell, never a stale condition temporary.
      */
     int allocateStateVariableRegister() {
+        return allocateLexicalRegister();
+    }
+
+    /**
+     * Allocate the register for a lexical variable declaration. The register
+     * was never used as a temporary in this frame, and {@link #allocateRegister()}
+     * will not hand it out as a temporary afterwards. Unwinding cleans every
+     * lexical register of the frame, so sharing one with a temporary that
+     * aliases a hash element or package variable would release an owner the
+     * temporary never held.
+     */
+    int allocateLexicalRegister() {
         nextRegister = Math.max(nextRegister, maxRegisterEverUsed + 1);
-        return allocateRegister();
+        int reg = allocateRegister();
+        markLexicalRegister(reg);
+        return reg;
+    }
+
+    private void markLexicalRegister(int reg) {
+        if (reg < 3) return;
+        if (lexicalRegisters == null) lexicalRegisters = new BitSet();
+        lexicalRegisters.set(reg);
     }
 
     /**
@@ -8567,7 +8602,7 @@ public class BytecodeCompiler implements Visitor {
                     if (sigil.operator.equals("$") && (referenceSigil == null
                             || referenceSigil.equals("$") || referenceSigil.equals("@")
                             || referenceSigil.equals("%"))) {
-                        multiVarRegs.add(allocateRegister());
+                        multiVarRegs.add(allocateLexicalRegister());
                         lexicalLoopVarNames.add((referenceSigil == null ? "$" : referenceSigil)
                                 + identifier.name);
                         multiVarReferenceSigils.add(referenceSigil);
@@ -8595,7 +8630,7 @@ public class BytecodeCompiler implements Visitor {
                     && (declaration.operator.equals("my")
                     || declaration.operator.equals("state")
                     || declaration.operator.equals("our"))) {
-                varReg = allocateRegister();
+                varReg = allocateLexicalRegister();
             } else {
                 varReg = getVariableRegister(referenceAliasedVariable.operator + idNode.name);
             }
@@ -8621,7 +8656,7 @@ public class BytecodeCompiler implements Visitor {
             }
         }
         if (varReg == -1) {
-            varReg = allocateRegister();
+            varReg = allocateLexicalRegister();
         }
 
         String lexicalLoopVarName = null;

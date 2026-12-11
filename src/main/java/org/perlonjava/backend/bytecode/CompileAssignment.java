@@ -2437,9 +2437,7 @@ public class CompileAssignment {
                             if (beginIdObj != null) {
                                 int beginId = beginIdObj;
                                 int nameIdx = bytecodeCompiler.addToStringPool(varName);
-                                int reg = leftOp.operator.equals("state")
-                                        ? bytecodeCompiler.allocateStateVariableRegister()
-                                        : bytecodeCompiler.allocateRegister();
+                                int reg = bytecodeCompiler.allocateLexicalRegister();
 
                                 bytecodeCompiler.emitWithToken(Opcodes.RETRIEVE_BEGIN_SCALAR, node.getIndex());
                                 bytecodeCompiler.emitReg(reg);
@@ -2581,7 +2579,7 @@ public class CompileAssignment {
                             if (beginIdArr != null) {
                                 int beginId = beginIdArr;
                                 int nameIdx = bytecodeCompiler.addToStringPool(varName);
-                                int arrayReg = bytecodeCompiler.allocateRegister();
+                                int arrayReg = bytecodeCompiler.allocateLexicalRegister();
 
                                 bytecodeCompiler.emitWithToken(Opcodes.RETRIEVE_BEGIN_ARRAY, node.getIndex());
                                 bytecodeCompiler.emitReg(arrayReg);
@@ -2623,9 +2621,7 @@ public class CompileAssignment {
                             // A state aggregate must retain a non-recyclable register: the
                             // declaration can be skipped on later loop iterations while
                             // reads in the same lexical scope still need its persistent cell.
-                            int arrayReg = leftOp.operator.equals("state")
-                                    ? bytecodeCompiler.allocateStateVariableRegister()
-                                    : bytecodeCompiler.allocateRegister();
+                            int arrayReg = bytecodeCompiler.allocateLexicalRegister();
 
                             bytecodeCompiler.compileNode(node.right, -1, RuntimeContextType.LIST);
                             int listReg = bytecodeCompiler.lastResultReg;
@@ -2681,7 +2677,7 @@ public class CompileAssignment {
                             if (beginIdHash != null) {
                                 int beginId = beginIdHash;
                                 int nameIdx = bytecodeCompiler.addToStringPool(varName);
-                                int hashReg = bytecodeCompiler.allocateRegister();
+                                int hashReg = bytecodeCompiler.allocateLexicalRegister();
 
                                 bytecodeCompiler.emitWithToken(Opcodes.RETRIEVE_BEGIN_HASH, node.getIndex());
                                 bytecodeCompiler.emitReg(hashReg);
@@ -2738,7 +2734,7 @@ public class CompileAssignment {
                             // Regular lexical hash (not captured)
                             // Allocate register but don't add to scope yet,
                             // so that `my %h = %h` reads the outer %h on the RHS
-                            int hashReg = bytecodeCompiler.allocateRegister();
+                            int hashReg = bytecodeCompiler.allocateLexicalRegister();
 
                             // Compile RHS first, before adding variable to scope.  A hash
                             // assignment consumes it in list context.
@@ -2839,7 +2835,7 @@ public class CompileAssignment {
                                     if (beginIdList != null) {
                                         int beginId = beginIdList;
                                         int nameIdx = bytecodeCompiler.addToStringPool(varName);
-                                        varReg = bytecodeCompiler.allocateRegister();
+                                        varReg = bytecodeCompiler.allocateLexicalRegister();
 
                                         switch (sigil) {
                                             case "$" -> {
