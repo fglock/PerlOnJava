@@ -16,6 +16,11 @@ priorities and future plans.
 - Cache class-name method calls (`Class->new`) per call site on the JVM backend.
 - Fix a class name given as a string with a trailing `::` (`"Foo::"->method`, `can`,
   `isa`, `DOES`, `VERSION`) resolving to package `Foo` instead of the package `Foo::`.
+- Stage list assignment and `push` of plain non-reference values without temporary
+  container-owner bookkeeping.
+- Fix `caller()` hint, warning and `%^H` information inside methods reached through the
+  JVM method call cache, and fix statements after a nested block in a `foreach` body
+  seeing the inner block's lexical pragmas on the JVM backend.
 - Fix interpreter temporaries sharing a register with a lexical, which let exception unwinding
   destroy a still-referenced object (for example a method invocant held in a hash).
 - Skip parent-observer registration for `substr` results consumed in scalar or void
