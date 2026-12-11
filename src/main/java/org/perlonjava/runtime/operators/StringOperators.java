@@ -748,11 +748,11 @@ public class StringOperators {
         // For tied variables, we must only FETCH once, then use the result for both
         // the definedness check and the actual concatenation.
         // First, resolve tied variables to get their actual values (triggers FETCH once per tied var)
-        RuntimeScalar aResolved = (runtimeScalar.type == RuntimeScalarType.TIED_SCALAR)
-                ? runtimeScalar.tiedFetch() : runtimeScalar;
-        RuntimeScalar bResolved = (b.type == RuntimeScalarType.TIED_SCALAR)
-                ? b.tiedFetch() : b;
-        
+        // Regex capture proxies recompute their value on every access; take
+        // one snapshot for the definedness check and the concatenation.
+        RuntimeScalar aResolved = resolveConcatOperand(runtimeScalar);
+        RuntimeScalar bResolved = resolveConcatOperand(b);
+
         // Now check definedness on the resolved values (no additional FETCH)
         if (!aResolved.getDefinedBoolean() || !bResolved.getDefinedBoolean()) {
             WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in concatenation (.)"),
@@ -1186,6 +1186,13 @@ public class StringOperators {
         }
         res.tainted = tainted;
         return recordJoinTaint(res);
+    }
+
+    private static RuntimeScalar resolveConcatOperand(RuntimeScalar scalar) {
+        if (scalar instanceof ScalarSpecialVariable special) {
+            return special.getValueAsScalar();
+        }
+        return scalar.type == RuntimeScalarType.TIED_SCALAR ? scalar.tiedFetch() : scalar;
     }
 
     private static RuntimeScalar stringifyForStringContext(RuntimeScalar scalar) {
