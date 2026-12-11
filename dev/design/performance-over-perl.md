@@ -146,10 +146,13 @@ anchor and general-call groups are also reported separately. General-call
 workers record the backend of the main program, timing loop, batch and callee
 outside each timed window. The anchor and other portfolio workers likewise
 report the measured program, loop and callee units. Missing, interpreted,
-unknown or inconsistent candidate units make a pair ineligible, as do
-interpreter-fallback diagnostics. Older reference JARs without the per-unit
-probe report those units as unavailable and retain the fallback-diagnostic
-check; they cannot provide direct per-unit backend verification. An explicit
+unknown or inconsistent candidate units make a pair ineligible. Fallback
+diagnostics disqualify only a candidate without per-unit probes; otherwise they
+are recorded as internal notes. A released reference JAR is measured as
+shipped: its diagnostics are recorded, its main program may run on the
+interpreter, and any other reported unit must be JVM. Older reference JARs
+without the per-unit probe report those units as unavailable and cannot provide
+direct per-unit backend verification. An explicit
 diagnostic option allows unavailable candidate probes for historical JARs,
 but the release guard rejects such reports. The release regression guard compares each general
 call workload with the previous release JAR on the same runner and fails when

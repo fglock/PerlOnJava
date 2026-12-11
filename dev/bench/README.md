@@ -124,9 +124,12 @@ both engines for each workload. A requested priority that cannot be verified
 makes the pair ineligible for its summary.
 Each PerlOnJava window reports the backend of the main program and the hot
 worker, loop, and callee units applicable to its workload. Missing, interpreted,
-unknown, or inconsistent candidate units make the pair ineligible. A reference
-JAR predating the probes reports unavailable units and still uses fallback
-diagnostics. To compare two historical JARs that both predate the probes, use
+unknown, or inconsistent candidate units make the pair ineligible. Fallback
+diagnostics on stderr are recorded as `internal_fallback_notes` and do not
+disqualify a run whose per-unit probes are available, because they may name a
+unit outside the timed code. A released reference JAR is measured as shipped:
+its fallback diagnostics are recorded but not disqualifying, its main program
+may report the interpreter, and its other reported units must be JVM. To compare two historical JARs that both predate the probes, use
 `--allow-unavailable-candidate-backends`; that result is diagnostic only and
 cannot pass the release regression guard.
 
