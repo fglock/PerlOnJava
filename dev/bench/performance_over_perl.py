@@ -247,6 +247,22 @@ def interpreter_fallback_notes(stderr: str) -> list[str]:
             or "using interpreter backend" in line.lower()]
 
 
+def classify_fallback_notes(engine: str, notes: list[str],
+                            probe_available: bool | None) -> tuple[list[str], list[str]]:
+    """Split fallback diagnostics into disqualifying and recorded-only notes.
+
+    A diagnostic names a fallback somewhere in the process, not in the timed
+    code. When the per-unit probes are available they decide eligibility. A
+    released reference artifact without probes is measured as shipped. Only an
+    unprobed candidate keeps the diagnostic as a disqualifier.
+    """
+    if not notes:
+        return [], []
+    if engine == "reference" or probe_available is True:
+        return [], list(notes)
+    return list(notes), []
+
+
 def required_backend_units(workload: str) -> set[str]:
     if workload in GENERAL_CALL_WORKLOADS + ALLOCATION_WORKLOADS:
         units = {"main_program", "serve", "measure", "batch"}
@@ -301,6 +317,11 @@ def unit_backend_ineligible_reason(engine: str, units: dict[str, str],
     allowed = {"jvm", "unavailable"} if legacy_reference or legacy_candidate else {"jvm"}
     invalid = {name: backend for name, backend in units.items()
                if backend not in allowed}
+    if engine == "reference" and invalid.get("main_program") == "interpreter":
+        # A released reference artifact cannot be changed. Its main program
+        # only hosts the worker loop, so it may run on the interpreter as long
+        # as every other measured unit is compiled.
+        del invalid["main_program"]
     if invalid:
         return "measured unit backend is not JVM: " + ", ".join(
             f"{name}={backend}" for name, backend in sorted(invalid.items()))
@@ -397,16 +418,18 @@ def run_engine(engine: str, workload: str, args: argparse.Namespace,
             if return_code != 0:
                 raise RuntimeError(f"{engine} worker exited {return_code}; see {stderr_path}")
 
-            fallback_notes = []
+            observed_fallback_notes = []
             backend = "perl" if engine == "perl" else "jvm"
             if engine != "perl" and stderr_path.is_file():
-                fallback_notes = interpreter_fallback_notes(stderr_path.read_text(
-                    encoding="utf-8", errors="replace"))
-                if fallback_notes:
-                    backend = "interpreter_fallback"
+                observed_fallback_notes = interpreter_fallback_notes(
+                    stderr_path.read_text(encoding="utf-8", errors="replace"))
             unit_backends = measured_unit_backends(
                 warmup + measured, required_backend_units(workload))
             probe_available = measured_probe_availability(warmup + measured)
+            fallback_notes, internal_fallback_notes = classify_fallback_notes(
+                engine, observed_fallback_notes, probe_available)
+            if fallback_notes:
+                backend = "interpreter_fallback"
             if engine == "perl":
                 unit_backends = {name: "perl" for name in unit_backends}
             unit_reason = unit_backend_ineligible_reason(
@@ -423,6 +446,7 @@ def run_engine(engine: str, workload: str, args: argparse.Namespace,
                 "workload": workload,
                 "backend": backend,
                 "fallback_notes": fallback_notes,
+                "internal_fallback_notes": internal_fallback_notes,
                 "unit_backends": unit_backends,
                 "backend_probe_available": probe_available,
                 "stable": stable,
