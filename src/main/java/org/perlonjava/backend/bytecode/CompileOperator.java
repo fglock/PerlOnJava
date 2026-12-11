@@ -1802,7 +1802,9 @@ public class CompileOperator {
                 boolean useInteger = integerAnnotation instanceof Boolean value
                         ? value : bytecodeCompiler.isIntegerEnabled();
                 bytecodeCompiler.emit(useInteger ? Opcodes.INTEGER_NEGATE
-                        : bytecodeCompiler.isNoOverloadingEnabled() ? Opcodes.NEG_NO_OVERLOAD : Opcodes.NEG_SCALAR);
+                        : bytecodeCompiler.isNoOverloadingEnabled() ? Opcodes.NEG_NO_OVERLOAD
+                        : (bytecodeCompiler.isUninitializedWarningsEnabled()
+                            ? Opcodes.NEG_SCALAR_WARN : Opcodes.NEG_SCALAR));
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(operandReg);
                 bytecodeCompiler.lastResultReg = rd;
