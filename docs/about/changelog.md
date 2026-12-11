@@ -49,6 +49,8 @@ priorities and future plans.
   aggregate reference cycles.
 - Add `meta::get_package`, `meta::get_this_package`, and immediate
   subpackage enumeration for the partial metaprogramming API.
+- Reduce per-call ownership bookkeeping on the JVM backend (topic aliases in `foreach`, argument-frame
+  indexing, lexical-owner release, mortal flush guards, package stash name parsing).
 - Fix JVM goto dispatchers offering labels of an `if` branch from the condition
   (verifier failure that made `JSON::PP::_string` fall back to the interpreter),
   and make `local(@h{...})` inside a parenthesized list restore every key on the
