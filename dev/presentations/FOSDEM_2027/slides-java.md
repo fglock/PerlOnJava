@@ -53,14 +53,14 @@ print greet($name), "\n" if $name =~ /^FOS/;     # regex is part of the syntax
 - A dynamic language from 1987. **No declared types**: a value is a number or a string depending on how you use it.
 - The prefix says *how many* values, not what type: `$` one, `@` a list, `%` a map.
 - `sub` defines a function. Arguments arrive in one array called `@_`.
-- **CPAN** is its Maven Central: more than 200,000 modules.
+- **CPAN** is its Maven Central: more than 53,000 distributions from more than 14,000 authors, online since 1995.
 
 <div class="takeaway">Think of a dynamically typed language with lists, maps, and regex built into the syntax, and almost forty years of production code.</div>
 
 Note:
 This slide exists so that nobody is lost for the next fifteen minutes. Do not rush it.
 "my" declares a local variable. "print ... if ..." is a statement with a trailing condition.
-The CPAN module count is the figure published on cpan.org; check it before the talk.
+CPAN figures from www.cpan.org on 2026-12-11: 53,503 distributions, 14,770 authors, online since October 1995. The module count shown there on that date (34,005,148) looks implausible, so it is not quoted. A distribution is a released package, like a Maven artifact.
 
 ---
 
