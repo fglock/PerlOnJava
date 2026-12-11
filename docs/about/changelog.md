@@ -10,6 +10,9 @@ priorities and future plans.
   indexing, lexical-owner release, mortal flush guards, package stash name parsing, closure
   active-code owner rechecks, invocant holds for proven stable hash-field methods).
 - Skip lexical-cell materialization on JVM reads that follow a dominating `my` statement.
+- Compute small integer expressions (`+ - * & | ^ ~` over scalar variables and integer
+  literals) with native 64-bit arithmetic on the JVM backend when the operands are plain
+  integers, falling back to the regular operators otherwise.
 - Fix interpreter temporaries sharing a register with a lexical, which let exception unwinding
   destroy a still-referenced object (for example a method invocant held in a hash).
 - Skip parent-observer registration for `substr` results consumed in scalar or void
@@ -22,6 +25,8 @@ priorities and future plans.
   regex capture variables once per concatenation operand.
 - Fix interpreter lexicals skipped by a forward `goto` keeping a stale register value
   instead of reading as undefined.
+- Fix `*name = \&CORE::builtin` aliases and `defined &$coderef` for `CORE::` coderefs on the
+  interpreter backend.
 - Fix missing "Use of uninitialized value" warnings on the interpreter backend for
   `-`, `*`, `/`, `%`, `**`, unary minus, and `use integer` `+`, `-`, `*`.
 - Run `$SIG{__DIE__}` before unwinding inside `eval`, and release leaf-sub lexicals
