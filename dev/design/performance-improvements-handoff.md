@@ -163,17 +163,31 @@ and confirm the test passes on both the JVM and interpreter backends. Remove
 an entry from this list only when its test and fix are on the PR branch. Open
 bugs:
 
-- `UNIVERSAL::isa('main::Other', 'Base')` returns false; Perl returns true.
-- Closure and `local` cleanup order: the test on local branch
-  `perf/2366-lifetime-resume` (`b8759a3ff`) fails 4 of 7 cases on the JVM and
-  3 of 7 on the interpreter. The test exists; the fix does not.
-- A string invocant with a trailing `::` gives a different "perhaps you forgot
-  to load" hint text from Perl when the stash does not exist.
-- Uninitialized-value warnings: missing variable names for `<< >> & | ^ x` and
-  for hash and array elements; no warnings for `~`, comparisons, `abs`, `int`,
-  or `+=` with an undefined right-hand side; wording differences for negation,
-  `x`, `.` and the integer prefix; `use integer` `/`, `%`, and negation do not
-  warn. These affect both backends.
+- Package names with root qualifiers (in progress, not yet on the PR): Perl
+  treats `main::Foo`, `::Foo` and `::main::Foo` as `Foo` for class-name
+  strings, `bless`, `isa`/`can`/`DOES`, and qualified symbols, so
+  `UNIVERSAL::isa('main::Other', 'Base')`, `ref(bless {}, 'main::Other')`,
+  `@{"main::Other::ISA"}` and `&{"main::Other::f"}` all differ from Perl. The
+  "perhaps you forgot to load" hint is missing for a missing package named
+  with a trailing `::`. A fix and the test `package_name_root_qualifiers.t`
+  (51 tests: Perl passes, gate8 fails 24, fix passes both backends) are
+  uncommitted in worktree `/tmp/poj-wt-dom` (`NameNormalizer`,
+  `GlobalVariable.isPackageLoaded`, `Universal`, `ReferenceOperators.bless`,
+  `RuntimeCode.normalizeClassNameInvocant`). If that worktree is gone, redo
+  the fix from this description; the broad perl5 comparison (glob, stash,
+  method, UNIVERSAL, mro, ref, local, sub, caller tests) had not finished.
+- Uninitialized-value warnings (delegated to a background agent on local
+  branch `fix/uninit-warning-gaps` from `740f82d20`; check whether it exists
+  and is complete before redoing): missing variable names for
+  `<< >> & | ^ x .` and for elements (`$a[0]`, `$h{"k"}`); wrong op text for
+  `x` ("repeat (x)"), unary minus ("negation (-)"), `.` ("concatenation (.)
+  or string") and `use integer` ops ("integer addition (+)"); no warning for
+  `~`, `<`, `eq`, `abs`, `int`, `+=` with an undefined right-hand side, and
+  `use integer` `/`, `%` and negation. Both backends.
+
+Fixed and covered: closure and `local` cleanup order
+(`refcount/closure_local_statement_lifetime.t` fails on v5.44.1 and passes
+on the PR head on both backends).
 
 ## Investigations carried over
 
