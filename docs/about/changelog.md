@@ -7,7 +7,13 @@ priorities and future plans.
 ## Work in progress
 
 - Reduce per-call ownership bookkeeping on the JVM backend (topic aliases in `foreach`, argument-frame
-  indexing, lexical-owner release, mortal flush guards, package stash name parsing).
+  indexing, lexical-owner release, mortal flush guards, package stash name parsing, closure
+  active-code owner rechecks, invocant holds for proven stable hash-field methods).
+- Skip lexical-cell materialization on JVM reads that follow a dominating `my` statement.
+- Fix interpreter temporaries sharing a register with a lexical, which let exception unwinding
+  destroy a still-referenced object (for example a method invocant held in a hash).
+- Benchmark tooling: measure the release reference JAR as shipped; interpreter-fallback
+  diagnostics no longer disqualify runs whose per-unit backend reports are available.
 - Fix JVM goto dispatchers offering labels of an `if` branch from the condition
   (verifier failure that made `JSON::PP::_string` fall back to the interpreter),
   and make `local(@h{...})` inside a parenthesized list restore every key on the
