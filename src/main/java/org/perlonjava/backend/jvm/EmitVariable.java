@@ -1328,6 +1328,22 @@ public class EmitVariable {
                     }
                 }
 
+                // A small integer expression assigned to a lexical scalar is
+                // computed natively and stored into the cell when its operands
+                // are plain integers; see EmitIntegerExpression.
+                if (node.left instanceof OperatorNode lexical
+                        && lexical.operator.equals("$")
+                        && lexical.operand instanceof IdentifierNode identifier) {
+                    SymbolTable.SymbolEntry lexicalEntry =
+                            ctx.symbolTable.getSymbolEntry("$" + identifier.name);
+                    if (lexicalEntry != null
+                            && (lexicalEntry.decl().equals("my") || lexicalEntry.decl().equals("state"))
+                            && EmitIntegerExpression.tryEmitLexicalAssignment(
+                                    emitterVisitor, node.left, node.right)) {
+                        break;
+                    }
+                }
+
                 // Numeric bitwise and shift results assigned to a lexical scalar
                 // can update that cell directly for the common native integer
                 // case, avoiding a temporary RuntimeScalar. Helpers preserve
