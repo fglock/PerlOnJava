@@ -16,7 +16,7 @@ through [#2370](https://github.com/fglock/PerlOnJava/issues/2370) in one PR.
 ## Current state
 
 [Draft PR #2375](https://github.com/fglock/PerlOnJava/pull/2375), branch
-`perf/issues-2368-2370`, local head `d599bb358`. The last live PR lookup failed
+`perf/issues-2368-2370`, branch tip `14fb0406c`, with implementation and gate results on `d599bb358`. The last live PR lookup failed
 because `api.github.com` was unreachable; verify the remote head and state
 before pushing. The PR stays draft until the acceptance protocol is complete.
 
