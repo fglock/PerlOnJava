@@ -14,6 +14,9 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarType.*;
 public class ReferenceOperators {
     /** Parser-only scalar prefix that identifies a one-argument bless. */
     public static final String IMPLICIT_PACKAGE_PREFIX = "\u0000implicit-bless-package:";
+    private static boolean traceClassMatches(String traceClass, String className) {
+        return traceClass != null && !traceClass.isEmpty() && className.contains(traceClass);
+    }
 
     /**
      * "Blesses" a Perl reference into an object by associating it with a class name.
@@ -142,11 +145,8 @@ public class ReferenceOperators {
             GlobalVariable.ensurePackageStash(str);
 
             // Optionally arm targeted refCount tracing for one selected class.
-            String traceClass = System.getenv("PJ_REFCOUNT_TRACE_CLASS");
-            boolean traceClassMatch = traceClass != null
-                    && !traceClass.isEmpty()
-                    && str.contains(traceClass);
-            if (RuntimeBase.refCountTraceEnabled() && traceClassMatch) {
+            if (RuntimeBase.refCountTraceEnabled()
+                    && traceClassMatches(System.getenv("PJ_REFCOUNT_TRACE_CLASS"), str)) {
                 referent.refCountTrace = true;
                 System.err.println("[REFCOUNT] *** ARMED *** base="
                     + System.identityHashCode(referent)
