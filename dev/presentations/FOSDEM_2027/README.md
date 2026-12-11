@@ -31,11 +31,23 @@ Chrome in landscape.
 
 ## Editing
 
+The decks are written for a tired room. Keep these devices when editing:
+
 - `---` on its own line separates slides. Text after `Note:` is speaker notes.
-- Each content slide has one title, one idea, and one `takeaway` line: the
-  sentence the audience should leave the slide with.
-- A term the audience may have heard but not understood is defined in a
-  `define` line before it is used.
+- Each deck states three ideas on its second slide, repeats them on a
+  checkpoint slide in the middle, and closes on them. Change all three
+  together.
+- `<!-- .slide: class="statement" data-background-color="#0b2f5c" -->` makes a
+  dark slide with few words. Use it only for the hook, the checkpoint, and
+  the close; the change of background is what marks the change of pace.
+- `<!-- .slide: data-section="Name" -->` starts a section. The footer shows
+  the trail of sections with the current one highlighted.
+- An `ask` block puts a question to the room; the `answer fragment` block
+  after it appears on the next key press.
+- A `define` line explains a term before it is used. Each content slide ends
+  with one `takeaway` line.
+- Each deck has a 60-second primer for what its audience may not know: Perl
+  in the Java deck, the JVM in the Perl deck.
 - Appending `&check` to the deck URL lists the height of every slide and marks
   the ones taller than the slide area. Run it after editing.
 
