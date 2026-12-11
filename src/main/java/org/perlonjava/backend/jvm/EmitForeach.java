@@ -877,6 +877,7 @@ public class EmitForeach {
                                     : -1;
                 }
                 element.accept(voidVisitor);
+                EmitBlock.emitPostStatementLexicalRestore(mv, element);
 
                 // EmitBlock performs this flush between statements, but foreach
                 // expands its block inline. Retire call-result temporaries here

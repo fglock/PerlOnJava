@@ -893,17 +893,7 @@ public class EmitBlock {
 
                 // After a block/control flow node exits, restore the parent's hint hash
                 // so subsequent statements have the correct compile-time %^H for caller()[10].
-                if (element instanceof AbstractNode an) {
-                    Object hintIdObj = an.getAnnotation("postBlockHintHashId");
-                    if (hintIdObj instanceof Integer hintId) {
-                        mv.visitLdcInsn(hintId);
-                        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                                "org/perlonjava/runtime/HintHashRegistry",
-                                "setCallSiteHintHashId",
-                                "(I)V", false);
-                    }
-                    emitPostBlockStrictOptions(mv, an);
-                }
+                emitPostStatementLexicalRestore(mv, element);
 
                 if (i < lastNonNullIndex) {
                     mv.visitMethodInsn(Opcodes.INVOKESTATIC,
@@ -1053,6 +1043,26 @@ public class EmitBlock {
         emitterVisitor.ctx.symbolTable.exitScope(scopeIndex);
         emitPostBlockStrictOptions(mv, node);
         if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("generateCodeBlock end");
+    }
+
+    /**
+     * Restore the enclosing scope's compile-time %^H snapshot, hints, warning
+     * bits and features after a statement that is a nested block or a control
+     * structure. Every emitter that expands a block's statements inline needs
+     * this, or caller() and warnings in later statements see the inner scope.
+     */
+    static void emitPostStatementLexicalRestore(MethodVisitor mv, Node element) {
+        if (element instanceof AbstractNode an) {
+            Object hintIdObj = an.getAnnotation("postBlockHintHashId");
+            if (hintIdObj instanceof Integer hintId) {
+                mv.visitLdcInsn(hintId);
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/HintHashRegistry",
+                        "setCallSiteHintHashId",
+                        "(I)V", false);
+            }
+            emitPostBlockStrictOptions(mv, an);
+        }
     }
 
     private static void emitPostBlockStrictOptions(MethodVisitor mv, AbstractNode node) {
