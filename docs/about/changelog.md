@@ -37,6 +37,8 @@ priorities and future plans.
 - Preserve strict-subs syntax errors in dynamic calls and clear stale input context after localized glob restoration.
 - Preserve pending gzip input when inflation uses limited output buffers.
 - Keep imported CVs callable through cloned direct-call sites after namespace cleanup.
+- Require exact Unicode character names for strict `\N{...}` lookups through the
+  ICU fallback.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
