@@ -9512,6 +9512,17 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 cachedCode = null;
             }
         }
+        if (blessId == 0 && (autoboxBindings == null || autoboxBindings.isEmpty())
+                && (method.type == RuntimeScalarType.STRING
+                        || method.type == RuntimeScalarType.BYTE_STRING)) {
+            RuntimeCode classMethod = cachedClassNameInvocantMethod(
+                    callsiteId, runtimeScalar, method, currentSub, methodRuntime);
+            if (classMethod != null) {
+                // A class-name string owns no referent, so no invocant hold is needed.
+                return invokeCachedMethodHit(classMethod, runtimeScalar, method,
+                        methodArgs, callContext, 0, methodRuntime, false);
+            }
+        }
         boolean deferInvocantHold = cachedCode != null
                 && canDeferStableHashMethodInvocantHold(cachedCode, callContext);
         MethodInvocantLease pjMethodInvHold = deferInvocantHold
@@ -9534,6 +9545,87 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 releaseMethodInvocantAlias(argumentAliasHold);
             }
         }
+    }
+
+    /**
+     * Resolve {@code "Class"->method} through the per-call-site class-name cache.
+     * Returns null whenever the general dispatcher must decide: the string names
+     * an open filehandle, the method is qualified or autoloaded, or the body is
+     * not compiled yet. Opening a filehandle does not invalidate method caches,
+     * so every hit re-probes the cached glob name.
+     */
+    private static RuntimeCode cachedClassNameInvocantMethod(
+            int callsiteId, RuntimeScalar runtimeScalar, RuntimeScalar method,
+            RuntimeScalar currentSub, PerlRuntime methodRuntime) {
+        RuntimeScalar invocant = runtimeScalar;
+        while (invocant.type == RuntimeScalarType.READONLY_SCALAR) {
+            invocant = (RuntimeScalar) invocant.value;
+        }
+        if (invocant.type != RuntimeScalarType.STRING
+                && invocant.type != RuntimeScalarType.BYTE_STRING) {
+            return null;
+        }
+        String invocantName = invocant.toString();
+        if (invocantName.isEmpty()) return null;
+        String methodName = method.toString();
+        String currentPackage = currentSub != null
+                && currentSub.type == RuntimeScalarType.CODE
+                && currentSub.value instanceof RuntimeCode callerCode
+                ? callerCode.packageName : getActivePackageName();
+        if (currentPackage == null) currentPackage = "main";
+        RuntimeCodeRuntimeState state = methodRuntime.runtimeCodeState();
+        int index = state.cachedClassMethodIndex(
+                callsiteId, invocantName, methodName, currentPackage);
+        if (index >= 0) {
+            RuntimeCode code = state.classMethodCacheCode[index];
+            if (code.compilerSupplier == null
+                    && (code.subroutine != null || code.methodHandle != null)
+                    && !GlobalVariable.isGlobalIODefined(GlobalVariable.resolveAliasedFqn(
+                            state.classMethodCacheGlobName[index]))) {
+                return code;
+            }
+            return null;
+        }
+        if (methodName.contains("::") || methodName.startsWith(INDIRECT_BLOCK_METHOD_PREFIX)) {
+            return null;
+        }
+        String globName = NameNormalizer.normalizeVariableName(invocantName, currentPackage);
+        if (GlobalVariable.isGlobalIODefined(GlobalVariable.resolveAliasedFqn(globName))) {
+            return null;
+        }
+        String perlClassName = normalizeClassNameInvocant(invocantName);
+        if ("__ANON__".equals(perlClassName)) return null;
+        RuntimeScalar resolved = InheritanceResolver.findMethodInHierarchy(
+                methodName, perlClassName, null, 0);
+        if (resolved == null || resolved.type != RuntimeScalarType.CODE
+                || !(resolved.value instanceof RuntimeCode code)) {
+            return null;
+        }
+        if (code.compilerSupplier != null || code.autoloadVariableName != null
+                || (code.subroutine == null && code.methodHandle == null)) {
+            return null;
+        }
+        state.cacheClassMethod(callsiteId, invocantName, methodName, currentPackage,
+                globName, code);
+        return code;
+    }
+
+    /** The package a non-empty class-name invocant string addresses. */
+    private static String normalizeClassNameInvocant(String perlClassName) {
+        if (perlClassName.equals("::")) {
+            // The root-package spelling `"::"->method` addresses the
+            // deliberately distinct main:::: namespace (perl5 op/method).
+            perlClassName = "main::::";
+        } else if (perlClassName.endsWith("::")) {
+            perlClassName = perlClassName.substring(0, perlClassName.length() - 2);
+        }
+        if (perlClassName.startsWith("::")) {
+            perlClassName = perlClassName.substring(2);
+        }
+        if (perlClassName.startsWith("main::")) {
+            perlClassName = perlClassName.substring(6);
+        }
+        return perlClassName.isEmpty() ? "main" : perlClassName;
     }
 
     private static int methodInvocantBlessId(RuntimeScalar runtimeScalar, RuntimeScalar method) {
@@ -10031,23 +10123,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 return call(globRef, method, currentSub, args, callContext);
             }
             
-            if (perlClassName.equals("::")) {
-                // The root-package spelling `"::"->method` addresses the
-                // deliberately distinct main:::: namespace (perl5 op/method).
-                perlClassName = "main::::";
-            } else if (perlClassName.endsWith("::")) {
-                perlClassName = perlClassName.substring(0, perlClassName.length() - 2);
-            }
-            if (perlClassName.startsWith("::")) {
-                perlClassName = perlClassName.substring(2);
-            }
-            if (perlClassName.startsWith("main::")) {
-                perlClassName = perlClassName.substring(6);
-            }
-            if (perlClassName.isEmpty()) {
-                // Nothing left
-                perlClassName = "main";
-            }
+            perlClassName = normalizeClassNameInvocant(perlClassName);
         }
 
         // Method name can be:

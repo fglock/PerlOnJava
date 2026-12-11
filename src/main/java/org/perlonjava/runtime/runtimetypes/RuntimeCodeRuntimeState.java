@@ -41,6 +41,14 @@ public final class RuntimeCodeRuntimeState {
 
     final long[] inlineCacheKey = new long[METHOD_CALL_CACHE_SIZE];
     final RuntimeCode[] inlineCacheCode = new RuntimeCode[METHOD_CALL_CACHE_SIZE];
+    // Class-name invocant cache. A hit must match the invocant string, the
+    // method name and the caller package, because those determine both the
+    // filehandle probe and the resolved class.
+    final String[] classMethodCacheInvocant = new String[METHOD_CALL_CACHE_SIZE];
+    final String[] classMethodCacheMethod = new String[METHOD_CALL_CACHE_SIZE];
+    final String[] classMethodCachePackage = new String[METHOD_CALL_CACHE_SIZE];
+    final String[] classMethodCacheGlobName = new String[METHOD_CALL_CACHE_SIZE];
+    final RuntimeCode[] classMethodCacheCode = new RuntimeCode[METHOD_CALL_CACHE_SIZE];
 
     private int nextMethodCallsiteId;
     private int nextRuntimeEvalId = 1;
@@ -113,6 +121,33 @@ public final class RuntimeCodeRuntimeState {
         inlineCacheCode[index] = code;
     }
 
+    /**
+     * Returns the cached method for a class-name invocant, or null. The caller
+     * still has to prove that the returned glob name does not name an open
+     * filehandle, since opening one does not invalidate method caches.
+     */
+    int cachedClassMethodIndex(int callsiteId, String invocant, String method, String pkg) {
+        int index = callsiteId & (METHOD_CALL_CACHE_SIZE - 1);
+        String cachedInvocant = classMethodCacheInvocant[index];
+        if (cachedInvocant == null || classMethodCacheCode[index] == null) return -1;
+        if (cachedInvocant != invocant && !cachedInvocant.equals(invocant)) return -1;
+        String cachedMethod = classMethodCacheMethod[index];
+        if (cachedMethod != method && !cachedMethod.equals(method)) return -1;
+        String cachedPackage = classMethodCachePackage[index];
+        if (cachedPackage != pkg && !cachedPackage.equals(pkg)) return -1;
+        return index;
+    }
+
+    void cacheClassMethod(int callsiteId, String invocant, String method, String pkg,
+                          String globName, RuntimeCode code) {
+        int index = callsiteId & (METHOD_CALL_CACHE_SIZE - 1);
+        classMethodCacheInvocant[index] = invocant;
+        classMethodCacheMethod[index] = method;
+        classMethodCachePackage[index] = pkg;
+        classMethodCacheGlobName[index] = globName;
+        classMethodCacheCode[index] = code;
+    }
+
     private static long inlineMethodCacheKey(int blessId, int methodHash) {
         return ((long) blessId << Integer.SIZE) | (methodHash & 0xffff_ffffL);
     }
@@ -120,6 +155,8 @@ public final class RuntimeCodeRuntimeState {
     void clearInlineMethodCache() {
         Arrays.fill(inlineCacheKey, 0L);
         Arrays.fill(inlineCacheCode, null);
+        Arrays.fill(classMethodCacheCode, null);
+        Arrays.fill(classMethodCacheInvocant, null);
         clearStableHashMethodBlessIdCache();
     }
 
