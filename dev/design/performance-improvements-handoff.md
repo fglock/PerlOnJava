@@ -134,27 +134,39 @@ small_array_construct_push, method_get_self, and method_return_self.
    - regex: a Joni ASCII character-class fast path is parked; in ISO-8859-1
      mode the codec marks wide scalars with `?<hex>`, so the fast path must
      still consult the codec. Estimated 4-5%.
-3. **Gate and push** each change: new unit test validated with `perl` first,
+3. **Fix every bug in [Bugs found during this work](#bugs-found-during-this-work)**,
+   each with a regression test, and add any bug found later to that list
+   before working on it. The PR is not complete while that list is non-empty.
+4. **Gate and push** each change: new unit test validated with `perl` first,
    evidence that it fails on the parent where it is a fix, both backends,
    `nice -n 19 make`, `make test-bundled-modules`, `make check-links` for
    Markdown, then push to the PR branch.
-4. **Finish the deliverables.** Regenerate
+5. **Finish the deliverables.** Regenerate
    `dev/bench/three_engine_comparison.md`; update this document with the final
    table; refresh the claims and a short checkpoint on #2366-#2370 (ask the
    maintainer before posting outside existing claims); move this plan to
    `dev/archive/design/` and the current behavior to `dev/architecture/` once
    the goal is met.
-5. **Cleanup.** Remove the worktree `/tmp/poj-wt-dom`, the local branches
+6. **Cleanup.** Remove the worktree `/tmp/poj-wt-dom`, the local branches
    `perf/classcache`, `perf/classcache-backup`, `perf/classcache2`,
    `perf/next`, and `perf/lexical-dominance` (all merged into the PR), and the
    agent worktrees under `.claude/worktrees/` with their branches. Kill only
    JVMs you started.
 
-## Known issues outside this PR
+## Bugs found during this work
 
-Found while working on this PR and not fixed here:
+Every bug identified during this work must get a regression test and a fix
+before the work is complete; recording it here is not a substitute. For each
+one, add a focused test under `src/test/resources/unit/`, validate it with
+standard `perl`, show that it fails on the unfixed parent, fix the root cause,
+and confirm the test passes on both the JVM and interpreter backends. Remove
+an entry from this list only when its test and fix are on the PR branch. Open
+bugs:
 
 - `UNIVERSAL::isa('main::Other', 'Base')` returns false; Perl returns true.
+- Closure and `local` cleanup order: the test on local branch
+  `perf/2366-lifetime-resume` (`b8759a3ff`) fails 4 of 7 cases on the JVM and
+  3 of 7 on the interpreter. The test exists; the fix does not.
 - A string invocant with a trailing `::` gives a different "perhaps you forgot
   to load" hint text from Perl when the stash does not exist.
 - Uninitialized-value warnings: missing variable names for `<< >> & | ^ x` and
