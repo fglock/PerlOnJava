@@ -125,12 +125,13 @@ small_array_construct_push, method_get_self, and method_return_self.
      `$self` would remove most of this but touches the JVM emitter's argument
      slot machinery (`EmitterMethodCreator`, `readOnlyArgument*` fields).
    - object_construct_release: `my ($class, %args) = @_`
-     (`RuntimeHash.setFromList`), `bless` (it calls
-     `GlobalVariable.ensurePackageStash` and `System.getenv` on every call;
-     both can be skipped when nothing changed), `MyVarCleanupStack`
-     registration and identity-map lookups.
-   - small_array_construct_push: `transitionContainerSlots` still builds
-     identity sets per assignment; scope-exit cleanup of the array.
+     (`RuntimeHash.setFromList`), `MyVarCleanupStack` registration and
+     identity-map lookups. The `bless` stash setup is addressed by
+     `25556d3b4` (see the bug list).
+   - small_array_construct_push: scope-exit cleanup of the array. Replacing
+     the identity sets in `transitionContainerSlots` with linear scans for
+     small lists showed no measurable gain over eight pairs and was dropped
+     (patch kept at `/tmp/r/cc/discarded-transition-small-scan.patch`).
    - regex: a Joni ASCII character-class fast path is parked; in ISO-8859-1
      mode the codec marks wide scalars with `?<hex>`, so the fast path must
      still consult the codec. Estimated 4-5%.
@@ -173,8 +174,9 @@ bugs:
   tests: Perl passes, gate8 fails 24, fix passes both backends). A 90-file
   perl5 comparison (glob, stash, method, UNIVERSAL, mro, ref, local, sub,
   caller) matched gate8 after a parser follow-up for `my Foo:: $x`. The next
-  commit, `25556d3b4`, skips repeated stash setup in `bless`; its speedup is
-  not yet measured (host too busy). Both need `make` and bundled gates, then
+  commit, `25556d3b4`, skips repeated stash setup in `bless`: in a CPU
+  profile of object_construct_release, `bless` fell from 7.9% to 5.2% of
+  samples (throughput runs are too noisy on this host to resolve it). Both need `make` and bundled gates, then
   cherry-picking onto the PR branch.
 - Uninitialized-value warnings (delegated to a background agent on local
   branch `fix/uninit-warning-gaps` from `740f82d20`; check whether it exists
