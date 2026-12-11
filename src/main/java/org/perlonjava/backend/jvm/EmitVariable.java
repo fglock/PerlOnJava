@@ -406,9 +406,27 @@ public class EmitVariable {
      * @param emitterVisitor the visitor containing the emitter context and method visitor
      * @param node           the OperatorNode representing the variable operation
      */
+    /** Whether this unit proved that the scalar's declaration ran before this read. */
+    private static boolean declarationDominatesRead(
+            EmitterContext ctx, String sigil, SymbolTable.SymbolEntry symbolEntry) {
+        Node root = ctx.javaClassInfo.lexicalDominanceRoot;
+        return root != null
+                && sigil.equals("$")
+                && "my".equals(symbolEntry.decl())
+                && symbolEntry.ast() != null
+                && symbolEntry.ast().getAnnotation(
+                        org.perlonjava.frontend.analysis.LexicalDeclarationDominanceAnalysis.ANNOTATION)
+                    == root;
+    }
+
     private static void emitLexicalVariableCell(
-            MethodVisitor mv, String sigil, SymbolTable.SymbolEntry symbolEntry) {
+            MethodVisitor mv, String sigil, SymbolTable.SymbolEntry symbolEntry,
+            boolean declarationDominates) {
         mv.visitVarInsn(Opcodes.ALOAD, symbolEntry.index());
+        if (declarationDominates) {
+            // The declaring statement already installed a live writable cell.
+            return;
+        }
         if (sigil.equals("$") && !"our".equals(symbolEntry.decl())) {
             // Control flow can bypass a lexical declaration, leaving its JVM
             // local slot null. Materialize the ordinary writable Perl cell.
@@ -610,6 +628,8 @@ public class EmitVariable {
                         && !emitterVisitor.ctx.javaClassInfo.emittingReadOnlyArgumentFallback) {
                     borrowedSlot = emitterVisitor.ctx.javaClassInfo.readOnlyArgumentSlots.get("$" + name);
                 }
+                boolean declarationDominates = declarationDominatesRead(
+                        emitterVisitor.ctx, sigil, symbolEntry);
                 if (borrowedSlot != null) {
                     Label useLexical = new Label();
                     Label variableDone = new Label();
@@ -619,10 +639,10 @@ public class EmitVariable {
                     mv.visitVarInsn(Opcodes.ALOAD, borrowedSlot);
                     mv.visitJumpInsn(Opcodes.GOTO, variableDone);
                     mv.visitLabel(useLexical);
-                    emitLexicalVariableCell(mv, sigil, symbolEntry);
+                    emitLexicalVariableCell(mv, sigil, symbolEntry, declarationDominates);
                     mv.visitLabel(variableDone);
                 } else {
-                    emitLexicalVariableCell(mv, sigil, symbolEntry);
+                    emitLexicalVariableCell(mv, sigil, symbolEntry, declarationDominates);
                 }
                 if (symbolEntry.name().equals("@_")) {
                     materializeArguments(mv);
@@ -3335,7 +3355,8 @@ public class EmitVariable {
                         // This also prevents code generation from allocating
                         // fresh local slots after the emitter has reserved the
                         // complete lexical pad.
-                        emitterVisitor.ctx.symbolTable.addVariableWithIndex(var, sourceOrderSlot, operator);
+                        emitterVisitor.ctx.symbolTable.addVariableWithIndex(var, sourceOrderSlot, operator,
+                                emitterVisitor.ctx.symbolTable.getCurrentPackage(), sigilNode);
                         varIndex = sourceOrderSlot;
                     } else {
                         varIndex = emitterVisitor.ctx.symbolTable.addVariable(var, operator, sigilNode);
