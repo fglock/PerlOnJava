@@ -1350,6 +1350,27 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                 }
                 List<RuntimeScalar> stagedElements =
                         plainCopies != null ? plainCopies : staged.elements;
+                if (plainCopies != null) {
+                    runtimeArray.activateBlessedAggregateTrackingFor(plainCopies);
+                    runtimeArray.elements.addAll(plainCopies);
+                    runtimeArray.markPackageRootedValues(sizeBefore);
+                    for (int index = sizeBefore;
+                            index < runtimeArray.elements.size(); index++) {
+                        if (wasAliased) {
+                            runtimeArray.markOwnedAliasElement(
+                                    runtimeArray.elements.get(index));
+                        }
+                    }
+                    plainCopies.clear();
+                    if (wasAliased) {
+                        runtimeArray.elementsAliased = true;
+                    } else {
+                        runtimeArray.elementsOwned = true;
+                        runtimeArray.elementsAliased = false;
+                        runtimeArray.ownedAliasElements = null;
+                    }
+                    yield getScalarInt(runtimeArray.elements.size());
+                }
                 PerlOwnerSlot.Kind ownerKind = wasAliased
                         ? PerlOwnerSlot.Kind.SCALAR_CELL
                         : PerlOwnerSlot.Kind.ARRAY_ELEMENT;
@@ -2365,6 +2386,13 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
     /** Publish fresh plain-value copies as this unshared array's elements. */
     private RuntimeArray setFromPlainValueCopies(List<RuntimeScalar> copies) {
+        if (elements.isEmpty() && !elementsAliased) {
+            activateBlessedAggregateTrackingFor(copies);
+            elements.addAll(copies);
+            markPackageRootedValues(0);
+            elementsOwned = true;
+            return plainValueAssignmentResult();
+        }
         if (hasDurableElementLifetime()) {
             for (RuntimeScalar copy : copies) {
                 RuntimeScalar.retainUnstashedIoForDurableSlot(copy);
@@ -2383,6 +2411,10 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                     this.ownedAliasElements = null;
                 },
                 MortalList::deferDestroyForContainerClear);
+        return plainValueAssignmentResult();
+    }
+
+    private RuntimeArray plainValueAssignmentResult() {
         RuntimeArray result = new RuntimeArray();
         result.addBorrowedListResultValues(this.elements);
         result.scalarContextSize = this.elements.size();
