@@ -13669,6 +13669,22 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return base.createReference();
     }
 
+    /**
+     * CORE:: subroutine wrappers are generated lazily on the first named
+     * reference. Returns the generated CV's slot when {@code name} is a CORE
+     * builtin whose wrapper is not yet defined, otherwise {@code codeRef}.
+     */
+    public static RuntimeScalar materializeCoreWrapper(String name, RuntimeScalar codeRef) {
+        if (name.startsWith("CORE::") && codeRef.type == RuntimeScalarType.CODE
+                && codeRef.value instanceof RuntimeCode rc && !rc.defined()) {
+            String opName = name.substring(6);
+            if (org.perlonjava.runtime.CoreSubroutineGenerator.generateWrapper(opName)) {
+                return GlobalVariable.getGlobalCodeRef(name);
+            }
+        }
+        return codeRef;
+    }
+
     // Return a reference to the subroutine with this name: \&$a
     public static RuntimeScalar createCodeReference(RuntimeScalar runtimeScalar, String packageName) {
         return createCodeReference(runtimeScalar, packageName, null);
@@ -13835,14 +13851,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 ? GlobalVariable.getGlobalCodeRefForNamedReference(name)
                 : pseudoConstantCodeRef;
 
-        // Lazily generate CORE:: subroutine wrappers on first reference
-        if (name.startsWith("CORE::") && codeRef.type == RuntimeScalarType.CODE
-                && codeRef.value instanceof RuntimeCode rc && !rc.defined()) {
-            String opName = name.substring(6);
-            if (org.perlonjava.runtime.CoreSubroutineGenerator.generateWrapper(opName)) {
-                codeRef = GlobalVariable.getGlobalCodeRef(name);
-            }
-        }
+        codeRef = materializeCoreWrapper(name, codeRef);
 
         if (codeRef.type == RuntimeScalarType.CODE && codeRef.value instanceof RuntimeCode runtimeCode
                 && !runtimeCode.defined()) {
