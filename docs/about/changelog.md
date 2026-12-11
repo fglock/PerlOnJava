@@ -13,6 +13,9 @@ priorities and future plans.
 - Compute small integer expressions (`+ - * & | ^ ~` over scalar variables and integer
   literals) with native 64-bit arithmetic on the JVM backend when the operands are plain
   integers, falling back to the regular operators otherwise.
+- Cache class-name method calls (`Class->new`) per call site on the JVM backend.
+- Fix a class name given as a string with a trailing `::` (`"Foo::"->method`, `can`,
+  `isa`, `DOES`, `VERSION`) resolving to package `Foo` instead of the package `Foo::`.
 - Fix interpreter temporaries sharing a register with a lexical, which let exception unwinding
   destroy a still-referenced object (for example a method invocant held in a hash).
 - Skip parent-observer registration for `substr` results consumed in scalar or void
