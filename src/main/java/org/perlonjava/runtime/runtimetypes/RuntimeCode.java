@@ -9771,12 +9771,58 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 // Preserve LVALUE here: generated code performs the callable check
                 // from the raw context. Normalizing it first would silently turn a
                 // forbidden lvalue method assignment into an ordinary scalar call.
-                if (cachedRuntime != null && code.compilerSupplier == null
-                        && (code.boundRuntime == null || code.boundRuntime == cachedRuntime)
-                        && code.constantValue == null) {
-                    return code.apply(args, callContext, cachedRuntime, staged);
+                // The cached path enters the instance apply directly, so it
+                // must save the caller's lexical context exactly as the static
+                // apply facades do; otherwise caller()[8..10], warnings::* and
+                // the callee's runtime warning bits see a stale outer frame.
+                org.perlonjava.runtime.CompilationRuntimeState compilationState =
+                        PerlRuntime.current().compilationState;
+                int callerCallSiteHints = WarningBitsRegistry.getCallSiteHints(compilationState);
+                String callerCallSiteWarningBits = WarningBitsRegistry.getCallSiteBits();
+                String warningBits = getWarningBitsForCode(code, compilationState);
+                if (warningBits != null) {
+                    WarningBitsRegistry.pushCurrent(warningBits, compilationState);
                 }
-                return code.apply(args, callContext);
+                String savedRuntimeWarningBits = compilationState.runtimeWarningBits;
+                compilationState.runtimeWarningBits = warningBits;
+                Set<String> savedRuntimeDisabledWarnings =
+                        compilationState.runtimeDisabledWarningCategories;
+                compilationState.runtimeDisabledWarningCategories =
+                        code.lexicalDisabledWarningCategories;
+                RuntimeScalar warningScopeScalar =
+                        GlobalVariable.getGlobalVariable(GlobalContext.WARNING_SCOPE);
+                int savedRuntimeWarningScope = enterCalleeWarningScope(warningScopeScalar);
+                WarningBitsRegistry.pushCallerBits(
+                        compilationState,
+                        callerDisabledWarningCategories(
+                                compilationState,
+                                savedRuntimeDisabledWarnings,
+                                savedRuntimeWarningScope));
+                WarningBitsRegistry.pushCallerHints(compilationState);
+                HintHashRegistry.pushCallerHintHash(compilationState);
+                org.perlonjava.runtime.FeatureFlagsRegistry.pushCallerFeatureFlags(compilationState);
+                WarningBitsRegistry.setCallSiteHints(compilationState, code.lexicalHints);
+                try {
+                    if (cachedRuntime != null && code.compilerSupplier == null
+                            && (code.boundRuntime == null || code.boundRuntime == cachedRuntime)
+                            && code.constantValue == null) {
+                        return code.apply(args, callContext, cachedRuntime, staged);
+                    }
+                    return code.apply(args, callContext);
+                } finally {
+                    WarningBitsRegistry.setCallSiteHints(compilationState, callerCallSiteHints);
+                    WarningBitsRegistry.setCallSiteBits(callerCallSiteWarningBits);
+                    HintHashRegistry.popCallerHintHash(compilationState);
+                    org.perlonjava.runtime.FeatureFlagsRegistry.popCallerFeatureFlags(compilationState);
+                    WarningBitsRegistry.popCallerHints(compilationState);
+                    WarningBitsRegistry.popCallerBits(compilationState);
+                    compilationState.runtimeWarningBits = savedRuntimeWarningBits;
+                    compilationState.runtimeDisabledWarningCategories = savedRuntimeDisabledWarnings;
+                    restoreCallerWarningScope(warningScopeScalar, savedRuntimeWarningScope);
+                    if (warningBits != null) {
+                        WarningBitsRegistry.popCurrent(compilationState);
+                    }
+                }
             });
             return finishCachedMethodResult(code, callContext, result);
         } catch (PerlNonLocalReturnException e) {
