@@ -111,6 +111,15 @@ small_array_construct_push, method_get_self, and method_return_self.
 
 ## Next steps
 
+0. **Resume in-flight work.** (a) Finish the stash-name fix described in the
+   bug list. (b) Check the background agent's branch for uninitialized
+   warnings (worktree `.claude/worktrees/agent-a1440f1a9efbe429c`, branch
+   `worktree-agent-a1440f1a9efbe429c` or `fix/uninit-warning-gaps`): verify
+   its tests with `perl`, the parent failure, and both backends. (c)
+   Cherry-pick `96e3f6efc`, `49f1304c9`, the stash-name fix, and the warnings
+   commits onto `perf/issues-2368-2370` in the main checkout, add changelog
+   entries, and run `nice -n 19 make`, `make test-bundled-modules`, and
+   `make check-links` there (not under `/tmp`), then push.
 1. **Read the acceptance run.** Summarize each workload's ratio, interval, and
    eligible pair count from `/tmp/r/accept-g8.json` (or rerun as above).
    Replace the tables above with the result and the head it measured.
@@ -183,9 +192,27 @@ bugs:
   the gate from a checkout outside `/tmp`: `unit/cwd.t` fails under the
   `/tmp` -> `/private/tmp` symlink on system Perl as well, so it is not a
   regression.
-- `__PACKAGE__` after `package main::Foo` when the `Foo` stash already
-  exists: Perl reports the name the stash was created with (`Foo`), while
-  PerlOnJava reports the declared spelling (`main::Foo`). No test or fix yet.
+- Stash names for root-qualified spellings: Perl names a stash once, with
+  the spelling that created it. `package main::Foo` reports `main::Foo` for
+  a new stash and `Foo` for an existing one, and a later plain `package Foo`
+  or `bless {}, "Foo"` reports that first name; `ref`, `blessed`, and
+  reference stringification follow the same rule. In progress, uncommitted
+  in `/tmp/poj-wt-dom` on top of `49f1304c9` (backup patch
+  `/tmp/r/stash-names-wip.patch` if it was saved):
+  `NameNormalizer.stashName` and `getBlessDisplayStr` (registry
+  `State.stashNames`, consulted only after a root-qualified spelling is
+  seen); `bless` records the spelling; `ref`, `Scalar::Util::blessed`, and
+  `RuntimeScalar` stringification use `getBlessDisplayStr`;
+  `StatementParser.parsePackageDeclaration` maps the name through
+  `stashName`. Blessed ids stay canonical because 105 `getBlessStr` callers
+  use them for lookups. The reproducer `/tmp/r/pk.pl` matches Perl on both
+  backends with JAR `/tmp/r/cand-bl3.jar`. Next: add the stash-name block
+  to `package_name_root_qualifiers.t` (a draft is in the transcript: fresh,
+  second, and plain declarations; existing stash via sub and via variable
+  reference; `ref`, stringification, `blessed`, plain bless, method and
+  `isa` on a fresh stash), validate with `perl`, show it fails on
+  `/tmp/r/cand-bl2.jar`, pass on both backends, then commit as a separate
+  fix.
 - Uninitialized-value warnings (delegated to a background agent on local
   branch `fix/uninit-warning-gaps` from `740f82d20`; check whether it exists
   and is complete before redoing): missing variable names for
