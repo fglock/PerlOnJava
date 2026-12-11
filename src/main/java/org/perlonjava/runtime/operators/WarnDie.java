@@ -208,20 +208,26 @@ public class WarnDie {
                 || unwrapped instanceof PerlThreadExitException) {
             return e;
         }
-        if (RuntimeCode.getEvalDepth() > 0) {
-            return e;
-        }
-
-        RuntimeScalar sig = getGlobalHash("main::SIG").get("__DIE__");
-        if (!hasUsableSigHandler(sig) || isReservedSigString(sig)) {
-            return e;
-        }
-
+        // Inside eval the handler is also invoked here, at the innermost
+        // subroutine boundary and before that frame releases its lexicals and
+        // local values. Perl calls $SIG{__DIE__} before unwinding, so a handler
+        // that drops the last outer reference to an object must not destroy it
+        // while a dying frame's lexical still owns it. catchEval only invokes
+        // the handler for errors that never crossed such a boundary.
+        //
+        // The first boundary decides for the whole unwind, including when no
+        // handler is installed there: an outer handler restored by unwinding
+        // a `local $SIG{__DIE__}` must not run for this error.
         var seen = PerlRuntime.current().executionState().unhandledDieHandlerSeen;
         if (seen.containsKey(unwrapped)) {
             return e;
         }
         seen.put(unwrapped, Boolean.TRUE);
+
+        RuntimeScalar sig = getGlobalHash("main::SIG").get("__DIE__");
+        if (!hasUsableSigHandler(sig) || isReservedSigString(sig)) {
+            return e;
+        }
 
         RuntimeArray args = new RuntimeArray();
         RuntimeArray.push(args, new RuntimeScalar(ErrorMessageUtil.stringifyException(unwrapped)));
@@ -246,6 +252,9 @@ public class WarnDie {
             }
             RuntimeCode.apply(sigHandler, args, RuntimeContextType.SCALAR);
         } catch (Throwable handlerException) {
+            // The replacement exception propagates instead of the original,
+            // so the original no longer needs a handled marker.
+            seen.remove(unwrapped);
             Throwable handled = unwrapException(handlerException);
             if (handled instanceof RuntimeException re) {
                 return re;
@@ -295,6 +304,12 @@ public class WarnDie {
             return scalarUndef;
         } else {
             err.set(new RuntimeScalar(ErrorMessageUtil.stringifyException(e)));
+        }
+
+        // Dispatch was already decided at the subroutine boundary the error
+        // crossed, while the handler in effect at the error was still visible.
+        if (PerlRuntime.current().executionState().unhandledDieHandlerSeen.remove(e) != null) {
+            return scalarUndef;
         }
 
         RuntimeScalar sig = getGlobalHash("main::SIG").get("__DIE__");
