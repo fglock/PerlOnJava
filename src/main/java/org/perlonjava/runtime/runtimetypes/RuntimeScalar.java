@@ -41,6 +41,15 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarType.*;
  */
 public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference, DynamicState {
     /** Mutable IV payload used by repeatedly updated scalar cells. */
+    /**
+     * True when an INTEGER scalar's payload is a signed IV, as opposed to an
+     * unsigned word or a big integer that also extend {@link Number}.
+     */
+    public static boolean isSignedIntegerPayload(Object value) {
+        return value instanceof Integer || value instanceof Long
+                || value instanceof MutableIntegerValue;
+    }
+
     private static final class MutableIntegerValue extends Number {
         private static final long serialVersionUID = 1L;
         private volatile long value;

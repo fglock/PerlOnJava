@@ -51,6 +51,11 @@ public class BitwiseOperators {
         return scalar.type == RuntimeScalarType.INTEGER;
     }
 
+    /** The unsigned Perl value of a native word whose top bit is set. */
+    public static RuntimeScalar unsignedWordScalar(long bits) {
+        return unsignedResult(bits);
+    }
+
     private static RuntimeScalar unsignedResult(long value) {
         if (value >= 0) return RuntimeScalarCache.getScalarInt(value);
         // Life and other bit-packed workloads repeatedly produce the same unsigned
