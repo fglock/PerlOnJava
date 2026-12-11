@@ -165,8 +165,14 @@ public final class ExecutionRuntimeState {
     public boolean taintMode;
     public boolean taintWarnings;
     public boolean joinTaint;
-    public final IdentityHashMap<Throwable, Boolean> unhandledDieHandlerSeen =
-            new IdentityHashMap<>();
+    /**
+     * Errors whose $SIG{__DIE__} dispatch was already decided at the innermost
+     * subroutine boundary. Weak keys: an error swallowed by Java code without
+     * reaching catchEval must not stay reachable. Throwable keeps Object
+     * identity equality, so this behaves as an identity map.
+     */
+    public final java.util.WeakHashMap<Throwable, Boolean> unhandledDieHandlerSeen =
+            new java.util.WeakHashMap<>();
     public boolean insideUnhandledDieHandler;
     /** True while a Perl $SIG{__DIE__} callback is executing. */
     public boolean insideDieHandler;
