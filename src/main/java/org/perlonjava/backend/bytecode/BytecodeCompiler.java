@@ -350,7 +350,7 @@ public class BytecodeCompiler implements Visitor {
     Map<Integer, GotoLabelTarget> gotoLabelTargetsByToken;
     Map<Integer, Set<Integer>> gotoConditionalContextsByToken;
     Map<String, List<GotoLabelTarget>> gotoLabelTargetsByName;
-    List<Object[]> pendingGotos;  // [patchPc(Integer), GotoLabelTarget]
+    List<Object[]> pendingGotos;  // [patchPc(Integer), GotoLabelTarget, Set<SymbolEntry> sourceScopeEntries]
 
     // Shared sentinel for blocks with no goto labels — avoids per-block LinkedHashMap allocation.
     private static final Map<String, GotoLabelTarget> EMPTY_GOTO_SCOPE = Map.of();
@@ -9911,6 +9911,14 @@ public class BytecodeCompiler implements Visitor {
             lastResultReg = -1;
             return;
         }
+        Set<Object[]> resetPendingGotos = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<Integer> labelJumpPatches = emitSkippedDeclarationResets(target, resetPendingGotos);
+        if (!labelJumpPatches.isEmpty()) {
+            pc = bytecodeSize;
+            for (int patchPc : labelJumpPatches) {
+                patchIntOffset(patchPc, pc);
+            }
+        }
         target.pc = pc;
         gotoLabelPcs.put(node.label, pc);
         gotoLabelPackages.put(pc, getCurrentPackage());
@@ -9918,13 +9926,86 @@ public class BytecodeCompiler implements Visitor {
             gotoLabelsInsideLoop.add(node.label);
         }
         for (Object[] pending : pendingGotos) {
-            if (target == pending[1]) {
+            if (target == pending[1] && !resetPendingGotos.contains(pending)) {
                 patchIntOffset((Integer) pending[0], pc);
             }
         }
         final GotoLabelTarget resolvedTarget = target;
         pendingGotos.removeIf(p -> resolvedTarget == p[1]);
         lastResultReg = -1;
+    }
+
+    /**
+     * Emit per-source reset code for forward gotos that skip {@code my}
+     * declarations visible at the label.
+     *
+     * <p>Only the declaration initializes a lexical's register, so a jump
+     * past it leaves whatever the register already held: null (which
+     * aggregate opcodes cannot read) or a value left by an earlier use of
+     * the reusable register array. Perl gives a skipped declaration fresh
+     * empty storage. Each affected goto is patched to its own stub,
+     * which resets exactly the registers it skipped and then continues at
+     * the label; fall-through, backward gotos and other sources bypass the
+     * stubs.</p>
+     *
+     * @return patch positions of jumps that must target the label body
+     */
+    private List<Integer> emitSkippedDeclarationResets(GotoLabelTarget target, Set<Object[]> handled) {
+        List<Integer> labelJumpPatches = new ArrayList<>();
+        Collection<SymbolTable.SymbolEntry> visibleAtLabel = null;
+        for (Object[] pending : pendingGotos) {
+            if (target != pending[1] || pending.length < 3) continue;
+            @SuppressWarnings("unchecked")
+            Set<SymbolTable.SymbolEntry> sourceEntries = (Set<SymbolTable.SymbolEntry>) pending[2];
+            if (visibleAtLabel == null) visibleAtLabel = symbolTable.getAllVisibleVariables().values();
+            List<SymbolTable.SymbolEntry> skipped = new ArrayList<>();
+            for (SymbolTable.SymbolEntry entry : visibleAtLabel) {
+                String name = entry.name();
+                if (!"my".equals(entry.decl()) || name == null || name.isEmpty()
+                        || "$@%".indexOf(name.charAt(0)) < 0
+                        || sourceEntries.contains(entry)) {
+                    continue;
+                }
+                skipped.add(entry);
+            }
+            if (skipped.isEmpty()) continue;
+            if (labelJumpPatches.isEmpty()) {
+                // Fall-through into the label must not run any reset stub.
+                emit(Opcodes.GOTO);
+                labelJumpPatches.add(bytecodeSize);
+                emitInt(0);
+            }
+            patchIntOffset((Integer) pending[0], bytecodeSize);
+            for (SymbolTable.SymbolEntry entry : skipped) {
+                int register = entry.index();
+                String name = entry.name();
+                switch (name.charAt(0)) {
+                    case '$' -> {
+                        // Same state as a declaration skipped before any
+                        // assignment: a fresh cell marked as materialized
+                        // ahead of its declaration.
+                        emit(Opcodes.LOAD_UNDEF_READONLY);
+                        emitReg(register);
+                        emit(Opcodes.MATERIALIZE_LEXICAL_SCALAR);
+                        emitReg(register);
+                    }
+                    case '@' -> {
+                        emit(Opcodes.NEW_ARRAY);
+                        emitReg(register);
+                    }
+                    default -> {
+                        emit(Opcodes.NEW_HASH);
+                        emitReg(register);
+                    }
+                }
+                emitActiveLexicalBinding(register, name);
+            }
+            emit(Opcodes.GOTO);
+            labelJumpPatches.add(bytecodeSize);
+            emitInt(0);
+            handled.add(pending);
+        }
+        return labelJumpPatches;
     }
 
     @Override
