@@ -73,6 +73,11 @@ public class JavaClassInfo {
     public ReadOnlyArgumentUnpackAnalysis.Candidate readOnlyArgumentCandidate;
     /** Unit root whose dominated scalar declarations may skip read materialization. */
     public org.perlonjava.frontend.astnode.Node lexicalDominanceRoot;
+    /**
+     * Nonzero while emitting the regular-operator fallback of a native integer
+     * expression, so that fallback is not itself given a native path.
+     */
+    public int integerExpressionFallbackDepth;
     /** Runtime flag set when the live argument cells satisfy the fast-path guards. */
     public int readOnlyArgumentFlagSlot = -1;
     /** Borrowed argument cells cached in JVM locals for fast scalar reads. */

@@ -57,6 +57,10 @@ public class EmitBinaryOperator {
             return;
         }
 
+        if (EmitIntegerExpression.tryEmitValue(emitterVisitor, node)) {
+            return;
+        }
+
         // Optimization
         if ((node.operator.equals("+")
                 || node.operator.equals("-")
