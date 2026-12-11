@@ -617,14 +617,60 @@ public class WarnDie {
 
     private static RuntimeBase warnWithCategory(RuntimeBase message, RuntimeScalar where, String category,
             String fileName, int lineNumber, boolean enabledByDefault, String warningBitsOverride) {
+        return switch (categoryDecision(category, enabledByDefault, warningBitsOverride)) {
+            case CATEGORY_FATAL -> die(message, where, fileName, lineNumber);
+            case CATEGORY_WARN -> warn(message, where, fileName, lineNumber);
+            default -> new RuntimeScalar();
+        };
+    }
+
+    private static final int CATEGORY_SUPPRESSED = 0;
+    private static final int CATEGORY_WARN = 1;
+    private static final int CATEGORY_FATAL = 2;
+
+    /**
+     * True when an operand is undefined for an uninitialized-value warning.
+     * The type check keeps the defined path cheap; magic scalars such as
+     * {@code $%} report type UNDEF but compute a defined value, so they are
+     * confirmed through {@link RuntimeScalar#getDefinedBoolean()}.
+     */
+    public static boolean isUndefinedOperand(RuntimeScalar value) {
+        return value.type == RuntimeScalarType.UNDEF && !value.getDefinedBoolean();
+    }
+
+    /**
+     * Emit "Use of uninitialized value[ NAME] in OPERATION".
+     * The variable name is resolved only after the category is known to be
+     * active, so callers on a suppressed path pay for the decision alone.
+     */
+    public static void warnUninitialized(RuntimeScalar value, String operation) {
+        warnUninitialized(value, operation, RuntimeScalarCache.scalarEmptyString);
+    }
+
+    /** Variant of {@link #warnUninitialized(RuntimeScalar, String)} with an explicit location. */
+    public static void warnUninitialized(RuntimeScalar value, String operation, RuntimeScalar where) {
+        int decision = categoryDecision("uninitialized", false, null);
+        if (decision == CATEGORY_SUPPRESSED) return;
+        String name = UninitializedValueNames.describe(value);
+        RuntimeScalar message = new RuntimeScalar("Use of uninitialized value"
+                + (name == null ? "" : " " + name) + " in " + operation);
+        if (decision == CATEGORY_FATAL) {
+            die(message, where, null, 0);
+        } else {
+            warn(message, where, null, 0);
+        }
+    }
+
+    private static int categoryDecision(String category, boolean enabledByDefault,
+            String warningBitsOverride) {
         if (WarningFlags.areWarningsForcedOff()) {
-            return new RuntimeScalar();
+            return CATEGORY_SUPPRESSED;
         }
         // Perl-core helpers use `local $^W = 0` to suppress ordinary warnings
         // while probing numeric/string behavior. Warnings enabled by default
         // (such as prototype mismatch) remain active unless lexically disabled.
         if (Warnings.isWarnFlagLocalized() && !Warnings.isWarnFlagSet() && !enabledByDefault) {
-            return new RuntimeScalar();
+            return CATEGORY_SUPPRESSED;
         }
 
         // Every RuntimeCode execution boundary installs and restores its
@@ -644,24 +690,24 @@ public class WarnDie {
         // If warning bits are available, check if this category is enabled
         if (WarningFlags.areWarningsForcedOn()) {
             if (warningBits != null && WarningFlags.isFatalInBits(warningBits, category)) {
-                return die(message, where, fileName, lineNumber);
+                return CATEGORY_FATAL;
             }
         } else if (warningBits != null) {
             if (WarningFlags.isEnabledInBits(warningBits, category)) {
                 // Category is lexically enabled - check for FATAL
                 if (WarningFlags.isFatalInBits(warningBits, category)) {
-                    return die(message, where, fileName, lineNumber);
+                    return CATEGORY_FATAL;
                 }
                 // Fall through to emit warning
             } else if (!Warnings.isWarnFlagSet() && !enabledByDefault) {
                 // Category not lexically enabled AND $^W not set - suppress
-                return new RuntimeScalar();
+                return CATEGORY_SUPPRESSED;
             }
             // If $^W is set, fall through to emit warning even if not lexically enabled
         } else {
             // No bits from caller - fall back to $^W global flag
             if (!Warnings.isWarnFlagSet() && !enabledByDefault) {
-                return new RuntimeScalar();
+                return CATEGORY_SUPPRESSED;
             }
         }
         
@@ -675,11 +721,9 @@ public class WarnDie {
                     ? WarningFlags.isWarningSuppressedAtRuntime(category)
                     : org.perlonjava.runtime.WarningBitsRegistry
                             .isRuntimeWarningCategoryDisabled(category))) {
-            return new RuntimeScalar();
+            return CATEGORY_SUPPRESSED;
         }
-        
-        // Issue as regular warning
-        return warn(message, where, fileName, lineNumber);
+        return CATEGORY_WARN;
     }
 
     /**

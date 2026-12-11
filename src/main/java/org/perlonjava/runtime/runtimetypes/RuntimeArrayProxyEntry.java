@@ -70,6 +70,9 @@ public class RuntimeArrayProxyEntry extends RuntimeBaseProxy {
     /** Parent aggregate, used for diagnostics that retain an element's identity. */
     public RuntimeArray getParent() { return parent; }
 
+    /** Subscript as written by the caller, before negative-index normalization. */
+    int getDiagnosticKey() { return diagnosticKey; }
+
     @Override
     RuntimeBase argumentAliasContainer() {
         return parent;

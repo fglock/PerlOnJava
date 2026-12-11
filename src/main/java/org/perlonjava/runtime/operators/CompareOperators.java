@@ -247,20 +247,21 @@ public class CompareOperators {
         }
     }
 
+    /** Warn for each undefined operand of a string comparison. */
+    private static void warnUndefinedStringOperands(RuntimeScalar left, RuntimeScalar right,
+                                                    String operation) {
+        if (WarnDie.isUndefinedOperand(left)) WarnDie.warnUninitialized(left, operation);
+        if (WarnDie.isUndefinedOperand(right)) WarnDie.warnUninitialized(right, operation);
+    }
+
     /** Numeric coercion for comparisons with a Perl-source caller location. */
     private static RuntimeScalar comparisonNumber(RuntimeScalar arg, String operation) {
-        RuntimeScalar warningLocation = comparisonWarningLocation.get();
-        if (warningLocation == null) {
-            return arg.getNumberWarn(operation);
-        }
-        if (!arg.getDefinedBoolean()) {
-            String lexicalName = RuntimeCode.findActiveLexicalName(arg);
-            if (lexicalName == null) {
-                lexicalName = GlobalVariable.findGlobalScalarName(arg);
-            }
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value"
-                    + (lexicalName == null ? "" : " " + lexicalName)
-                    + " in " + operation), warningLocation, "uninitialized");
+        if (WarnDie.isUndefinedOperand(arg)) {
+            // The location lookup stays on the undefined path so defined
+            // operands keep the plain numeric coercion cost.
+            RuntimeScalar warningLocation = comparisonWarningLocation.get();
+            WarnDie.warnUninitialized(arg, operation,
+                    warningLocation == null ? scalarEmptyString : warningLocation);
             return scalarZero;
         }
         return arg.getNumberWarn(operation);
@@ -325,8 +326,8 @@ public class CompareOperators {
         }
 
         // Convert strings to numbers if necessary
-        arg1 = arg1.getNumber("numeric lt (<)");
-        arg2 = arg2.getNumber("numeric lt (<)");
+        arg1 = comparisonNumber(arg1, "numeric lt (<)");
+        arg2 = comparisonNumber(arg2, "numeric lt (<)");
         // Perform comparison based on type
         if (arg1.type == RuntimeScalarType.DOUBLE || arg2.type == RuntimeScalarType.DOUBLE) {
             return getScalarBoolean(arg1.getDouble() < arg2.getDouble());
@@ -370,8 +371,8 @@ public class CompareOperators {
         }
 
         // Convert strings to numbers if necessary
-        arg1 = arg1.getNumber("numeric le (<=)");
-        arg2 = arg2.getNumber("numeric le (<=)");
+        arg1 = comparisonNumber(arg1, "numeric le (<=)");
+        arg2 = comparisonNumber(arg2, "numeric le (<=)");
         // Perform comparison based on type
         if (arg1.type == RuntimeScalarType.DOUBLE || arg2.type == RuntimeScalarType.DOUBLE) {
             return getScalarBoolean(arg1.getDouble() <= arg2.getDouble());
@@ -415,8 +416,8 @@ public class CompareOperators {
         }
 
         // Convert strings to numbers if necessary
-        arg1 = arg1.getNumber("numeric gt (>)");
-        arg2 = arg2.getNumber("numeric gt (>)");
+        arg1 = comparisonNumber(arg1, "numeric gt (>)");
+        arg2 = comparisonNumber(arg2, "numeric gt (>)");
         // Perform comparison based on type
         if (arg1.type == RuntimeScalarType.DOUBLE || arg2.type == RuntimeScalarType.DOUBLE) {
             return getScalarBoolean(arg1.getDouble() > arg2.getDouble());
@@ -460,8 +461,8 @@ public class CompareOperators {
         }
 
         // Convert strings to numbers if necessary
-        arg1 = arg1.getNumber("numeric ge (>=)");
-        arg2 = arg2.getNumber("numeric ge (>=)");
+        arg1 = comparisonNumber(arg1, "numeric ge (>=)");
+        arg2 = comparisonNumber(arg2, "numeric ge (>=)");
         // Perform comparison based on type
         if (arg1.type == RuntimeScalarType.DOUBLE || arg2.type == RuntimeScalarType.DOUBLE) {
             return getScalarBoolean(arg1.getDouble() >= arg2.getDouble());
@@ -606,8 +607,8 @@ public class CompareOperators {
         }
 
         // Convert strings to numbers if necessary
-        arg1 = arg1.getNumber("numeric ne (!=)");
-        arg2 = arg2.getNumber("numeric ne (!=)");
+        arg1 = comparisonNumber(arg1, "numeric ne (!=)");
+        arg2 = comparisonNumber(arg2, "numeric ne (!=)");
         if (useInteger) {
             return getScalarBoolean(arg1.getLong() != arg2.getLong());
         }
@@ -718,6 +719,7 @@ public class CompareOperators {
             throwIfFallbackDenied(runtimeScalar, blessId, arg2, blessId2, "eq");
         }
 
+        warnUndefinedStringOperands(runtimeScalar, arg2, "string eq");
         RuntimeScalar jsonBooleanResult = compareJsonBoolean(runtimeScalar, arg2);
         if (jsonBooleanResult != null) return jsonBooleanResult;
 
@@ -754,6 +756,7 @@ public class CompareOperators {
             throwIfFallbackDenied(runtimeScalar, blessId, arg2, blessId2, "ne");
         }
 
+        warnUndefinedStringOperands(runtimeScalar, arg2, "string ne");
         return getScalarBoolean(!stringEquals(runtimeScalar, arg2));
     }
 
@@ -909,6 +912,7 @@ public class CompareOperators {
             if (result != null) return result;
         }
 
+        warnUndefinedStringOperands(runtimeScalar, arg2, "string lt");
         return getScalarBoolean(
                 PerlUtfString.comparePerlLogical(runtimeScalar.toString(), arg2.toString()) < 0);
     }
@@ -939,6 +943,7 @@ public class CompareOperators {
             if (result != null) return result;
         }
 
+        warnUndefinedStringOperands(runtimeScalar, arg2, "string le");
         return getScalarBoolean(
                 PerlUtfString.comparePerlLogical(runtimeScalar.toString(), arg2.toString()) <= 0);
     }
@@ -969,6 +974,7 @@ public class CompareOperators {
             if (result != null) return result;
         }
 
+        warnUndefinedStringOperands(runtimeScalar, arg2, "string gt");
         return getScalarBoolean(
                 PerlUtfString.comparePerlLogical(runtimeScalar.toString(), arg2.toString()) > 0);
     }
@@ -999,6 +1005,7 @@ public class CompareOperators {
             if (result != null) return result;
         }
 
+        warnUndefinedStringOperands(runtimeScalar, arg2, "string ge");
         return getScalarBoolean(
                 PerlUtfString.comparePerlLogical(runtimeScalar.toString(), arg2.toString()) >= 0);
     }

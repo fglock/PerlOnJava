@@ -905,12 +905,10 @@ public class Operator {
         // Check for uninitialized values and generate warnings
         // Use getDefinedBoolean() to handle tied scalars correctly
         if (value instanceof RuntimeScalar && !value.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in string repetition (x)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized((RuntimeScalar) value, "repeat (x)");
         }
         if (!timesScalar.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in string repetition (x)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(timesScalar, "repeat (x)");
         }
 
         // Check the numeric value, rather than only the physical scalar type:

@@ -270,13 +270,14 @@ public class InlineOpcodeHandler {
         }
         RuntimeScalar left = (RuntimeScalar) registers[rd];
         RuntimeScalar right = (RuntimeScalar) registers[rs];
-        RuntimeScalar result = switch (operation) {
-            case 0 -> MathOperators.integerAdd(left, right);
-            case 1 -> MathOperators.integerSubtract(left, right);
-            case 2 -> MathOperators.integerMultiplyWarn(left, right);
+        // Share the JVM backend's compound helpers so both backends apply the
+        // same compound overload lookup and right-operand warning.
+        switch (operation) {
+            case 0 -> MathOperators.integerAddAssign(left, right);
+            case 1 -> MathOperators.integerSubtractAssign(left, right);
+            case 2 -> MathOperators.integerMultiplyAssignWarn(left, right);
             default -> throw new IllegalArgumentException("unknown integer assignment operation");
-        };
-        left.set(result);
+        }
         return pc;
     }
 
@@ -1557,7 +1558,7 @@ public class InlineOpcodeHandler {
         if (isImmutableProxy(registers[rd])) {
             registers[rd] = ensureMutableScalar(registers[rd]);
         }
-        // Note: += does NOT warn for uninitialized values in Perl
+        // Note: += does not warn for an undefined target; addAssign warns for an undefined right operand
         RuntimeBase right = registers[rs];
         RuntimeScalar rightScalar = right instanceof RuntimeScalar
                 ? (RuntimeScalar) right

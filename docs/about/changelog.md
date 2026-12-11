@@ -6,6 +6,11 @@ priorities and future plans.
 
 ## Work in progress
 
+- Fix "Use of uninitialized value" warnings: name array and hash elements (`$a[0]`,
+  `$h{"k"}`) and the operands of bitwise, repeat and concatenation operators; add the
+  missing warnings for `~`, `<`, `<=`, `>`, `>=`, `!=`, string comparisons, `abs`, `int`,
+  the right operand of `+=`/`-=` and integer `/`, `%` and negation; use Perl's operator
+  descriptions (`repeat (x)`, `negation (-)`, `concatenation (.) or string`, `integer ...`).
 - Reduce per-call ownership bookkeeping on the JVM backend (topic aliases in `foreach`, argument-frame
   indexing, lexical-owner release, mortal flush guards, package stash name parsing, closure
   active-code owner rechecks, invocant holds for proven stable hash-field methods).

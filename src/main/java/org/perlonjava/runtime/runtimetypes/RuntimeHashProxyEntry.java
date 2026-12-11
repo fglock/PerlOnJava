@@ -36,6 +36,11 @@ public class RuntimeHashProxyEntry extends RuntimeBaseProxy {
         return parent;
     }
 
+    /** Element key, used for diagnostics that name the element. */
+    String getKey() {
+        return key;
+    }
+
     @Override
     RuntimeBase argumentAliasContainer() {
         return parent;
