@@ -18,6 +18,10 @@ priorities and future plans.
   per class.
 - Fix `.=`, `x=`, `+=`, `++`, `--`, `chop` and `chomp` on a `substr` lvalue modifying
   the whole parent string instead of the substring.
+- Match against a `qr//` operand without per-match compile-callsite setup, and resolve
+  regex capture variables once per concatenation operand.
+- Fix interpreter lexicals skipped by a forward `goto` keeping a stale register value
+  instead of reading as undefined.
 - Run `$SIG{__DIE__}` before unwinding inside `eval`, and release leaf-sub lexicals
   when a sub exits by an exception, so `DESTROY` runs for objects held only there.
 - Benchmark tooling: measure the release reference JAR as shipped; interpreter-fallback
