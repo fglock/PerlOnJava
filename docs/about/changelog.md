@@ -25,7 +25,7 @@ priorities and future plans.
   first spelling used to create a stash in `__PACKAGE__`, `ref`, `blessed`, and
   blessed-reference stringification.
 - Stage list assignment and `push` of plain non-reference values without temporary
-  container-owner bookkeeping.
+  container-owner bookkeeping or generic identity-set transitions.
 - Fix `caller()` hint, warning and `%^H` information inside methods reached through the
   JVM method call cache, and fix statements after a nested block in a `foreach` body
   seeing the inner block's lexical pragmas on the JVM backend.
