@@ -1,6 +1,6 @@
 [versions]
 asm = "9.11.1"
-bouncycastle = "1.85"
+bouncycastle = "1.87"
 commons-compress = "1.28.0"
 commons-csv = "1.14.1"
 commonmark = "0.33.0"
