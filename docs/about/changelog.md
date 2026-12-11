@@ -21,6 +21,9 @@ priorities and future plans.
 - Cache class-name method calls (`Class->new`) per call site on the JVM backend.
 - Fix a class name given as a string with a trailing `::` (`"Foo::"->method`, `can`,
   `isa`, `DOES`, `VERSION`) resolving to package `Foo` instead of the package `Foo::`.
+- Match Perl's canonical handling of root-qualified package names and preserve the
+  first spelling used to create a stash in `__PACKAGE__`, `ref`, `blessed`, and
+  blessed-reference stringification.
 - Stage list assignment and `push` of plain non-reference values without temporary
   container-owner bookkeeping.
 - Fix `caller()` hint, warning and `%^H` information inside methods reached through the
@@ -42,8 +45,8 @@ priorities and future plans.
   instead of reading as undefined.
 - Fix `*name = \&CORE::builtin` aliases and `defined &$coderef` for `CORE::` coderefs on the
   interpreter backend.
-- Fix missing "Use of uninitialized value" warnings on the interpreter backend for
-  `-`, `*`, `/`, `%`, `**`, unary minus, and `use integer` `+`, `-`, `*`.
+- Name uninitialized operands and use Perl's operator descriptions in warnings on
+  both backends.
 - Run `$SIG{__DIE__}` before unwinding inside `eval`, and release leaf-sub lexicals
   when a sub exits by an exception, so `DESTROY` runs for objects held only there.
 - Benchmark tooling: measure the release reference JAR as shipped; interpreter-fallback
