@@ -9648,13 +9648,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // whose package name is "::".
             return "::";
         }
-        if (perlClassName.startsWith("::")) {
-            perlClassName = perlClassName.substring(2);
-        }
-        if (perlClassName.startsWith("main::") && perlClassName.length() > 6
-                && perlClassName.charAt(6) != ':') {
-            perlClassName = perlClassName.substring(6);
-        }
+        perlClassName = NameNormalizer.canonicalPackageName(perlClassName);
         return perlClassName.isEmpty() ? "main" : perlClassName;
     }
 

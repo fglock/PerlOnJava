@@ -118,7 +118,8 @@ public class ReferenceOperators {
             // fix + RuntimeHash undef fast path on this branch, DBIC
             // is no longer affected — the underlying lifetime issues
             // that caused the detached-source errors are resolved.
-            str = GlobalVariable.resolveStashAlias(str);
+            // bless {}, "main::Foo" blesses into Foo, as in Perl.
+            str = GlobalVariable.resolveStashAlias(NameNormalizer.canonicalPackageName(str));
             RuntimeBase referent = (RuntimeBase) runtimeScalar.value;
             if (!classConstruction && ClassRegistry.isClass(str)) {
                 throw new PerlCompilerException("Attempt to bless into a class");
