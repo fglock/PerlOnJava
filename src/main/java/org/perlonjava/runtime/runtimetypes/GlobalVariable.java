@@ -1083,9 +1083,38 @@ public class GlobalVariable {
             return;
         }
 
-        // Walk the "::"-separated prefixes without a regex split. Empty segments
-        // add nothing to the stash name, so a prefix is only reported when its
-        // segment is non-empty, matching the previous split-based loop.
+        // The stash keys of a package name never change, so compute them once;
+        // existing stashes then cost one lookup each instead of rebuilding the
+        // prefix strings on every bless.
+        PackageStashKeys stashKeys = PACKAGE_STASH_KEYS.computeIfAbsent(normalized,
+                GlobalVariable::packageStashKeys);
+        for (int i = 0; i < stashKeys.stashNames().length; i++) {
+            String stashKey = stashKeys.stashNames()[i];
+            if (!globalHashes.containsKey(stashKey)) {
+                getGlobalHash(stashKey);
+            }
+            String stashPackage = stashKeys.packageNames()[i];
+            if (!Boolean.TRUE.equals(packageExistsCache.get(stashPackage))) {
+                packageExistsCache.put(stashPackage, true);
+            }
+        }
+        if (!Boolean.TRUE.equals(packageExistsCache.get(packageName))) {
+            packageExistsCache.put(packageName, true);
+        }
+    }
+
+    private record PackageStashKeys(String[] stashNames, String[] packageNames) {}
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, PackageStashKeys> PACKAGE_STASH_KEYS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The "::"-terminated stash names of every non-empty prefix of a package
+     * name. Empty segments add nothing to the stash name, matching the former
+     * split-based walk.
+     */
+    private static PackageStashKeys packageStashKeys(String normalized) {
+        List<String> keys = new ArrayList<>();
         StringBuilder stashName = new StringBuilder(normalized.length() + 2);
         int start = 0;
         int length = normalized.length();
@@ -1094,12 +1123,16 @@ public class GlobalVariable {
             if (end < 0) end = length;
             if (end > start) {
                 stashName.append(normalized, start, end).append("::");
-                getGlobalHash(stashName.toString());
-                packageExistsCache.put(stashName.substring(0, stashName.length() - 2), true);
+                keys.add(stashName.toString());
             }
             start = end + 2;
         }
-        packageExistsCache.put(packageName, true);
+        String[] stashNames = keys.toArray(new String[0]);
+        String[] packageNames = new String[stashNames.length];
+        for (int i = 0; i < stashNames.length; i++) {
+            packageNames[i] = stashNames[i].substring(0, stashNames[i].length() - 2);
+        }
+        return new PackageStashKeys(stashNames, packageNames);
     }
 
     /**
