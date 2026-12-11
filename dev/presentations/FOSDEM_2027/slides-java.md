@@ -452,6 +452,7 @@ This is the "Revivify" point of the abstract: existing software gets a new place
 - Perl has no formal specification. **The test suites are the specification**, so we run them.
 - The CPAN sample is random, 10,000 modules, tested continuously; failures are published with the passes.
 - The core figure excludes some files and includes skipped checks. It is a dated measurement, not a claim of full compatibility.
+- To check what you run: a bill of materials inside the JAR lists every Java library and bundled Perl module. It is **not a sandbox**; isolate untrusted Perl in a container.
 
 <div class="takeaway">Correct first. The numbers are reproducible, and their limits are written next to them.</div>
 
@@ -497,4 +498,5 @@ Passing Perl's own tests and 70.9% of a random CPAN sample. Open: `fork`, and ca
 
 Note:
 Leave this slide up during questions.
+Security: behaviour is verified by tests written by other people; contents by the CycloneDX bill of materials at META-INF/sbom/sbom.json; no native code is built or loaded for Perl modules; reports go through SECURITY.md. It is not a sandbox, taint mode should not be the primary control, and only the latest release gets fixes. AI-assisted commits are labelled and human-reviewed (AI_POLICY.md).
 Likely questions: why not Truffle; why Java 24; startup time; GraalVM native image; how eval sees lexicals. Startup is not measured in the benchmark shown, so do not quote a figure for it.
