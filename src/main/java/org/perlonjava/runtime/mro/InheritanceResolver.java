@@ -572,9 +572,7 @@ public class InheritanceResolver {
                             && "can".equals(methodName)
                             && codeRef.value instanceof RuntimeCode code
                             && !code.lexicalForwardGlobPlaceholder) {
-                        String autoloadName = (effectiveClassName.endsWith("::")
-                                ? effectiveClassName
-                                : effectiveClassName + "::") + "AUTOLOAD";
+                        String autoloadName = classSymbolPrefix(effectiveClassName) + "AUTOLOAD";
                         RuntimeScalar autoload = GlobalVariable.existsGlobalCodeRef(autoloadName)
                                 ? GlobalVariable.getGlobalCodeRef(autoloadName)
                                 : null;
@@ -606,7 +604,7 @@ public class InheritanceResolver {
                 String className = linearizedClasses.get(i);
                 for (String lookupClassName : packageLookupAliases(className)) {
                     String effectiveClassName = GlobalVariable.resolveStashAlias(lookupClassName);
-                    String autoloadName = (effectiveClassName.endsWith("::") ? effectiveClassName : effectiveClassName + "::") + "AUTOLOAD";
+                    String autoloadName = classSymbolPrefix(effectiveClassName) + "AUTOLOAD";
                     if (GlobalVariable.existsGlobalCodeRef(autoloadName)) {
                         RuntimeScalar autoload = GlobalVariable.getGlobalCodeRef(autoloadName);
                         if (RuntimeCode.isCodeDefined(autoload)) {
@@ -664,11 +662,20 @@ public class InheritanceResolver {
             return methodName;
         }
 
-        String normalizedClass = NameNormalizer.normalizePackageName(className);
-        if (normalizedClass.endsWith("::")) {
-            return normalizedClass + methodName;
+        return classSymbolPrefix(NameNormalizer.normalizePackageName(className)) + methodName;
+    }
+
+    /**
+     * The prefix of a package's symbol names. A package name ending in "::"
+     * still takes a separator, as in Perl: the string "Foo::" names a package
+     * whose symbols are "Foo::::name". The root namespace reached by
+     * "::"->method is already spelled as its symbol prefix.
+     */
+    private static String classSymbolPrefix(String className) {
+        if (className.equals("::") || className.equals("main::::")) {
+            return className;
         }
-        return normalizedClass + "::" + methodName;
+        return className + "::";
     }
 
     // MRO algorithm selection

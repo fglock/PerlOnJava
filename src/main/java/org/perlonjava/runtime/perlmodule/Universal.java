@@ -170,9 +170,6 @@ public class Universal extends PerlModuleBase {
                 if (perlClassName.isEmpty()) {
                     return new RuntimeScalar(false).getList();
                 }
-                if (perlClassName.endsWith("::")) {
-                    perlClassName = perlClassName.substring(0, perlClassName.length() - 2);
-                }
         }
         }
 
@@ -219,7 +216,7 @@ public class Universal extends PerlModuleBase {
             return method.getList();
         }
 
-        String normalizedName = NameNormalizer.normalizeVariableName(methodName, perlClassName);
+        String normalizedName = classSymbolName(perlClassName, methodName);
         if (GlobalVariable.existsGlobalCodeRef(normalizedName)) {
             RuntimeScalar codeRef = GlobalVariable.getGlobalCodeRef(normalizedName);
             if (codeRef.value instanceof RuntimeCode rc && rc.isDeclared) {
@@ -260,6 +257,17 @@ public class Universal extends PerlModuleBase {
             }
         }
         return scalarUndef.getList();
+    }
+
+    /**
+     * The fully qualified name of a symbol in a class named by a string. The
+     * class string "Foo::" names its own package, whose symbols are
+     * "Foo::::name"; the generic name normalizer would drop that separator.
+     */
+    private static String classSymbolName(String perlClassName, String name) {
+        return perlClassName.endsWith("::") && !perlClassName.equals("::")
+                ? perlClassName + "::" + name
+                : NameNormalizer.normalizeVariableName(name, perlClassName);
     }
 
     public static RuntimeList importUniversal(RuntimeArray args, int ctx) {
@@ -425,9 +433,6 @@ public class Universal extends PerlModuleBase {
                 perlClassName = object.toString();
                 if (perlClassName.isEmpty()) {
                     return new RuntimeScalar(false).getList();
-                }
-                if (perlClassName.endsWith("::")) {
-                    perlClassName = perlClassName.substring(0, perlClassName.length() - 2);
                 }
         }
 
@@ -629,13 +634,10 @@ public class Universal extends PerlModuleBase {
                 if (perlClassName.isEmpty()) {
                     throw new PerlCompilerException("Object is not blessed into a package");
                 }
-                if (perlClassName.endsWith("::")) {
-                    perlClassName = perlClassName.substring(0, perlClassName.length() - 2);
-                }
         }
 
         // Retrieve the $VERSION variable from the package
-        String versionVariableName = NameNormalizer.normalizeVariableName("VERSION", perlClassName);
+        String versionVariableName = classSymbolName(perlClassName, "VERSION");
         boolean packageExists = GlobalVariable.isPackageLoaded(perlClassName);
         RuntimeScalar hasVersion = GlobalVariable.getGlobalVariable(versionVariableName);
 

@@ -9610,19 +9610,25 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return code;
     }
 
-    /** The package a non-empty class-name invocant string addresses. */
+    /**
+     * The package a non-empty class-name invocant string addresses. Perl
+     * drops one leading "::" and a leading "main::" that qualifies a further
+     * name, but keeps a trailing "::": the string "Foo::" names the package
+     * whose symbols live in "Foo::::". Barewords such as Foo::->new are
+     * stripped by the parser, not here.
+     */
     private static String normalizeClassNameInvocant(String perlClassName) {
         if (perlClassName.equals("::")) {
             // The root-package spelling `"::"->method` addresses the
-            // deliberately distinct main:::: namespace (perl5 op/method).
-            perlClassName = "main::::";
-        } else if (perlClassName.endsWith("::")) {
-            perlClassName = perlClassName.substring(0, perlClassName.length() - 2);
+            // deliberately distinct main:::: namespace (perl5 op/method),
+            // whose package name is "::".
+            return "::";
         }
         if (perlClassName.startsWith("::")) {
             perlClassName = perlClassName.substring(2);
         }
-        if (perlClassName.startsWith("main::")) {
+        if (perlClassName.startsWith("main::") && perlClassName.length() > 6
+                && perlClassName.charAt(6) != ':') {
             perlClassName = perlClassName.substring(6);
         }
         return perlClassName.isEmpty() ? "main" : perlClassName;
