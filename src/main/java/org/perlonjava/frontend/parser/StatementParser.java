@@ -1813,6 +1813,8 @@ public class StatementParser {
         if (packageName == null) {
             throw new PerlCompilerException(parser.tokenIndex, "Syntax error", parser.ctx.errorUtil);
         }
+        // __PACKAGE__ is the stash's name, fixed by the spelling that created it.
+        packageName = NameNormalizer.stashName(packageName);
 
         // Remember that this package exists
         packageExistsCache.put(packageName, true);

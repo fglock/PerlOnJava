@@ -97,7 +97,7 @@ public class ScalarUtil extends PerlModuleBase {
             }
             return new RuntimeScalar().getList();  // undef
         }
-        return blessedResult(NameNormalizer.getBlessStr(blessId)).getList();
+        return blessedResult(NameNormalizer.getBlessDisplayStr(blessId)).getList();
     }
 
     /** Match Perl's SvUTF8 flag on class names returned by blessed(). */

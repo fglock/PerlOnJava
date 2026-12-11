@@ -5546,7 +5546,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     if (!regex.isScalarized()) yield value.toString();
                     int regexBlessId = blessId != 0 ? blessId : regex.blessId;
                     String className = regexBlessId == 0
-                            ? "Regexp" : NameNormalizer.getBlessStr(regexBlessId);
+                            ? "Regexp" : NameNormalizer.getBlessDisplayStr(regexBlessId);
                     yield className + "=" + regex.toStringRef();
                 }
                 // Overload.stringify calls the ("" method. If it returns THIS
@@ -5702,7 +5702,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 int regexBlessId = blessId != 0 ? blessId : regex.blessId;
                 yield regex.isScalarized()
                         ? (regexBlessId == 0 ? "Regexp="
-                                : NameNormalizer.getBlessStr(regexBlessId) + "=")
+                                : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=")
                                 + regex.toStringRef()
                         : "Regexp=" + regex.toStringRef();
             }
@@ -5717,7 +5717,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     int regexBlessId = valueBlessId != 0 ? valueBlessId
                             : blessId != 0 ? blessId : regex.blessId;
                     yield regexBlessId == 0 ? refStr
-                            : NameNormalizer.getBlessStr(regexBlessId) + "=" + refStr;
+                            : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=" + refStr;
                 }
                 if (value instanceof RuntimeScalar scalar) {
                     RuntimeScalar regexScalar = scalar;
@@ -5732,7 +5732,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                     : blessId != 0 ? blessId : regex.blessId;
                             String regexRef = "SCALAR(0x" + regex.referenceAddressHex() + ")";
                             yield regexBlessId == 0 ? regexRef
-                                    : NameNormalizer.getBlessStr(regexBlessId) + "=" + regexRef;
+                                    : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=" + regexRef;
                         }
                         if (regexScalar.type != REFERENCE
                                 || !(regexScalar.value instanceof RuntimeScalar next)) break;
@@ -5744,18 +5744,18 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                 : blessId != 0 ? blessId : regex.blessId;
                         String regexRef = "SCALAR(0x" + regex.referenceAddressHex() + ")";
                         yield regexBlessId == 0 ? regexRef
-                                : NameNormalizer.getBlessStr(regexBlessId) + "=" + regexRef;
+                                : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=" + regexRef;
                     }
                     if (scalar.firstClassRegexScalar) {
                         String regexRef = scalar.toString();
                         yield valueBlessId == 0 ? regexRef
-                                : NameNormalizer.getBlessStr(valueBlessId) + "=" + regexRef;
+                                : NameNormalizer.getBlessDisplayStr(valueBlessId) + "=" + regexRef;
                     }
                     if (scalar.isLvalueScalar()) {
                         String lvalueRef = "LVALUE(0x" + ((RuntimeBase) value).referenceAddressHex() + ")";
                         yield valueBlessId == 0
                                 ? lvalueRef
-                                : NameNormalizer.getBlessStr(valueBlessId) + "=" + lvalueRef;
+                                : NameNormalizer.getBlessDisplayStr(valueBlessId) + "=" + lvalueRef;
                     }
                     typeName = switch (scalar.type) {
                         case VSTRING -> "VSTRING";
@@ -5769,7 +5769,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // reference itself. We handle it here; the outer blessId check is skipped
                 // for REFERENCE type to avoid double-prepending the class name for circular
                 // self-references like: $x = bless \$x, 'Foo'
-                yield (valueBlessId == 0 ? refStr : NameNormalizer.getBlessStr(valueBlessId) + "=" + refStr);
+                yield (valueBlessId == 0 ? refStr : NameNormalizer.getBlessDisplayStr(valueBlessId) + "=" + refStr);
             }
             case READONLY_SCALAR -> ((RuntimeScalar) this.value).toStringRef();
             default -> "SCALAR(0x" + Integer.toHexString(value.hashCode()) + ")";
@@ -5779,10 +5779,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (type == REFERENCE) {
             int effectiveBlessId = RuntimeScalarType.blessedId(this);
             if (effectiveBlessId == 0) return ref;
-            String className = NameNormalizer.getBlessStr(effectiveBlessId);
+            String className = NameNormalizer.getBlessDisplayStr(effectiveBlessId);
             return ref.startsWith(className + "=") ? ref : className + "=" + ref;
         }
-        return (blessId == 0 ? ref : NameNormalizer.getBlessStr(blessId) + "=" + ref);
+        return (blessId == 0 ? ref : NameNormalizer.getBlessDisplayStr(blessId) + "=" + ref);
     }
 
     public int getIntRef() {

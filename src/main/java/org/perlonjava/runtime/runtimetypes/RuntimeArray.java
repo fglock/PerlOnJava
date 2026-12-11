@@ -3236,7 +3236,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         String ref = "ARRAY(0x" + referenceAddressHex() + ")";
         return (blessId == 0
                 ? ref
-                : NameNormalizer.getBlessStr(blessId) + "=" + ref);
+                : NameNormalizer.getBlessDisplayStr(blessId) + "=" + ref);
     }
 
     /**
