@@ -195,6 +195,43 @@ public class InlineOpcodeHandler {
         return pc;
     }
 
+    /**
+     * Binary arithmetic under lexical uninitialized-value warnings.
+     * Format: OPCODE rd rs1 rs2
+     */
+    public static int executeArithmeticWarn(int opcode, int[] bytecode, int pc, RuntimeBase[] registers) {
+        int rd = bytecode[pc++];
+        int rs1 = bytecode[pc++];
+        int rs2 = bytecode[pc++];
+        RuntimeBase v1 = registers[rs1];
+        RuntimeBase v2 = registers[rs2];
+        RuntimeScalar s1 = v1 instanceof RuntimeScalar ? (RuntimeScalar) v1 : v1.scalar();
+        RuntimeScalar s2 = v2 instanceof RuntimeScalar ? (RuntimeScalar) v2 : v2.scalar();
+        registers[rd] = switch (opcode) {
+            case Opcodes.SUB_SCALAR_WARN -> MathOperators.subtractWarn(s1, s2);
+            case Opcodes.MUL_SCALAR_WARN -> MathOperators.multiplyWarn(s1, s2);
+            case Opcodes.DIV_SCALAR_WARN -> MathOperators.divideWarn(s1, s2);
+            case Opcodes.MOD_SCALAR_WARN -> MathOperators.modulusWarn(s1, s2);
+            case Opcodes.POW_SCALAR_WARN -> MathOperators.powWarn(s1, s2);
+            case Opcodes.INTEGER_ADD_WARN -> MathOperators.integerAddWarn(s1, s2);
+            case Opcodes.INTEGER_SUBTRACT_WARN -> MathOperators.integerSubtractWarn(s1, s2);
+            case Opcodes.INTEGER_MULTIPLY_WARN -> MathOperators.integerMultiplyWarn(s1, s2);
+            default -> throw new IllegalArgumentException("unknown warning arithmetic opcode: " + opcode);
+        };
+        return pc;
+    }
+
+    /**
+     * Negation under lexical uninitialized-value warnings: rd = -rs
+     * Format: NEG_SCALAR_WARN rd rs
+     */
+    public static int executeNegScalarWarn(int[] bytecode, int pc, RuntimeBase[] registers) {
+        int rd = bytecode[pc++];
+        int rs = bytecode[pc++];
+        registers[rd] = MathOperators.unaryMinusWarn((RuntimeScalar) registers[rs]);
+        return pc;
+    }
+
     public static int executeIntegerBinary(int opcode, int[] bytecode, int pc, RuntimeBase[] registers) {
         int rd = bytecode[pc++];
         int rs1 = bytecode[pc++];
