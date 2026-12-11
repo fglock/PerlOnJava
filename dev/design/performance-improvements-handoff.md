@@ -1,6 +1,6 @@
 # Performance improvements handoff
 
-Status: Active (paused 2026-12-10)
+Status: Active (updated 2026-12-11)
 
 ## Current state
 
@@ -20,6 +20,32 @@ The following local commits are **not on the PR**. Their branches are local Git 
 | `7e24c2015` and `facf04869` | Verifier experiments on local branch `perf/2366-exact-local-experiment`. Initializing the reference slots actually used in emitted bytecode compiles both nested-loop reproducers, but exposes destruction-order failures. The real three-engine worker exceeds the existing ASM computation limit; the experiment that increased that limit is not a proposed fix. |
 
 The local ownership-only comparison revision `17bd95861` was built but **not benchmarked**. The `/tmp/poj-owner-only` worktree was created for that comparison. Earlier no-test `shadowJar installDist` on the ownership candidate built the JAR but failed `verifyJoniDistribution`: its generated Windows launcher contained an extra `goto`. Determine whether this also fails on the exact parent before treating it as a branch regression. The ordinary full `make` on `32b1af639` passed.
+
+## Measured state at `13cf55e72` (2026-12-11)
+
+Paired comparison against the v5.44.1 JAR (`target/perlonjava-5.44.1.jar`), nine pairs per workload, `nice -n 19`, unsandboxed, busy shared host (load 8-25). Raw report: `/tmp/r/paired-g.json` (not durable). Ratio is candidate over release throughput; the interval is the bootstrap 95% interval.
+
+| Workload | Ratio | Interval | Lower bound at least 1.30 |
+|---|---:|---|---|
+| call_lexical_explicit | 1.90 | 1.85-1.95 | yes |
+| call_lexical_implicit | 1.84 | 1.81-1.87 | yes |
+| call_literal | 1.64 | 1.58-1.71 | yes |
+| method_add_lexical | 1.88 | 1.81-1.97 | yes |
+| method_add_unused_arg | 1.60 | 1.32-1.78 | yes |
+| method_get_implicit | 2.10 | 2.02-2.22 | yes |
+| method_get_self | 1.46 | 1.40-1.51 | yes |
+| method_return_self | 1.47 | 1.42-1.52 | yes |
+| closure_constant | 1.28 | 1.21-1.34 | no |
+| method_add_literal | 1.29 | 1.24-1.35 | no |
+| object_construct_release | 1.27 | 1.21-1.32 | no |
+
+Portfolio groups from `performance_workload.pl` (single-run medians of `work_units_per_second`, candidate over release, not eligible pairs): life 1.01, closure 1.51, dispatch 1.44, numeric 1.02, string 1.14, regex 1.17, json 1.13. The harness marks every portfolio pair ineligible because the release JAR runs the worker's main program on the interpreter fallback (the #2366 symptom), so the acceptance summary has no portfolio group. The kernels themselves are JVM-compiled on both sides, so life and numeric show no change from the release; a 1.30 ratio there needs kernel work unrelated to call ownership.
+
+Remaining costs, from async-profiler CPU profiles of the three workloads below 1.30:
+
+- `closure_constant`: `popActiveCode` releases the active-code owner slot on every call, which re-evaluates `hasPerlOwnerForCaptureOtherThan` (owner-slot snapshot per call).
+- `method_add_literal`: per-call method-invocant hold (`acquireMethodInvocantIdentity`/`releaseMethodInvocantLease`), because the receiver becomes ref-count tracked once it is stored in a lexical, and the foreach topic alias.
+- `object_construct_release`: class-name invocants never use the per-call-site inline cache (`callCachedMethodMiss` every call), plus `my ($class, %args) = @_` and `bless {%args}`.
 
 ## Investigations to continue
 

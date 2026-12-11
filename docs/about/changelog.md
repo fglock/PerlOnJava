@@ -20,6 +20,8 @@ priorities and future plans.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
 
+- Reduce per-call ownership bookkeeping on the JVM backend (topic aliases in `foreach`, argument-frame
+  indexing, lexical-owner release, mortal flush guards, package stash name parsing).
 - Fix JVM goto dispatchers offering labels of an `if` branch from the condition
   (verifier failure that made `JSON::PP::_string` fall back to the interpreter),
   and make `local(@h{...})` inside a parenthesized list restore every key on the
