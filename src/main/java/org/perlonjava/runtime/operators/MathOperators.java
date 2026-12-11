@@ -170,9 +170,9 @@ public class MathOperators {
         }
 
         String context = switch (operation) {
-            case ADD -> "addition (+)";
-            case SUBTRACT -> "subtraction (-)";
-            case MULTIPLY -> "multiplication (*)";
+            case ADD -> "integer addition (+)";
+            case SUBTRACT -> "integer subtraction (-)";
+            case MULTIPLY -> "integer multiplication (*)";
         };
         arg1 = warn ? arg1.getNumberWarn(context) : arg1.getNumber(context);
         arg2 = warn ? arg2.getNumberWarn(context) : arg2.getNumber(context);
@@ -231,16 +231,20 @@ public class MathOperators {
         }
         RuntimeScalar stringResult = unaryMinusStringResult(arg);
         if (stringResult != null) return stringResult;
-        return new RuntimeScalar(-nativeIntValue(arg, "negation (-)"));
+        return new RuntimeScalar(-nativeIntValue(arg, "integer negation (-)"));
     }
 
     public static RuntimeScalar integerUnaryMinusNoOverload(RuntimeScalar arg) {
         RuntimeScalar stringResult = unaryMinusStringResult(arg);
         if (stringResult != null) return stringResult;
-        return new RuntimeScalar(-nativeIntValue(arg, "negation (-)"));
+        return new RuntimeScalar(-nativeIntValue(arg, "integer negation (-)"));
     }
 
     private static long nativeIntValue(RuntimeScalar arg, String operation) {
+        if (WarnDie.isUndefinedOperand(arg)) {
+            WarnDie.warnUninitialized(arg, operation);
+            return 0;
+        }
         RuntimeScalar number = arg.getNumber(operation);
         if (number.type != DOUBLE) return number.getLong();
         return (long) number.getDouble();
@@ -265,12 +269,14 @@ public class MathOperators {
 
     public static RuntimeScalar integerAddAssign(RuntimeScalar arg1, RuntimeScalar arg2) {
         RuntimeScalar overloaded = compoundIntegerOverload(arg1, arg2, "(+=", "+=", "(+");
+        if (overloaded == null) warnUndefinedCompoundRight(arg2, "integer addition (+)");
         arg1.set(overloaded != null ? overloaded : integerAdd(arg1, arg2));
         return arg1;
     }
 
     public static RuntimeScalar integerSubtractAssign(RuntimeScalar arg1, RuntimeScalar arg2) {
         RuntimeScalar overloaded = compoundIntegerOverload(arg1, arg2, "(-=", "-=", "(-");
+        if (overloaded == null) warnUndefinedCompoundRight(arg2, "integer subtraction (-)");
         arg1.set(overloaded != null ? overloaded : integerSubtract(arg1, arg2));
         return arg1;
     }
@@ -279,6 +285,14 @@ public class MathOperators {
         RuntimeScalar overloaded = compoundIntegerOverload(arg1, arg2, "(*=", "*=", "(*");
         arg1.set(overloaded != null ? overloaded : integerMultiplyWarn(arg1, arg2));
         return arg1;
+    }
+
+    /**
+     * {@code +=} and {@code -=} accept an undefined target silently, but Perl
+     * still warns when the right operand is undefined.
+     */
+    private static void warnUndefinedCompoundRight(RuntimeScalar right, String operation) {
+        if (WarnDie.isUndefinedOperand(right)) WarnDie.warnUninitialized(right, operation);
     }
 
     private static RuntimeScalar compoundIntegerOverload(RuntimeScalar arg1, RuntimeScalar arg2,
@@ -1095,6 +1109,7 @@ public class MathOperators {
                 return arg1;
             }
         }
+        warnUndefinedCompoundRight(arg2, "addition (+)");
         // Fall back to base operator (which already has (+ overload support)
         RuntimeScalar result = add(arg1, arg2);
         arg1.set(result);
@@ -1144,6 +1159,7 @@ public class MathOperators {
                 return arg1;
             }
         }
+        warnUndefinedCompoundRight(arg2, "subtraction (-)");
         // Fall back to base operator (which already has (- overload support)
         RuntimeScalar result = subtract(arg1, arg2);
         arg1.set(result);
@@ -1347,6 +1363,8 @@ public class MathOperators {
             }
         }
 
+        if (WarnDie.isUndefinedOperand(arg1)) WarnDie.warnUninitialized(arg1, "integer division (/)");
+        if (WarnDie.isUndefinedOperand(arg2)) WarnDie.warnUninitialized(arg2, "integer division (/)");
         long dividend = arg1.getLong();
         long divisor = arg2.getLong();
 
@@ -1433,6 +1451,8 @@ public class MathOperators {
             }
         }
 
+        if (WarnDie.isUndefinedOperand(arg1)) WarnDie.warnUninitialized(arg1, "integer modulus (%)");
+        if (WarnDie.isUndefinedOperand(arg2)) WarnDie.warnUninitialized(arg2, "integer modulus (%)");
         BigInteger dividend = arg1.getBigint();
         BigInteger divisor = arg2.getBigint();
 
@@ -1714,6 +1734,7 @@ public class MathOperators {
 
         RuntimeScalar arg1 = runtimeScalar;
         // Convert string type to number if necessary
+        if (WarnDie.isUndefinedOperand(arg1)) WarnDie.warnUninitialized(arg1, "abs");
         arg1 = arg1.getNumber("abs");
         // Compute absolute value based on the type of RuntimeScalar
         if (arg1.type == DOUBLE) {
@@ -1794,7 +1815,10 @@ public class MathOperators {
                 }
             }
         }
-        // Use subtractWarn to check for uninitialized values
+        if (WarnDie.isUndefinedOperand(runtimeScalar)) {
+            WarnDie.warnUninitialized(runtimeScalar, "negation (-)");
+            return getScalarInt(0);
+        }
         return subtractWarn(getScalarInt(0), runtimeScalar);
     }
 
@@ -1812,6 +1836,7 @@ public class MathOperators {
         }
 
         // Convert string type to number if necessary
+        if (WarnDie.isUndefinedOperand(arg1)) WarnDie.warnUninitialized(arg1, "int");
         arg1 = arg1.getNumber("int");
 
         // Already an integer

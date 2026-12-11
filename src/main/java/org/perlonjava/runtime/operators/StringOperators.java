@@ -23,6 +23,11 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarType.BYTE_STRING;
  * A utility class that provides various string operations on {@link RuntimeScalar} objects.
  */
 public class StringOperators {
+    /**
+     * Perl 5.28+ compiles concatenation chains, including two-operand
+     * {@code .} and {@code .=}, to multiconcat, whose diagnostic name is this.
+     */
+    private static final String CONCAT_OPERATION = "concatenation (.) or string";
     private static final BigInteger MAX_PERL_CODE_POINT = BigInteger.valueOf(Long.MAX_VALUE);
     private static final BigInteger MAX_PERL_UV = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE);
 
@@ -661,10 +666,9 @@ public class StringOperators {
                 || WarningFlags.isEnabledInBits(callSiteWarningBits, "uninitialized");
         boolean leftIsUndefined = warnLeftUninitialized && !aResolved.getDefinedBoolean();
         boolean rightIsUndefined = warnRightUninitialized && !bResolved.getDefinedBoolean();
-        if (callSiteWarnsUninitialized && (leftIsUndefined || rightIsUndefined)) {
-            WarnDie.warnWithCategory(
-                    new RuntimeScalar("Use of uninitialized value in concatenation (.)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
+        if (callSiteWarnsUninitialized) {
+            if (leftIsUndefined) WarnDie.warnUninitialized(runtimeScalar, CONCAT_OPERATION);
+            if (rightIsUndefined) WarnDie.warnUninitialized(b, CONCAT_OPERATION);
         }
         aResolved = stringifyForStringContext(aResolved);
         bResolved = stringifyForStringContext(bResolved);
@@ -754,10 +758,8 @@ public class StringOperators {
         RuntimeScalar bResolved = resolveConcatOperand(b);
 
         // Now check definedness on the resolved values (no additional FETCH)
-        if (!aResolved.getDefinedBoolean() || !bResolved.getDefinedBoolean()) {
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in concatenation (.)"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
-        }
+        if (!aResolved.getDefinedBoolean()) WarnDie.warnUninitialized(runtimeScalar, CONCAT_OPERATION);
+        if (!bResolved.getDefinedBoolean()) WarnDie.warnUninitialized(b, CONCAT_OPERATION);
 
         RuntimeScalar overloaded = tryStringConcatOverload(aResolved, bResolved);
         if (overloaded != null) return overloaded;
