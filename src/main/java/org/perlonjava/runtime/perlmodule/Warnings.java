@@ -8,6 +8,7 @@ import org.perlonjava.runtime.runtimetypes.*;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.perlonjava.frontend.parser.SpecialBlockParser;
 import static org.perlonjava.frontend.parser.SpecialBlockParser.getCurrentScope;
 import static org.perlonjava.frontend.parser.SpecialBlockParser.getCompileTimeMutationScope;
 
@@ -581,7 +582,12 @@ public class Warnings extends PerlModuleBase {
         } else {
             bits = getWarningBitsAtLevel(0);
         }
-        if (bits == null || !WarningFlags.isEnabledInBits(bits, category)) {
+        // The parser scope stands in for the caller only while BEGIN or an
+        // import runs (for example use constant calling warnings::warnif);
+        // at run time it is the file's last scope and would override an
+        // explicit "no warnings" at the call site.
+        if (bits == null || (!WarningFlags.isEnabledInBits(bits, category)
+                && SpecialBlockParser.isCompileTimeCodeRunning())) {
             ScopedSymbolTable compileScope = getCurrentScope();
             if (compileScope != null) {
                 String compileBits = compileScope.getWarningBitsString();
@@ -652,7 +658,12 @@ public class Warnings extends PerlModuleBase {
         } else {
             bits = getWarningBitsAtLevel(0);
         }
-        if (bits == null || !WarningFlags.isFatalInBits(bits, category)) {
+        // The parser scope stands in for the caller only while BEGIN or an
+        // import runs (for example use constant calling warnings::warnif);
+        // at run time it is the file's last scope and would override an
+        // explicit "no warnings" at the call site.
+        if (bits == null || (!WarningFlags.isFatalInBits(bits, category)
+                && SpecialBlockParser.isCompileTimeCodeRunning())) {
             ScopedSymbolTable compileScope = getCurrentScope();
             if (compileScope != null) {
                 String compileBits = compileScope.getWarningBitsString();
