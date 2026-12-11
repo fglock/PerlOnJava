@@ -6,12 +6,19 @@ priorities and future plans.
 
 ## Work in progress
 
+- Preserve the source package across nested imports and generated evals.
+- Preserve object lifetimes across interpreter `eval` block returns.
+- Avoid repeated overload stringification during array interpolation.
+
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
 - Preserve byte-key identity in constructed hashes, indirect UTF-8 imports and
   source decoding across nested `require`, and imported-sub variable diagnostics
   in string `eval`.
 - Retain lexical IO handles captured by interpreter-fallback closures.
+- Keep anonymous filehandles alive when stored through methods or attributes.
+- Preserve anonymous filehandles returned through nested scalar calls.
+- Skip unsupported fork calls in nested no-plan Test::More subtests.
 - Keep compile-time pragma changes inside string `eval` scoped to that eval.
 - Keep deferred owner-release metadata aligned during concurrent thread cleanup.
 - Keep literal regex compile traces stable across ithreads and cache static quote
@@ -28,6 +35,8 @@ priorities and future plans.
   keys.
 - Preserve overload results when string concatenation fetches a tied operand.
 - Preserve strict-subs syntax errors in dynamic calls and clear stale input context after localized glob restoration.
+- Preserve pending gzip input when inflation uses limited output buffers.
+- Keep imported CVs callable through cloned direct-call sites after namespace cleanup.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
