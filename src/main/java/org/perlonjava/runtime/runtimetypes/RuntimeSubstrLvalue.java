@@ -41,6 +41,21 @@ public class RuntimeSubstrLvalue extends RuntimeBaseProxy {
 
     public RuntimeSubstrLvalue(
             RuntimeScalar parent, String str, int offset, int length, boolean toEnd) {
+        this(parent, str, offset, length, toEnd, true);
+    }
+
+    /**
+     * @param observeParent whether the proxy must track later assignments to
+     *                      its parent.  A proxy consumed within the expression
+     *                      that created it (scalar rvalue context, or the
+     *                      internal proxy of four-argument substr) cannot be
+     *                      read after the parent changes, unless a reference
+     *                      to it is taken; {@link #createReference()} then
+     *                      starts observing.
+     */
+    public RuntimeSubstrLvalue(
+            RuntimeScalar parent, String str, int offset, int length, boolean toEnd,
+            boolean observeParent) {
         this.lvalue = parent;
         this.offset = offset;
         this.length = length;
@@ -55,7 +70,27 @@ public class RuntimeSubstrLvalue extends RuntimeBaseProxy {
         // this snapshot.  Reading taint through the parent here would invoke
         // FETCH a second time for the same operation.
         this.tainted = parent.tainted;
-        parent.registerSubstrLvalue(this);
+        if (observeParent) {
+            observingParent = true;
+            parent.registerSubstrLvalue(this);
+        }
+    }
+
+    /** True once this proxy is registered with its parent for refreshes. */
+    private boolean observingParent;
+
+    /**
+     * {@code \substr(...)} is compiled in scalar context, so its proxy may
+     * have been created without observing the parent.  The reference can be
+     * read after later parent assignments, so start observing here.
+     */
+    @Override
+    public RuntimeScalar createReference() {
+        if (!observingParent && lvalue != null) {
+            observingParent = true;
+            lvalue.registerSubstrLvalue(this);
+        }
+        return super.createReference();
     }
 
     /**
