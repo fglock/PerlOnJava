@@ -5655,7 +5655,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * state-variable store), so preserve that source identity at binding time.
      */
     private void tagGeneratedLexicalSubCell(String variableName, RuntimeBase cell) {
-        if (!(cell instanceof RuntimeScalar scalar) || scalar.lexicalSubName != null) {
+        if (!(cell instanceof RuntimeScalar scalar) || scalar.lexicalSubName != null
+                || !variableName.contains("__lexsub_")) {
             return;
         }
         String name = variableName.startsWith("$") ? variableName.substring(1) : variableName;
