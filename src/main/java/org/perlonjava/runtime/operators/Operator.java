@@ -440,6 +440,13 @@ public class Operator {
         }
         int lvalueOffset = offset;
         int lvalueLength = length;
+        // Only a proxy that can outlive this expression must follow later
+        // parent assignments: lvalue and list contexts (foreach and call
+        // argument aliases, lvalue-sub returns).  Scalar rvalue results are
+        // consumed immediately; references register on creation.
+        boolean observeParent = !hasReplacement
+                && ctx != RuntimeContextType.SCALAR
+                && ctx != RuntimeContextType.VOID;
 
         // Handle negative offsets (count from the end of the string)
         if (offset < 0) {
@@ -473,11 +480,12 @@ public class Operator {
                 if (adjustedLength == 0) {
                     // Adjusted length is exactly zero - return empty string (defined), no warning
                     if (hasReplacement) {
-                        var lvalue = new RuntimeSubstrLvalue(target, "", 0, 0, false);
+                        var lvalue = new RuntimeSubstrLvalue(target, "", 0, 0, false, false);
                         lvalue.setUsingParentSnapshot(replacementScalar, str);
                         return new RuntimeScalar("");
                     }
-                    return new RuntimeSubstrLvalue((RuntimeScalar) args[0], "", 0, 0);
+                    return new RuntimeSubstrLvalue(
+                            (RuntimeScalar) args[0], "", 0, 0, false, observeParent);
                 }
                 // Reduce length by the overshoot, no warning
                 if (length >= 0) length = adjustedLength;
@@ -516,7 +524,8 @@ public class Operator {
         if (length <= 0) {
             if (hasReplacement) {
                 // With replacement, still need to handle the replacement at position 0
-                var lvalue = new RuntimeSubstrLvalue((RuntimeScalar) args[0], "", offset, 0);
+                var lvalue = new RuntimeSubstrLvalue(
+                        (RuntimeScalar) args[0], "", offset, 0, false, false);
                 lvalue.setUsingParentSnapshot(replacementScalar, str);
                 RuntimeScalar retVal = new RuntimeScalar("");
                 if (((RuntimeScalar) args[0]).type == RuntimeScalarType.BYTE_STRING) {
@@ -524,7 +533,8 @@ public class Operator {
                 }
                 return retVal;
             }
-            return new RuntimeSubstrLvalue((RuntimeScalar) args[0], "", offset, 0);
+            return new RuntimeSubstrLvalue(
+                    (RuntimeScalar) args[0], "", offset, 0, false, observeParent);
         }
 
         // Extract the substring (offset/length are in Perl logical characters)
@@ -539,7 +549,8 @@ public class Operator {
         // alias remains live: a negative offset is re-evaluated if the parent
         // scalar is replaced while the alias is still in scope.
         var lvalue = new RuntimeSubstrLvalue(
-                target, result, lvalueOffset, lvalueLength, !hasExplicitLength);
+                target, result, lvalueOffset, lvalueLength, !hasExplicitLength,
+                observeParent);
         if (bytesMode) {
             lvalue.type = RuntimeScalarType.BYTE_STRING;
         }
