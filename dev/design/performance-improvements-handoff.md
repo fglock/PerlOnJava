@@ -1,6 +1,6 @@
 # Performance improvements handoff
 
-Status: Active (updated 2026-12-11)
+Status: Active (updated 2026-12-12)
 
 ## Goal
 
@@ -15,16 +15,18 @@ through [#2370](https://github.com/fglock/PerlOnJava/issues/2370) in one PR.
 
 ## Current state
 
-[Draft PR #2375](https://github.com/fglock/PerlOnJava/pull/2375), branch
-`perf/issues-2368-2370`, branch tip `14fb0406c`, with implementation and gate results on `d599bb358`. The last live PR lookup failed
-because `api.github.com` was unreachable; verify the remote head and state
-before pushing. The PR stays draft until the acceptance protocol is complete.
+Draft PR #2375 is open at
+[`41336653a`](https://github.com/fglock/PerlOnJava/pull/2375), branch
+`perf/issues-2368-2370`. The branch was pushed after the full `make` gate
+passed. CI is queued or in progress. The PR remains draft until the full
+acceptance protocol and CI are reviewed.
 
-The head passed `nice -n 19 make`, `nice -n 19 make test-bundled-modules`,
-and `nice -n 19 make check-links` locally (logs under `/tmp/r`, not durable).
-CI results for this head have not been reviewed. Every change since
-`2a93af7eb` has a changelog entry under `## Work in progress` in
-`docs/about/changelog.md`; that list is the authoritative summary of the PR.
+`nice -n 19 make` passed on this code head. `make test-bundled-modules` passed
+after the runtime changes; the later code change only restored the example's
+quiet behavior for `--resolution none`. `make check-links` passed after this
+handoff update. Every change since `2a93af7eb` has a changelog entry under
+`## Work in progress` in `docs/about/changelog.md`; that list is the authoritative
+summary of the PR.
 The main groups:
 
 - Call and ownership costs: lazy argument frames, staged argument reads,
@@ -110,6 +112,24 @@ timeout 36000 .venv/bin/python dev/bench/performance_over_perl.py \
 
 Benchmarks must run unsandboxed so the harness can verify process niceness.
 
+### Current-head Life and CLI measurements
+
+On committed head `41336653a7d4e49156098d0c101ecde12ddc04f7`, the seven-pair
+Life-only run measured 1.514x Perl (95% interval 1.500-1.527). The report is
+`/tmp/r/life-accept-41336653.json`. It is diagnostic because it requested only
+`life`, not the complete #1863 portfolio. It uses the documented warmed,
+rendering-disabled 128x100 kernel and does not represent the normal CLI's
+Braille output path.
+
+For the normal 100x100, 5,000-generation Braille CLI run redirected to the same
+file sink, three JVM runs took 5.31-5.53 seconds and three Perl runs took
+2.83-2.92 seconds (about 0.53x). Normalized output hashes matched. At 50,000
+generations with output redirected to `/dev/null`, the JVM took 20.19 seconds
+and Perl 18.56 seconds (0.92x); rendering-disabled runs at that length measured
+10.94 and 13.62 seconds respectively. These CLI probes are not acceptance
+evidence. The short rendered CLI remains slower than Perl and should stay
+visible as a separate limitation.
+
 ### Indicative single-run ratios on later builds
 
 CPU-time throughput ratios against v5.44.1 from `performance_workload.pl`,
@@ -131,24 +151,21 @@ small_array_construct_push, method_get_self, and method_return_self.
 
 ## Next steps
 
-1. **Complete acceptance.** The diagnostic run currently clears the 1.30
-   lower-bound target for all workloads, but the #1863 portfolio protocol is
-   incomplete and several workloads have fewer than seven complete pairs.
-   Pin the Perl source revision, complete the portfolio, and repeat on the
-   final head. The harness reported no failures; pair eligibility is the
-   remaining measurement limitation.
-2. **Gate and publish the branch.** The code head `d599bb358` passed
-   `nice -n 19 make`, `nice -n 19 make test-bundled-modules`, and
-   `nice -n 19 make check-links`. The Markdown handoff update still needs
-   `make check-links`. Verify live PR #2375 and the remote head, then push the
-   gated branch. Do not post issue comments without maintainer authorization.
-3. **Finish the deliverables.** Regenerate
+1. **Complete acceptance.** The latest 19-workload diagnostic run on
+   `d599bb358` clears the 1.30 lower-bound target for all reported workloads,
+   but the #1863 portfolio is incomplete and several workloads have fewer
+   than seven complete pairs. It must be repeated on the current head.
+   The current seven-pair `life`-only result is also diagnostic. Pin the Perl
+   source revision, complete the full portfolio, and repeat on the final head.
+   Review the queued CI checks before marking the PR ready. Do not post issue
+   comments without maintainer authorization.
+2. **Finish the deliverables.** Regenerate
    `dev/bench/three_engine_comparison.md`; update this document with the final
    protocol results; refresh the claims and a short checkpoint on #2366-#2370
    (ask the maintainer before posting outside existing claims); move this plan
    to `dev/archive/design/` and current behavior to `dev/architecture/` when
    the goal is met.
-4. **Cleanup.** Remove the worktree `/tmp/poj-wt-dom`, local branches
+3. **Cleanup.** Remove the worktree `/tmp/poj-wt-dom`, local branches
    `perf/classcache`, `perf/classcache-backup`, `perf/classcache2`,
    `perf/next`, and `perf/lexical-dominance` (all merged into the PR), and
    agent worktrees under `.claude/worktrees/` with their branches, only after
