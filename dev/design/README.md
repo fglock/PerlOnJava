@@ -108,7 +108,7 @@ Proposals and plans for work that is being considered or is in progress.
 | [pdl-cuda.md](pdl-cuda.md) | Numerical performance for PerlOnJava: PDL, NumPy, and CUDA | proposed; implementation has not started. Research baseline… |
 | [perf-dbic-safe-port.md](perf-dbic-safe-port.md) | DBIC-Safe Perf Port Plan | — |
 | [performance-delivery-selection.md](performance-delivery-selection.md) | Curated performance delivery selection | — |
-| [performance-improvements-handoff.md](performance-improvements-handoff.md) | Performance improvements handoff | Active (updated 2026-12-11) |
+| [performance-improvements-handoff.md](performance-improvements-handoff.md) | Performance improvements handoff | Active (updated 2026-12-12) |
 | [performance-over-perl.md](performance-over-perl.md) | Performance over Perl benchmark authority | — |
 | [perl-ownership-rewrite.md](perl-ownership-rewrite.md) | Perl-compatible ownership rewrite | Phase 1 is complete; Phase 2 is in progress. HTML-Tree 5.07… |
 | [perl-regex-library-rfc.md](perl-regex-library-rfc.md) | RFC: Embeddable Perl-Compatible Regex Library for the JVM | — |
