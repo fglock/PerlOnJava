@@ -250,6 +250,7 @@ These are loaded automatically or via `use`:
 | `Scalar::Util::Numeric` | Java + Perl | `isnum`, `isint`, `isuv`, `isbig`, `isfloat`, `isneg`, `isinf`, `isnan`, `uvmax` |
 | `Scalar::Util::LooksLikeNumber` | Java + Perl | Raw `looks_like_number()` return flags |
 | `Scalar::Readonly` | Java + Perl | Scalar read-only query, enable, and disable operations replacing the CPAN XS implementation |
+| `Const::XS` | Perl | `const`, recursive read-only and writable operations, read-only copies, and status checks backed by `Internals::SvREADONLY`; optional `Import::Export` integration is not bundled |
 | `Scalar::Type` | Java + Perl | Scalar storage-type introspection without native XS |
 | `List::Util` | Java | `reduce`, `first`, `min`, `max`, `sum`, `mesh`/`zip`, etc. |
 | `Hash::Util` | Java | Restricted-key enforcement and key/value/hash locks; `lock_keys`, `lock_keys_plus`, inspection helpers, and `lock_hash` are implemented. |
