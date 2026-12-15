@@ -2789,10 +2789,12 @@ public class BytecodeInterpreter {
                                 int register = bytecode[pc++];
                                 // This is lexical storage, not an expression
                                 // result.  Centralize the writable-cell test:
-                                // a skipped declaration may inherit a pooled
-                                // read-only literal through register reuse.
+                                // a skipped declaration may inherit an unrelated
+                                // list or scalar expression through register reuse.
+                                RuntimeScalar scalar = registers[register] instanceof RuntimeScalar value
+                                        ? value : null;
                                 registers[register] = RuntimeScalar.materializeLexicalCell(
-                                        (RuntimeScalar) registers[register]);
+                                        scalar);
                             }
 
                             case Opcodes.INITIALIZE_LEXICAL_SCALAR -> {

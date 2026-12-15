@@ -20,6 +20,8 @@ priorities and future plans.
 - Preserve the source package across nested imports and generated evals.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
+- Match JVM semantics for skipped lexical declarations, localized hash slices,
+  and `sprintf` format context in the bytecode interpreter.
 
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
