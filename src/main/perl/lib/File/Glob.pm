@@ -140,6 +140,7 @@ sub glob {
 
 sub _has_glob_magic {
     my ($pattern) = @_;
+    my $windows_path = _is_windows_path_pattern($pattern);
     my $escaped = 0;
     for my $ch (split //, $pattern) {
         if ($escaped) {
@@ -147,6 +148,7 @@ sub _has_glob_magic {
             next;
         }
         if ($ch eq '\\') {
+            next if $windows_path;
             $escaped = 1;
             next;
         }
@@ -155,8 +157,18 @@ sub _has_glob_magic {
     return 0;
 }
 
+sub _is_windows_path_pattern {
+    my ($pattern) = @_;
+    return 0 unless $^O eq 'MSWin32';
+
+    return 1 if $pattern =~ m{\A(?:[A-Za-z]:[\\/]|\\\\)};
+    return 1 if $pattern =~ /\s/ && $pattern =~ m{[\\/]};
+    return 0;
+}
+
 sub _dequote {
     my ($pattern) = @_;
+    return $pattern if _is_windows_path_pattern($pattern);
     $pattern =~ s/\\(.)/$1/gs;
     return $pattern;
 }
