@@ -9734,36 +9734,44 @@ public class BytecodeCompiler implements Visitor {
         emitReg(ignoredEvalResult);
         emit(RuntimeContextType.SCALAR);
 
-        if (node.catchParameter != null) {
-            OperatorNode catchDeclaration = new OperatorNode(
-                    "my", node.catchParameter, node.getIndex());
-            compileNode(catchDeclaration, -1, RuntimeContextType.SCALAR);
-            int catchReg = lastResultReg;
+        // The implicit catch variable belongs to the catch body's lexical
+        // scope. Keep its register inside a dedicated compiler scope so the
+        // exception payload is released when the catch ends instead of being
+        // retained by the surrounding block.
+        boolean hasCatchParameterScope = node.catchParameter != null;
+        if (hasCatchParameterScope) enterScope();
+        try {
+            if (node.catchParameter != null) {
+                OperatorNode catchDeclaration = new OperatorNode(
+                        "my", node.catchParameter, node.getIndex());
+                compileNode(catchDeclaration, -1, RuntimeContextType.SCALAR);
+                int catchReg = lastResultReg;
 
-            int errorReg = allocateRegister();
-            emit(Opcodes.LOAD_GLOBAL_SCALAR);
-            emitReg(errorReg);
-            emit(addToStringPool("main::@"));
-            emit(Opcodes.ASSIGN_LEXICAL_SCALAR);
-            emitReg(catchReg);
-            emitReg(errorReg);
-        }
+                int errorReg = allocateRegister();
+                emit(Opcodes.LOAD_GLOBAL_SCALAR);
+                emitReg(errorReg);
+                emit(addToStringPool("main::@"));
+                emit(Opcodes.ASSIGN_LEXICAL_SCALAR);
+                emitReg(catchReg);
+                emitReg(errorReg);
 
-        // A named catch transfers the exception to its lexical variable and
-        // clears $@. An unbound catch leaves the exception available in $@.
-        if (node.catchParameter != null) {
-            int emptyErrorReg = allocateRegister();
-            emit(Opcodes.LOAD_STRING);
-            emitReg(emptyErrorReg);
-            emit(addToStringPool(""));
-            emit(Opcodes.STORE_GLOBAL_SCALAR);
-            emit(addToStringPool("main::@"));
-            emitReg(emptyErrorReg);
-        }
+                // A named catch transfers the exception to its lexical
+                // variable and clears $@. An unbound catch leaves it in $@.
+                int emptyErrorReg = allocateRegister();
+                emit(Opcodes.LOAD_STRING);
+                emitReg(emptyErrorReg);
+                emit(addToStringPool(""));
+                emit(Opcodes.STORE_GLOBAL_SCALAR);
+                emit(addToStringPool("main::@"));
+                emitReg(emptyErrorReg);
+            }
 
-        compileNode(node.catchBlock, resultReg, currentCallContext);
-        if (lastResultReg >= 0) {
-            emitAliasWithTarget(resultReg, lastResultReg);
+            compileNode(node.catchBlock, resultReg, currentCallContext);
+            if (lastResultReg >= 0) {
+                emitAliasWithTarget(resultReg, lastResultReg);
+            }
+        } finally {
+            if (hasCatchParameterScope) exitScope(true);
         }
 
         int finallyPc = bytecodeSize;
