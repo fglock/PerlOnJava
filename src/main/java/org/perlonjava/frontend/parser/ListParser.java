@@ -8,7 +8,11 @@ import org.perlonjava.frontend.astnode.NumberNode;
 import org.perlonjava.frontend.astnode.OperatorNode;
 import org.perlonjava.frontend.lexer.LexerToken;
 import org.perlonjava.frontend.lexer.LexerTokenType;
+import org.perlonjava.frontend.semantic.SymbolTable;
 import org.perlonjava.runtime.runtimetypes.PerlCompilerException;
+import org.perlonjava.runtime.runtimetypes.GlobalVariable;
+import org.perlonjava.runtime.runtimetypes.RuntimeCode;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -400,6 +404,14 @@ public class ListParser {
             return false;
         }
 
+        // A user-defined when(&) call can appear after a comma in an
+        // unparenthesized argument list. Keep it in the list when its block
+        // argument and visible prototype identify a function call; otherwise
+        // the expression parser mistakes it for the postfix switch modifier.
+        if (token.text.equals("when") && isUserDefinedWhenBlockCall(parser)) {
+            return false;
+        }
+
         // Special case: keywords before => should be treated as barewords, not terminators
         if (AUTOQUOTABLE_KEYWORDS.contains(token.text)) {
             // Look ahead to see if => follows
@@ -411,6 +423,35 @@ public class ListParser {
         }
 
         return true;
+    }
+
+    private static boolean isUserDefinedWhenBlockCall(Parser parser) {
+        int nextIndex = parser.tokenIndex + 1;
+        while (nextIndex < parser.tokens.size()
+                && parser.tokens.get(nextIndex).type == LexerTokenType.WHITESPACE) {
+            nextIndex++;
+        }
+        if (nextIndex >= parser.tokens.size()
+                || !parser.tokens.get(nextIndex).text.equals("{")) {
+            return false;
+        }
+
+        SymbolTable.SymbolEntry lexicalEntry = parser.ctx.symbolTable.getSymbolEntry("&when");
+        if (lexicalEntry != null && lexicalEntry.ast() instanceof OperatorNode lexicalSub) {
+            Object prototype = lexicalSub.getAnnotation("prototype");
+            if (prototype instanceof String value && value.startsWith("&")) {
+                return true;
+            }
+        }
+
+        String currentPackage = parser.ctx.symbolTable.getCurrentPackage();
+        String subroutineName = currentPackage + "::when";
+        if (!GlobalVariable.isGlobalCodeRefDefined(subroutineName)) {
+            return false;
+        }
+        RuntimeScalar codeRef = GlobalVariable.getGlobalCodeRef(subroutineName);
+        RuntimeScalar prototype = RuntimeCode.prototype(codeRef, currentPackage);
+        return prototype.getDefinedBoolean() && prototype.toString().startsWith("&");
     }
 
     /**

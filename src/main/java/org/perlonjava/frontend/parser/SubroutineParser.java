@@ -39,6 +39,8 @@ import static org.perlonjava.frontend.parser.TokenUtils.peek;
 
 public class SubroutineParser {
     private static final AtomicLong FUNCTION_PARAMETERS_INSTALLER_SEQUENCE = new AtomicLong();
+    private static final Set<String> STRICT_SUBS_WORD_COMPARISONS = Set.of(
+            "eq", "ne", "lt", "gt", "le", "ge", "cmp");
 
     // Create a static semaphore with 1 permit
     private static final Semaphore semaphore = new Semaphore(1);
@@ -681,6 +683,14 @@ public class SubroutineParser {
                     && (INFIX_OP.contains(nextTok.text)
                     || nextTok.text.equals("?")
                     || nextTok.text.equals(":"));
+            if (!subName.contains("::")
+                    && STRICT_SUBS_WORD_COMPARISONS.contains(nextTok.text)
+                    && parser.ctx.symbolTable.isStrictOptionEnabled(
+                    org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_SUBS)) {
+                parser.throwErrorAtToken(currentIndex,
+                        "Bareword \"" + sourceSubName
+                                + "\" not allowed while \"strict subs\" in use");
+            }
             if (!terminator
                     && !infixOp
                     && (nextTok.type != LexerTokenType.IDENTIFIER

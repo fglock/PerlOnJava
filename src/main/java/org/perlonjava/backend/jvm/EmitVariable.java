@@ -117,7 +117,8 @@ public class EmitVariable {
                     // undeclared package array named `$`.
                     || name.equals("$")
                     || name.equals("+")
-                    || name.equals("-");
+                    || name.equals("-")
+                    || name.equals("!");
         }
         return false;
     }

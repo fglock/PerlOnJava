@@ -120,7 +120,7 @@ public class Whitespace {
         return tokenIndex;
     }
 
-    private static int skipPodSection(int tokenIndex, List<LexerToken> tokens) {
+    static int skipPodSection(int tokenIndex, List<LexerToken> tokens) {
         boolean beginsWithCut = isCutDirective(tokenIndex, tokens);
         boolean firstLine = true;
         while (tokenIndex < tokens.size()) {
