@@ -1085,37 +1085,32 @@ public class WarnDie {
      * @return String with filehandle context (including leading ", "), or null if no context
      */
     public static String getFilehandleContext() {
-        RuntimeIO handle = RuntimeIO.getLastAccessedHandle();
-        boolean usingRetainedReadlineHandle = false;
+        // The last accessed handle also backs $. and can outlive the readline
+        // call that set it. Only the dynamically scoped readline handle marks
+        // context that is still relevant to a warning or error.
+        RuntimeIO handle = RuntimeIO.getLastReadlineHandle();
         if (handle == null || (handle.currentLineNumber == 0 && handle.currentChunkNumber == 0)) {
-            handle = RuntimeIO.getLastReadlineHandle();
-            usingRetainedReadlineHandle = handle != null;
+            return null;
         }
-        if (handle != null && (handle.currentLineNumber > 0 || handle.currentChunkNumber > 0)) {
-            String handleName = findFilehandleName(handle);
-            if (handleName != null) {
-                // Perl 5 uses "line" only when $/ is exactly "\n".
-                // Everything else (undef, "", custom separator, ref) uses "chunk".
-                String unit = "chunk";
-                try {
-                    RuntimeScalar rs = GlobalVariable.getGlobalVariable("main::/");
-                    if (rs.type != RuntimeScalarType.UNDEF && "\n".equals(rs.toString())) {
-                        unit = "line";
-                    }
-                } catch (Exception ignored) {
-                    // Default to "chunk" if we can't read $/
-                }
-                int recordNumber = "chunk".equals(unit)
-                        ? Math.max(handle.currentChunkNumber, handle.currentLineNumber)
-                        : handle.currentLineNumber;
-                String context = ", <" + handleName + "> " + unit + " " + recordNumber;
-                if (usingRetainedReadlineHandle) {
-                    RuntimeIO.setLastReadlineHandle(null);
-                }
-                return context;
+        String handleName = findFilehandleName(handle);
+        if (handleName == null) {
+            return null;
+        }
+        // Perl 5 uses "line" only when $/ is exactly "\n".
+        // Everything else (undef, "", custom separator, ref) uses "chunk".
+        String unit = "chunk";
+        try {
+            RuntimeScalar rs = GlobalVariable.getGlobalVariable("main::/");
+            if (rs.type != RuntimeScalarType.UNDEF && "\n".equals(rs.toString())) {
+                unit = "line";
             }
+        } catch (Exception ignored) {
+            // Default to "chunk" if we can't read $/
         }
-        return null;
+        int recordNumber = "chunk".equals(unit)
+                ? Math.max(handle.currentChunkNumber, handle.currentLineNumber)
+                : handle.currentLineNumber;
+        return ", <" + handleName + "> " + unit + " " + recordNumber;
     }
 
     /**
