@@ -2499,6 +2499,14 @@ sub _try_perlonjava_fallback_pl {
     # that action are available to the metadata-driven MakeMaker fallback.
     return 0 unless $self->_perlonjava_run_build_code_action;
 
+    # Some Makefile.PL files create pure-Perl modules after checking Config
+    # for native APIs. Retry the configure script with native Config probes
+    # enabled so those generated modules exist before the metadata-only
+    # Makefile is written. The generated Makefile from this pass is replaced
+    # below; only its pure-Perl side effects are retained.
+    $self->_perlonjava_run_makefile_pl_for_generated_modules
+        if -f 'Makefile.PL';
+
     my $module_name = $args->{NAME};
     my $version = $args->{VERSION};
 
@@ -2525,6 +2533,44 @@ sub _try_perlonjava_fallback_pl {
     my $ret = system($^X, $fallback_pl);
     return 0 if $ret != 0;
     return -f "Makefile" ? 1 : 0;
+}
+
+sub _perlonjava_run_makefile_pl_for_generated_modules {
+    my ($self) = @_;
+    my $runner = '.perlonjava-fallback-configure.pl';
+    return 0 unless open my $fh, '>', $runner;
+    print {$fh} <<'RUNNER';
+use strict;
+use warnings;
+use Config ();
+
+my %config = %Config::Config;
+untie %Config::Config if tied %Config::Config;
+%Config::Config = %config;
+for my $key (keys %Config::Config) {
+    $Config::Config{$key} = 'define' if $key =~ /^d_/;
+}
+$Config::Config{useposix} = 'define';
+$Config::Config{d_sigaction} = 'define';
+
+my $script = shift @ARGV or die "missing Makefile.PL path\n";
+$0 = $script;
+my $result = do "./$script";
+die $@ if $@;
+die "$script could not be loaded: $!\n" unless defined $result;
+RUNNER
+    close $fh or do { unlink $runner; return 0; };
+
+    require PerlOnJava::Process;
+    local $ENV{PERL_MM_USE_DEFAULT} = 1;
+    local $ENV{JCPAN_RUN_BUNDLED_TESTS} = 1;
+    my $result = PerlOnJava::Process::run_process(
+        argv    => [ $^X, $runner, 'Makefile.PL' ],
+        timeout => 60,
+        tee     => 1,
+    );
+    unlink $runner;
+    return $result->{exit_code} == 0 ? 1 : 0;
 }
 
 sub _perlonjava_run_build_code_action {
