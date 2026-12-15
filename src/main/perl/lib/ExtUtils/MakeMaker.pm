@@ -1204,6 +1204,7 @@ INSTALLSITELIB = $installsitelib
 INSTALLDIRS = $install_dirs
 INC = $inc
 NOECHO = \@
+ECHO = echo
 RM_F = rm -f
 RM_RF = rm -rf
 CP = cp
