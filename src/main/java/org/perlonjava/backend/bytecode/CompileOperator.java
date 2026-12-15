@@ -887,12 +887,9 @@ public class CompileOperator {
         boolean isChainedFileTest = node.operand instanceof OperatorNode nestedOp
                 && nestedOp.operator.length() == 2
                 && nestedOp.operator.charAt(0) == '-';
-        // A chain ending in `_` applies each operator to Perl's cached stat
-        // buffer. Walk the whole nested chain so longer stacks take the same
-        // path as a two-operator stack.
-        boolean chainedCachedStat = isChainedFileTest
-                && fileTestChainEndsInUnderscore(node.operand);
-        if (isUnderscoreOperand || (isChainedFileTest && chainedCachedStat)) {
+        // Every stacked file test consumes the stat cache populated by its
+        // inner test, including chains whose final operand is `_`.
+        if (isUnderscoreOperand || isChainedFileTest) {
             if (isChainedFileTest) {
                 bc.compileNode(node.operand, -1, RuntimeContextType.SCALAR);
             }
@@ -945,17 +942,6 @@ public class CompileOperator {
             bc.emitReg(operandReg);
             bc.lastResultReg = rd;
         }
-    }
-
-    private static boolean fileTestChainEndsInUnderscore(Node operand) {
-        Node current = operand;
-        while (current instanceof OperatorNode nestedOp
-                && nestedOp.operator.length() == 2
-                && nestedOp.operator.charAt(0) == '-') {
-            current = nestedOp.operand;
-        }
-        return current instanceof IdentifierNode identifier
-                && identifier.name.equals("_");
     }
 
     private static void visitIncrDecr(BytecodeCompiler bc, OperatorNode node, String op) {
