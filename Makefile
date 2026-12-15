@@ -196,6 +196,11 @@ check-java-gradle:
 	fi
 
 wrapper: check-java-gradle
+ifeq ($(OS),Windows_NT)
+	gradlew.bat $(GRADLE_LAUNCH_ARGS) wrapper
+else
+	./gradlew $(GRADLE_LAUNCH_ARGS) wrapper
+endif
 
 # Standard build - incremental compilation with parallel tests (5 JVMs; last shard isolates heavy tests)
 build: check-java-gradle
