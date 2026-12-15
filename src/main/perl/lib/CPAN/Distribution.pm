@@ -800,7 +800,13 @@ sub _perlonjava_missing_modules_from_test_output {
 }
 
 sub _perlonjava_capture_test_command {
-    my ($system, $run_process) = @_;
+    my ($system, $run_process, $build_dir) = @_;
+    my $parent_path = $ENV{PATH};
+    local $ENV{PATH} = $parent_path;
+    if (my $perl_bin = CPAN::Distribution::_perlonjava_test_perl_path($build_dir)) {
+        $ENV{PATH} = join $Config::Config{path_sep},
+            $perl_bin, (defined($parent_path) ? $parent_path : "");
+    }
     require PerlOnJava::Process;
     $run_process ||= sub { PerlOnJava::Process::run_process(@_) };
 
@@ -4613,16 +4619,9 @@ sub test {
         # No fork is available on PerlOnJava. Tee the output live while retaining
         # a complete copy, so a canonical missing-module failure can be promoted
         # to a test prerequisite below without hiding long-running test progress.
-        my $perl_bin = CPAN::Distribution::_perlonjava_test_perl_path($builddir);
-        my $parent_path = $ENV{PATH};
-        local $ENV{PATH} = $parent_path;
-        if ($perl_bin) {
-            $ENV{PATH} = join $Config::Config{path_sep},
-                $perl_bin, (defined($parent_path) ? $parent_path : "");
-        }
         my $test_output;
         ($tests_ok, $test_output) =
-            CPAN::Distribution::_perlonjava_capture_test_command($system);
+            CPAN::Distribution::_perlonjava_capture_test_command($system, undef, $builddir);
 
         if (!$tests_ok && $self->_perlonjava_missing_module_retry_available) {
             my @missing =

@@ -9,11 +9,6 @@ plan skip_all => 'requires PerlOnJava without fork'
     if $Config::Config{d_fork} || $^O eq 'MSWin32';
 
 my $build_dir = tempdir(CLEANUP => 1);
-my $bin_dir = CPAN::Distribution::_perlonjava_test_perl_path($build_dir);
-ok($bin_dir, 'created a local PerlOnJava executable directory');
-my $perl = "$bin_dir/perl";
-ok(-x $perl, 'local perl shim is executable');
-
 my $script = "$build_dir/cli-script";
 open my $script_fh, '>', $script or die "open $script: $!";
 print {$script_fh} <<'SCRIPT';
@@ -24,13 +19,17 @@ SCRIPT
 close $script_fh or die "close $script: $!";
 chmod 0755, $script or die "chmod $script: $!";
 
-local $ENV{PATH} = join $Config::Config{path_sep},
-    $bin_dir, (defined($ENV{PATH}) ? $ENV{PATH} : '');
-open my $child, '-|', $script or die "run $script: $!";
-my $archname = <$child>;
-close $child;
-is($?, 0, 'shebang child exits successfully');
-is($archname, "$Config::Config{archname}\n",
+my $parent_path = $ENV{PATH};
+my $quoted_script = $script;
+$quoted_script =~ s/'/'\\''/g;
+my ($tests_ok, $output) = CPAN::Distribution::_perlonjava_capture_test_command(
+    "'$quoted_script'", undef, $build_dir,
+);
+ok($tests_ok, 'captured test command exits successfully');
+is($output, "$Config::Config{archname}\n",
     'env perl starts the same PerlOnJava runtime as the test process');
+is($ENV{PATH}, $parent_path, 'test command restores the parent PATH');
+ok(-x "$build_dir/blib/.perlonjava-bin/perl",
+    'test command creates a local PerlOnJava executable');
 
 done_testing();
