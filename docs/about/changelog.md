@@ -64,6 +64,8 @@ priorities and future plans.
   literals) with native 64-bit arithmetic on the JVM backend when the operands are plain
   integers, falling back to the regular operators otherwise; use this path for bit-packed
   Life's Braille lookup indices and cache the rendered character pairs.
+- Skip integer-tag guards for proven plain lexical operands and remove the cold fallback
+  from safe bitwise expressions.
 - Cache class-name method calls (`Class->new`) per call site on the JVM backend.
 - Fix a class name given as a string with a trailing `::` (`"Foo::"->method`, `can`,
   `isa`, `DOES`, `VERSION`) resolving to package `Foo` instead of the package `Foo::`.

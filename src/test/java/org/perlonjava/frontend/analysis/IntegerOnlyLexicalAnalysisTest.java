@@ -47,6 +47,27 @@ class IntegerOnlyLexicalAnalysisTest extends PerlRuntimeTestBase {
     }
 
     @Test
+    void marksOnlyStraightLineUsesWithKnownPlainValues() throws Exception {
+        BlockAnalysis straightLine = analyze(""
+                + "my $seed = 1; my $word; $word = $seed & 3; $word ^ $seed | 1;");
+
+        assertTrue(hasUseAnnotation(straightLine.root(), "seed",
+                IntegerOnlyLexicalAnalysis.KNOWN_PLAIN_SIGNED_USE));
+        assertTrue(hasUseAnnotation(straightLine.root(), "word",
+                IntegerOnlyLexicalAnalysis.KNOWN_PLAIN_WORD_USE));
+
+        BlockAnalysis conditional = analyze(""
+                + "my $seed = 1; if ($condition) { $seed = 2; } $seed & 3 | 1;");
+        assertFalse(hasUseAnnotation(conditional.root(), "seed",
+                IntegerOnlyLexicalAnalysis.KNOWN_PLAIN_WORD_USE));
+
+        BlockAnalysis overflow = analyze(""
+                + "my $value = 9223372036854775807; ++$value; $value & 3;");
+        assertFalse(hasUseAnnotation(overflow.root(), "value",
+                IntegerOnlyLexicalAnalysis.KNOWN_PLAIN_WORD_USE));
+    }
+
+    @Test
     void rejectsArgumentsReferencesCompoundWritesAndLoopVariables() throws Exception {
         BlockAnalysis analyzed = analyze(""
                 + "my $argument = 1; mutate($argument); "
@@ -105,6 +126,32 @@ class IntegerOnlyLexicalAnalysisTest extends PerlRuntimeTestBase {
                 }
             }
         }
+    }
+
+    private static boolean hasUseAnnotation(Node node, String name, String annotation)
+            throws IllegalAccessException {
+        return hasUseAnnotation(node, name, annotation,
+                Collections.newSetFromMap(new IdentityHashMap<>()));
+    }
+
+    private static boolean hasUseAnnotation(Node node, String name, String annotation,
+                                            Set<Node> seen) throws IllegalAccessException {
+        if (node == null || !seen.add(node)) return false;
+        if (node instanceof OperatorNode variable && "$".equals(variable.operator)
+                && variable.operand instanceof org.perlonjava.frontend.astnode.IdentifierNode id
+                && name.equals(id.name) && Boolean.TRUE.equals(variable.getAnnotation(annotation))) {
+            return true;
+        }
+        for (Field field : node.getClass().getFields()) {
+            if (Modifier.isStatic(field.getModifiers())) continue;
+            Object value = field.get(node);
+            if (value instanceof Node child && hasUseAnnotation(child, name, annotation, seen)) return true;
+            if (value instanceof Iterable<?> children) {
+                for (Object child : children) if (child instanceof Node childNode
+                        && hasUseAnnotation(childNode, name, annotation, seen)) return true;
+            }
+        }
+        return false;
     }
 
     private static void collectScalarTargets(Node node, List<OperatorNode> found) {

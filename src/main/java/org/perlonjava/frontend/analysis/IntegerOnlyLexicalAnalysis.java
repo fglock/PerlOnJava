@@ -4,17 +4,22 @@ import org.perlonjava.frontend.astnode.BinaryOperatorNode;
 import org.perlonjava.frontend.astnode.BlockNode;
 import org.perlonjava.frontend.astnode.FormatNode;
 import org.perlonjava.frontend.astnode.For1Node;
+import org.perlonjava.frontend.astnode.For3Node;
 import org.perlonjava.frontend.astnode.IdentifierNode;
+import org.perlonjava.frontend.astnode.IfNode;
 import org.perlonjava.frontend.astnode.ListNode;
 import org.perlonjava.frontend.astnode.Node;
 import org.perlonjava.frontend.astnode.NumberNode;
 import org.perlonjava.frontend.astnode.OperatorNode;
 import org.perlonjava.frontend.astnode.StringNode;
 import org.perlonjava.frontend.astnode.SubroutineNode;
+import org.perlonjava.frontend.astnode.TernaryOperatorNode;
+import org.perlonjava.frontend.astnode.TryNode;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -27,6 +32,8 @@ import java.util.Set;
 /** Finds scalar lexicals whose values cannot become references, strings, or tied values. */
 public final class IntegerOnlyLexicalAnalysis {
     public static final String ANNOTATION = "integerOnlyLexical";
+    public static final String KNOWN_PLAIN_WORD_USE = "integerOnlyKnownPlainWordUse";
+    public static final String KNOWN_PLAIN_SIGNED_USE = "integerOnlyKnownPlainSignedUse";
 
     private static final Set<String> INTEGER_OPERATORS = Set.of(
             "+", "-", "*", "&", "|", "^", "binary&", "binary|", "binary^", "<<", ">>");
@@ -168,6 +175,7 @@ public final class IntegerOnlyLexicalAnalysis {
             }
         } while (changed);
 
+        annotateKnownPlainUses(root, eligible);
         for (String name : eligible) {
             for (OperatorNode declaration : declarations.get(name)) {
                 declaration.setAnnotation(ANNOTATION, Boolean.TRUE);
@@ -183,6 +191,201 @@ public final class IntegerOnlyLexicalAnalysis {
                     && ("eval".equals(operator.operator) || "format".equals(operator.operator))) return true;
         }
         return false;
+    }
+
+    private static void annotateKnownPlainUses(Node root, Set<String> eligible) {
+        if (!(root instanceof BlockNode block) || eligible.isEmpty()) return;
+        analyzeBlockForKnownValues(block, eligible, new LinkedHashMap<>());
+    }
+
+    private static void analyzeBlockForKnownValues(BlockNode block, Set<String> eligible,
+                                                   Map<String, Integer> knownValues) {
+        for (Node statement : block.elements) {
+            analyzeStatementForKnownValues(statement, eligible, knownValues);
+        }
+    }
+
+    private static void analyzeStatementForKnownValues(Node statement, Set<String> eligible,
+                                                       Map<String, Integer> knownValues) {
+        if (statement instanceof BinaryOperatorNode binary && "=".equals(binary.operator)) {
+            if (isIntegerExpression(binary.right)) annotateKnownReads(binary.right, eligible, knownValues);
+            List<OperatorNode> targets = assignedScalarTargets(binary.left);
+            if (!isSingleScalarTarget(binary.left) || targets.size() != 1) {
+                for (OperatorNode target : targets) clearKnownValue(target, eligible, knownValues);
+                return;
+            }
+            String name = scalarName(targets.getFirst());
+            if (name == null || !eligible.contains(name)) return;
+            Integer valueType = knownIntegerValueType(binary.right, eligible, knownValues);
+            if (valueType == null) knownValues.remove(name);
+            else knownValues.put(name, valueType);
+            return;
+        }
+        if (statement instanceof OperatorNode operator && "my".equals(operator.operator)) {
+            for (OperatorNode target : scalarTargets(operator.operand)) {
+                clearKnownValue(target, eligible, knownValues);
+            }
+            return;
+        }
+        if (statement instanceof IfNode conditional) {
+            if (isIntegerExpression(conditional.condition)) {
+                annotateKnownReads(conditional.condition, eligible, knownValues);
+            }
+            analyzeBranchForKnownValues(conditional.thenBranch, eligible, knownValues);
+            analyzeBranchForKnownValues(conditional.elseBranch, eligible, knownValues);
+            knownValues.clear();
+            return;
+        }
+        if (statement instanceof For1Node loop) {
+            analyzeBranchForKnownValues(loop.body, eligible, new LinkedHashMap<>());
+            analyzeBranchForKnownValues(loop.continueBlock, eligible, new LinkedHashMap<>());
+            knownValues.clear();
+            return;
+        }
+        if (statement instanceof For3Node loop) {
+            Map<String, Integer> loopValues = new LinkedHashMap<>();
+            analyzeStatementForKnownValues(loop.initialization, eligible, loopValues);
+            if (isIntegerExpression(loop.condition)) {
+                annotateKnownReads(loop.condition, eligible, loopValues);
+            }
+            analyzeBranchForKnownValues(loop.body, eligible, new LinkedHashMap<>());
+            analyzeBranchForKnownValues(loop.continueBlock, eligible, new LinkedHashMap<>());
+            knownValues.clear();
+            return;
+        }
+        if (statement instanceof TryNode tryNode) {
+            analyzeBranchForKnownValues(tryNode.tryBlock, eligible, new LinkedHashMap<>(knownValues));
+            analyzeBranchForKnownValues(tryNode.catchBlock, eligible, new LinkedHashMap<>(knownValues));
+            analyzeBranchForKnownValues(tryNode.finallyBlock, eligible, new LinkedHashMap<>(knownValues));
+            knownValues.clear();
+            return;
+        }
+        if (statement instanceof TernaryOperatorNode ternary) {
+            if (isIntegerExpression(ternary.condition)) {
+                annotateKnownReads(ternary.condition, eligible, knownValues);
+            }
+            if (isIntegerExpression(ternary.trueExpr)) {
+                annotateKnownReads(ternary.trueExpr, eligible, knownValues);
+            }
+            if (isIntegerExpression(ternary.falseExpr)) {
+                annotateKnownReads(ternary.falseExpr, eligible, knownValues);
+            }
+            knownValues.clear();
+            return;
+        }
+        if (statement instanceof BlockNode nested) {
+            analyzeBlockForKnownValues(nested, eligible, new LinkedHashMap<>(knownValues));
+            knownValues.clear();
+            return;
+        }
+        if (isIntegerExpression(statement)) {
+            annotateKnownReads(statement, eligible, knownValues);
+        } else {
+            // Calls, tied/magical operators, labels, and all other control-flow
+            // constructs end the local straight-line proof.
+            knownValues.clear();
+        }
+    }
+
+    private static void analyzeBranchForKnownValues(Node branch, Set<String> eligible,
+                                                    Map<String, Integer> incoming) {
+        if (branch instanceof BlockNode block) {
+            analyzeBlockForKnownValues(block, eligible, new LinkedHashMap<>(incoming));
+        } else if (branch != null) {
+            analyzeStatementForKnownValues(branch, eligible, new LinkedHashMap<>(incoming));
+        }
+    }
+
+    private static void annotateKnownReads(Node expression, Set<String> eligible,
+                                           Map<String, Integer> knownValues) {
+        if (expression instanceof OperatorNode operator) {
+            String name = scalarName(operator);
+            Integer valueType = name == null ? null : knownValues.get(name);
+            if (valueType != null && eligible.contains(name)) {
+                operator.setAnnotation(KNOWN_PLAIN_WORD_USE, Boolean.TRUE);
+                if (valueType == 1) operator.setAnnotation(KNOWN_PLAIN_SIGNED_USE, Boolean.TRUE);
+            } else if (operator.operand != null) {
+                annotateKnownReads(operator.operand, eligible, knownValues);
+            }
+        } else if (expression instanceof BinaryOperatorNode binary) {
+            annotateKnownReads(binary.left, eligible, knownValues);
+            annotateKnownReads(binary.right, eligible, knownValues);
+        } else if (expression instanceof ListNode list) {
+            for (Node element : list.elements) annotateKnownReads(element, eligible, knownValues);
+        }
+    }
+
+    private static Integer knownIntegerValueType(Node expression, Set<String> eligible,
+                                                 Map<String, Integer> knownValues) {
+        if (expression == null) return null;
+        while (expression instanceof ListNode list && list.elements.size() == 1) {
+            expression = list.elements.getFirst();
+        }
+        if (expression instanceof NumberNode number) return integerLiteralType(number.value);
+        if (expression instanceof OperatorNode variable) {
+            String name = scalarName(variable);
+            return name != null && eligible.contains(name) ? knownValues.get(name) : null;
+        }
+        return isSafeBitwiseValue(expression, eligible, knownValues) ? 2 : null;
+    }
+
+    private static boolean isSafeBitwiseValue(Node expression, Set<String> eligible,
+                                              Map<String, Integer> knownValues) {
+        while (expression instanceof ListNode list && list.elements.size() == 1) {
+            expression = list.elements.getFirst();
+        }
+        if (expression instanceof NumberNode number) return integerLiteralType(number.value) != null;
+        if (expression instanceof OperatorNode variable) {
+            String name = scalarName(variable);
+            return name != null && eligible.contains(name) && knownValues.containsKey(name);
+        }
+        if (expression instanceof OperatorNode complement && "~".equals(complement.operator)) {
+            return isSafeBitwiseValue(complement.operand, eligible, knownValues);
+        }
+        if (expression instanceof BinaryOperatorNode binary) {
+            if (Set.of("&", "|", "^", "binary&", "binary|", "binary^")
+                    .contains(binary.operator)) {
+                return isSafeBitwiseValue(binary.left, eligible, knownValues)
+                        && isSafeBitwiseValue(binary.right, eligible, knownValues);
+            }
+            if ("<<".equals(binary.operator) || ">>".equals(binary.operator)) {
+                return isSafeBitwiseValue(binary.left, eligible, knownValues)
+                        && safeShiftCount(binary.right);
+            }
+        }
+        return false;
+    }
+
+    private static boolean safeShiftCount(Node expression) {
+        while (expression instanceof ListNode list && list.elements.size() == 1) {
+            expression = list.elements.getFirst();
+        }
+        if (!(expression instanceof NumberNode number)) return false;
+        try {
+            int count = Integer.parseInt(number.value.replace("_", ""));
+            return count >= 0 && count < 64;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+    }
+
+    private static Integer integerLiteralType(String text) {
+        String value = text.replace("_", "");
+        if (!isIntegerLiteral(value)) return null;
+        try {
+            BigInteger integer = new BigInteger(value);
+            if (integer.compareTo(BigInteger.valueOf(Long.MAX_VALUE)) <= 0) return 1;
+            if (integer.bitLength() <= 64) return 2;
+        } catch (NumberFormatException ignored) {
+            // A literal outside the native IV/UV range needs the regular path.
+        }
+        return null;
+    }
+
+    private static void clearKnownValue(OperatorNode target, Set<String> eligible,
+                                        Map<String, Integer> knownValues) {
+        String name = scalarName(target);
+        if (name != null && eligible.contains(name)) knownValues.remove(name);
     }
 
     private static boolean hasAttributes(Node target, Map<Node, Node> parents) {
@@ -223,7 +426,8 @@ public final class IntegerOnlyLexicalAnalysis {
     }
 
     private static boolean isDirectAssignmentTarget(OperatorNode variable, Node parent) {
-        return parent instanceof BinaryOperatorNode binary && binary.left == variable;
+        return parent instanceof BinaryOperatorNode binary && binary.left == variable
+                && ("=".equals(binary.operator) || isAssignmentOperator(binary.operator));
     }
 
     private static boolean isIncrementTarget(OperatorNode variable, Node parent) {
