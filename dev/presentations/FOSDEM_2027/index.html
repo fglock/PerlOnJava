@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PerlOnJava - FOSDEM 2027</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.0.4/dist/reset.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.0.4/dist/reveal.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.0.4/dist/theme/white.css" id="theme">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css">
+
+    <style>
+        /* One accent colour, one text colour, one muted colour, plus an amber
+           used only for "ask the room" prompts. Content slides are light so
+           they stay legible on a washed-out projector; statement slides are
+           dark so the change of background marks a change of pace. */
+        :root {
+            --ink: #16202e;
+            --muted: #5a6778;
+            --rule: #d5dbe3;
+            --accent: #0b5cad;
+            --accent-soft: #eaf2fb;
+            --panel: #f5f7fa;
+            --dark: #0b2f5c;
+            --amber: #b86a00;
+            --amber-soft: #fff3df;
+            --warn: #a8500a;
+            --r-main-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            --r-heading-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            --r-code-font: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+        }
+
+        body { background: #ffffff; }
+
+        .reveal {
+            font-family: var(--r-main-font);
+            font-size: 26px;
+            font-weight: 400;
+            color: var(--ink);
+        }
+
+        /* Left-aligned, starting at the top: the title is in the same place
+           on every content slide. */
+        .reveal .slides { text-align: left; }
+        .reveal .slides section { padding: 0 8px; }
+
+        .reveal h1, .reveal h2, .reveal h3 {
+            font-family: var(--r-heading-font);
+            color: var(--ink);
+            text-transform: none;
+            letter-spacing: -0.015em;
+            line-height: 1.15;
+            margin: 0;
+        }
+        .reveal h1 { font-size: 2.1em; font-weight: 800; }
+        .reveal h2 {
+            font-size: 1.4em;
+            font-weight: 700;
+            padding-bottom: 0.3em;
+            margin-bottom: 0.55em;
+            border-bottom: 3px solid var(--accent);
+        }
+        .reveal h3 {
+            font-size: 0.8em;
+            font-weight: 600;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin: 0 0 0.35em 0;
+        }
+
+        .reveal p { margin: 0 0 0.55em 0; line-height: 1.4; }
+        .reveal strong { font-weight: 600; color: var(--ink); }
+        .reveal em { font-style: normal; color: var(--accent); font-weight: 500; }
+        .reveal a { color: var(--accent); text-decoration: none; }
+
+        .reveal ul, .reveal ol { display: block; margin: 0 0 0.5em 1.1em; }
+        .reveal li { margin-bottom: 0.38em; line-height: 1.35; }
+
+        /* Code */
+        .reveal code { font-family: var(--r-code-font); font-variant-ligatures: none; }
+        .reveal pre {
+            width: 100%;
+            margin: 0.3em 0 0.6em 0;
+            font-size: 0.66em;
+            box-shadow: none;
+            border: 1px solid var(--rule);
+            border-left: 4px solid var(--accent);
+            border-radius: 4px;
+            background: var(--panel);
+        }
+        .reveal pre code {
+            max-height: 520px;
+            padding: 0.6em 0.9em;
+            line-height: 1.42;
+            background: transparent;
+        }
+        .reveal p code, .reveal li code, .reveal td code, .reveal div > code {
+            font-size: 0.86em;
+            background: var(--accent-soft);
+            border-radius: 3px;
+            padding: 0.05em 0.3em;
+            color: #0a3d75;
+        }
+
+        /* Tables */
+        .reveal table {
+            width: 100%;
+            margin: 0.2em 0 0.6em 0;
+            border-collapse: collapse;
+            font-size: 0.82em;
+        }
+        .reveal table th {
+            text-align: left;
+            font-weight: 600;
+            color: var(--muted);
+            font-size: 0.85em;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 0.4em 0.7em;
+            border-bottom: 2px solid var(--ink);
+        }
+        .reveal table td {
+            padding: 0.42em 0.7em;
+            border-bottom: 1px solid var(--rule);
+            vertical-align: top;
+        }
+        .reveal table tr:last-child td { border-bottom: none; }
+        .reveal table td[align="right"], .reveal table th[align="right"] {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Title slide */
+        .reveal section.title h1 { margin-bottom: 0.25em; }
+        .reveal section.title .subtitle {
+            font-size: 1.15em;
+            color: var(--accent);
+            font-weight: 500;
+            margin-bottom: 1.6em;
+        }
+        .reveal section.title .byline { color: var(--muted); font-size: 0.85em; line-height: 1.5; }
+        .reveal section.title { border-left: 8px solid var(--accent); padding-left: 40px; margin-top: 110px; }
+
+        /* Statement slides: dark background, few words, large type. Used for
+           the opening hook and the mid-talk checkpoint. */
+        .reveal section.statement { padding-top: 60px; color: #dbe7f5; }
+        .reveal section.statement h2 {
+            color: #ffffff;
+            font-size: 2em;
+            font-weight: 800;
+            line-height: 1.12;
+            border-bottom: none;
+            margin-bottom: 0.5em;
+        }
+        .reveal section.statement .lead { font-size: 1.2em; line-height: 1.35; margin-bottom: 1.2em; }
+        .reveal section.statement strong { color: #ffffff; }
+        .reveal section.statement code { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
+        .reveal section.statement .kicker { color: #8fc0f2; }
+        .cards { display: flex; gap: 20px; margin: 0.4em 0 0.9em 0; }
+        .cards > div {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.09);
+            border-top: 4px solid #8fc0f2;
+            padding: 0.55em 0.7em 0.65em 0.7em;
+            font-size: 0.82em;
+            line-height: 1.3;
+        }
+        .cards .n { font-size: 1.55em; font-weight: 800; color: #ffffff; line-height: 1.15; margin-bottom: 0.15em; }
+
+        /* Small label above a title: which of the recurring ideas this is. */
+        .kicker {
+            font-size: 0.72em;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--accent);
+            margin-bottom: 0.25em;
+        }
+
+        /* The single sentence the audience should leave the slide with. */
+        .takeaway {
+            margin-top: 0.7em;
+            padding: 0.5em 0.8em;
+            background: var(--accent-soft);
+            border-left: 5px solid var(--accent);
+            font-weight: 600;
+            font-size: 0.96em;
+            line-height: 1.35;
+        }
+
+        /* A question put to the audience before the answer is shown. */
+        .ask {
+            margin: 0.3em 0 0.5em 0;
+            padding: 0.45em 0.8em;
+            background: var(--amber-soft);
+            border-left: 5px solid var(--amber);
+            font-weight: 600;
+            line-height: 1.35;
+        }
+        .ask::before {
+            content: "Question";
+            display: block;
+            font-size: 0.62em;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--amber);
+        }
+        .answer { margin: 0 0 0.5em 0; padding-left: 0.85em; border-left: 5px solid var(--rule); line-height: 1.35; }
+
+        /* Plain-language definition of a term the audience may have heard. */
+        .define { color: var(--muted); font-size: 0.88em; margin-bottom: 0.7em; }
+        .define strong { color: var(--ink); }
+
+        .cols { display: flex; gap: 36px; align-items: flex-start; }
+        .cols > div { flex: 1; min-width: 0; }
+
+        .small { font-size: 0.8em; }
+        .muted { color: var(--muted); }
+        .warn { color: var(--warn); font-weight: 600; }
+
+        /* Large figures */
+        .figure { display: flex; gap: 28px; margin: 0.2em 0 0.7em 0; }
+        .figure > div { flex: 1; border-top: 4px solid var(--accent); padding-top: 0.3em; }
+        .figure .n {
+            font-size: 2em;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+        }
+        .figure .l { color: var(--muted); font-size: 0.72em; line-height: 1.3; }
+
+        /* Horizontal bar chart. Each .bar sets --v; --max is the axis end. */
+        .bars {
+            --max: 5.4;
+            display: grid;
+            grid-template-columns: 13.5em 1fr;
+            column-gap: 14px;
+            row-gap: 9px;
+            font-size: 0.8em;
+            margin: 0.4em 0 0.5em 0;
+        }
+        .bars .w { align-self: center; }
+        .bars .pair { position: relative; }
+        .bars .bar {
+            position: relative;
+            height: 15px;
+            margin: 2px 0;
+            width: calc(var(--v) / var(--max) * 100%);
+            background: var(--accent);
+        }
+        .bars .bar.other { background: #a9b4c2; }
+        .bars .bar span {
+            position: absolute;
+            left: 100%;
+            top: -3px;
+            margin-left: 7px;
+            font-size: 0.85em;
+            font-weight: 600;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .bars.baseline .pair::before {
+            content: "";
+            position: absolute;
+            left: calc(1 / var(--max) * 100%);
+            top: -5px;
+            bottom: -5px;
+            border-left: 2px dashed var(--ink);
+        }
+        .legend { font-size: 0.72em; color: var(--muted); margin-bottom: 0.6em; }
+        .legend i { display: inline-block; width: 0.9em; height: 0.9em; margin: 0 0.3em 0 0.9em; vertical-align: -0.1em; background: var(--accent); }
+        .legend i.other { background: #a9b4c2; }
+        .legend i.line { width: 0; border-left: 2px dashed var(--ink); background: none; }
+
+        /* Module names as chips */
+        .chips { margin: 0.2em 0 0.6em 0; }
+        .chips span {
+            display: inline-block;
+            margin: 0 0.3em 0.4em 0;
+            padding: 0.15em 0.6em;
+            border: 1.5px solid var(--accent);
+            border-radius: 1em;
+            font-family: var(--r-code-font);
+            font-size: 0.72em;
+            color: #0a3d75;
+            background: var(--accent-soft);
+        }
+        .chips span.new { background: var(--accent); color: #ffffff; }
+
+        /* Chrome. The footer is a section trail: where we are in the talk. */
+        .reveal .slide-number {
+            font-family: var(--r-main-font);
+            font-size: 14px;
+            color: var(--muted);
+            background: transparent;
+            right: 18px;
+            bottom: 14px;
+        }
+        .reveal .progress { height: 4px; color: var(--accent); }
+        .deck-footer {
+            position: fixed;
+            left: 22px;
+            bottom: 14px;
+            z-index: 2;
+            font: 14px var(--r-main-font);
+            color: var(--muted);
+        }
+        .deck-footer span { margin-right: 0.5em; padding: 0.1em 0.55em; border-radius: 1em; }
+        .deck-footer span.here { background: var(--accent); color: #ffffff; font-weight: 600; }
+        body.on-dark .deck-footer, body.on-dark .reveal .slide-number { color: #b9cde4; }
+        body.on-dark .deck-footer span.here { background: #ffffff; color: var(--dark); }
+        .reveal aside.notes { font-size: 1em; }
+    </style>
+</head>
+<body>
+    <div class="deck-footer" id="deck-footer"></div>
+    <div class="reveal">
+        <div class="slides">
+            <section id="deck"
+                     data-separator="^\n---\n$"
+                     data-separator-notes="^Note:"
+                     data-charset="utf-8">
+            </section>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.0.4/dist/reveal.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.0.4/plugin/markdown/markdown.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.0.4/plugin/highlight/highlight.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.0.4/plugin/notes/notes.js"></script>
+
+    <script>
+        // One formatter, two decks: index.html?deck=java or index.html?deck=perl
+        const decks = {
+            java: { file: 'slides-java.md', footer: 'PerlOnJava · FOSDEM 2027 · Free Java devroom' },
+            perl: { file: 'slides-perl.md', footer: 'PerlOnJava · FOSDEM 2027 · Perl and Raku devroom' }
+        };
+        const params = new URLSearchParams(window.location.search);
+        const deck = decks[params.get('deck')] || decks.java;
+        const footer = document.getElementById('deck-footer');
+        document.getElementById('deck').setAttribute('data-markdown', deck.file);
+        if (params.has('print-pdf')) footer.style.display = 'none';
+
+        // index.html?deck=java&check lists slides taller than the slide area.
+        const checking = params.has('check');
+
+        Reveal.initialize({
+            width: 1280,
+            height: 720,
+            margin: 0.06,
+            controls: false,
+            progress: true,
+            center: false,
+            hash: true,
+            slideNumber: 'c/t',
+            transition: 'none',
+            pdfSeparateFragments: false,
+            viewDistance: checking ? 99 : 3,
+            plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+        }).then(() => {
+            // A slide that declares data-section starts a section; the slides
+            // after it inherit the name. The footer shows the trail of
+            // sections with the current one highlighted, so someone who
+            // drifted off can see where the talk is.
+            const sections = [];
+            let current = '';
+            Reveal.getSlides().forEach((slide) => {
+                if (slide.dataset.section !== undefined) current = slide.dataset.section;
+                slide.dataset.section = current;
+                if (current && !sections.includes(current)) sections.push(current);
+            });
+            const paint = () => {
+                const slide = Reveal.getCurrentSlide();
+                document.body.classList.toggle('on-dark', slide.classList.contains('statement'));
+                const here = slide.dataset.section;
+                footer.textContent = '';
+                if (!here) { footer.textContent = deck.footer; return; }
+                sections.forEach((name) => {
+                    const item = document.createElement('span');
+                    item.textContent = name;
+                    if (name === here) item.className = 'here';
+                    footer.appendChild(item);
+                });
+            };
+            Reveal.on('slidechanged', paint);
+            paint();
+
+            if (!checking) return;
+            const limit = 690;
+            const lines = Reveal.getSlides().map((s, i) =>
+                `${s.scrollHeight > limit ? "OVERFLOW" : "ok"} slide ${i + 1}: ${s.scrollHeight}px`);
+            const report = document.createElement("pre");
+            report.id = "overflow-report";
+            report.style.cssText = "position:fixed;top:0;right:0;z-index:9;margin:0;padding:8px;background:#fff;border:1px solid #d5dbe3;font:12px monospace";
+            report.textContent = lines.join("\n");
+            document.body.appendChild(report);
+        });
+    </script>
+</body>
+</html>
