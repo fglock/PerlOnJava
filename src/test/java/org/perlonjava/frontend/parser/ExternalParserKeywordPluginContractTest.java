@@ -1,5 +1,6 @@
 package org.perlonjava.frontend.parser;
 
+import org.perlonjava.PerlRuntimeTestBase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -21,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @Tag("unit")
-class ExternalParserKeywordPluginContractTest {
+class ExternalParserKeywordPluginContractTest extends PerlRuntimeTestBase {
     private static final String MODULE = "ParserKeywordExternalFixture";
 
     private PrintStream originalOut;
