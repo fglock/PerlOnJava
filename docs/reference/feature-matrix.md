@@ -948,7 +948,8 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
   (including legacy `has`), methods, inheritance, roles with `:does`,
   `:repr(HASH)`, `BUILD`, `:strict(params)`, named `ADJUST :params`, and
   field parameters and accessors, including scalar `:accessor` fields.
-  The MOP subset covers class lookup, `name`, `superclasses`, and `add_method`.
+  The MOP subset covers a loadable `Object::Pad::MOP::Class` module, class
+  lookup, `name`, `superclasses`, and `add_method`.
 - ✅  **JSON::DWIW**: relaxed JSON conversion implemented over the bundled
   pure-Perl `JSON::PP` backend.
 - ✅  **Class::MethodMaker**: upstream 2.25 pure-Perl accessor generator with
