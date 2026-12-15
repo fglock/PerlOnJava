@@ -41,6 +41,9 @@ public class POSIX extends PerlModuleBase {
             module.registerMethod("_getgid", "getgid", null);
             module.registerMethod("_getegid", "getegid", null);
             module.registerMethod("_getgroups", "getgroups", null);
+            module.registerMethod("_setuid", "setuid", null);
+            module.registerMethod("_setgid", "setgid", null);
+            module.registerMethod("_pathconf", "pathconf", null);
             module.registerMethod("_getcwd", "getcwd", null);
             module.registerMethod("_strerror", "strerror", null);
             module.registerMethod("_access", "access", null);
@@ -507,6 +510,33 @@ public class POSIX extends PerlModuleBase {
 
     public static RuntimeList getgroups(RuntimeArray args, int ctx) {
         return NativeUtils.getgroups(ctx);
+    }
+
+    public static RuntimeList setuid(RuntimeArray args, int ctx) {
+        if (args.size() != 1) {
+            throw new IllegalArgumentException("Usage: POSIX::setuid(uid)");
+        }
+        int result = NativeUtils.setuid(args.get(0).getInt());
+        return result == 0
+                ? new RuntimeScalar(0).getList()
+                : RuntimeScalarCache.scalarUndef.getList();
+    }
+
+    public static RuntimeList setgid(RuntimeArray args, int ctx) {
+        if (args.size() != 1) {
+            throw new IllegalArgumentException("Usage: POSIX::setgid(gid)");
+        }
+        int result = NativeUtils.setgid(args.get(0).getInt());
+        return result == 0
+                ? new RuntimeScalar(0).getList()
+                : RuntimeScalarCache.scalarUndef.getList();
+    }
+
+    public static RuntimeList pathconf(RuntimeArray args, int ctx) {
+        if (args.size() != 2) {
+            throw new IllegalArgumentException("Usage: POSIX::pathconf(path, name)");
+        }
+        return NativeUtils.pathconf(args.get(0).toString(), args.get(1).getInt()).getList();
     }
 
     public static RuntimeList getcwd(RuntimeArray args, int ctx) {
