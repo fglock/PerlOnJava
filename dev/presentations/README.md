@@ -13,6 +13,7 @@ reproducibility and version-tracking.
 
 | Directory | Event / Venue | Description |
 |-----------|---------------|-------------|
+| [FOSDEM_2027/](FOSDEM_2027/) | FOSDEM 2027 | Abstracts and slide decks for the Free Java and Perl and Raku devrooms |
 | [German_Perl_Raku_Workshop_2026/](German_Perl_Raku_Workshop_2026/) | German Perl/Raku Workshop 2026 | Slide deck (Markdown + HTML), presentation plan, speaker notes |
 | [blogs_perl_org_jcpan_2026/](blogs_perl_org_jcpan_2026/) | blogs.perl.org — jcpan 2026 | Blog post drafts, benchmark results, example scripts |
 
