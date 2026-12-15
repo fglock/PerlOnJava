@@ -1165,12 +1165,12 @@ public class StatementResolver {
                     || followingToken.text.equals(";")) {
                 followingTokenIndex++;
             } else if (followingToken.text.equals("=")
-                    && followingTokenIndex > 0
-                    && parser.tokens.get(followingTokenIndex - 1).type == LexerTokenType.NEWLINE
                     && followingTokenIndex + 1 < parser.tokens.size()
-                    && parser.tokens.get(followingTokenIndex + 1).type == LexerTokenType.IDENTIFIER) {
+                    && isPodDirective(parser.tokens.get(followingTokenIndex + 1))) {
                 followingTokenIndex = Whitespace.skipPodSection(
                         followingTokenIndex, parser.tokens);
+            } else if (DataSection.isSourceMarker(parser.tokens, followingTokenIndex)) {
+                followingTokenIndex = parser.tokens.size();
             } else {
                 break;
             }
@@ -1362,6 +1362,12 @@ public class StatementResolver {
 
         parseStatementTerminator(parser);
         return expression;
+    }
+
+    private static boolean isPodDirective(LexerToken token) {
+        return Set.of("pod", "head1", "head2", "head3", "head4", "over",
+                "item", "back", "begin", "for", "encoding", "cut")
+                .contains(token.text);
     }
 
     /**

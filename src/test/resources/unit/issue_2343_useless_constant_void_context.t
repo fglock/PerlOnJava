@@ -19,4 +19,16 @@ like($warnings[0], qr/Useless use of a constant \(42\) in void context/,
 like($warnings[0], qr/at \(eval \d+\) line 3\./,
     'warning identifies the eval source line of the constant');
 
+for my $ending (
+    [ '=pod\nmodule documentation\n=cut\n', 'POD' ],
+    [ '__END__\n', '__END__' ],
+) {
+    my @module_warnings;
+    local $SIG{__WARN__} = sub { push @module_warnings, @_ };
+    my $value = eval "use warnings;\n1;\n$ending->[0]";
+    die $@ if $@;
+    is($value, 1, "final module value before $ending->[1] is preserved");
+    is_deeply(\@module_warnings, [], "final module value before $ending->[1] is not warned");
+}
+
 done_testing();
