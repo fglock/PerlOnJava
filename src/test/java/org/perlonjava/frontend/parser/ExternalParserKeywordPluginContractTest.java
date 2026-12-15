@@ -87,8 +87,7 @@ class ExternalParserKeywordPluginContractTest extends PerlRuntimeTestBase {
 
     @Test
     void providerRegistrationIsLexicalAndDeclinedExpressionRestoresCursor() throws Exception {
-        CompilerOptions options = new CompilerOptions();
-        options.code = """
+        String program = """
                 BEGIN {
                     package ParserKeywordExternalFixture;
                     our $VERSION = '1.00';
@@ -101,10 +100,12 @@ class ExternalParserKeywordPluginContractTest extends PerlRuntimeTestBase {
                 no ParserKeywordExternalFixture;
                 print(answer);
                 """;
-        options.fileName = "external_parser_keyword_plugin.t";
-        RuntimeArray.push(options.inc, new RuntimeScalar("src/main/perl/lib"));
 
         for (boolean interpreter : new boolean[] {false, true}) {
+            CompilerOptions options = new CompilerOptions();
+            options.code = program;
+            options.fileName = "external_parser_keyword_plugin.t";
+            RuntimeArray.push(options.inc, new RuntimeScalar("src/main/perl/lib"));
             options.useInterpreter = interpreter;
             PerlLanguageProvider.executePerlCode(options, true);
             assertEquals("42literalxanswer", capturedOut.toString(StandardCharsets.UTF_8),
