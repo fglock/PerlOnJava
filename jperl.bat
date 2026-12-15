@@ -23,7 +23,9 @@ rem   for native system calls (file operations, process management).
 rem Perl call frames currently use the Java stack.  Keep enough stack for
 rem ecosystem recursion guards such as Catalyst's default 1000-call limit.
 rem A later -Xss value in JPERL_OPTS overrides this default.
-set JVM_OPTS=-Xss16m --enable-native-access=ALL-UNNAMED -Dperlonjava.rawargv.hex=true
+rem Limit C1 inlining so large generated Perl subs can compile before C2.
+rem The bit-packed Life kernel otherwise spends most of its default run interpreted.
+set JVM_OPTS=-Xss16m --enable-native-access=ALL-UNNAMED -Dperlonjava.rawargv.hex=true -XX:C1MaxInlineSize=20
 
 rem Note on JVM heap settings: do NOT set -XX:SoftMaxHeapSize below -Xmx.
 rem That combination triggers an aggressive G1 GC cadence that interacts

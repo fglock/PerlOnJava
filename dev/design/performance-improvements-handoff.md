@@ -25,6 +25,14 @@ with the flag and 4.38-4.48 seconds without it. This is diagnostic evidence
 for the Life workload only, not evidence that the flag is safe across the
 portfolio.
 
+Seven alternating `./jperl -e 1` pairs showed a median flagged/default wall
+time ratio of 1.017 (95% paired log-ratio interval 0.941-1.040), with no
+statistically clear startup change. The flag is now the launcher default on
+Unix and Windows as an interim fix. On this head, the same 8,302-byte kernel
+no longer reports a C1 register-allocation skip; compilation output shows C1
+followed by C2. The portfolio-wide check remains required before this change
+can be considered accepted.
+
 The probe output is in `/tmp/life-warmup-pairs.jsonl` and
 `/tmp/life-warmup-c1-20-pairs.jsonl`; these files are local evidence, not
 repository artifacts. With default settings, `PrintCompilation` still shows
