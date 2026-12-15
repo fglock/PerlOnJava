@@ -919,8 +919,8 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
   proxy configuration. On the Java transport, a generic proxy takes
   precedence over per-scheme settings and bypasses the `no_proxy` check.
 - 🟡 **POSIX** provides a Java-backed subset that includes C99 math,
-  locale functions, time conversion, and host-dependent file descriptor
-  and terminal operations.
+  locale functions, time conversion, host-dependent file descriptor and
+  terminal operations, `pathconf(_PC_PATH_MAX)`, and `setuid`/`setgid`.
 - ✅ **POSIX::strptime 0.13** on 64-bit Linux and macOS, backed by libc `strptime`; Windows is unsupported.
 - ✅  **Unicode::Normalize**: canonical and compatibility normalization passes the focused audit batch.
 - ✅  **Archive::Tar** module.
