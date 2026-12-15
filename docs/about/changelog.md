@@ -38,6 +38,8 @@ priorities and future plans.
 - Preserve pending gzip input when inflation uses limited output buffers.
 - Keep imported CVs callable through cloned direct-call sites after namespace cleanup.
 - Preserve `B::CV::START` for interpreter code bodies without line metadata.
+- Require exact Unicode character names for strict `\N{...}` lookups through the
+  ICU fallback.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 

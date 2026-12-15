@@ -33,9 +33,9 @@ SKIP: {
         unless $unicode_version =~ /\A(?:1[89]|[2-9]\d)(?:\.|\z)/;
 
     for my $case (
-        ['Bengali_Sup', 0x1CC0, 'Bengali Supplement short alias'],
-        ['Misc_Arrows_Ext', 0x1F800, 'Supplemental Arrows-C short alias'],
-        ['Music_Sup', 0x1D100, 'Musical Symbols short alias'],
+        ['Bengali_Sup', 0x11DF0, 'Bengali Supplement short alias'],
+        ['Sup_Arrows_C', 0x1F800, 'Supplemental Arrows-C short alias'],
+        ['Music', 0x1D100, 'Musical Symbols short alias'],
     ) {
         my ($alias, $code_point, $label) = @$case;
         my ($pattern, $error) = compile_property("Block=:\\A$alias\\z:");
