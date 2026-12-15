@@ -3388,13 +3388,35 @@ public class EmitVariable {
 
                     // Determine the class name based on the sigil
                     String className = EmitterMethodCreator.getVariableClassName(sigil);
+                    boolean combinedMyScalarSetup = false;
 
                     if (operator.equals("my")) {
                         Integer beginId = RuntimeCode.evalBeginIds().get(sigilNode);
-                        if (beginId == null && sigil.equals("$")) {
+                        if (beginId == null && sigil.equals("$")
+                                && !isDeclaredReference
+                                && (node.annotations == null
+                                    || !node.annotations.containsKey("attributes"))) {
                             // A forward goto can have reached refgen before
                             // this declaration. Keep that aliased pad cell;
                             // otherwise initialize the lexical as undef.
+                            ctx.mv.visitVarInsn(Opcodes.ALOAD, varIndex);
+                            ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                                    "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                                    "initializeLexicalCell",
+                                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                                    false);
+                            Node codeRef = new OperatorNode("__SUB__", null, node.tokenIndex);
+                            codeRef.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                            ctx.mv.visitLdcInsn(var);
+                            ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                                    "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                                    "finishMyScalarInitialization",
+                                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                                    false);
+                            combinedMyScalarSetup = true;
+                        } else if (beginId == null && sigil.equals("$")) {
+                            // Keep the full initialization sequence for scalar
+                            // declarations with references or attributes.
                             ctx.mv.visitVarInsn(Opcodes.ALOAD, varIndex);
                             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                                     "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
@@ -3443,16 +3465,18 @@ public class EmitVariable {
                         // Devel::LexAlias can replace this CV's lexical cell
                         // before invocation. Bare `my` must retain the aliased
                         // value rather than resetting it to undef/empty.
-                        Node codeRef = new OperatorNode("__SUB__", null, node.tokenIndex);
-                        codeRef.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
-                        ctx.mv.visitLdcInsn(var);
-                        ctx.mv.visitMethodInsn(
-                                Opcodes.INVOKESTATIC,
-                                "org/perlonjava/runtime/runtimetypes/RuntimeCode",
-                                "resolveLexicalAlias",
-                                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
-                                false);
-                        ctx.mv.visitTypeInsn(Opcodes.CHECKCAST, className);
+                        if (!combinedMyScalarSetup) {
+                            Node codeRef = new OperatorNode("__SUB__", null, node.tokenIndex);
+                            codeRef.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                            ctx.mv.visitLdcInsn(var);
+                            ctx.mv.visitMethodInsn(
+                                    Opcodes.INVOKESTATIC,
+                                    "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                                    "resolveLexicalAlias",
+                                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                                    false);
+                            ctx.mv.visitTypeInsn(Opcodes.CHECKCAST, className);
+                        }
                     } else if (operator.equals("state")) {
                         // "state":
                         // Determine the method to call and its descriptor based on the sigil
@@ -3491,7 +3515,8 @@ public class EmitVariable {
                         // Create and fetch a global variable
                         fetchGlobalVariable(emitterVisitor.ctx, true, sigil, name, node.getIndex());
                     }
-                    if (sigil.equals("$") && !operator.equals("our")) {
+                    if (sigil.equals("$") && !operator.equals("our")
+                            && !combinedMyScalarSetup) {
                         ctx.mv.visitLdcInsn(var);
                         ctx.mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
                                 "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
@@ -3502,7 +3527,8 @@ public class EmitVariable {
                     // Store the variable in a JVM local variable
                     emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ASTORE, varIndex);
 
-                    if (operator.equals("my") && sigil.equals("$")) {
+                    if (operator.equals("my") && sigil.equals("$")
+                            && !combinedMyScalarSetup) {
                         // Deferred formats evaluate their argument source while
                         // the declaring CV is active. Keep scalar pad cells
                         // visible to that evaluation, including a write that

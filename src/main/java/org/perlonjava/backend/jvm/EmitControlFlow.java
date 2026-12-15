@@ -706,22 +706,41 @@ public class EmitControlFlow {
             // They can receive an anonymous socket while this callback runs,
             // but returning from the callback must not release that enclosing
             // pad's IO owner.  Only locals declared by this frame end here.
-            for (int idx : scalarIndices) {
-                ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            if (scalarIndices.size() > 8) {
+                ctx.mv.visitLdcInsn(scalarIndices.size());
+                ctx.mv.visitTypeInsn(Opcodes.ANEWARRAY,
+                        "org/perlonjava/runtime/runtimetypes/RuntimeScalar");
+                int arrayIndex = 0;
+                for (int idx : scalarIndices) {
+                    ctx.mv.visitInsn(Opcodes.DUP);
+                    ctx.mv.visitLdcInsn(arrayIndex++);
+                    ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+                    ctx.mv.visitInsn(Opcodes.AASTORE);
+                }
                 ctx.javaClassInfo.loadSpillRef(ctx.mv, spillRef);
                 ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                        "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
-                        "releaseIoOwnerPreservingReturned",
-                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
-                        false);
-            }
-            for (int idx : scalarIndices) {
-                ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
-                ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/MortalList",
-                        "deferDecrementIfNotCaptured",
-                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)V",
+                        "cleanupReturningScalars",
+                        "([Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
                         false);
+            } else {
+                for (int idx : scalarIndices) {
+                    ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+                    ctx.javaClassInfo.loadSpillRef(ctx.mv, spillRef);
+                    ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                            "releaseIoOwnerPreservingReturned",
+                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
+                            false);
+                }
+                for (int idx : scalarIndices) {
+                    ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+                    ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/MortalList",
+                            "deferDecrementIfNotCaptured",
+                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)V",
+                            false);
+                }
             }
             // Arrays are released after hash values and scalar pads.
             for (int idx : arrayIndices) {

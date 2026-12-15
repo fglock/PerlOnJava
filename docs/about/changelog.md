@@ -49,6 +49,7 @@ priorities and future plans.
   aggregate reference cycles.
 - Add `meta::get_package`, `meta::get_this_package`, and immediate
   subpackage enumeration for the partial metaprogramming API.
+- Reduce generated cleanup and declaration calls for subs with many scalar lexicals.
 - Limit HotSpot C1 inlining so large generated subs compile during short runs.
 - Fix "Use of uninitialized value" warnings: name array and hash elements (`$a[0]`,
   `$h{"k"}`) and the operands of bitwise, repeat and concatenation operators; add the
