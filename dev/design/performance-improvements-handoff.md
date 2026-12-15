@@ -467,7 +467,48 @@ kernel remains 7,488 bytecode bytes, so this cleanup filter did not reduce its
 measured size. The raw report is `/tmp/life-step5-integer-cleanup.json`; its
 candidate JAR hash is `504ab0c5d818da759fab5dd2cc9b80133d784ffeab73441790e5499ca80c7945`.
 The JAR embeds source commit `001329829` and includes the Step 5 working-tree
-changes. Guard removal remains open.
+changes.
+
+**Guard progress on 2026-12-15:** straight-line value tracking now marks a
+lexical read only when its latest supported assignment proves a signed integer
+or word. Branches, loops, calls, and increment clear the proof. Native guards
+are omitted for marked operands; the general fallback is omitted only for
+fully proven bitwise expressions with literal shift counts in 0-63. The
+analysis rejects other operators and out-of-range literals conservatively.
+The direct-target check also now requires an assignment operator, so reads on
+the left side of `&`, `^`, or other binary expressions are not mistaken for
+writes. JUnit covers straight-line propagation, branch invalidation, and
+invalidation after increment. A new Perl-level unit test covers undef, a
+high-bit word used in arithmetic, negative and 64-bit shift counts, `use
+integer`, and string, float, reference, and tied array/scalar values. System
+Perl passed its nine assertions; the JVM unit suite and the focused interpreter
+run passed. An initial test of increment overflow exposed an unrelated
+PerlOnJava stringification difference (`$max_iv++` becomes an NV); that check
+was removed from this optimization test, and the analyzer regression instead
+asserts that increment invalidates the proof.
+
+The candidate kernel is 7,240 bytecode bytes, down 248 bytes from the
+7,488-byte parent. Both versions compile at C1 and C2 with the shipped
+`C1MaxInlineSize=20` setting. Seven candidate/parent/Perl triplets initially
+gave 1.034x candidate/parent with 95% interval 0.987-1.088. An expanded run
+used a different seed and was stopped after enough eligible pairs: 15 paired
+ratios across the two runs gave a 1.083x geometric mean, a paired bootstrap
+95% interval of 1.021-1.165, and a conservative 99% interval of 1.007-1.196
+(100,000 resamples). The second run attempted 11 complete pairs before
+stopping; three were excluded for checksum mismatch. The raw reports are
+`/tmp/life-step5-guard-parent-candidate.json` and
+`/tmp/life-step5-guard-parent-candidate-21pairs.json`. Candidate and parent
+JAR hashes were respectively
+`83ec2429b1d67eee5ab722253bbb16bfcc0c8f75d0145f006bd97f1249d65862` and
+`6b885f17a6295eb2646f82f145bbca2e94a997f27d39bd3aedbeb4143dd7501a`.
+Host load averages varied from `[46.8, 62.4, 58.5]` before the first run to
+`[9.1, 23.7, 40.1]` after it, and from `[9.6, 22.0, 38.7]` before the second
+run to `[167.9, 92.1, 59.2]` at its stop. These are diagnostic source-matched
+Life results, not #1863 acceptance evidence. The 15-pair interval supports
+keeping this change; the full acceptance portfolio remains required. Separate
+single-run JFR probes measured normal C2 compilation at 3.61s on the parent
+and 2.82s on the candidate; generated machine code was 210.9 and 214.2 kB,
+respectively. These compile measurements are diagnostic, not paired evidence.
 
 #### Step 6: Keep integer-only variables in `long` locals
 
@@ -494,6 +535,31 @@ Start with the narrowest useful case, straight-line bitwise statements inside
 one loop body, and extend only as measurements justify. Write the design into
 this document and get the maintainer's agreement before implementing; this
 step changes how variables are stored and is the riskiest in the plan.
+
+**Implementation proposal (approval required):** keep the existing
+`RuntimeScalar` cell as the canonical value outside a proven region, and add a
+companion two-slot JVM `long` local for each scalar in a candidate region. At
+the region entry, guard each cell with `isPlainIntegerWord` and copy its raw
+word into the companion local. The first prototype would cover only a
+contiguous straight-line group of bitwise assignments in one loop body; it
+would not unbox arithmetic or array elements. Inside that group, reads and
+writes use `LLOAD`/`LSTORE`, and the lexical cell is marked stale in emitter
+state. Materialize all stale cells with the existing signed/word scalar
+helpers before any call, branch out of the region, return, loop exit, or
+instruction that can throw into a handler. If an entry guard fails, execute
+the original boxed path. Overflow-sensitive arithmetic always reads a
+materialized cell and uses the existing native fast path and regular fallback.
+
+The main design risk is control-flow duplication: a guard failure must preserve
+the existing boxed loop while the success path retains the long locals. The
+prototype should first identify a real loop region that has no internal branch,
+call, or throwing operation before materialization, and reject regions that do
+not meet that condition. Do not copy an entire loop body or add a new wide-slot
+allocator until generated method size and a source-matched benchmark show that
+the narrow region is worthwhile. `ScopedSymbolTable.allocateLocalVariable()`
+currently reserves one slot per local, while `LocalSlotCoalescer` fixes wide
+slots; a two-slot allocator and frame/verifier coverage are prerequisites if
+the prototype needs allocated long locals.
 
 Done when the kernel shows `LLOAD`/`LSTORE` for the adder-tree variables, all
 tests from step 5 still pass on both backends, and steady-state throughput

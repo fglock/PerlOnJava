@@ -72,9 +72,14 @@ final class EmitIntegerExpression {
         MethodVisitor mv = emitterVisitor.ctx.mv;
         Exits exits = new Exits();
         Label done = new Label();
+        boolean noFallback = canSkipFallback(expression, shape);
         emitNative(emitterVisitor, expression, shape, exits);
         String result = isBitwise(expression) ? "wordResult" : "result";
         mv.visitMethodInsn(Opcodes.INVOKESTATIC, HELPER, result, "(J)" + SCALAR, false);
+        if (noFallback) {
+            mv.visitLabel(done);
+            return true;
+        }
         mv.visitJumpInsn(Opcodes.GOTO, done);
         exits.emit(mv);
         emitRegular(emitterVisitor, expression);
@@ -102,12 +107,17 @@ final class EmitIntegerExpression {
 
         Exits exits = new Exits();
         Label done = new Label();
+        boolean noFallback = canSkipFallback(binary, shape);
         emitNative(emitterVisitor, binary, shape, exits);
         mv.visitVarInsn(Opcodes.ALOAD, targetSlot);
         mv.visitInsn(Opcodes.DUP_X2);
         mv.visitInsn(Opcodes.POP);
         String assign = isBitwise(binary) ? "assignWord" : "assign";
         mv.visitMethodInsn(Opcodes.INVOKESTATIC, HELPER, assign, "(" + SCALAR + "J)" + SCALAR, false);
+        if (noFallback) {
+            mv.visitLabel(done);
+            return true;
+        }
         mv.visitJumpInsn(Opcodes.GOTO, done);
         exits.emit(mv);
         mv.visitVarInsn(Opcodes.ALOAD, targetSlot);
@@ -170,6 +180,13 @@ final class EmitIntegerExpression {
             mv.visitVarInsn(Opcodes.ASTORE, scalarSlots[i]);
         }
         for (int i = 0; i < count; i++) {
+            Node variable = shape.variables.get(i);
+            boolean knownPlain = shape.signed.get(i)
+                    ? Boolean.TRUE.equals(variable.getAnnotation(
+                            org.perlonjava.frontend.analysis.IntegerOnlyLexicalAnalysis.KNOWN_PLAIN_SIGNED_USE))
+                    : Boolean.TRUE.equals(variable.getAnnotation(
+                            org.perlonjava.frontend.analysis.IntegerOnlyLexicalAnalysis.KNOWN_PLAIN_WORD_USE));
+            if (knownPlain) continue;
             mv.visitVarInsn(Opcodes.ALOAD, scalarSlots[i]);
             String guard = shape.signed.get(i) ? "isPlainInteger" : "isPlainIntegerWord";
             mv.visitMethodInsn(Opcodes.INVOKESTATIC, HELPER, guard, "(" + SCALAR + ")Z", false);
@@ -234,14 +251,16 @@ final class EmitIntegerExpression {
 
             // Negative counts reverse direction in Perl, while counts of 64
             // or more produce zero. Those cases use the regular operator path.
-            mv.visitInsn(Opcodes.DUP2);
-            mv.visitInsn(Opcodes.LCONST_0);
-            mv.visitInsn(Opcodes.LCMP);
-            mv.visitJumpInsn(Opcodes.IFLT, exits.at(depth + 2));
-            mv.visitInsn(Opcodes.DUP2);
-            mv.visitLdcInsn(64L);
-            mv.visitInsn(Opcodes.LCMP);
-            mv.visitJumpInsn(Opcodes.IFGE, exits.at(depth + 2));
+            if (!safeShiftCount(binary.right)) {
+                mv.visitInsn(Opcodes.DUP2);
+                mv.visitInsn(Opcodes.LCONST_0);
+                mv.visitInsn(Opcodes.LCMP);
+                mv.visitJumpInsn(Opcodes.IFLT, exits.at(depth + 2));
+                mv.visitInsn(Opcodes.DUP2);
+                mv.visitLdcInsn(64L);
+                mv.visitInsn(Opcodes.LCMP);
+                mv.visitJumpInsn(Opcodes.IFGE, exits.at(depth + 2));
+            }
             mv.visitInsn(Opcodes.L2I);
             mv.visitInsn(binary.operator.equals("<<")
                     ? Opcodes.LSHL : Opcodes.LUSHR);
@@ -369,5 +388,42 @@ final class EmitIntegerExpression {
 
     private static boolean isShift(String operator) {
         return operator.equals("<<") || operator.equals(">>");
+    }
+
+    private static boolean canSkipFallback(Node expression, Shape shape) {
+        if (!isSafeBitwiseValue(expression)) return false;
+        for (int i = 0; i < shape.variables.size(); i++) {
+            Node variable = shape.variables.get(i);
+            boolean knownPlain = shape.signed.get(i)
+                    ? Boolean.TRUE.equals(variable.getAnnotation(
+                            org.perlonjava.frontend.analysis.IntegerOnlyLexicalAnalysis.KNOWN_PLAIN_SIGNED_USE))
+                    : Boolean.TRUE.equals(variable.getAnnotation(
+                            org.perlonjava.frontend.analysis.IntegerOnlyLexicalAnalysis.KNOWN_PLAIN_WORD_USE));
+            if (!knownPlain) return false;
+        }
+        return true;
+    }
+
+    private static boolean isSafeBitwiseValue(Node node) {
+        Node operand = unwrap(node);
+        if (operand instanceof NumberNode) return literalValue((NumberNode) operand) != null;
+        if (operand instanceof OperatorNode variable) {
+            return variable.operator.equals("~")
+                    ? isSafeBitwiseValue(variable.operand)
+                    : variable.operator.equals("$") && variable.operand instanceof IdentifierNode;
+        }
+        if (!(operand instanceof BinaryOperatorNode binary)) return false;
+        if (isBitwiseOperator(binary.operator) && !isShift(binary.operator)) {
+            return isSafeBitwiseValue(binary.left) && isSafeBitwiseValue(binary.right);
+        }
+        return isShift(binary.operator)
+                && isSafeBitwiseValue(binary.left) && safeShiftCount(binary.right);
+    }
+
+    private static boolean safeShiftCount(Node node) {
+        Node operand = unwrap(node);
+        if (!(operand instanceof NumberNode number)) return false;
+        Long count = literalValue(number);
+        return count != null && count >= 0 && count < 64;
     }
 }
