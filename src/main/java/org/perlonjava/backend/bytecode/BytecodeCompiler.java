@@ -5836,6 +5836,27 @@ public class BytecodeCompiler implements Visitor {
                 // local ($x, $y) - list of localized global variables
                 List<Integer> varRegs = new ArrayList<>();
 
+                // A parenthesized singleton hash slice is still a list of
+                // localized lvalues.  Scalarizing it here keeps only the last
+                // proxy, leaving earlier absent keys behind after scope exit.
+                if (listNode.elements.size() == 1
+                        && listNode.elements.getFirst() instanceof BinaryOperatorNode hashSlice
+                        && hashSlice.operator.equals("{")
+                        && hashSlice.left instanceof OperatorNode sliceSigil
+                        && sliceSigil.operator.equals("@")) {
+                    beginLocalHashLvalueCompile();
+                    try {
+                        compileNode(hashSlice, -1, RuntimeContextType.LIST);
+                    } finally {
+                        endLocalHashLvalueCompile();
+                    }
+                    int sliceReg = lastResultReg;
+                    emit(Opcodes.PUSH_LOCAL_VARIABLE);
+                    emitReg(sliceReg);
+                    lastResultReg = sliceReg;
+                    return;
+                }
+
                 // Check if this is a declared reference
                 boolean isDeclaredReference = node.annotations != null &&
                         Boolean.TRUE.equals(node.annotations.get("isDeclaredReference"));

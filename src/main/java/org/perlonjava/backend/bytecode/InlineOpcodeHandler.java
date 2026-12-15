@@ -1715,7 +1715,14 @@ public class InlineOpcodeHandler {
 
     public static int executePushLocalVariable(int[] bytecode, int pc, RuntimeBase[] registers) {
         int rs = bytecode[pc++];
-        DynamicVariableManager.pushLocalVariable(registers[rs]);
+        RuntimeBase variable = registers[rs];
+        if (variable instanceof RuntimeList list) {
+            for (RuntimeBase element : list.elements) {
+                DynamicVariableManager.pushLocalVariable(element);
+            }
+        } else {
+            DynamicVariableManager.pushLocalVariable(variable);
+        }
         return pc;
     }
 

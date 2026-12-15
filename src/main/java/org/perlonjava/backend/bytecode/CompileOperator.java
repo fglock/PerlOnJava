@@ -582,7 +582,7 @@ public class CompileOperator {
             bc.throwCompilerException("sprintf requires a format argument");
             return;
         }
-        list.elements.get(0).accept(bc);
+        bc.compileNode(list.elements.get(0), -1, RuntimeContextType.SCALAR);
         int formatReg = bc.lastResultReg;
         java.util.List<Integer> argRegs = new java.util.ArrayList<>();
         for (int i = 1; i < list.elements.size(); i++) {
