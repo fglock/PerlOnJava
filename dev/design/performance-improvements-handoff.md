@@ -9,6 +9,30 @@ records the state of the pull request the task belongs to.
 
 ## Part 1: Open task: Life CLI warmup
 
+### Warmup probe results (2026-12-15)
+
+`dev/bench/life_warmup.pl` measures a cold process in 250-generation chunks.
+Seven alternating pairs on this host produced 5,000-generation median
+throughputs of 19.5 Mcells/s for default `jperl` and 47.2 Mcells/s for Perl.
+The paired `jperl`/Perl ratio was 0.414 (95% paired log-ratio interval
+0.412-0.418). The default kernel reached 90% of its best chunk at 3,500
+generations. Host load averages ranged from 5.3-9.2 during the run.
+
+Repeating with `JPERL_OPTS=-XX:C1MaxInlineSize=20` produced a median ratio of
+1.080 (95% paired log-ratio interval 1.070-1.085); host load averaged about
+6-9. The measured JVM wall time, including startup, was 3.62-3.83 seconds
+with the flag and 4.38-4.48 seconds without it. This is diagnostic evidence
+for the Life workload only, not evidence that the flag is safe across the
+portfolio.
+
+The probe output is in `/tmp/life-warmup-pairs.jsonl` and
+`/tmp/life-warmup-c1-20-pairs.jsonl`; these files are local evidence, not
+repository artifacts. With default settings, `PrintCompilation` still shows
+the 8,302-byte kernel's C1 compilation skipped for out-of-registers, followed
+by C2 compilation. These measurements confirm the warmup diagnosis and make
+Step 1 reproducible; evaluate portfolio and startup-dominated workloads before
+choosing the launcher flag in Step 2.
+
 ### The problem in one paragraph
 
 `examples/life_bitpacked.pl` runs Conway's Game of Life on a bit-packed grid.
