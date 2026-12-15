@@ -51,6 +51,9 @@ public interface FFMPosixInterface {
 
     /** Set the effective user ID; return 0 on success and -1 on failure. */
     int seteuid(int uid);
+
+    /** Set the real and effective user IDs according to the platform call. */
+    int setuid(int uid);
     
     /**
      * Get the real group ID.
@@ -63,6 +66,9 @@ public interface FFMPosixInterface {
      * @return Effective group ID
      */
     int getegid();
+
+    /** Set the real and effective group IDs according to the platform call. */
+    int setgid(int gid);
 
     /** Get the supplementary group IDs for the current process. */
     default int[] getgroups() { return new int[0]; }
@@ -127,6 +133,9 @@ public interface FFMPosixInterface {
      * @return Stat result or null on error (check errno)
      */
     StatResult lstat(String path);
+
+    /** Query a POSIX path configuration value. Returns -1 on failure. */
+    long pathconf(String path, int name);
     
     /**
      * Change file permissions.

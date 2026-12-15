@@ -7,6 +7,7 @@ import org.perlonjava.runtime.runtimetypes.RuntimeBase;
 import org.perlonjava.runtime.runtimetypes.RuntimeIO;
 import org.perlonjava.runtime.runtimetypes.RuntimeList;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalarCache;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -112,12 +113,51 @@ public class NativeUtils {
         return result;
     }
 
+    public static int setuid(int uid) {
+        int result = posix.setuid(uid);
+        if (result == -1) {
+            GlobalVariable.getGlobalVariable("main::!").set(posix.strerror(posix.errno()));
+        }
+        return result;
+    }
+
     public static RuntimeScalar getgid(int ctx, RuntimeBase... args) {
         return new RuntimeScalar(posix.getgid());
     }
 
     public static RuntimeScalar getegid(int ctx, RuntimeBase... args) {
         return new RuntimeScalar(posix.getegid());
+    }
+
+    public static int setgid(int gid) {
+        int result = posix.setgid(gid);
+        if (result == -1) {
+            GlobalVariable.getGlobalVariable("main::!").set(posix.strerror(posix.errno()));
+        }
+        return result;
+    }
+
+    public static RuntimeScalar pathconf(String path, int name) {
+        Path resolved;
+        try {
+            resolved = RuntimeIO.resolvePath(path);
+        } catch (RuntimeException e) {
+            posix.setErrno(22); // EINVAL
+            GlobalVariable.getGlobalVariable("main::!").set(posix.strerror(posix.errno()));
+            return RuntimeScalarCache.scalarUndef;
+        }
+        if (resolved == null) {
+            posix.setErrno(22); // EINVAL
+            GlobalVariable.getGlobalVariable("main::!").set(posix.strerror(posix.errno()));
+            return RuntimeScalarCache.scalarUndef;
+        }
+
+        long result = posix.pathconf(resolved.toString(), name);
+        if (result == -1 && posix.errno() != 0) {
+            GlobalVariable.getGlobalVariable("main::!").set(posix.strerror(posix.errno()));
+            return RuntimeScalarCache.scalarUndef;
+        }
+        return new RuntimeScalar(result);
     }
 
     public static RuntimeList getgroups(int ctx, RuntimeBase... args) {
