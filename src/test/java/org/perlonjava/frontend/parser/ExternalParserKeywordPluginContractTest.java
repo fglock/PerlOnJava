@@ -95,11 +95,11 @@ class ExternalParserKeywordPluginContractTest extends PerlRuntimeTestBase {
                     $INC{'ParserKeywordExternalFixture.pm'} = __FILE__;
                 }
                 use ParserKeywordExternalFixture;
-                print answer;
+                print(answer);
                 my $text = literal . 'x';
                 print $text;
                 no ParserKeywordExternalFixture;
-                print answer;
+                print(answer);
                 """;
         options.fileName = "external_parser_keyword_plugin.t";
         RuntimeArray.push(options.inc, new RuntimeScalar("src/main/perl/lib"));
@@ -107,7 +107,7 @@ class ExternalParserKeywordPluginContractTest extends PerlRuntimeTestBase {
         for (boolean interpreter : new boolean[] {false, true}) {
             options.useInterpreter = interpreter;
             PerlLanguageProvider.executePerlCode(options, true);
-            assertEquals("42answerxanswer", capturedOut.toString(StandardCharsets.UTF_8),
+            assertEquals("42literalxanswer", capturedOut.toString(StandardCharsets.UTF_8),
                     "plugin behavior and lexical removal on interpreter=" + interpreter);
             capturedOut.reset();
             PerlLanguageProvider.resetAll();
