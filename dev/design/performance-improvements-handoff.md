@@ -1,8 +1,476 @@
 # Performance improvements handoff
 
-Status: Active (updated 2026-12-12)
+Status: Active (updated 2026-12-15)
 
-## Goal
+This document has two parts. [Part 1](#part-1-open-task-life-cli-warmup) is
+the open engineering task and is written so that an experienced engineer who
+has not worked on this compiler can carry it out. [Part 2](#part-2-state-of-pr-2375)
+records the state of the pull request the task belongs to.
+
+## Part 1: Open task: Life CLI warmup
+
+### The problem in one paragraph
+
+`examples/life_bitpacked.pl` runs Conway's Game of Life on a bit-packed grid.
+With its default arguments PerlOnJava (`./jperl`) is about 2.5 times slower
+than standard Perl. Once the JVM has finished optimizing, PerlOnJava is about
+1.5 times faster than Perl, but the default run is over before that happens.
+The task is to make the default run at least as fast as Perl without
+special-casing this script.
+
+```
+$ ./jperl examples/life_bitpacked.pl -r none      # 18.6 Mcells/s
+$ perl    examples/life_bitpacked.pl -r none      # 47.3 Mcells/s
+```
+
+`-r none` disables rendering. The grid is 128x100 cells (100 is rounded up to
+a multiple of 64) and the default is 5,000 generations. The reported number
+covers only the simulation loop; JVM startup is excluded.
+
+### Measurements
+
+Single runs on head `c80b9c2b4`, host load 4-19, JDK Temurin 24.0.2.
+
+| Generations | jperl seconds | jperl Mcells/s | perl Mcells/s |
+|---:|---:|---:|---:|
+| 500 | 0.53 | 12.1 | |
+| 2,000 | 1.86 | 13.8 | |
+| 5,000 | 3.38 | 18.9 | 46.5 |
+| 20,000 | 6.23 | 41.1 | 45.5 |
+| 50,000 | 11.61 | 55.1 | |
+
+Between 20,000 and 50,000 generations PerlOnJava processes 384 million cells
+in 5.38 seconds: about 71 Mcells/s. For about the first 3.0 seconds of the
+loop it runs at about 12 Mcells/s. Perl finishes the default run in 1.38
+seconds.
+
+### Background
+
+Skip what you already know.
+
+**How PerlOnJava runs a sub.** Each Perl sub is compiled to one JVM class
+named `org.perlonjava.anonN` with a method
+`apply(RuntimeArray args, int context)`. The whole body of the sub, including
+its loops, is that single method. The sub in question is
+`next_generation_flat64_into` (`examples/life_bitpacked.pl`, line 650). It is
+called once per generation and its two nested `while` loops visit 200 words.
+
+**How Perl values are represented.** Every Perl scalar is a
+`RuntimeScalar` object (`src/main/java/org/perlonjava/runtime/runtimetypes/RuntimeScalar.java`)
+with an `int type` tag and an `Object value` payload. An integer is `type ==
+INTEGER` with a boxed payload (`Integer`, `Long`, or the internal
+`MutableIntegerValue`). An unsigned 64-bit value above the signed range has an
+`UnsignedWordValue` payload. A `my $x` variable ("lexical") is a JVM local
+variable holding a reference to a `RuntimeScalar` (its "cell"). There are no
+primitive `long` locals for Perl variables today.
+
+**Perl integer semantics that matter here.** Perl integers are signed 64-bit
+("IV") or unsigned 64-bit ("UV"). Bitwise operators (`& | ^ ~ << >>`) treat
+operands as unsigned 64-bit words outside `use integer`; a result with the top
+bit set is an unsigned value. Arithmetic that overflows becomes floating
+point. A scalar can also hold a string, a float, `undef`, a reference, or be
+tied (its reads and writes call user code). Any optimization must produce
+exactly Perl's result for all of these.
+
+**The integer fast path already in place.** For an expression built from
+`+ - * & | ^ ~ << >>`, scalar variables, and integer literals,
+`EmitIntegerExpression` emits two versions: a guarded native version and the
+regular one. The native version checks each operand with
+`IntegerExpressionFastPath.isPlainInteger` or `isPlainIntegerWord`, reads its
+64-bit value with `wordValue`, computes with JVM `long` instructions, and
+stores the result with `assign` or `assignWord`. If any guard fails, control
+jumps to the regular version, which calls the general operator methods
+(`BitwiseOperators.bitwiseAnd` and similar).
+
+**How HotSpot runs a method.** A method starts in the bytecode interpreter,
+which is slow. When it is hot, the C1 compiler produces machine code within
+milliseconds; later the C2 compiler produces much faster code but takes
+longer. "OSR" (on-stack replacement) is a compilation that lets a loop already
+running in the interpreter switch to compiled code. A compiler can "bail out"
+on a method it cannot handle; the method then stays in the previous tier.
+Compile time and bailouts grow with method size and with the number of calls
+the compiler inlines into the method.
+
+### Diagnosis
+
+Each finding lists how to reproduce it. `JPERL_OPTS` passes extra JVM flags to
+the `jperl` launcher.
+
+1. **C1 cannot compile the kernel, so it is interpreted for about three
+   seconds.**
+
+   ```bash
+   JPERL_OPTS="-XX:+PrintCompilation" timeout 120 ./jperl \
+     examples/life_bitpacked.pl -r none -g 20000 > /tmp/life_comp.txt 2>&1
+   grep -E 'anon[0-9]+::apply .*\(8[0-9]{3} bytes\)' /tmp/life_comp.txt
+   ```
+
+   Output (the class number varies; identify the kernel by its size):
+
+   ```
+   1123 5675   !   3  org.perlonjava.anon219::apply (8302 bytes)
+   1169 5675   !   3  org.perlonjava.anon219::apply (8302 bytes)   COMPILE SKIPPED: out of virtual registers in LIR generator (retry at different tier)
+   1269 5704 % !   4  org.perlonjava.anon219::apply @ 1635 (8302 bytes)
+   1344 5714 % !   4  org.perlonjava.anon219::apply @ 2013 (8302 bytes)
+   1411 5717   !   4  org.perlonjava.anon219::apply (8302 bytes)
+   ```
+
+   Column 4 is the tier: 3 is C1, 4 is C2; `%` marks an OSR compilation. C1
+   gives up. C2 then compiles the method three times (two OSR entries and the
+   normal entry). With `-XX:TieredStopAtLevel=1` (C1 only) the run stays at 11
+   Mcells/s, which confirms that the slow phase is the interpreted kernel.
+
+2. **The C2 compilation is slow.** A JFR recording
+   (`JPERL_OPTS="-XX:StartFlightRecording=filename=/tmp/life.jfr,settings=profile"`,
+   then `jfr print --events jdk.Compilation /tmp/life.jfr`) shows the normal C2
+   compilation of the kernel taking 2.66 seconds and producing 270.8 kB of
+   machine code.
+
+3. **C1 fails because of inlining, and that part is avoidable today.** C1
+   inlines every callee of at most 35 bytecode bytes (`C1MaxInlineSize`). The
+   kernel has 737 static calls, so inlining exhausts C1's internal register
+   budget. Lowering the limit lets C1 compile the method, and the default run
+   then matches Perl:
+
+   | JVM flags | 5,000 generations, Mcells/s |
+   |---|---:|
+   | (default) | 17.0, 18.2, 18.9 |
+   | `-XX:C1MaxInlineSize=20` | 49.7 |
+   | `-XX:C1MaxInlineSize=12` | 49.8 |
+   | `-XX:C1MaxInlineSize=0` | 53.2 |
+   | `-XX:C1MaxInlineSize=0 -XX:C1MaxTrivialSize=0` | 51.7, 49.8, 47.8 |
+   | `-XX:C1InlineStackLimit=1` | 50.7 |
+   | perl | 46.0, 46.5 |
+
+   Because 20 works and 35 does not, the helpers responsible are between 21
+   and 35 bytecode bytes. `IntegerExpressionFastPath.wordValue` (90 call
+   sites) is a candidate that has not been confirmed; check sizes with
+   `javap -c -cp target/perlonjava-5.44.2.jar org.perlonjava.runtime.operators.IntegerExpressionFastPath`
+   and inlining decisions with
+   `-XX:+UnlockDiagnosticVMOptions -XX:+PrintInlining`.
+
+4. **Other flags do not help.** `-XX:-UseOnStackReplacement`,
+   `-XX:-TieredCompilation`, and `-XX:CICompilerCount=8` measured 3.4-4.1
+   seconds against 3.39.
+
+5. **The method is large because of bookkeeping, not arithmetic.** See
+   [Reading the generated code](#reading-the-generated-code) for the command.
+   The kernel `apply` method is 4,758 disassembly lines:
+
+   | Part | Lines | Content |
+   |---|---:|---|
+   | Declaration of the 38 `my` scalars | 535 | Per variable: `initializeLexicalCell`, `selfReferenceMaybeNull`, `resolveLexicalAlias`, `setLexicalDisplayName`, `registerCurrentActiveLexical`, and two name constants |
+   | Return and exit code | 1,426 | 45 `releaseIoOwnerPreservingReturned`, 45 `deferDecrementIfNotCaptured`, and 669 `NOP` plus 45 `ATHROW` instructions |
+   | Loop body | about 2,700 | For each statement: copies of operand cells into temporaries, guards (66 `isPlainIntegerWord`, 12 `isPlainInteger`), 90 `wordValue`, the `long` computation, 28 `assign`/`assignWord`, and an inline regular version (58 `bitwiseAnd`/`bitwiseOr`/`bitwiseXor` calls), plus 52 `flushStatementBoundary` |
+
+   The `NOP`/`ATHROW` sequences are unreachable code: the ASM library, which
+   computes stack frames for the class file, overwrites dead code with `NOP`
+   bytes ending in `ATHROW`. One dead region is 562 bytes; forty more are 3
+   bytes each.
+
+6. **Steady state has headroom too.** 71 Mcells/s is about 0.9 microseconds
+   per 64-bit word for roughly 50 bitwise statements. Every statement reads
+   boxed cells, type-checks them, and writes a boxed result.
+
+### Target
+
+The default command reaches at least Perl's throughput on the same host,
+measured as seven alternating `jperl` and `perl` runs with median and range
+reported, and the acceptance `life` workload (Part 2) does not regress.
+
+Arithmetic for planning: the default run is 64 million cells. If the slow
+phase runs at 12 Mcells/s and the fast phase at 70, the slow phase may last at
+most about 0.5 seconds; at a fast phase of 200 Mcells/s, about 1.1 seconds.
+
+### Code map
+
+Paths are under `src/main/java/org/perlonjava/`. Line numbers are for head
+`c80b9c2b4`; search for the quoted method name if they have moved.
+
+| File | Role in this task |
+|---|---|
+| `backend/jvm/EmitIntegerExpression.java` | Emits the guarded native path. `tryEmitLexicalAssignment` handles `my`-variable targets, `tryEmitValue` handles expression values, `emitNative` emits guards, `Exits` is the jump to the regular path. 373 lines; read it all first. |
+| `runtime/operators/IntegerExpressionFastPath.java` | Runtime helpers called by the native path. 109 lines. |
+| `backend/jvm/EmitVariable.java` | Line 1341: call site of `tryEmitLexicalAssignment`. Lines 3391-3516: code emitted for each `my` declaration. |
+| `backend/jvm/EmitBinaryOperator.java` | Line 60: call site of `tryEmitValue`. |
+| `backend/jvm/EmitControlFlow.java` | Lines 568-626: per-variable cleanup emitted at `return`. |
+| `backend/jvm/EmitStatement.java` | Lines 160-380: cleanup emitted where a scope ends. |
+| `backend/jvm/EmitterMethodCreator.java` | Builds the `apply` method: prologue, epilogue, class writer (line 539). |
+| `backend/jvm/Dereference.java` | Line 1649: `$aref->[$i]` element read (`arrayDerefGetAdjusted`). |
+| `frontend/analysis/CleanupNeededVisitor.java`, `LexicalDeclarationDominanceAnalysis.java` | Existing whole-sub analyses; models for a new one. |
+| `runtime/runtimetypes/RuntimeScalar.java` | Scalar representation; `canUpdateArithmeticIntegerInPlace` and `setArithmeticIntegerResult` near line 4343. |
+| `runtime/operators/BitwiseOperators.java` | General bitwise operators; `unsignedWordScalar` near line 51. |
+
+Other locations: the launcher scripts `jperl` (line 82, `JVM_OPTS`) and
+`jperl.bat`; unit tests in `src/test/resources/unit/`, with the existing
+fast-path tests `integer_expression_native_path.t` and
+`integer_expression_shift_fast_path.t`; benchmark tooling in `dev/bench/`
+(see `dev/bench/README.md`).
+
+### Working rules
+
+Read `AGENTS.md` at the repository root before starting. The rules that most
+affect this task:
+
+- Work on a feature branch. Build and test with `nice -n 19 make`, never with
+  Maven or Gradle directly. It takes 10-20 minutes and must pass before a
+  push.
+- Wrap every `jperl` invocation in `timeout`.
+- Do not edit or delete existing tests. Do not edit `examples/life_bitpacked.pl`
+  to help the compiler.
+- Each behavior change needs a unit test in `src/test/resources/unit/` that is
+  first run with standard `perl`, then passes with `./jperl` and
+  `./jperl --interpreter` (PerlOnJava has a second backend, a bytecode
+  interpreter, that must keep the same behavior).
+- Add an entry under `## Work in progress` in `docs/about/changelog.md` for
+  each runtime change.
+- The host is shared and noisy. Compare alternating runs and report ranges.
+  Do not run a build while a benchmark is using the same JAR.
+
+### Reading the generated code
+
+The disassembler prints only subs that are actually called, because sub bodies
+are compiled on first use. Extract the kernel into a small script that calls
+it:
+
+```bash
+mkdir -p /tmp/lifek
+{
+  echo 'use strict; use warnings; my ($height,$words_per_row)=(100,2);'
+  echo 'my $high_bit64 = (1 << 62) << 1; my $low_63_mask = $high_bit64 - 1;'
+  echo 'my $clear_low_bit_mask = -2;'
+  sed -n '650,721p' examples/life_bitpacked.pl
+  echo 'my $g=[(0) x 200]; next_generation_flat64_into($g,[(0) x 200]) for 1..2;'
+} > /tmp/lifek/kernel.pl
+timeout 60 ./jperl --disassemble /tmp/lifek/kernel.pl > /tmp/lifek/dis.txt 2>&1
+```
+
+The kernel is the class whose `apply` method contains `LXOR` instructions.
+Useful counts on that method: lines per `LINENUMBER` (size per Perl
+statement), occurrences of each `INVOKESTATIC` target, and the number of `NOP`
+instructions. Record them before and after every step.
+
+The size HotSpot sees is the number in parentheses in the `PrintCompilation`
+output (`8302 bytes` today).
+
+### Steps
+
+Do the steps in order. Each is one commit with its own tests and
+measurements. After each step record: (a) the 5,000-generation result, seven
+alternating runs against `perl`; (b) the kernel size in bytes and whether the
+C1 line shows `COMPILE SKIPPED`; (c) the C2 compile duration from JFR; (d) the
+paired `life` workload from Part 2. Stop when the target is met with margin,
+and write the results into this document.
+
+#### Step 1: Warmup probe
+
+Goal: make warmup a number that can be tracked. The acceptance benchmark
+discards warmup by design, which is why this gap was not visible.
+
+Add a script under `dev/bench/` that starts a cold `jperl`, loads the example
+with `PERLONJAVA_LIFE_BENCH_LOAD=1` (the same mechanism
+`dev/bench/performance_workload.pl` uses at line 115), calls
+`main::benchmark_life_flat64(128, 100, N)` in fixed chunks, and prints
+throughput per chunk, time to reach 90% of the best chunk, and total time for
+5,000 generations. Run the same script with `perl` for the reference. Add a
+test beside the existing ones in `dev/bench/tests/`.
+
+Done when the script reproduces the table in
+[Measurements](#measurements) within noise.
+
+#### Step 2: Let C1 compile the kernel
+
+Goal: remove the three-second interpreted phase. Finding 3 shows this alone
+reaches the target on the test host. There are two ways; evaluate both and
+bring the numbers to the maintainer, because the first changes a global JVM
+setting.
+
+Option A, launcher flag. Add `-XX:C1MaxInlineSize=20` to `JVM_OPTS` in `jperl`
+and `jperl.bat`, with a comment giving the reason. The risk is slower
+C1-tier code for every program during warmup. Measure the full portfolio in
+Part 2 with and without the flag, and startup-dominated cases such as
+`time ./jperl -e 1` and a short unit test. One check so far: a 200,000-element
+hash loop took 1.18 seconds without the flag and 1.04 with it (single runs).
+Check how the benchmark harness launches the JVM, so that the measured
+configuration is the shipped one. Programs started without the launcher
+(`java -jar`) do not get the flag.
+
+Option B, generated code that C1 accepts by default. Reduce the number of
+small inlined calls in the kernel so that the default limit works. The
+candidates are in steps 3 and 5: fewer per-variable calls and fewer guard and
+`wordValue` calls. This fixes every launch path and also shortens the C2
+compilation, but it is more work.
+
+Recommendation: measure Option A first. If the portfolio shows no regression,
+propose it as an interim change and continue with the steps below, since
+Option B is the durable fix and the later steps are needed for steady state
+anyway. Remove the flag once the default limit works.
+
+Done when the C1 line for the kernel no longer shows `COMPILE SKIPPED` and the
+default run meets the target.
+
+#### Step 3: Shrink per-variable bookkeeping without changing behavior
+
+Goal: cut about a third of the method with changes that cannot alter
+semantics, because each merges existing calls into one.
+
+- Declaration (`EmitVariable.java`, lines 3391-3516). For a plain `my $x`
+  the emitter produces four calls in sequence. Their purposes, from the
+  comments in that code: `initializeLexicalCell` creates the cell unless a
+  forward `goto` already aliased it; `resolveLexicalAlias` honors
+  `Devel::LexAlias`; `setLexicalDisplayName` gives warnings the variable name;
+  `registerCurrentActiveLexical` makes the cell visible to deferred formats.
+  Add one static runtime helper that performs the four in the same order and
+  emit a single call to it. Keep the existing emission for every other case
+  (`state`, `our`, arrays, hashes, declarations with attributes, declarations
+  captured at `BEGIN` time).
+- Return path (`EmitControlFlow.java`, lines 610-626). Two loops emit
+  `releaseIoOwnerPreservingReturned` for every scalar and then
+  `deferDecrementIfNotCaptured` for every scalar. The order matters: all
+  releases happen before any decrement. Preserve it, for example with one
+  helper that takes the cells as an array and runs both loops, emitted only
+  when the number of scalars is above a small threshold.
+- Dead code. Find what emits the unreachable regions (finding 5). The large
+  one follows the final `return $next;`, so the method epilogue is probably
+  emitted after a statement that never falls through. Skip emission where the
+  emitter can prove the preceding statement always transfers control. Done
+  when the `NOP` count in the kernel is near zero.
+
+Tests: the existing suite covers these paths; `make` must pass. Add a unit
+test with a sub declaring more scalars than the threshold that exercises
+uninitialized-value warnings naming a variable, a `return` of one of the
+variables, and an exception thrown through the sub.
+
+Done when the kernel is measurably smaller and all gates pass. Check whether
+C1 now accepts the method without the flag from step 2.
+
+#### Step 4: Analysis: integer-only lexicals
+
+Goal: one whole-sub analysis that later steps consume. Model it on
+`CleanupNeededVisitor` and `LexicalDeclarationDominanceAnalysis`.
+
+A `my` scalar is "integer-only" when all of the following hold:
+
+- Every assignment to it in the sub has a right-hand side that is an integer
+  literal or an expression `EmitIntegerExpression` accepts, or is `++`/`--`.
+  Its declaration without an initializer counts as `undef` and needs the
+  handling described below.
+- It is never captured by a closure, never the operand of `\`, never passed
+  to a sub call or other operator that can modify its argument, never used as
+  a loop variable or in `local`, and never a target of a list assignment
+  with a right-hand side.
+- The sub contains no string `eval`, no format, and no other construct that
+  reaches variables by name.
+
+Such a variable can hold only `undef` (before its first assignment), a signed
+integer, an unsigned word, or a float produced by overflow on the regular
+path. It can never hold a reference, a tied value, or an I/O handle.
+
+In the kernel, most variables qualify. The ones read from the grid
+(`$cell`, `$left_w`, `$above`, and similar) do not, because an array element
+can hold anything. `$curr` and `$next` hold references and do not qualify.
+
+Deliver the analysis with a unit test of its classification (a JUnit test
+under `src/test/java/` over small Perl snippets is appropriate) and no
+change in generated code yet.
+
+#### Step 5: Use the analysis to drop cleanup and guards
+
+- Cleanup. An integer-only scalar never owns a reference or handle, so omit
+  it from the `releaseIoOwnerPreservingReturned` and
+  `deferDecrementIfNotCaptured` lists and from scope-exit cleanup.
+- Guards. Track, per basic block during emission, the set of integer-only
+  variables whose last assignment in that block went through the native path
+  (so they hold a plain signed integer or word). For an operand in that set,
+  `emitNative` skips the guard call. When all operands are in the set and the
+  expression cannot leave the native path (bitwise operators only, shift
+  counts that are literals in 0-63), skip emitting the regular version
+  altogether. Clear the set at every label, loop head, and call. Arithmetic
+  (`+ - *`) can overflow and must keep its exit and regular version.
+
+The subtle cases, each of which needs a test validated with `perl` first:
+a variable that is `undef` when first read; a bitwise result with the top bit
+set later used in arithmetic (unsigned to float promotion); arithmetic
+overflow in the middle of a loop followed by further use of the variable; a
+shift count that is negative or at least 64; the same code under
+`use integer`; and a grid element that is a string, a float, a reference, or
+a tied scalar.
+
+Done when the guard and regular-path counts in the kernel drop in line with
+the number of integer-only operands, and the default run improves or holds.
+
+#### Step 6: Keep integer-only variables in `long` locals
+
+Goal: the main steady-state gain. Within a loop where an integer-only variable
+is known to hold a word, keep it in a JVM `long` local (`LSTORE`/`LLOAD`)
+instead of a boxed cell.
+
+Design constraints:
+
+- The boxed cell must be brought up to date ("materialized") before anything
+  that can observe it: a statement on the regular path, a call, a `return`,
+  a jump out of the region, and any instruction that can throw into a
+  handler that reads the variable.
+- A variable needs a way to represent "not a plain word" (undef or float).
+  The simplest design is to enter the unboxed region only after a guard and to
+  leave it, materializing, at the first operation that produces such a value.
+- Signedness: a `long` local holding a bitwise result is a word. Using it in
+  arithmetic requires the same top-bit check that `emitSigned` performs today.
+- JVM local slots are assigned by the emitter and reused by
+  `LocalSlotCoalescer`; a `long` takes two slots. Check how slots are
+  allocated (`symbolTable.allocateLocalVariable`) before adding a second kind.
+
+Start with the narrowest useful case, straight-line bitwise statements inside
+one loop body, and extend only as measurements justify. Write the design into
+this document and get the maintainer's agreement before implementing; this
+step changes how variables are stored and is the riskiest in the plan.
+
+Done when the kernel shows `LLOAD`/`LSTORE` for the adder-tree variables, all
+tests from step 5 still pass on both backends, and steady-state throughput
+rises.
+
+#### Step 7: Move the remaining regular paths out of line
+
+Where a guard remains (operands read from the grid), the regular version of
+the statement is still emitted inline. Replace it with a call to a shared
+static helper that takes the operand cells and the target, so the cold code
+no longer counts against the hot method's size. One helper per expression
+shape is acceptable if the number of shapes is small; otherwise skip this
+step.
+
+#### Step 8: Direct word access to array elements
+
+`$curr->[$idx]` goes through `arrayDerefGetAdjusted`
+(`Dereference.java`, line 1649) and returns the element's cell;
+`$next->[$idx] = <word>` creates a result scalar and assigns it. Add a path
+for an index known to be an integer that reads the element's word directly
+when the element is a plain integer, and that updates a plain element in
+place, including a word with the top bit set, which today goes through
+`BitwiseOperators.unsignedWordScalar`. Autovivification, negative indices,
+tied arrays, and non-integer elements must fall back to the existing code.
+
+#### Step 9: Re-evaluate
+
+If the target is not met, or the kernel still does not compile under the
+default C1 limit, the remaining option is to compile hot loop bodies as
+separate JVM methods so that each compilation unit is small. This changes how
+lexical variables are shared between methods and needs a design and a
+maintainer decision before any code.
+
+### Definition of done
+
+- The default command meets the [target](#target) on the test host, with the
+  measurement recorded here.
+- `nice -n 19 make` and `make test-bundled-modules` pass.
+- New unit tests pass on standard Perl, the JVM backend, and the interpreter
+  backend.
+- The acceptance `life` interval in Part 2 is not lower than before.
+- The changelog has an entry for each runtime change, and this document
+  records the delivered steps, the measurements, and what was not done.
+
+## Part 2: State of PR #2375
+
+### Goal
 
 Every measured workload must be at least 30% faster than release v5.44.1 on
 the JVM backend: a workload passes when the lower bound of its paired 95%
@@ -13,7 +481,7 @@ portfolio groups life, closure, dispatch, numeric, string, regex, and json.
 The work covers [#2366](https://github.com/fglock/PerlOnJava/issues/2366)
 through [#2370](https://github.com/fglock/PerlOnJava/issues/2370) in one PR.
 
-## Current state
+### Current state
 
 Draft PR #2375 is open at
 [`41336653a`](https://github.com/fglock/PerlOnJava/pull/2375), branch
@@ -51,9 +519,9 @@ The main groups:
   first-spelling stash display names, and uninitialized-value warning names
   and operator descriptions.
 
-## Measured state
+### Measured state
 
-### Latest paired run (diagnostic)
+#### Latest paired run (diagnostic)
 
 The 19-workload paired run on `d599bb358ad179bbaf6a646c7ee33edab7c2fd35`
 completed with exit 0. Artifacts: `/tmp/r/accept-d599bb358.json` and
@@ -111,15 +579,16 @@ timeout 36000 .venv/bin/python dev/bench/performance_over_perl.py \
 ```
 
 Benchmarks must run unsandboxed so the harness can verify process niceness.
+For the `life` workload alone, pass `--workloads life`.
 
-### Current-head Life and CLI measurements
+#### Current-head Life and CLI measurements
 
 On committed head `41336653a7d4e49156098d0c101ecde12ddc04f7`, the seven-pair
 Life-only run measured 1.514x Perl (95% interval 1.500-1.527). The report is
 `/tmp/r/life-accept-41336653.json`. It is diagnostic because it requested only
 `life`, not the complete #1863 portfolio. It uses the documented warmed,
 rendering-disabled 128x100 kernel and does not represent the normal CLI's
-Braille output path.
+Braille output path or its warmup; Part 1 covers the warmup.
 
 For the normal 100x100, 5,000-generation Braille CLI run redirected to the same
 file sink, three JVM runs took 5.31-5.53 seconds and three Perl runs took
@@ -130,7 +599,7 @@ and Perl 18.56 seconds (0.92x); rendering-disabled runs at that length measured
 evidence. The short rendered CLI remains slower than Perl and should stay
 visible as a separate limitation.
 
-### Indicative single-run ratios on later builds
+#### Indicative single-run ratios on later builds
 
 CPU-time throughput ratios against v5.44.1 from `performance_workload.pl`,
 measured at host loads between 28 and 234. These are not acceptance evidence.
@@ -149,9 +618,10 @@ measured at host loads between 28 and 234. These are not acceptance evidence.
 Weakest by these numbers: object_construct_release,
 small_array_construct_push, method_get_self, and method_return_self.
 
-## Next steps
+### Next steps
 
-1. **Complete acceptance.** The latest 19-workload diagnostic run on
+1. **Close the Life CLI warmup gap** as described in Part 1.
+2. **Complete acceptance.** The latest 19-workload diagnostic run on
    `d599bb358` clears the 1.30 lower-bound target for all reported workloads,
    but the #1863 portfolio is incomplete and several workloads have fewer
    than seven complete pairs. It must be repeated on the current head.
@@ -159,20 +629,20 @@ small_array_construct_push, method_get_self, and method_return_self.
    source revision, complete the full portfolio, and repeat on the final head.
    Review the queued CI checks before marking the PR ready. Do not post issue
    comments without maintainer authorization.
-2. **Finish the deliverables.** Regenerate
+3. **Finish the deliverables.** Regenerate
    `dev/bench/three_engine_comparison.md`; update this document with the final
    protocol results; refresh the claims and a short checkpoint on #2366-#2370
    (ask the maintainer before posting outside existing claims); move this plan
    to `dev/archive/design/` and current behavior to `dev/architecture/` when
    the goal is met.
-3. **Cleanup.** Remove the worktree `/tmp/poj-wt-dom`, local branches
+4. **Cleanup.** Remove the worktree `/tmp/poj-wt-dom`, local branches
    `perf/classcache`, `perf/classcache-backup`, `perf/classcache2`,
    `perf/next`, and `perf/lexical-dominance` (all merged into the PR), and
    agent worktrees under `.claude/worktrees/` with their branches, only after
    confirming they contain no unmerged work. Kill only JVMs started for this
    task.
 
-## Bugs found during this work
+### Bugs found during this work
 
 All bugs listed during this work now have fixes and focused regression tests
 on the PR branch. New unit tests were validated with standard Perl first and
@@ -187,7 +657,7 @@ integration. `unit/cwd.t` was not a regression: system Perl fails the same
 assertion when run from `/tmp`, which resolves through `/private/tmp`; the
 required gates ran from the main checkout.
 
-## Investigations carried over
+### Investigations carried over
 
 - **#2366 frame computation.** `dev/bench/three_engine/worker.pl` falls back
   to the interpreter because its main program needs 200-300 million ASM frame
@@ -207,7 +677,7 @@ required gates ran from the main checkout.
   `perf/2366-lifetime-resume` (`b8759a3ff`) holds an intentionally failing
   closure/`local` lifetime test without a fix.
 
-## Questions to resolve
+### Questions to resolve
 
 - When `DESTROY` or an inherited destructor appears after untracked objects
   already exist, should activation be conservative or one-time, and how does it
