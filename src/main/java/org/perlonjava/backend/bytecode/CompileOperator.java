@@ -876,14 +876,12 @@ public class CompileOperator {
         boolean isChainedFileTest = node.operand instanceof OperatorNode nestedOp
                 && nestedOp.operator.length() == 2
                 && nestedOp.operator.charAt(0) == '-';
-        // `_` used explicitly inside a nested file test is a real operand.
-        // Its outer test operates on the inner result (for example,
-        // `-f -d _`), rather than consuming the implicit stat cache used by
-        // path-based chains such as `-f -d $path`.
-        boolean chainedExplicitUnderscore = isChainedFileTest
-                && ((OperatorNode) node.operand).operand instanceof IdentifierNode nestedIdentifier
-                && nestedIdentifier.name.equals("_");
-        if (isUnderscoreOperand || (isChainedFileTest && !chainedExplicitUnderscore)) {
+        // A chain ending in `_` applies each operator to Perl's cached stat
+        // buffer. Walk the whole nested chain so longer stacks take the same
+        // path as a two-operator stack.
+        boolean chainedCachedStat = isChainedFileTest
+                && fileTestChainEndsInUnderscore(node.operand);
+        if (isUnderscoreOperand || (isChainedFileTest && chainedCachedStat)) {
             if (isChainedFileTest) {
                 bc.compileNode(node.operand, -1, RuntimeContextType.SCALAR);
             }
@@ -936,6 +934,17 @@ public class CompileOperator {
             bc.emitReg(operandReg);
             bc.lastResultReg = rd;
         }
+    }
+
+    private static boolean fileTestChainEndsInUnderscore(Node operand) {
+        Node current = operand;
+        while (current instanceof OperatorNode nestedOp
+                && nestedOp.operator.length() == 2
+                && nestedOp.operator.charAt(0) == '-') {
+            current = nestedOp.operand;
+        }
+        return current instanceof IdentifierNode identifier
+                && identifier.name.equals("_");
     }
 
     private static void visitIncrDecr(BytecodeCompiler bc, OperatorNode node, String op) {
