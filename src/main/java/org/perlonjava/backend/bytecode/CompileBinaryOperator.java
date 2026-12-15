@@ -1146,7 +1146,7 @@ public class CompileBinaryOperator {
 
     private static void compileSprintf(BytecodeCompiler bytecodeCompiler, BinaryOperatorNode node) {
         // sprintf $format, @args
-        bytecodeCompiler.compileNode(node.left, -1, bytecodeCompiler.currentCallContext);
+        bytecodeCompiler.compileNode(node.left, -1, RuntimeContextType.SCALAR);
         int formatReg = bytecodeCompiler.lastResultReg;
         int argsListReg = bytecodeCompiler.allocateRegister();
         if (node.right instanceof ListNode argsList) {
