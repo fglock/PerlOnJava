@@ -245,6 +245,11 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
                             boolean reuseDeparseSourceText,
                             String inheritedDeparseSourceText) {
         super(null, java.util.Collections.emptyList());
+        // Every InterpretedCode instance owns executable bytecode. The base
+        // RuntimeCode flag is also used by B::CV source introspection to tell
+        // an implemented CV from a forward declaration, so mark the body at
+        // construction rather than only when Function::Parameters names it.
+        this.hasBodyDefinition = true;
         this.bytecode = bytecode;
         this.constants = constants;
         this.stringPool = stringPool;
@@ -492,6 +497,9 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             }
             result = RuntimeCode.handleEscapingLoopControl(
                     result, generatedClassConstructor, classAdjustBlock);
+            if (RuntimeCode.isLvalueCode(this)) {
+                RuntimeCode.requireWritableLvalueReturn(callContext, result);
+            }
             if (isSortComparator && result instanceof RuntimeControlFlowList flow) {
                 if (flow.getControlFlowType() == ControlFlowType.TAILCALL) {
                     throw RuntimeCode.sortTailCallError();
@@ -595,6 +603,9 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             validateNamedSignatureArguments(args);
             RuntimeList result = BytecodeInterpreter.execute(
                     this, args, effectiveContext, subroutineName);
+            if (RuntimeCode.isLvalueCode(this)) {
+                RuntimeCode.requireWritableLvalueReturn(callContext, result);
+            }
             if (futureAsyncAwaitSub) {
                 return FutureAsyncAwaitRuntime.wrapInitialResult(
                         effectiveContext, callContext, result, futureAsyncAwaitFutureClass);

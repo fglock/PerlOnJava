@@ -3831,7 +3831,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * subroutine. Unlike undef, they are invalid in both scalar and list
      * lvalue contexts.
      */
-    private static void requireWritableLvalueReturn(int callContext, RuntimeBase value) {
+    public static void requireWritableLvalueReturn(int callContext, RuntimeBase value) {
         if (callContext != RuntimeContextType.LVALUE
                 && callContext != RuntimeContextType.LVALUE_LIST) {
             return;
@@ -3882,6 +3882,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 throw new PerlCompilerException("Can't return a temporary from lvalue subroutine");
             }
             if (scalar instanceof RuntimeScalarReadOnly) {
+                throw new PerlCompilerException("Can't return a readonly value from lvalue subroutine");
+            }
+            if ((scalar.type == RuntimeScalarType.STRING
+                    || scalar.type == RuntimeScalarType.BYTE_STRING
+                    || scalar.type == RuntimeScalarType.VSTRING)
+                    && !scalar.hasDurableLvalueStorage()) {
                 throw new PerlCompilerException("Can't return a readonly value from lvalue subroutine");
             }
         }

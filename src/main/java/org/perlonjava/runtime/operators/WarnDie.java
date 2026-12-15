@@ -1085,12 +1085,11 @@ public class WarnDie {
      * @return String with filehandle context (including leading ", "), or null if no context
      */
     public static String getFilehandleContext() {
-        RuntimeIO handle = RuntimeIO.getLastAccessedHandle();
-        boolean usingRetainedReadlineHandle = false;
-        if (handle == null || (handle.currentLineNumber == 0 && handle.currentChunkNumber == 0)) {
-            handle = RuntimeIO.getLastReadlineHandle();
-            usingRetainedReadlineHandle = handle != null;
-        }
+        // Diagnostic context is scoped with the active Perl call frame.
+        // lastAccessedHandle also backs $. and can outlive a lexical handle's
+        // scope, so it must not decorate later unrelated exceptions.
+        RuntimeIO handle = RuntimeIO.getLastReadlineHandle();
+        boolean usingRetainedReadlineHandle = handle != null;
         if (handle != null && (handle.currentLineNumber > 0 || handle.currentChunkNumber > 0)) {
             String handleName = findFilehandleName(handle);
             if (handleName != null) {

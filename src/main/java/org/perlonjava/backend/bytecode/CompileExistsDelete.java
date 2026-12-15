@@ -25,6 +25,23 @@ public class CompileExistsDelete {
             return;
         }
         Node arg = unwrapUnaryPlus(list.elements.get(0));
+        if (arg instanceof OperatorNode ampersand
+                && ampersand.operator.equals("&")
+                && ampersand.operand instanceof IdentifierNode identifier) {
+            int nameReg = bc.allocateRegister();
+            int nameIdx = bc.addToStringPool(identifier.name);
+            bc.emit(Opcodes.LOAD_STRING);
+            bc.emitReg(nameReg);
+            bc.emit(nameIdx);
+            int packageIdx = bc.addToStringPool(bc.getCurrentPackage());
+            int rd = bc.allocateOutputRegister();
+            bc.emit(Opcodes.EXISTS_CODE_DYNAMIC);
+            bc.emitReg(rd);
+            bc.emitReg(nameReg);
+            bc.emit(packageIdx);
+            bc.lastResultReg = rd;
+            return;
+        }
         // exists &$name is a symbolic CODE-slot probe, not a CODE-reference
         // dereference.  In particular it remains legal under strict refs and
         // must not evaluate a string name as a subroutine reference first.
