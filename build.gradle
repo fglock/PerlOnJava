@@ -27,12 +27,12 @@ plugins {
 // Keep the generated Windows wrapper consistent with .gitattributes on every host.
 tasks.named('wrapper') {
     doLast {
-        File batchFile = layout.projectDirectory.file('gradlew.bat').asFile
+        File batchFile = batchScript
         if (batchFile.exists()) {
             String contents = batchFile.getText('UTF-8')
                     .replace('\r\n', '\n')
                     .replace('\r', '\n')
-            batchFile.writeText(contents.replace('\n', '\r\n'), 'UTF-8')
+            batchFile.setText(contents.replace('\n', '\r\n'), 'UTF-8')
         }
     }
 }
