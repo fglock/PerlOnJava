@@ -30,6 +30,7 @@ priorities and future plans.
 - Keep anonymous filehandles alive when stored through methods or attributes.
 - Preserve anonymous filehandles returned through nested scalar calls.
 - Skip unsupported fork calls in nested no-plan Test::More subtests.
+- Preserve valid fixed-plan TAP when unsupported `fork()` occurs before assertions.
 - Keep compile-time pragma changes inside string `eval` scoped to that eval.
 - Keep deferred owner-release metadata aligned during concurrent thread cleanup.
 - Keep literal regex compile traces stable across ithreads and cache static quote
