@@ -615,6 +615,14 @@ For the `life` workload alone, pass `--workloads life`.
 
 #### Current-head Life and CLI measurements
 
+After adding `-XX:C1MaxInlineSize=20` to both launchers, the standard
+`performance_over_perl.py --workloads life --pairs 7` run measured a 1.495x
+`jperl`/Perl geometric mean (bootstrap 95% interval 1.461-1.533), with seven
+complete pairs. The run is diagnostic only: the protocol metadata reports an
+incomplete #1863 portfolio and an unpinned Perl source revision, and host load
+rose from 16.4 to 123.1 during the run. Artifact:
+`/tmp/life-c1-launcher-accept.json`. Do not use this as acceptance evidence.
+
 On committed head `41336653a7d4e49156098d0c101ecde12ddc04f7`, the seven-pair
 Life-only run measured 1.514x Perl (95% interval 1.500-1.527). The report is
 `/tmp/r/life-accept-41336653.json`. It is diagnostic because it requested only
