@@ -18,6 +18,8 @@ priorities and future plans.
   and compares per-file pass counts with a committed baseline, and
   `make perl5-baseline-update` to refresh that baseline.
 - Add a scalar private-data subset of `Variable::Magic` for XS-dependent modules.
+- Release exception payloads when `Syntax::Keyword::Try` catch variables leave
+  scope.
 - Preserve the source package across nested imports and generated evals.
 - Clear stale readline diagnostics when a newer input handle is closed.
 - Add partial `Scope::Upper` support for `want_at` caller-context queries.
