@@ -989,7 +989,8 @@ public class BytecodeCompiler implements Visitor {
             return name.equals("ARGV")
                     || name.equals("INC")
                     || name.equals("_")
-                    || name.equals("F");
+                    || name.equals("F")
+                    || name.equals("!");
         }
         return false;
     }

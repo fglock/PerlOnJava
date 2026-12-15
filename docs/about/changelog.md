@@ -56,6 +56,10 @@ priorities and future plans.
 - Preserve `B::CV::START` for interpreter code bodies without line metadata.
 - Require exact Unicode character names for strict `\N{...}` lookups through the
   ICU fallback.
+- Preserve scalar-reference values through nested calls in aliased foreach
+  arguments and correct parser handling of runtime `INIT`, strict vars and eval,
+  user-defined `when` calls, statement modifiers, symbolic dereferences,
+  heredoc and `__DATA__` boundaries, syntax error locations, and useless constants.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 

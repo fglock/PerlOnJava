@@ -822,12 +822,11 @@ public class SpecialBlockParser {
             switch (blockPhase) {
                 case "END" -> saveEndBlock(codeRef);
                 case "INIT" -> {
-                    saveInitBlock(codeRef);
-                    // An INIT compiled by eval STRING after runtime has begun
-                    // is no longer eligible for the program-start queue.
-                    if (parser.parsingEvalString
-                            && "RUN".equals(GlobalVariable.getGlobalVariable(GLOBAL_PHASE).toString())) {
-                        runInitBlocks();
+                    // INIT blocks compiled by eval STRING after startup are
+                    // too late for the program-start queue.
+                    if (!(parser.parsingEvalString
+                            && "RUN".equals(GlobalVariable.getGlobalVariable(GLOBAL_PHASE).toString()))) {
+                        saveInitBlock(codeRef);
                     }
                 }
                 case "CHECK" -> saveCheckBlock(codeRef);
