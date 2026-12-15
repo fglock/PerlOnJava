@@ -53,6 +53,40 @@ public class MyVarCleanupStack {
         return registeredCounts().containsKey(var);
     }
 
+    /** Acquire owners for active lexical cells that already hold a glob being blessed. */
+    public static void retainBlessedGlobLexicals(RuntimeGlob glob, RuntimeScalar source) {
+        java.util.Set<RuntimeScalar> visited = java.util.Collections.newSetFromMap(
+                new IdentityHashMap<>());
+        for (Object var : stack()) {
+            if (!(var instanceof RuntimeScalar scalar)
+                    || !visited.add(scalar)
+                    || (scalar.type != RuntimeScalarType.GLOB
+                        && scalar.type != RuntimeScalarType.GLOBREFERENCE)
+                    || scalar.value != glob
+                    || scalar.refCountOwned
+                    || WeakRefRegistry.isweak(scalar)) {
+                continue;
+            }
+            RuntimeScalar.acquireCountedOwnerForCurrentValue(
+                    scalar, glob, scalar.countedOwnerKind(),
+                    "ReferenceOperators.bless active glob lexical");
+        }
+        if (source == null || source.lexicalDisplayName == null) return;
+        RuntimeCode activeCode = RuntimeCode.getActiveCodeAt(0);
+        RuntimeBase lexical = RuntimeCode.findActiveLexical(
+                activeCode, source.lexicalDisplayName);
+        if (lexical instanceof RuntimeScalar scalar
+                && scalar.value == glob
+                && (scalar.type == RuntimeScalarType.GLOB
+                    || scalar.type == RuntimeScalarType.GLOBREFERENCE)
+                && !scalar.refCountOwned
+                && !WeakRefRegistry.isweak(scalar)) {
+            RuntimeScalar.acquireCountedOwnerForCurrentValue(
+                    scalar, glob, scalar.countedOwnerKind(),
+                    "ReferenceOperators.bless active named glob lexical");
+        }
+    }
+
     /**
      * Called at subroutine entry (in {@code RuntimeCode.apply()}).
      * Returns a mark position for later {@link #popMark(int)} or
