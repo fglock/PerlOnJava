@@ -507,6 +507,9 @@ public class EmitterMethodCreator implements Opcodes {
         org.perlonjava.frontend.analysis.LexicalDeclarationDominanceAnalysis.annotate(ast,
                 ctx.javaClassInfo.readOnlyArgumentCandidate == null
                         ? null : ctx.javaClassInfo.readOnlyArgumentCandidate.assignment());
+        if (Boolean.TRUE.equals(ast.getAnnotation("blockIsSubroutine"))) {
+            org.perlonjava.frontend.analysis.IntegerOnlyLexicalAnalysis.annotate(ast);
+        }
         ctx.javaClassInfo.lexicalDominanceRoot = ast;
         String[] stableHashMutationMethodKeys =
                 ctx.javaClassInfo.readOnlyArgumentCandidate != null
