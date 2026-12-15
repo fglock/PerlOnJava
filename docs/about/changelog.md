@@ -34,6 +34,7 @@ priorities and future plans.
 - Match bare regex endpoints against `$_` in interpreter scalar flip-flops.
 - Treat hashes marked by `Internals::SvREADONLY` as restricted to their existing
   keys.
+- Define ECHO in generated Makefiles so postamble recipes can run.
 - Preserve overload results when string concatenation fetches a tied operand.
 - Preserve strict-subs syntax errors in dynamic calls and clear stale input context after localized glob restoration.
 - Preserve pending gzip input when inflation uses limited output buffers.
