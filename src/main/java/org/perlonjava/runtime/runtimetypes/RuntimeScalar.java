@@ -4517,6 +4517,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (this instanceof RuntimeArrayProxyEntry arrayEntry) {
             return arrayEntry.aliasToAggregateReference(reference);
         }
+        if (hasDurableLvalueStorage()) {
+            // A class aggregate field is represented by a scalar cell on the
+            // instance object rather than an aggregate-element proxy. Rebind
+            // that cell to the supplied aggregate reference.
+            return setLarge(reference);
+        }
         throw new PerlCompilerException("Assignment to unsupported ref aliasing target");
     }
 

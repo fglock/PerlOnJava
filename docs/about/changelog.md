@@ -22,6 +22,8 @@ priorities and future plans.
 - Avoid repeated overload stringification during array interpolation.
 - Match JVM semantics for skipped lexical declarations, localized hash slices,
   and `sprintf` format context in the bytecode interpreter.
+- Preserve interpreter source locations, dynamic CODE-slot lookup, read-only
+  lvalue returns, special-variable magic, and alias ownership across cleanup.
 
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
