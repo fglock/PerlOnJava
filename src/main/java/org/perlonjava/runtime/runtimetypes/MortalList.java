@@ -1098,6 +1098,10 @@ public class MortalList {
      */
     public static void deferDecrementIfNotCaptured(RuntimeScalar scalar) {
         if (!isActive() || scalar == null) return;
+        // A lexical foreach variable can alias a caller's @_ scalar cell. An
+        // explicit return must leave that source cell's reference contents
+        // owned by the caller, even when the alias has no aggregate slot.
+        if (RuntimeCode.isCurrentArgumentAlias(scalar)) return;
         PerlOwnerSlot countedOwner = scalar.countedOwnerSlot();
         if (scalar.refCountOwned
                 && ((scalar.type & RuntimeScalarType.REFERENCE_BIT) != 0
