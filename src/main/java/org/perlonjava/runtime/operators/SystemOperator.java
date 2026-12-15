@@ -1603,15 +1603,23 @@ public class SystemOperator {
      * Java's JVM architecture makes this impossible - the JVM is a single process with
      * multiple threads, and there's no way to "split" the JVM into two identical copies.
      * <p>
-     * When called in a test context (Test::More loaded), this method outputs a TAP skip
-     * directive and exits cleanly so that Test::Harness reports the test as skipped rather
-     * than failed.
+     * When called in a test context (Test::More loaded), this method emits a TAP skip.
+     * It skips the active no-plan subtest when called there, or completes the remaining
+     * assertions for a fixed plan before exiting the test process.
      *
      * @param ctx  The context (unused)
      * @param args The arguments (unused)
-     * @return Always returns undef (if test context skip doesn't trigger)
+     * @return Undef when the test context does not handle the unsupported operation;
+     *         a control-flow result when a no-plan subtest is skipped.
      */
     public static RuntimeScalar fork(int ctx, RuntimeBase... args) {
+        RuntimeBase result = forkResult(ctx, args);
+        return result instanceof RuntimeScalar scalar ? scalar : scalarUndef;
+    }
+
+    /** Fork entry point for Perl operator dispatch, which must preserve a
+     * non-local Test::More subtest skip result. */
+    public static RuntimeBase forkResult(int ctx, RuntimeBase... args) {
         // If we're in a test context (Test::More loaded), skip the test gracefully
         // instead of failing. This allows test harnesses to report fork-dependent
         // tests as "skipped" rather than "failed" on the JVM platform.
@@ -1619,7 +1627,8 @@ public class SystemOperator {
         // A whole-file skip is valid only before any assertions are emitted.
         // If a fixed plan is already underway, retain its portable prefix and
         // complete the remaining assertion numbers with explicit skips. Tests
-        // without a fixed plan receive undef and may handle the failure.
+        // without a fixed plan may handle the failure themselves. A nested
+        // no-plan subtest can instead be skipped as a unit below.
         try {
             RuntimeHash incHash = GlobalVariable.getGlobalHash("main::INC");
             if (incHash.elements.containsKey("Test/More.pm")) {
@@ -1644,6 +1653,10 @@ public class SystemOperator {
                 int expected = testBuilderCount("expected_tests");
                 if (expected > current && skipRemainingForkTests(expected - current)) {
                     throw new PerlExitException(0);
+                }
+                if (expected == 0 && isActiveTestBuilderSubtest()) {
+                    RuntimeControlFlowList skippedSubtest = skipUnplannedForkSubtest();
+                    if (skippedSubtest != null) return skippedSubtest;
                 }
             }
         } catch (PerlExitException e) {
@@ -1736,6 +1749,107 @@ public class SystemOperator {
             return true;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    /** Return whether Test::Builder's current Test2 hub is a nested subtest. */
+    private static boolean isActiveTestBuilderSubtest() {
+        RuntimeScalar testBuilder = GlobalVariable.getGlobalVariable("Test::Builder::Test");
+        if (testBuilder == null || testBuilder.value == null) return false;
+
+        RuntimeScalar testContext = null;
+        try {
+            RuntimeScalar contextMethod = InheritanceResolver.findMethodInHierarchy(
+                    "ctx", "Test::Builder", null, 0);
+            if (contextMethod == null || contextMethod.type != RuntimeScalarType.CODE) {
+                return false;
+            }
+            RuntimeArray contextArgs = new RuntimeArray();
+            RuntimeArray.push(contextArgs, testBuilder);
+            RuntimeList contextResult = RuntimeCode.apply(
+                    contextMethod, contextArgs, RuntimeContextType.SCALAR);
+            if (contextResult == null || contextResult.isEmpty()) return false;
+            testContext = contextResult.scalar();
+            if (!(testContext.value instanceof RuntimeBase contextObject)) return false;
+
+            RuntimeScalar hubMethod = InheritanceResolver.findMethodInHierarchy(
+                    "hub", "Test2::API::Context", null, 0);
+            if (hubMethod == null || hubMethod.type != RuntimeScalarType.CODE) return false;
+            RuntimeArray hubArgs = new RuntimeArray();
+            RuntimeArray.push(hubArgs, testContext);
+            RuntimeList hubResult = RuntimeCode.apply(
+                    hubMethod, hubArgs, RuntimeContextType.SCALAR);
+            if (hubResult == null || hubResult.isEmpty()) return false;
+            RuntimeScalar hubScalar = hubResult.scalar();
+            if (!(hubScalar.value instanceof RuntimeBase hubObject)) return false;
+
+            String hubClass = NameNormalizer.getBlessStr(hubObject.blessId);
+            if (hubClass == null) return false;
+            RuntimeScalar isSubtestMethod = InheritanceResolver.findMethodInHierarchy(
+                    "is_subtest", hubClass, null, 0);
+            if (isSubtestMethod == null || isSubtestMethod.type != RuntimeScalarType.CODE) {
+                return false;
+            }
+            RuntimeArray isSubtestArgs = new RuntimeArray();
+            RuntimeArray.push(isSubtestArgs, hubScalar);
+            RuntimeList isSubtestResult = RuntimeCode.apply(
+                    isSubtestMethod, isSubtestArgs, RuntimeContextType.SCALAR);
+            return isSubtestResult != null && !isSubtestResult.isEmpty()
+                    && isSubtestResult.scalar().getBoolean();
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (testContext != null && testContext.value instanceof RuntimeBase contextObject) {
+                try {
+                    RuntimeScalar releaseMethod = InheritanceResolver.findMethodInHierarchy(
+                            "release", "Test2::API::Context", null, 0);
+                    if (releaseMethod != null && releaseMethod.type == RuntimeScalarType.CODE) {
+                        RuntimeArray releaseArgs = new RuntimeArray();
+                        RuntimeArray.push(releaseArgs, testContext);
+                        RuntimeCode.apply(releaseMethod, releaseArgs, RuntimeContextType.VOID);
+                    }
+                } catch (Exception ignored) {
+                    // Context detection is best-effort; a missing release must not change fork().
+                }
+            }
+        }
+    }
+
+    /** Mark the active no-plan Test::More subtest as skipped and propagate its
+     * `last T2_SUBTEST_WRAPPER` control flow back to the Perl caller. */
+    private static RuntimeControlFlowList skipUnplannedForkSubtest() {
+        try {
+            RuntimeScalar tbSingleton =
+                    GlobalVariable.getGlobalVariable("Test::Builder::Test");
+            RuntimeScalar skipAll = InheritanceResolver.findMethodInHierarchy(
+                    "skip_all", "Test::Builder", null, 0);
+            if (tbSingleton == null || skipAll == null
+                    || skipAll.type != RuntimeScalarType.CODE) {
+                return null;
+            }
+            RuntimeArray callArgs = new RuntimeArray();
+            RuntimeArray.push(callArgs, tbSingleton);
+            RuntimeArray.push(callArgs,
+                    new RuntimeScalar("fork() not supported on this platform (Java/JVM)"));
+            RuntimeList result = RuntimeCode.apply(
+                    skipAll, callArgs, RuntimeContextType.VOID);
+            if (result instanceof RuntimeControlFlowList flow
+                    && flow.getControlFlowType() == ControlFlowType.LAST) {
+                return flow;
+            }
+
+            // RuntimeCode.apply consumes a LAST marker when skip_all runs in
+            // void context. Recreate the Test2 label flow at the fork call so
+            // it reaches the active subtest wrapper instead of returning undef.
+            CallerStack.CallerInfo callSite = CallerStack.peek(0);
+            String file = callSite == null ? "(eval)" : callSite.filename();
+            int line = callSite == null ? 0 : callSite.line();
+            return new RuntimeControlFlowList(
+                    ControlFlowType.LAST, "T2_SUBTEST_WRAPPER", file, line);
+        } catch (PerlExitException e) {
+            throw e;
+        } catch (Exception e) {
+            return null;
         }
     }
 

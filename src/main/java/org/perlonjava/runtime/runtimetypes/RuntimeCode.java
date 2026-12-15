@@ -4065,6 +4065,30 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return value;
     }
 
+    /** Keep an eval result alive while the eval body's temporaries are released. */
+    public static void flushEvalResult(RuntimeBase value) {
+        java.util.ArrayList<RuntimeScalar> owners = new java.util.ArrayList<>();
+        retainEvalFlushReferences(value, owners);
+        try {
+            MortalList.flushAboveMark();
+        } finally {
+            for (RuntimeScalar owner : owners) {
+                RuntimeScalar.releaseStagedArgumentValue(owner);
+            }
+        }
+    }
+
+    private static void retainEvalFlushReferences(RuntimeBase value, java.util.List<RuntimeScalar> owners) {
+        if (value instanceof RuntimeArray array) {
+            for (RuntimeScalar element : array.elements) retainEvalFlushReferences(element, owners);
+        } else if (value instanceof RuntimeList list) {
+            for (RuntimeBase element : list.elements) retainEvalFlushReferences(element, owners);
+        } else if (value instanceof RuntimeScalar scalar
+                && (scalar.type & RuntimeScalarType.REFERENCE_BIT) != 0) {
+            owners.add(RuntimeScalar.retainEvalReturnValue(scalar));
+        }
+    }
+
     /** True when draining a callee's scope exits cannot invalidate its result. */
     private static boolean containsNoReference(RuntimeList result) {
         if (result instanceof RuntimeControlFlowList flow

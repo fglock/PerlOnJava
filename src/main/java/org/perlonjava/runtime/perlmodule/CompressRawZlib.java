@@ -1277,7 +1277,13 @@ public class CompressRawZlib extends PerlModuleBase {
 
             if (!deflateComplete || trailer.size() < 8) {
                 int status = limitOutput && output.size() >= bufsize ? Z_BUF_ERROR : Z_OK;
-                return new GzipInflateResult(status, output.toByteArray(), new byte[0], input.length, null);
+                int remaining = deflateComplete ? 0 : inflater.getRemaining();
+                byte[] leftover = remaining == 0
+                    ? new byte[0]
+                    : Arrays.copyOfRange(deflateInput, deflateInput.length - remaining,
+                        deflateInput.length);
+                return new GzipInflateResult(status, output.toByteArray(), leftover,
+                    input.length - leftover.length, null);
             }
 
             byte[] trailerBytes = trailer.toByteArray();

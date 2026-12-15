@@ -301,7 +301,7 @@ public record OperatorHandler(String className, String methodName, int methodTyp
         put("systemCommand", "systemCommand", "org/perlonjava/runtime/operators/SystemOperator", "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;");
         put("system", "system", "org/perlonjava/runtime/operators/SystemOperator", "(Lorg/perlonjava/runtime/runtimetypes/RuntimeList;ZI)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;");
         put("exec", "exec", "org/perlonjava/runtime/operators/SystemOperator", "(Lorg/perlonjava/runtime/runtimetypes/RuntimeList;ZI)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;");
-        put("fork", "fork", "org/perlonjava/runtime/operators/SystemOperator", "(I[Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;");
+        put("fork", "forkResult", "org/perlonjava/runtime/operators/SystemOperator", "(I[Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;");
         put("chroot", "chroot", "org/perlonjava/runtime/operators/SystemOperator", "(I[Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;");
         put("kill", "kill", "org/perlonjava/runtime/operators/KillOperator", "(I[Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;");
         put("umask", "umask", "org/perlonjava/runtime/operators/UmaskOperator", "(I[Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;");

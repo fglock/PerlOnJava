@@ -1123,55 +1123,27 @@ public class StringOperators {
         boolean hasUtf8 = RuntimeScalarType.effectiveType(separatorResolved) == RuntimeScalarType.STRING;
         boolean tainted = separatorResolved.isTainted();
 
-        // Join the elements
-        StringBuilder sb = new StringBuilder();
-        java.util.List<RuntimeScalar> resolvedElements = isStringInterpolation
-                ? new java.util.ArrayList<>() : null;
+        // Fetch tied values once before deciding whether interpolation must
+        // preserve overloaded values for concatenation or regex templates.
+        java.util.List<RuntimeScalar> materialized = new java.util.ArrayList<>(elements.size());
         boolean hasBlessedElement = false;
         boolean hasExecutableValue = preserveRegexArrayParts || (isStringInterpolation
                 && RuntimeRegexTemplate.hasExecutableValue(separatorResolved));
-        boolean start = true;
         for (RuntimeScalar scalar : elements) {
-            if (start) {
-                start = false;
-            } else {
-                sb.append(delimiter);
-            }
-
-            // Check if value is undef and generate warning (but not for string interpolation)
-            if (warnOnUndef && !isStringInterpolation && scalar.type == RuntimeScalarType.UNDEF) {
-                WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in join or string"),
-                        RuntimeScalarCache.scalarEmptyString, "uninitialized");
-            }
-
-            RuntimeScalar materialized = resolveTiedStringOperand(scalar);
-            RuntimeScalar resolved = stringifyForStringContext(materialized);
+            RuntimeScalar value = isStringInterpolation ? resolveTiedStringOperand(scalar) : scalar;
+            materialized.add(value);
             if (isStringInterpolation) {
-                // If any element carries executable regex callbacks, buildJoined
-                // must still see blessed elements so the outer regex-template
-                // concatenation can dispatch their `.` overload. Ordinary joins
-                // continue to use the stringified value accumulated below.
-                resolvedElements.add(materialized);
-                hasExecutableValue |= RuntimeRegexTemplate.hasExecutableValue(materialized);
-                hasBlessedElement |= RuntimeScalarType.blessedId(materialized) < 0;
+                hasExecutableValue |= RuntimeRegexTemplate.hasExecutableValue(value);
+                hasBlessedElement |= RuntimeScalarType.blessedId(value) < 0;
             }
-            if (RuntimeScalarType.effectiveType(resolved) == RuntimeScalarType.STRING) {
-                hasUtf8 = true;
-            }
-            tainted |= resolved.isTainted();
-            sb.append(resolved);
         }
         if (hasExecutableValue) {
-            return recordJoinTaint(RuntimeRegexTemplate.buildJoined(
-                    separatorResolved, resolvedElements));
+            return recordJoinTaint(RuntimeRegexTemplate.buildJoined(separatorResolved, materialized));
         }
         if (isStringInterpolation && hasBlessedElement) {
-            // Interpolated strings use Perl's concatenation overload when a
-            // blessed value appears among their parts. A join that stringifies
-            // each part first loses deferred values returned by tied FETCH.
             RuntimeScalar interpolated = new RuntimeScalar("");
             boolean firstPart = true;
-            for (RuntimeScalar part : resolvedElements) {
+            for (RuntimeScalar part : materialized) {
                 if (!firstPart) {
                     interpolated = stringConcat(interpolated, separatorResolved);
                 }
@@ -1179,6 +1151,24 @@ public class StringOperators {
                 firstPart = false;
             }
             return recordJoinTaint(interpolated);
+        }
+
+        StringBuilder sb = new StringBuilder();
+        boolean start = true;
+        for (RuntimeScalar value : materialized) {
+            if (warnOnUndef && !isStringInterpolation && value.type == RuntimeScalarType.UNDEF) {
+                WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in join or string"),
+                        RuntimeScalarCache.scalarEmptyString, "uninitialized");
+            }
+            if (start) start = false;
+            else sb.append(delimiter);
+            RuntimeScalar resolved = stringifyForStringContext(
+                    isStringInterpolation ? value : resolveTiedStringOperand(value));
+            if (RuntimeScalarType.effectiveType(resolved) == RuntimeScalarType.STRING) {
+                hasUtf8 = true;
+            }
+            tainted |= resolved.isTainted();
+            sb.append(resolved);
         }
         RuntimeScalar res = new RuntimeScalar(sb.toString());
         if (!hasUtf8) {

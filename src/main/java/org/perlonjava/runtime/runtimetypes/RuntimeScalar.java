@@ -2156,7 +2156,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     ? PerlOwnerSlot.Kind.ARRAY_ELEMENT : PerlOwnerSlot.Kind.SCALAR_CELL;
     }
 
-    /** Copy a reference into a return-owned scalar and defer its exact release. */
+    /** Copy a reference into a return-owned scalar, preserving its IO lease. */
     public static RuntimeScalar copyToMortalReturnSlot(RuntimeScalar source) {
         // Mortal return slots never preserve argument-frame provenance, so do
         // not scan the current @_ frame to compute a value we immediately drop.
@@ -2178,6 +2178,11 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         source.releasePostfixReferenceTransferOwner(
                 "RuntimeScalar.copyToMortalReturnSlot postfix temporary transfer");
+        if (source.type == GLOBREFERENCE
+                && source.value instanceof RuntimeGlob glob
+                && isNonSocketFileIo(glob)) {
+            transferIoOwnerToReturnedCopy(source, copy);
+        }
         return copy;
     }
 
@@ -4785,7 +4790,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && isUnstashedIoGlob(newGlob)
                 && hasLiveIo(newGlob)
                 && durableIoDestination
-                && (!assignedFromArgumentAlias || assignedFromAcceptedSocketArgument)
+                && (!assignedFromArgumentAlias || assignedFromAcceptedSocketArgument
+                    || isNonSocketFileIo(newGlob))
                 && !transferDetachedIoOwner
                 && !preserveCurrentIoOwner) {
             replacementIoOwnerSlot = acquireIoOwnerSlot(newGlob);
@@ -7755,6 +7761,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             handle = layered.getDelegate();
         }
         return handle instanceof SocketIO || handle instanceof NativeSocketIOHandle;
+    }
+
+    private static boolean isNonSocketFileIo(RuntimeGlob glob) {
+        RuntimeScalar ioSlot = glob.getIO();
+        return ioSlot != null && ioSlot.value instanceof RuntimeIO io
+                && !isSocketIOHandle(io.ioHandle);
     }
 
     private static boolean isStreamSocketIOHandle(IOHandle handle) {

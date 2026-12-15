@@ -1298,6 +1298,7 @@ public class StatementParser {
         // Capture token index for caller() before consuming any tokens
         int useTokenIndex = parser.tokenIndex;
         String usePackage = ctx.symbolTable.getCurrentPackage();
+        boolean usePackageIsClass = ctx.symbolTable.currentPackageIsClass();
         GlobalVariable.getGlobalIO(usePackage + "::BEGIN");
         
         TokenUtils.consume(parser);   // "use"
@@ -1715,6 +1716,10 @@ public class StatementParser {
             }
         }
 
+        // Imports may compile nested evals and load modules while this source
+        // is still being parsed. Their package declarations are scoped to
+        // those compilations and must not replace the use site's package.
+        ctx.symbolTable.setCurrentPackage(usePackage, usePackageIsClass);
         // Get warning scope ID if "no warnings" was called (for runtime propagation)
         int warningScopeId = getLastScopeId();
         clearLastScopeId();

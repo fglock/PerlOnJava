@@ -8319,6 +8319,7 @@ public class BytecodeCompiler implements Visitor {
 
         // Emit EVAL_END (clears $@)
         emit(Opcodes.EVAL_END);
+        emitReg(resultReg);
 
         // Jump over catch block to end
         emit(Opcodes.GOTO);
@@ -9719,6 +9720,7 @@ public class BytecodeCompiler implements Visitor {
             emitAliasWithTarget(resultReg, lastResultReg);
         }
         emit(Opcodes.EVAL_END);
+        emitReg(resultReg);
 
         emit(Opcodes.GOTO);
         int gotoEndPos = bytecodeSize;

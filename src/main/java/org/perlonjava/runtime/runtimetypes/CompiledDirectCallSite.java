@@ -77,6 +77,10 @@ final class CompiledDirectCallSite {
         return initial != null && initial != visible;
     }
 
+    boolean ownsRetiredTarget() {
+        return ownsRetiredTarget;
+    }
+
     RuntimeScalar resolve() {
         // A direct named call normally keeps the CV captured by its compiled
         // call site. Whole-glob localization temporarily replaces the CODE

@@ -614,6 +614,10 @@ in this capability matrix.
   scope on both backends.
   See the [scope probe](../../dev/tools/feature-audit/autoclose_scope.t) and
   [descriptor probe](../../dev/tools/feature-audit/autoclose_fd.t).
+- ✅ **Anonymous filehandle ownership** follows returned scalar values and
+  filehandles stored through methods or attributes while their aliases remain
+  in use. See `lazy_trace_filehandle_lifetime.t` and
+  `psgi_response_raw_filehandle_transfer.t`.
 - ✅  **`unlink`**: File deletion
 - ✅  **`readpipe`**: Command output capture
 - ✅  **`fileno`**: File descriptor retrieval

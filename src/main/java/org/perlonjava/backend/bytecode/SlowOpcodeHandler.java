@@ -115,7 +115,7 @@ public class SlowOpcodeHandler {
     public static int executeFork(int[] bytecode, int pc, RuntimeBase[] registers) {
         int rd = bytecode[pc++];
 
-        registers[rd] = SystemOperator.fork(RuntimeContextType.SCALAR);
+        registers[rd] = SystemOperator.forkResult(RuntimeContextType.SCALAR);
         return pc;
     }
 

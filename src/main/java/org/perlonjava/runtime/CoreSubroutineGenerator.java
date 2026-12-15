@@ -378,7 +378,7 @@ public class CoreSubroutineGenerator {
                 return RuntimeCode.selfReferenceMaybeNull(self).getList();
             };
             case "fork" -> (args, ctx) ->
-                    SystemOperator.fork(ctx).getList();
+                    SystemOperator.forkResult(ctx).getList();
             default -> (args, ctx) ->
                     callVarargs(name, ctx, args);
         };
@@ -760,7 +760,7 @@ public class CoreSubroutineGenerator {
             case "telldir" -> Directory.telldir((RuntimeScalar) args[0]).getList();
 
             // System operators
-            case "fork" -> SystemOperator.fork(ctx, args).getList();
+            case "fork" -> SystemOperator.forkResult(ctx, args).getList();
             case "kill" -> KillOperator.kill(ctx, args).getList();
             case "umask" -> UmaskOperator.umask(ctx, args).getList();
             case "waitpid" -> WaitpidOperator.waitpid(ctx, args).getList();

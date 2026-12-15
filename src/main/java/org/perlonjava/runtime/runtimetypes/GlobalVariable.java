@@ -234,7 +234,10 @@ public class GlobalVariable {
                 ? java.util.List.of(key) : java.util.List.of(resolvedKey, key)) {
             var candidates = globalState().findCompiledDirectCallSites(candidateKey, siteIndex);
             for (CompiledDirectCallSite site : candidates) {
-                if (!site.wasCompiledAgainstReplacedSlot()) continue;
+                // Cloned installed caches may lose their weak initial-slot
+                // identity; an already-owned retired target is sufficient
+                // evidence that this call site survives stash cleanup.
+                if (!site.wasCompiledAgainstReplacedSlot() && !site.ownsRetiredTarget()) continue;
                 RuntimeScalar target = site.resolve();
                 if (!RuntimeCode.isCodeDefined(target)) continue;
                 if (result != null && result.value != target.value) return visibleFallback;

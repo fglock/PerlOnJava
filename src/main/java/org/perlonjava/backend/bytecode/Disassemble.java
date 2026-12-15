@@ -1088,11 +1088,13 @@ public class Disassemble {
                     case Opcodes.EVAL_TRY: {
                         // Read catch target as single int slot (matches emitInt/readInt)
                         int catchPc = interpretedCode.bytecode[pc++];
-                        sb.append("EVAL_TRY catch_at=").append(catchPc).append("\n");
+                        int firstBodyReg = interpretedCode.bytecode[pc++];
+                        sb.append("EVAL_TRY catch_at=").append(catchPc)
+                                .append(" first_body_reg=").append(firstBodyReg).append("\n");
                         break;
                     }
                     case Opcodes.EVAL_END:
-                        sb.append("EVAL_END\n");
+                        sb.append("EVAL_END r").append(interpretedCode.bytecode[pc++]).append("\n");
                         break;
                     case Opcodes.EVAL_CATCH:
                         rd = interpretedCode.bytecode[pc++];
