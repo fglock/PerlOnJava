@@ -468,8 +468,19 @@ public class CompileOperator {
         bc.emitReg(argsReg);
         int fhReg = -1;
         boolean first = true;
-        for (Node arg : argsList.elements) {
-            arg.accept(bc);
+        for (int i = 0; i < argsList.elements.size(); i++) {
+            Node arg = argsList.elements.get(i);
+            String argumentContext = (String) arg.getAnnotation("context");
+            if (i > 0 && !"SCALAR".equals(argumentContext)) {
+                // open's prototype is *;$@: the handle and optional mode are
+                // scalar, while command arguments after them are a slurpy
+                // list. Preserve list context so map/grep and array operands
+                // expand into separate command arguments, even when open's
+                // return value is itself used in scalar context.
+                bc.compileNode(arg, -1, RuntimeContextType.LIST);
+            } else {
+                arg.accept(bc);
+            }
             int elemReg = bc.lastResultReg;
             if (first) { fhReg = elemReg; first = false; }
             bc.emit(Opcodes.ARRAY_PUSH);
