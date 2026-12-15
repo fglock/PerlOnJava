@@ -40,6 +40,8 @@ priorities and future plans.
 - Preserve `B::CV::START` for interpreter code bodies without line metadata.
 - Require exact Unicode character names for strict `\N{...}` lookups through the
   ICU fallback.
+- Preserve package dispatch for autobox factory invocants, accept `pop our @ISA`,
+  and load the Object::Pad MOP class through its module path.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 

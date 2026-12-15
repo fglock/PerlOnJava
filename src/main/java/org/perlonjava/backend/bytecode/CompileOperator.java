@@ -217,14 +217,12 @@ public class CompileOperator {
             bc.throwCompilerException(opName + " requires array argument");
             return -1;
         }
-        OperatorNode arrayOp;
-        if (node.operand instanceof OperatorNode directOp && directOp.operator.equals("@")) {
-            arrayOp = directOp;
-        } else if (node.operand instanceof ListNode list && !list.elements.isEmpty()
-                && list.elements.get(0) instanceof OperatorNode listOp
-                && listOp.operator.equals("@")) {
-            arrayOp = listOp;
-        } else {
+        Node operand = node.operand;
+        if (operand instanceof ListNode list && !list.elements.isEmpty()) {
+            operand = list.elements.get(0);
+        }
+        operand = unwrapArrayDeclaration(operand);
+        if (!(operand instanceof OperatorNode arrayOp) || !arrayOp.operator.equals("@")) {
             bc.throwCompilerException(opName + " requires array variable: " + opName + " @array");
             return -1;
         }
@@ -261,6 +259,19 @@ public class CompileOperator {
             bc.throwCompilerException(opName + " requires array variable or dereferenced array");
             return -1;
         }
+    }
+
+    private static Node unwrapArrayDeclaration(Node operand) {
+        if (operand instanceof OperatorNode declaration
+                && (declaration.operator.equals("my")
+                || declaration.operator.equals("our")
+                || declaration.operator.equals("local"))) {
+            operand = declaration.operand;
+            if (operand instanceof ListNode list && list.elements.size() == 1) {
+                operand = list.elements.get(0);
+            }
+        }
+        return operand;
     }
 
     private static int emitLocationString(BytecodeCompiler bc, OperatorNode node) {
