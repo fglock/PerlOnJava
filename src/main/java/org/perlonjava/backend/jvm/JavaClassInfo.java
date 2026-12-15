@@ -73,6 +73,8 @@ public class JavaClassInfo {
     public ReadOnlyArgumentUnpackAnalysis.Candidate readOnlyArgumentCandidate;
     /** Unit root whose dominated scalar declarations may skip read materialization. */
     public org.perlonjava.frontend.astnode.Node lexicalDominanceRoot;
+    /** Scalar names proven to hold no references, handles, or tied values. */
+    public Set<String> integerOnlyLexicalNames = Set.of();
     /**
      * Nonzero while emitting the regular-operator fallback of a native integer
      * expression, so that fallback is not itself given a native path.

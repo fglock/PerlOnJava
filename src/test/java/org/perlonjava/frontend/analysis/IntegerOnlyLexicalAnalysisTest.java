@@ -58,6 +58,9 @@ class IntegerOnlyLexicalAnalysisTest extends PerlRuntimeTestBase {
         assertFalse(analyzed.hasAnnotation("argument"));
         assertFalse(analyzed.hasAnnotation("alias"));
         assertFalse(analyzed.hasAnnotation("compound"));
+
+        assertTrue(analyze("mutate(my $argument);").names().isEmpty());
+        assertTrue(analyze("tie my $tied, 'TestTie';").names().isEmpty());
     }
 
     @Test

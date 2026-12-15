@@ -124,7 +124,8 @@ public final class IntegerOnlyLexicalAnalysis {
                             && !isIntegerExpression(binary.right)) invalid.add(name);
                 }
                 if (Boolean.TRUE.equals(target.getAnnotation("isDeclaredReference"))
-                        || hasAttributes(target, parents)) invalid.add(name);
+                        || hasAttributes(target, parents)
+                        || hasUnsafeAncestor(target, parents, root)) invalid.add(name);
             }
         }
 

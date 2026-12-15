@@ -456,6 +456,19 @@ a tied scalar.
 Done when the guard and regular-path counts in the kernel drop in line with
 the number of integer-only operands, and the default run improves or holds.
 
+**Progress on 2026-12-15:** the classifier now excludes proven integer-only
+scalars from scope-exit and explicit-return value cleanup. It retains lexical
+unbinding and null stores; call-argument and tied declarations fail the
+classification. The full `nice -n 19 make` gate passed in 11m04s. A seven-pair
+Life comparison against Perl v5.42.2 measured 1.534x (paired bootstrap 95%
+interval 1.489-1.583), with host load averages moving from 24.5 to 8.9. This
+is diagnostic only because the acceptance portfolio was incomplete. The
+kernel remains 7,488 bytecode bytes, so this cleanup filter did not reduce its
+measured size. The raw report is `/tmp/life-step5-integer-cleanup.json`; its
+candidate JAR hash is `504ab0c5d818da759fab5dd2cc9b80133d784ffeab73441790e5499ca80c7945`.
+The JAR embeds source commit `001329829` and includes the Step 5 working-tree
+changes. Guard removal remains open.
+
 #### Step 6: Keep integer-only variables in `long` locals
 
 Goal: the main steady-state gain. Within a loop where an integer-only variable
