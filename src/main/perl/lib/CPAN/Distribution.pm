@@ -814,6 +814,21 @@ sub _perlonjava_capture_test_command {
     return ($result->{exit_code} == 0, $result->{output});
 }
 
+sub _perlonjava_test_perl_path {
+    my ($build_dir) = @_;
+    return if $Config::Config{d_fork};
+    return if $^O eq 'MSWin32';
+    return unless defined $build_dir && length $build_dir;
+
+    my $bin_dir = File::Spec->catdir($build_dir, 'blib', '.perlonjava-bin');
+    File::Path::mkpath($bin_dir);
+    my $perl = File::Spec->catfile($bin_dir, 'perl');
+    unlink $perl if -e $perl || -l $perl;
+    my $perl_executable = File::Spec->rel2abs($^X);
+    return unless symlink($perl_executable, $perl);
+    return $bin_dir;
+}
+
 sub _perlonjava_missing_module_retry_available {
     my ($self) = @_;
     return !defined($self->{perlonjava_missing_module_retry_command})
@@ -4598,6 +4613,13 @@ sub test {
         # No fork is available on PerlOnJava. Tee the output live while retaining
         # a complete copy, so a canonical missing-module failure can be promoted
         # to a test prerequisite below without hiding long-running test progress.
+        my $perl_bin = CPAN::Distribution::_perlonjava_test_perl_path($builddir);
+        my $parent_path = $ENV{PATH};
+        local $ENV{PATH} = $parent_path;
+        if ($perl_bin) {
+            $ENV{PATH} = join $Config::Config{path_sep},
+                $perl_bin, (defined($parent_path) ? $parent_path : "");
+        }
         my $test_output;
         ($tests_ok, $test_output) =
             CPAN::Distribution::_perlonjava_capture_test_command($system);
