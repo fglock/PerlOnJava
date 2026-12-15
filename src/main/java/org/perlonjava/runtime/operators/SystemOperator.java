@@ -1633,6 +1633,15 @@ public class SystemOperator {
             RuntimeHash incHash = GlobalVariable.getGlobalHash("main::INC");
             if (incHash.elements.containsKey("Test/More.pm")) {
                 int current = testBuilderCount("current_test");
+                int expected = testBuilderCount("expected_tests");
+
+                // A fixed plan can be active before any assertions have run.
+                // Complete it with skips before considering a whole-file skip,
+                // which would emit a second top-level plan in that case.
+                if (expected > current && skipRemainingForkTests(expected - current)) {
+                    throw new PerlExitException(0);
+                }
+
                 if (current == 0) {
                     // Output TAP skip directive and exit cleanly
                     RuntimeIO stdout = GlobalVariable.getGlobalIO("main::STDOUT").getRuntimeIO();
@@ -1646,14 +1655,6 @@ public class SystemOperator {
                     throw new PerlExitException(0);
                 }
 
-                // A fixed-plan test may discover the unsupported operation only
-                // after portable assertions have run. Complete that plan with
-                // explicit skips so the useful prefix remains tested instead of
-                // turning the whole file into a bad-plan failure.
-                int expected = testBuilderCount("expected_tests");
-                if (expected > current && skipRemainingForkTests(expected - current)) {
-                    throw new PerlExitException(0);
-                }
                 if (expected == 0 && isActiveTestBuilderSubtest()) {
                     RuntimeControlFlowList skippedSubtest = skipUnplannedForkSubtest();
                     if (skippedSubtest != null) return skippedSubtest;
