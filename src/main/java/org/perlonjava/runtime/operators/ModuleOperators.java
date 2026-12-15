@@ -73,6 +73,40 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarCache.*;
 public class ModuleOperators {
     private static final Set<String> APPLIED_RUNTIME_OVERRIDES = ConcurrentHashMap.newKeySet();
 
+    /**
+     * Applies a bundled PerlOnJava runtime overlay after its upstream module
+     * has loaded. The overlay path mirrors the module path so installed CPAN
+     * copies earlier in @INC can receive the same compatibility fixes as the
+     * bundled source.
+     */
+    private static void applyRuntimeOverride(String fileName) {
+        if (fileName == null || !fileName.endsWith(".pm")) {
+            return;
+        }
+        String modulePath = fileName.replace('\\', '/');
+        if (modulePath.startsWith("/") || modulePath.contains("../")) {
+            return;
+        }
+        if (APPLIED_RUNTIME_OVERRIDES.contains(modulePath)) {
+            return;
+        }
+
+        String overridePath = "/lib/PerlOnJava/RuntimeOverrides/" + modulePath;
+        try (InputStream overrideStream = ModuleOperators.class.getResourceAsStream(overridePath)) {
+            if (overrideStream == null || !APPLIED_RUNTIME_OVERRIDES.add(modulePath)) {
+                return;
+            }
+            String overrideCode = new String(
+                    overrideStream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            EvalStringHandler.evalString(overrideCode, new RuntimeBase[0],
+                    "jar:PERL5LIB/PerlOnJava/RuntimeOverrides/" + modulePath, 1);
+        } catch (IOException e) {
+            APPLIED_RUNTIME_OVERRIDES.remove(modulePath);
+            throw new IllegalStateException(
+                    "Unable to load bundled runtime override for " + modulePath, e);
+        }
+    }
+
     private record CachedTiedIncEntry(RuntimeScalar tiedScalar, RuntimeScalar value) { }
 
     /** Entries actually consulted by the current require search, in order. */
@@ -958,20 +992,8 @@ public class ModuleOperators {
             }
         }
 
-        if (isRequire && fileName.equals("HTTP/Entity/Parser/MultiPart.pm")
-                && APPLIED_RUNTIME_OVERRIDES.add(fileName)) {
-            String overridePath = "/lib/PerlOnJava/RuntimeOverrides/HTTP/Entity/Parser/MultiPart.pm";
-            try (InputStream overrideStream = ModuleOperators.class.getResourceAsStream(overridePath)) {
-                if (overrideStream != null) {
-                    String overrideCode = new String(
-                            overrideStream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                    EvalStringHandler.evalString(overrideCode, new RuntimeBase[0],
-                            "jar:PERL5LIB/PerlOnJava/RuntimeOverrides/HTTP/Entity/Parser/MultiPart.pm", 1);
-                }
-            } catch (IOException e) {
-                APPLIED_RUNTIME_OVERRIDES.remove(fileName);
-                throw new IllegalStateException("Unable to load bundled multipart parser override", e);
-            }
+        if (isRequire) {
+            applyRuntimeOverride(fileName);
         }
 
         RuntimeScalar scalarResult = result.scalar();
