@@ -988,6 +988,8 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - 🟡 **Const::XS** provides `const`, recursive read-only operations, read-only
   copies, and readonly status using PerlOnJava's runtime flags. Optional
   `Import::Export` integration is not bundled.
+- 🟡 **meta** provides package lookup and caller-package lookup with named-sub
+  installation; glob, variable, and symbol meta-objects remain unsupported.
 - ✅ **PadWalker** supports `peek_my`, `peek_our`, `var_name`, `peek_sub`,
   `closed_over`, and `set_closed_over` using runtime-maintained lexical
   metadata on both backends.

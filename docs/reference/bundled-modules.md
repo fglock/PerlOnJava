@@ -40,6 +40,7 @@ Recent CPAN compatibility additions include:
 | `YAML::Syck` | Pure Perl over bundled `YAML::PP` | Compatibility loader/dumper for distributions that use the legacy Syck API |
 | `Authen::PAM` | Java XS compatibility bridge | Constants and load-time API for PAM consumers; native conversations currently return `PAM_SYSTEM_ERR` rather than authenticating |
 | `Text::Markdown::Hoedown` | Perl + Java XS bridge over commonmark-java | Hoedown-compatible HTML, table-of-contents, extension flags, and callback rendering without the native C library |
+| `meta` | Pure Perl compatibility subset | Package lookup and caller-package lookup with named-sub installation; full symbol-table meta-objects remain incomplete |
 
 ---
 

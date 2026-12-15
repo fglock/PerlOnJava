@@ -29,6 +29,8 @@ priorities and future plans.
   interpreter regex wrapper for each `qr//` evaluation.
 - Run `DESTROY` in owner order during single-threaded global shutdown for
   aggregate reference cycles.
+- Add `meta::get_package` and `meta::get_this_package` for package-level
+  method installation.
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
 - Run CPAN test scripts with PerlOnJava when resolving `#!/usr/bin/env perl`.
