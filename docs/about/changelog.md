@@ -9,6 +9,8 @@ priorities and future plans.
 - Preserve the source package across nested imports and generated evals.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
+- Add `meta::get_package` and `meta::get_this_package` for package-level
+  method installation.
 
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.

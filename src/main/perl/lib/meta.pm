@@ -10,6 +10,15 @@ BEGIN { warnings::register_categories('meta::experimental') }
 # meta distribution's native extension is unavailable.
 sub import { }
 
+sub get_package {
+    return meta::package->get($_[0]);
+}
+
+sub get_this_package {
+    my $caller = caller;
+    return meta::package->get($caller);
+}
+
 package meta::package;
 
 use strict;
