@@ -20,6 +20,7 @@ priorities and future plans.
 - Add a scalar private-data subset of `Variable::Magic` for XS-dependent modules.
 - Preserve the source package across nested imports and generated evals.
 - Clear stale readline diagnostics when a newer input handle is closed.
+- Add partial `Scope::Upper` support for `want_at` caller-context queries.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
 - Match JVM semantics for skipped lexical declarations, localized hash slices,
