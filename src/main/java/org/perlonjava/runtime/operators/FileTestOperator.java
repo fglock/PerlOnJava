@@ -81,6 +81,14 @@ public class FileTestOperator {
         updateLastStat(arg, ok, errno, false);
     }
 
+    private static void updateLastJarStat(
+            RuntimeScalar arg, boolean directory, long size) {
+        updateLastStat(arg, true, 0);
+        int mode = (directory ? 0040000 : 0100000) | 0444;
+        state().lastNativeStatFields = new Stat.NativeStatFields(
+                0, 0, mode, 1, 0, 0, 0, size, 0, 0, 0, 0, 0);
+    }
+
     static RuntimeScalar snapshotStatArgument(RuntimeScalar arg) {
         if (arg.type == RuntimeScalarType.GLOB || arg.type == RuntimeScalarType.GLOBREFERENCE) {
             // Perl's cached stat buffer retains the result and the displayed
@@ -651,7 +659,7 @@ public class FileTestOperator {
         if (filename != null && filename.startsWith("jar:")) {
             if (Jar.isJarDirectory(filename)) {
                 // "jar:PERL5LIB" - the virtual directory
-                updateLastStat(fileHandle, true, 0);
+                updateLastJarStat(fileHandle, true, 0);
                 return switch (operator) {
                     case "-d", "-e", "-r", "-x" -> scalarTrue;  // It's a readable, executable directory
                     case "-f", "-l", "-w", "-z" -> scalarFalse;  // Not a file, link, writable, or empty
@@ -663,7 +671,7 @@ public class FileTestOperator {
             if (Jar.exists(filename)) {
                 // Check if it's a directory entry (not a file)
                 if (Jar.isResourceDirectory(filename)) {
-                    updateLastStat(fileHandle, true, 0);
+                    updateLastJarStat(fileHandle, true, 0);
                     return switch (operator) {
                         case "-d", "-e", "-r", "-x" -> scalarTrue;  // It's a readable, executable directory
                         case "-f", "-l", "-w", "-z" -> scalarFalse;  // Not a file, link, writable, or empty
@@ -672,7 +680,7 @@ public class FileTestOperator {
                     };
                 }
                 // It's a regular file
-                updateLastStat(fileHandle, true, 0);
+                updateLastJarStat(fileHandle, false, Jar.getSize(filename));
                 return switch (operator) {
                     case "-e", "-f", "-r" -> scalarTrue;  // Exists, is a file, is readable
                     case "-d", "-l", "-w", "-z" -> scalarFalse;  // Not a dir, link, writable, or empty
