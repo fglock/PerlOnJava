@@ -985,6 +985,9 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
   API is supplied by its pure-Perl fallback.
 - ✅  **Scalar::Type** module backed by PerlOnJava scalar metadata (replaces native XS).
 - ✅  **Scalar::Readonly** scalar read-only query and mutation functions are backed by Java in place of XS.
+- 🟡 **Const::XS** provides `const`, recursive read-only operations, read-only
+  copies, and readonly status using PerlOnJava's runtime flags. Optional
+  `Import::Export` integration is not bundled.
 - ✅ **PadWalker** supports `peek_my`, `peek_our`, `var_name`, `peek_sub`,
   `closed_over`, and `set_closed_over` using runtime-maintained lexical
   metadata on both backends.

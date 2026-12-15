@@ -42,6 +42,9 @@ priorities and future plans.
   ICU fallback.
 - Preserve package dispatch for autobox factory invocants, accept `pop our
   @ISA`, and load the Object::Pad MOP class through its module path.
+- Provide the `Const::XS` read-only variable API over PerlOnJava's readonly
+  runtime behavior, including nested structures and cyclic references; reject
+  missing base packages when their only symbol is `@ISA`.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
