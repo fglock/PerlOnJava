@@ -36,8 +36,10 @@ public class FFMPosixLinux implements FFMPosixInterface {
     private static MethodHandle getuidHandle;
     private static MethodHandle geteuidHandle;
     private static MethodHandle seteuidHandle;
+    private static MethodHandle setuidHandle;
     private static MethodHandle getgidHandle;
     private static MethodHandle getegidHandle;
+    private static MethodHandle setgidHandle;
     private static MethodHandle getgroupsHandle;
     private static MethodHandle getppidHandle;
     private static MethodHandle isattyHandle;
@@ -50,6 +52,7 @@ public class FFMPosixLinux implements FFMPosixInterface {
     private static MethodHandle mkfifoHandle;
     private static MethodHandle statHandle;
     private static MethodHandle lstatHandle;
+    private static MethodHandle pathconfHandle;
     
     // strerror handle (no errno capture needed)
     private static MethodHandle strerrorHandle;
@@ -191,6 +194,12 @@ public class FFMPosixLinux implements FFMPosixInterface {
                 FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT),
                 captureErrno
             );
+
+            setuidHandle = linker.downcallHandle(
+                stdlib.find("setuid").orElseThrow(),
+                FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT),
+                captureErrno
+            );
             
             getgidHandle = linker.downcallHandle(
                 stdlib.find("getgid").orElseThrow(),
@@ -200,6 +209,12 @@ public class FFMPosixLinux implements FFMPosixInterface {
             getegidHandle = linker.downcallHandle(
                 stdlib.find("getegid").orElseThrow(),
                 FunctionDescriptor.of(ValueLayout.JAVA_INT)
+            );
+
+            setgidHandle = linker.downcallHandle(
+                stdlib.find("setgid").orElseThrow(),
+                FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT),
+                captureErrno
             );
 
             getgroupsHandle = linker.downcallHandle(
@@ -269,6 +284,12 @@ public class FFMPosixLinux implements FFMPosixInterface {
             lstatHandle = linker.downcallHandle(
                 stdlib.find("lstat").orElseThrow(),
                 FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS),
+                captureErrno
+            );
+
+            pathconfHandle = linker.downcallHandle(
+                stdlib.find("pathconf").orElseThrow(),
+                FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_INT),
                 captureErrno
             );
             
@@ -654,6 +675,22 @@ public class FFMPosixLinux implements FFMPosixInterface {
             return -1;
         }
     }
+
+    @Override
+    public int setuid(int uid) {
+        ensureInitialized();
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment capturedState = arena.allocate(Linker.Option.captureStateLayout());
+            int result = (int) setuidHandle.invokeExact(capturedState, uid);
+            if (result == -1) {
+                setErrno(capturedState.get(ValueLayout.JAVA_INT, errnoOffset));
+            }
+            return result;
+        } catch (Throwable e) {
+            setErrno(1); // EPERM
+            return -1;
+        }
+    }
     
     @Override
     public int getgid() {
@@ -671,6 +708,22 @@ public class FFMPosixLinux implements FFMPosixInterface {
         try {
             return (int) getegidHandle.invokeExact();
         } catch (Throwable e) {
+            return -1;
+        }
+    }
+
+    @Override
+    public int setgid(int gid) {
+        ensureInitialized();
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment capturedState = arena.allocate(Linker.Option.captureStateLayout());
+            int result = (int) setgidHandle.invokeExact(capturedState, gid);
+            if (result == -1) {
+                setErrno(capturedState.get(ValueLayout.JAVA_INT, errnoOffset));
+            }
+            return result;
+        } catch (Throwable e) {
+            setErrno(1); // EPERM
             return -1;
         }
     }
@@ -878,6 +931,23 @@ public class FFMPosixLinux implements FFMPosixInterface {
     @Override
     public StatResult lstat(String path) {
         return statInternal(path, false);
+    }
+
+    @Override
+    public long pathconf(String path, int name) {
+        ensureInitialized();
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment pathSegment = arena.allocateFrom(path);
+            MemorySegment capturedState = arena.allocate(Linker.Option.captureStateLayout());
+            long result = (long) pathconfHandle.invokeExact(capturedState, pathSegment, name);
+            if (result == -1) {
+                setErrno(capturedState.get(ValueLayout.JAVA_INT, errnoOffset));
+            }
+            return result;
+        } catch (Throwable e) {
+            setErrno(22); // EINVAL
+            return -1;
+        }
     }
     
     /**
