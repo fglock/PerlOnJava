@@ -990,6 +990,9 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
   `Import::Export` integration is not bundled.
 - 🟡 **meta** provides package lookup and caller-package lookup with named-sub
   installation; glob, variable, and symbol meta-objects remain unsupported.
+- 🟡 **Scope::Upper** provides `want_at` for caller-frame contexts selected by
+  integer depth, including `HERE` and `UP`; non-local unwind and dynamic scope
+  operations are not implemented.
 - ✅ **PadWalker** supports `peek_my`, `peek_our`, `var_name`, `peek_sub`,
   `closed_over`, and `set_closed_over` using runtime-maintained lexical
   metadata on both backends.
