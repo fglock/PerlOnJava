@@ -1857,6 +1857,10 @@ public class BytecodeInterpreter {
                 registers[rd] = RuntimeRegex.getQuotedRegex(
                         registers[patternReg].scalar(), flags, callsiteId,
                         namedCharacterExpansions);
+                if (quoteConstruction == 2 && callsiteId > 0) {
+                    registers[rd] = RuntimeRegex.copyQrWrapperForEvaluation(
+                            registers[rd].scalar());
+                }
                 if (quoteConstruction != 0) {
                     registers[rd] = quoteConstruction == 2
                             ? RuntimeRegex.markSyntacticQuoteConstruction(registers[rd].scalar())
