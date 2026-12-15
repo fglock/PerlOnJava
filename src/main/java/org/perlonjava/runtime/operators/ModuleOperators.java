@@ -71,6 +71,9 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarCache.*;
  * @see <a href="https://perldoc.perl.org/functions/require">perldoc require</a>
  */
 public class ModuleOperators {
+    private static final Set<String> RUNTIME_OVERRIDE_MODULES = Set.of(
+            "HTTP/Entity/Parser/MultiPart.pm",
+            "ExtUtils/CBuilder/Base.pm");
     private static final Set<String> APPLIED_RUNTIME_OVERRIDES = ConcurrentHashMap.newKeySet();
 
     /**
@@ -85,6 +88,9 @@ public class ModuleOperators {
         }
         String modulePath = fileName.replace('\\', '/');
         if (modulePath.startsWith("/") || modulePath.contains("../")) {
+            return;
+        }
+        if (!RUNTIME_OVERRIDE_MODULES.contains(modulePath)) {
             return;
         }
         if (APPLIED_RUNTIME_OVERRIDES.contains(modulePath)) {
