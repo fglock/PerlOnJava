@@ -29,8 +29,20 @@ The interface is defined in
 `ParserExtensionRegistry` maps a module name to a provider callback. The
 statement parser invokes that provider when it compiles `use Module` or
 `no Module`; the callback registers or removes its keyword names in the
-current lexical scope. Nested blocks and `eval` use the parser's existing
-scope and snapshot behavior.
+current lexical scope. Java integrations can register a provider with
+`ParserExtensionRegistry.registerModuleProvider`. A provider receives the
+parser, an enabled flag, and import arguments; it should remove its keywords
+when disabled. Nested blocks and `eval` use the parser's existing scope and
+snapshot behavior.
+
+This registration hook and `ParserKeywordPlugin` are still experimental
+embedding interfaces. They expose the live parser and do not provide binary
+compatibility guarantees or a Perl-level mechanism for loading arbitrary
+third-party plugins. In expression position, a callback that returns
+`null` declines the keyword, and any cursor changes made by that callback are
+discarded before ordinary identifier parsing continues. A statement callback
+must consume the whole construct or report a source-aware parse error. A
+constrained parser context and a stable external plugin SDK remain open work.
 
 The built-in `Function::Parameters` provider is a small example. It registers
 `fun` and `method` by default, honors selective keyword imports, and lowers
