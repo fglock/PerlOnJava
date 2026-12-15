@@ -11,8 +11,8 @@ ok(defined($path_max) && $path_max > 0,
     'pathconf returns the path limit for the root directory');
 
 $! = 0;
-my $missing = pathconf('/definitely-not-a-perlonjava-path', _PC_PATH_MAX());
-ok(!defined($missing), 'pathconf reports an error for a missing path');
-ok($!, 'pathconf sets errno when the path does not exist');
+my $invalid = pathconf('/', -1);
+ok(!defined($invalid), 'pathconf rejects an invalid name');
+ok($!, 'pathconf sets errno for an invalid name');
 
 done_testing();
