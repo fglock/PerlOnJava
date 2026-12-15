@@ -1262,8 +1262,19 @@ public class OperatorParser {
         if ((text.equals("pop") || text.equals("shift")) && operand instanceof ListNode listNode
                 && !listNode.elements.isEmpty()) {
             Node argument = listNode.elements.getFirst();
-            if (!(argument instanceof OperatorNode operatorNode && operatorNode.operator.equals("@"))) {
-                String kind = arrayOperationArgumentKind(parser, argument);
+            Node arrayOperand = argument;
+            if (arrayOperand instanceof OperatorNode declaration
+                    && (declaration.operator.equals("my")
+                    || declaration.operator.equals("our")
+                    || declaration.operator.equals("local"))) {
+                arrayOperand = declaration.operand;
+                if (arrayOperand instanceof ListNode declaredList
+                        && declaredList.elements.size() == 1) {
+                    arrayOperand = declaredList.elements.getFirst();
+                }
+            }
+            if (!(arrayOperand instanceof OperatorNode operatorNode && operatorNode.operator.equals("@"))) {
+                String kind = arrayOperationArgumentKind(parser, arrayOperand);
                 String message = "Type of arg 1 to " + text + " must be array (not " + kind + ")";
                 if (kind.equals("constant item")) {
                     parser.throwError(argumentIndex, message);

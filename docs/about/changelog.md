@@ -76,6 +76,8 @@ priorities and future plans.
   arguments and correct parser handling of runtime `INIT`, strict vars and eval,
   user-defined `when` calls, statement modifiers, symbolic dereferences,
   heredoc and `__DATA__` boundaries, syntax error locations, and useless constants.
+- Preserve package dispatch for autobox factory invocants, accept `pop our @ISA`,
+  and load the Object::Pad MOP class through its module path.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 
