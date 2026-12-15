@@ -1144,18 +1144,32 @@ public class EmitStatement {
                     false);
             mv.visitInsn(Opcodes.POP);
         } else {
+            mv.visitLdcInsn("main::@");
+            mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                    "org/perlonjava/runtime/runtimetypes/GlobalVariable",
+                    "getGlobalVariable",
+                    "(Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                    false);
+            mv.visitInsn(Opcodes.SWAP);
+            mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                    "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                    "set",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                    false);
             mv.visitInsn(Opcodes.POP);
         }
         // --------- end of store the catch parameter ---------
 
         // The catch variable now owns the exception.  Clear only the local
         // $@ binding before executing the catch body.
-        mv.visitLdcInsn("main::@");
-        mv.visitLdcInsn("");
-        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                "org/perlonjava/runtime/runtimetypes/GlobalVariable",
-                "setGlobalVariable",
-                "(Ljava/lang/String;Ljava/lang/String;)V", false);
+        if (node.catchParameter != null) {
+            mv.visitLdcInsn("main::@");
+            mv.visitLdcInsn("");
+            mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                    "org/perlonjava/runtime/runtimetypes/GlobalVariable",
+                    "setGlobalVariable",
+                    "(Ljava/lang/String;Ljava/lang/String;)V", false);
+        }
 
         node.catchBlock.accept(emitterVisitor);
 

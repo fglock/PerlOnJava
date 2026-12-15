@@ -9771,15 +9771,17 @@ public class BytecodeCompiler implements Visitor {
             emitReg(errorReg);
         }
 
-        // The exception has been transferred to $e.  Keep the dynamically
-        // localized error slot empty for the catch body, as Perl does.
-        int emptyErrorReg = allocateRegister();
-        emit(Opcodes.LOAD_STRING);
-        emitReg(emptyErrorReg);
-        emit(addToStringPool(""));
-        emit(Opcodes.STORE_GLOBAL_SCALAR);
-        emit(addToStringPool("main::@"));
-        emitReg(emptyErrorReg);
+        // A named catch transfers the exception to its lexical variable and
+        // clears $@. An unbound catch leaves the exception available in $@.
+        if (node.catchParameter != null) {
+            int emptyErrorReg = allocateRegister();
+            emit(Opcodes.LOAD_STRING);
+            emitReg(emptyErrorReg);
+            emit(addToStringPool(""));
+            emit(Opcodes.STORE_GLOBAL_SCALAR);
+            emit(addToStringPool("main::@"));
+            emitReg(emptyErrorReg);
+        }
 
         compileNode(node.catchBlock, resultReg, currentCallContext);
         if (lastResultReg >= 0) {
