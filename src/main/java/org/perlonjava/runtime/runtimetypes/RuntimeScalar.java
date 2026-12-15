@@ -4820,7 +4820,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // Save old referent BEFORE the assignment (for correct DESTROY ordering —
         // Perl 5 semantics: DESTROY sees the new state of the variable, not the old)
         RuntimeBase oldBase = null;
-        if ((this.type & RuntimeScalarType.REFERENCE_BIT) != 0 && this.value != null) {
+        if (((this.type & RuntimeScalarType.REFERENCE_BIT) != 0
+                || this.type == GLOB) && this.value != null) {
             oldBase = (RuntimeBase) this.value;
         }
         boolean oldRefCountOwned = this.refCountOwned;

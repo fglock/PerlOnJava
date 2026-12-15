@@ -1389,6 +1389,9 @@ public class CompileOperator {
                         }
                     }
                 }
+                // Cache the compiled literal per call site. The interpreter
+                // creates a fresh visible wrapper for each qr// evaluation
+                // while sharing the call site's immutable compiled program.
                 boolean needsCallsiteCache = RegexLiteralAnalyzer.constantString(
                         operand.elements.get(0)) != null;
                 Node flagsNode = operand.elements.get(1);

@@ -343,6 +343,12 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
         return cloneTrackedWithCallbacks(this.executableCallbacks);
     }
 
+    /** Return a fresh Perl-visible qr// wrapper sharing this compiled pattern. */
+    public static RuntimeScalar copyQrWrapperForEvaluation(RuntimeScalar value) {
+        if (value == null || !(value.value instanceof RuntimeRegex regex)) return value;
+        return new RuntimeScalar(regex.cloneTracked()).propagateTaint(value);
+    }
+
     /**
      * Clone a compiled qr// at an ithread graph boundary.
      *

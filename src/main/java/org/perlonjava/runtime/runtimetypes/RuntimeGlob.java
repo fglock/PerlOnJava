@@ -2249,6 +2249,11 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         return this;
     }
 
+    /** Clear this anonymous glob when it is itself a scalar lvalue. */
+    private RuntimeScalar undefineScalarValue() {
+        return super.undefine();
+    }
+
     /**
      * Runtime helper for the {@code undef EXPR} operator when EXPR is a scalar
      * lvalue.  A stash entry ({@code undef $Pkg::{name}}) is a typeglob, and
@@ -2263,11 +2268,25 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
      * @return The undefined value.
      */
     public static RuntimeScalar undefineScalarLvalue(RuntimeBase target) {
-        if (target instanceof RuntimeGlob glob && glob.globName != null) {
-            glob.undefine();
-            return new RuntimeScalar();
+        if (target instanceof RuntimeBaseProxy proxy) {
+            RuntimeScalar lvalue = proxy.resolveLvalue();
+            if (lvalue instanceof RuntimeGlob glob) {
+                return undefineScalarGlobLvalue(glob);
+            }
+        }
+        if (target instanceof RuntimeGlob glob) {
+            return undefineScalarGlobLvalue(glob);
         }
         return new RuntimeScalar().addToScalar((RuntimeScalar) target);
+    }
+
+    private static RuntimeScalar undefineScalarGlobLvalue(RuntimeGlob glob) {
+        if (glob.globName != null) {
+            glob.undefine();
+        } else {
+            glob.undefineScalarValue();
+        }
+        return new RuntimeScalar();
     }
 
     @Override
