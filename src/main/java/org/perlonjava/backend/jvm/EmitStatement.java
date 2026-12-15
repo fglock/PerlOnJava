@@ -1127,6 +1127,8 @@ public class EmitStatement {
 
         // --------- Store the exception in the catch parameter ---------
         // Preserve a reference passed to die; non-Perl exceptions become strings.
+        int catchScopeIndex = node.catchParameter != null
+                ? emitterVisitor.ctx.symbolTable.enterScope() : -1;
         mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                 "org/perlonjava/runtime/runtimetypes/ErrorMessageUtil",
                 "exceptionValue",
@@ -1175,6 +1177,11 @@ public class EmitStatement {
 
         if (resultSlot >= 0) {
             mv.visitVarInsn(Opcodes.ASTORE, resultSlot);
+        }
+
+        if (catchScopeIndex >= 0) {
+            emitScopeExitNullStores(emitterVisitor.ctx, catchScopeIndex, true);
+            emitterVisitor.ctx.symbolTable.exitScope(catchScopeIndex);
         }
 
         if (tryFinallyContext != null) {
