@@ -234,10 +234,13 @@ package B::CV {
                 my ($file, $line) = @loc;
                 $file ||= "-e";
                 $line ||= 0;
-                if ($line > 0) {
-                    $self->_introspect;
-                    return B::COP->new($file, $line, $self->{_pkg_name});
-                }
+                # Interpreted bodies can lack line metadata; only unresolved
+                # forward references should have a null START op.
+                my $forward_pkg = Internals::jperl_cv_forward_reference_package($ref);
+                return B::NULL->new()
+                    if defined($forward_pkg) && length($forward_pkg);
+                $self->_introspect;
+                return B::COP->new($file, $line, $self->{_pkg_name});
             }
         }
         return B::NULL->new();
