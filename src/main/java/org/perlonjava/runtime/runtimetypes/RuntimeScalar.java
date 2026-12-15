@@ -128,6 +128,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         /** Perl magic-style callbacks installed by Scalar::Watcher. */
         Map<Long, RuntimeScalar> modifiedWatchers;
         Map<Long, RuntimeScalar> destroyedWatchers;
+        /** Private data attached by Variable::Magic wizards. */
+        Map<Object, RuntimeScalar> variableMagicData;
     }
 
     transient ExtendedState extendedState;
@@ -160,6 +162,40 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         ExtendedState state = extendedState;
         return state != null && ((state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty())
                 || (state.destroyedWatchers != null && !state.destroyedWatchers.isEmpty()));
+    }
+
+    /** Attach private data for one magic wizard, returning false if already attached. */
+    public boolean attachVariableMagic(Object wizard, RuntimeScalar data) {
+        ExtendedState state = extendedState();
+        if (state.variableMagicData == null) {
+            state.variableMagicData = new IdentityHashMap<>();
+        }
+        if (state.variableMagicData.containsKey(wizard)) return false;
+        state.variableMagicData.put(wizard, data);
+        return true;
+    }
+
+    /** Whether private data for the exact wizard identity is attached. */
+    public boolean hasVariableMagic(Object wizard) {
+        ExtendedState state = extendedState;
+        return state != null && state.variableMagicData != null
+                && state.variableMagicData.containsKey(wizard);
+    }
+
+    /** Return attached data, or null when the wizard has no data constructor. */
+    public RuntimeScalar getVariableMagicData(Object wizard) {
+        ExtendedState state = extendedState;
+        return state == null || state.variableMagicData == null
+                ? null : state.variableMagicData.get(wizard);
+    }
+
+    /** Remove private data for the exact wizard identity. */
+    public boolean detachVariableMagic(Object wizard) {
+        ExtendedState state = extendedState;
+        if (state == null || state.variableMagicData == null
+                || !state.variableMagicData.containsKey(wizard)) return false;
+        state.variableMagicData.remove(wizard);
+        return true;
     }
 
     private void notifyModifiedWatchers() {

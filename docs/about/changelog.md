@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Add a scalar private-data subset of `Variable::Magic` for XS-dependent modules.
 - Preserve the source package across nested imports and generated evals.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
