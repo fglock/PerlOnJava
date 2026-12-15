@@ -8,8 +8,11 @@ import org.perlonjava.app.cli.CompilerOptions;
 import org.perlonjava.app.scriptengine.PerlLanguageProvider;
 import org.perlonjava.frontend.astnode.Node;
 import org.perlonjava.frontend.astnode.NumberNode;
+import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeArray;
+import org.perlonjava.runtime.runtimetypes.RuntimeIO;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
+import org.perlonjava.runtime.io.StandardIO;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -22,14 +25,19 @@ class ExternalParserKeywordPluginContractTest {
     private static final String MODULE = "ParserKeywordExternalFixture";
 
     private PrintStream originalOut;
+    private RuntimeIO originalStdout;
     private ByteArrayOutputStream capturedOut;
 
     @BeforeEach
     void setUp() {
         PerlLanguageProvider.resetAll();
         originalOut = System.out;
+        originalStdout = RuntimeIO.getStdout();
         capturedOut = new ByteArrayOutputStream();
-        System.setOut(new PrintStream(capturedOut, true, StandardCharsets.UTF_8));
+        PrintStream output = new PrintStream(capturedOut, true, StandardCharsets.UTF_8);
+        System.setOut(output);
+        RuntimeIO.setStdout(new RuntimeIO(new StandardIO(output, true)));
+        GlobalVariable.getGlobalIO("main::STDOUT").setIO(RuntimeIO.getStdout());
 
         ParserExtensionRegistry.registerModuleProvider(MODULE, (parser, enabled, arguments) -> {
             if (enabled) {
@@ -70,6 +78,8 @@ class ExternalParserKeywordPluginContractTest {
 
     @AfterEach
     void tearDown() {
+        RuntimeIO.setStdout(originalStdout);
+        GlobalVariable.getGlobalIO("main::STDOUT").setIO(originalStdout);
         System.setOut(originalOut);
         PerlLanguageProvider.resetAll();
     }
