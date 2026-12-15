@@ -1164,6 +1164,12 @@ public class StatementResolver {
                     || followingToken.type == LexerTokenType.NEWLINE
                     || followingToken.text.equals(";")) {
                 followingTokenIndex++;
+            } else if (followingToken.type == LexerTokenType.OPERATOR
+                    && followingToken.text.equals("#")) {
+                while (followingTokenIndex < parser.tokens.size()
+                        && parser.tokens.get(followingTokenIndex).type != LexerTokenType.NEWLINE) {
+                    followingTokenIndex++;
+                }
             } else if (followingToken.text.equals("=")
                     && followingTokenIndex + 1 < parser.tokens.size()
                     && isPodDirective(parser.tokens.get(followingTokenIndex + 1))) {
@@ -1177,7 +1183,8 @@ public class StatementResolver {
         }
         boolean expressionIsDiscarded = followingTokenIndex < parser.tokens.size()
                 && parser.tokens.get(followingTokenIndex).type != LexerTokenType.EOF
-                && !parser.tokens.get(followingTokenIndex).text.equals("}");
+                && !parser.tokens.get(followingTokenIndex).text.equals("}")
+                && !parser.tokens.get(followingTokenIndex).text.equals("sub");
 
         if (expression instanceof SubroutineNode anonymousSubroutine
                 && anonymousSubroutine.name == null

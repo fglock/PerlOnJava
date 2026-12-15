@@ -21,7 +21,8 @@ like($warnings[0], qr/at \(eval \d+\) line 3\./,
 
 for my $ending (
     [ '=pod\nmodule documentation\n=cut\n', 'POD' ],
-    [ '__END__\n', '__END__' ],
+    [ '# module metadata\n__END__\n', '__END__ after comment' ],
+    [ 'sub module_marker {}', 'named sub declaration' ],
 ) {
     my @module_warnings;
     local $SIG{__WARN__} = sub { push @module_warnings, @_ };
