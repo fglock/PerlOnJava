@@ -2833,6 +2833,16 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
     }
 
+    /** Complete the common initialization path for a plain scalar {@code my}. */
+    public static RuntimeScalar finishMyScalarInitialization(
+            RuntimeBase currentSub, RuntimeScalar scalar, String variableName) {
+        RuntimeScalar resolved = (RuntimeScalar) resolveLexicalAlias(
+                currentSub, scalar, variableName);
+        resolved.setLexicalDisplayName(variableName);
+        registerCurrentActiveLexical(variableName, resolved);
+        return resolved;
+    }
+
     /** Backfill lexical owner identities when registration follows the first pad bind. */
     static void noteMyVarRegistered(RuntimeBase cell) {
         if (!(cell instanceof RuntimeArray || cell instanceof RuntimeHash

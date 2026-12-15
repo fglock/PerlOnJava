@@ -1169,6 +1169,20 @@ public class MortalList {
     }
 
     /**
+     * Run the scalar portion of explicit-return cleanup in Perl's required
+     * order: release IO owners before deferring reference-count decrements.
+     */
+    public static void cleanupReturningScalars(
+            RuntimeScalar[] scalars, RuntimeBase returned) {
+        for (RuntimeScalar scalar : scalars) {
+            RuntimeScalar.releaseIoOwnerPreservingReturned(scalar, returned);
+        }
+        for (RuntimeScalar scalar : scalars) {
+            deferDecrementIfNotCaptured(scalar);
+        }
+    }
+
+    /**
      * Defer DESTROY for tracked blessed refs in a collection being cleared.
      * <p>
      * Only decrements elements that own a refCount (refCountOwned == true).

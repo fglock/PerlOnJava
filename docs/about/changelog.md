@@ -20,6 +20,7 @@ priorities and future plans.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
 
+- Reduce generated cleanup and declaration calls for subs with many scalar lexicals.
 - Limit HotSpot C1 inlining so large generated subs compile during short runs.
 - Fix "Use of uninitialized value" warnings: name array and hash elements (`$a[0]`,
   `$h{"k"}`) and the operands of bitwise, repeat and concatenation operators; add the

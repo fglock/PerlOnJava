@@ -376,6 +376,18 @@ variables, and an exception thrown through the sub.
 Done when the kernel is measurably smaller and all gates pass. Check whether
 C1 now accepts the method without the flag from step 2.
 
+**Progress on 2026-12-15:** the common plain-scalar declaration path now
+combines alias resolution, display-name assignment, and active-format
+registration in one runtime call. Explicit returns with more than eight
+scalar lexicals batch IO-owner release and refcount cleanup into one helper,
+preserving the release-before-decrement order. The focused regression test
+passes on system Perl and both PerlOnJava backends; `nice -n 19 make` passed.
+Seven alternating probe pairs measured a 1.078 geometric-mean Life throughput
+ratio (paired log-ratio 95% interval 1.064-1.093) at host load averages of
+5.9/17.5/22.0. The emitted kernel shrank from 8,302 to 7,488 bytes. C1 still
+skips compilation at `C1MaxInlineSize=35`; the launcher limit of 20 remains
+needed. Dead-code removal is still outstanding, so Step 3 is incomplete.
+
 #### Step 4: Analysis: integer-only lexicals
 
 Goal: one whole-sub analysis that later steps consume. Model it on
