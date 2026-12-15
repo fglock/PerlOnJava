@@ -140,6 +140,8 @@ public class EmitControlFlow {
         emitAbandonedMethodInvocantHolds(ctx);
         java.util.List<Integer> scalarIndices =
                 EmitStatement.withoutCaptured(ctx, ctx.symbolTable.getMyScalarIndicesInScope(0));
+        scalarIndices = EmitStatement.withoutIntegerOnlyScalars(ctx, scalarIndices,
+                ctx.symbolTable.getMyScalarNamesInScope(0));
         java.util.List<Integer> hashIndices =
                 EmitStatement.withoutCaptured(ctx, ctx.symbolTable.getMyHashIndicesInScope(0));
         java.util.List<Integer> arrayIndices =
@@ -669,11 +671,13 @@ public class EmitControlFlow {
         // emitScopeExitNullStores. Without this, local variables holding blessed
         // references keep refCount > 0 after the method returns, preventing DESTROY.
         // Spill the return value, emit cleanup, then reload.
-        java.util.List<Integer> allScalarIndices = ctx.symbolTable.getMyScalarIndicesInScope(0);
-        java.util.List<Integer> scalarIndices = EmitStatement.withoutCaptured(ctx, allScalarIndices);
+        java.util.List<Integer> scalarIndices = EmitStatement.withoutCaptured(
+                ctx, ctx.symbolTable.getMyScalarIndicesInScope(0));
+        scalarIndices = EmitStatement.withoutIntegerOnlyScalars(ctx, scalarIndices,
+                ctx.symbolTable.getMyScalarNamesInScope(0));
         java.util.List<Integer> hashIndices = EmitStatement.withoutCaptured(ctx, ctx.symbolTable.getMyHashIndicesInScope(0));
         java.util.List<Integer> arrayIndices = EmitStatement.withoutCaptured(ctx, ctx.symbolTable.getMyArrayIndicesInScope(0));
-        if (!allScalarIndices.isEmpty() || !hashIndices.isEmpty() || !arrayIndices.isEmpty()) {
+        if (!scalarIndices.isEmpty() || !hashIndices.isEmpty() || !arrayIndices.isEmpty()) {
             JavaClassInfo.SpillRef spillRef = ctx.javaClassInfo.acquireSpillRefOrAllocate(ctx.symbolTable);
             ctx.javaClassInfo.storeSpillRef(ctx.mv, spillRef);
             int protectedReturnRootSlot = -1;
