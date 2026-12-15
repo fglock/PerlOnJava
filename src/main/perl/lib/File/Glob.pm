@@ -83,7 +83,7 @@ sub bsd_glob {
     return unless defined $pattern;
 
     if ($pattern eq '~' || $pattern =~ m{^~/}) {
-        my @matches = CORE::glob($pattern);
+        my @matches = _glob_one_pattern($pattern);
         return wantarray ? @matches : $matches[0];
     }
 
@@ -92,7 +92,7 @@ sub bsd_glob {
         return wantarray ? ($literal) : $literal;
     }
 
-    my @matches = CORE::glob($pattern);
+    my @matches = _glob_one_pattern($pattern);
     @matches = sort @matches unless $flags & GLOB_NOSORT;
 
     if (!@matches && ($flags & GLOB_NOCHECK)) {
@@ -100,6 +100,17 @@ sub bsd_glob {
     }
 
     return wantarray ? @matches : $matches[0];
+}
+
+# bsd_glob accepts one pattern. CORE::glob normally treats unquoted
+# whitespace as a separator between patterns, which breaks paths containing
+# spaces when this wrapper forwards its argument unchanged.
+sub _glob_one_pattern {
+    my ($pattern) = @_;
+    return CORE::glob($pattern) unless $pattern =~ /\s/;
+
+    $pattern =~ s/"/\\"/g;
+    return CORE::glob('"' . $pattern . '"');
 }
 
 sub csh_glob {

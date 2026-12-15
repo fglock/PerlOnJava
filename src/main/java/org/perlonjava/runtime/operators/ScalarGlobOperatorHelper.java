@@ -545,7 +545,11 @@ public class ScalarGlobOperatorHelper {
         for (int i = 0; i < pattern.length(); i++) {
             char c = pattern.charAt(i);
 
-            if (!inQuotes && (c == '"' || c == '\'')) {
+            if (inQuotes && c == '\\' && i + 1 < pattern.length()
+                    && pattern.charAt(i + 1) == quoteChar) {
+                current.append(quoteChar);
+                i++;
+            } else if (!inQuotes && (c == '"' || c == '\'')) {
                 inQuotes = true;
                 quoteChar = c;
             } else if (inQuotes && c == quoteChar) {
