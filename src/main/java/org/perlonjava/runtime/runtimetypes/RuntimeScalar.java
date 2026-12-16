@@ -199,12 +199,25 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     private void notifyModifiedWatchers() {
-        if (watcherMutationDepth > 0) return;
         ExtendedState state = extendedState;
-        if (state == null || state.modifiedWatchers == null || state.modifiedWatchers.isEmpty()) return;
-        RuntimeArray args = new RuntimeArray(this);
-        for (RuntimeScalar callback : new ArrayList<>(state.modifiedWatchers.values())) {
-            RuntimeCode.apply(callback, args, RuntimeContextType.VOID);
+        if (state == null) return;
+        if (watcherMutationDepth == 0 && state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty()) {
+            RuntimeArray args = new RuntimeArray(this);
+            for (RuntimeScalar callback : new ArrayList<>(state.modifiedWatchers.values())) {
+                RuntimeCode.apply(callback, args, RuntimeContextType.VOID);
+            }
+        }
+        if (state.variableMagicData != null && !state.variableMagicData.isEmpty()) {
+            for (Object wizardIdentity : new ArrayList<>(state.variableMagicData.keySet())) {
+                if (!hasVariableMagic(wizardIdentity)) continue;
+                RuntimeHash wizard = (RuntimeHash) wizardIdentity;
+                RuntimeScalar callback = wizard.get("set");
+                if (callback == null) continue;
+                RuntimeArray args = new RuntimeArray(this.createReference());
+                RuntimeScalar data = state.variableMagicData.get(wizardIdentity);
+                args.add(data == null ? new RuntimeScalar() : data);
+                RuntimeCode.apply(callback, args, RuntimeContextType.SCALAR);
+            }
         }
     }
 
@@ -4367,7 +4380,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (posCacheEntryCreated) RuntimePosLvalue.invalidatePos(this);
         ExtendedState state = extendedState;
         if (state != null && state.substrLvalueObservers != null) refreshSubstrLvalues();
-        if (state != null && state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty()) {
+        if (state != null && ((state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty())
+                || (state.variableMagicData != null && !state.variableMagicData.isEmpty()))) {
             notifyModifiedWatchers();
         }
         return this;
@@ -4415,7 +4429,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (posCacheEntryCreated) RuntimePosLvalue.invalidatePos(this);
         ExtendedState state = extendedState;
         if (state != null && state.substrLvalueObservers != null) refreshSubstrLvalues();
-        if (state != null && state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty()) {
+        if (state != null && ((state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty())
+                || (state.variableMagicData != null && !state.variableMagicData.isEmpty()))) {
             notifyModifiedWatchers();
         }
         return this;
