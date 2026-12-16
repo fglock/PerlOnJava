@@ -1085,8 +1085,9 @@ public class WarnDie {
      * @return String with filehandle context (including leading ", "), or null if no context
      */
     public static String getFilehandleContext() {
-        // The active readline handle supplies diagnostic context; retained
-        // handles from unrelated reads must not decorate later exceptions.
+        // The last accessed handle also backs $. and can outlive the readline
+        // call that set it. Only the dynamically scoped readline handle marks
+        // context that is still relevant to a warning or error.
         RuntimeIO handle = RuntimeIO.getLastReadlineHandle();
         if (handle == null || (handle.currentLineNumber == 0 && handle.currentChunkNumber == 0)) {
             return null;
@@ -1109,9 +1110,7 @@ public class WarnDie {
         int recordNumber = "chunk".equals(unit)
                 ? Math.max(handle.currentChunkNumber, handle.currentLineNumber)
                 : handle.currentLineNumber;
-        String context = ", <" + handleName + "> " + unit + " " + recordNumber;
-        RuntimeIO.setLastReadlineHandle(null);
-        return context;
+        return ", <" + handleName + "> " + unit + " " + recordNumber;
     }
 
     /**
