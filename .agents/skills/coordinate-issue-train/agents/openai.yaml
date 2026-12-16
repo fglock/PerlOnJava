@@ -1,0 +1,4 @@
+interface:
+  display_name: "Coordinate Issue Train"
+  short_description: "Run 20-30 issues through parallel fixes and one validation"
+  default_prompt: "Use $coordinate-issue-train to select, assign, integrate, verify and merge a train of related PerlOnJava issues."
