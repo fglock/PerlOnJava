@@ -46,4 +46,10 @@ eval { want_at(-1) };
 like($@, qr/non-negative integer context depth/,
     'negative context depths are rejected');
 
+eval { want_at('1.5') };
+like($@, qr/non-negative integer context depth/,
+    'fractional context depths are rejected');
+
+ok(!defined(want_at(100)), 'depth beyond the caller stack returns undef');
+
 done_testing();
