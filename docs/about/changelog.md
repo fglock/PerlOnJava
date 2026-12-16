@@ -6,7 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
-- Add a scalar private-data subset of `Variable::Magic` for XS-dependent modules.
+- Add scalar `Variable::Magic` set callbacks for XS-dependent modules.
 - Release exception payloads when `Syntax::Keyword::Try` catch variables leave
   scope.
 - Match ordered `Syntax::Keyword::Try` typed catches with `isa` and `=~`.

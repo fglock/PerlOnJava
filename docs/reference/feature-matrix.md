@@ -1000,9 +1000,9 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
 - 🟡 **Devel::Caller** supports `caller_cv` and `caller_args`.
   `called_with` and `caller_vars` expose argument values, and
   `called_as_method` is a stub.
-- 🟡 **Variable::Magic** supports wizard private-data constructors on scalar
-  variables through `wizard`, `cast`, `getdata`, and `dispell`. Get/set/free
-  callbacks and array/hash magic are not implemented.
+- 🟡 **Variable::Magic** supports wizard private-data constructors and `set`
+  callbacks on scalar variables through `wizard`, `cast`, `getdata`, and
+  `dispell`. Other callbacks and array/hash magic are not implemented.
 - ✅ **Devel::LexAlias** aliases local and captured lexical cells through
   code references and numeric caller levels on both backends.
 - ✅  **HTTP::CookieJar** module.
