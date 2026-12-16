@@ -54,6 +54,21 @@ public final class ParserExtensionRegistry {
         for (ParserModuleProvider provider : ServiceLoader.load(ParserModuleProvider.class)) {
             registerModuleProvider(provider.moduleName(), provider::apply);
         }
+        for (org.perlonjava.api.parser.ParserModuleProvider provider
+                : ServiceLoader.load(org.perlonjava.api.parser.ParserModuleProvider.class)) {
+            registerModuleProvider(provider.moduleName(), (parser, enabled, arguments) -> {
+                StableParserExtensionContext context = new StableParserExtensionContext(parser);
+                List<String> stableArguments = arguments == null ? List.of()
+                        : arguments.elements.stream()
+                                .map(value -> unwrap(value).toString())
+                                .toList();
+                try {
+                    provider.apply(context, enabled, stableArguments);
+                } finally {
+                    context.expire();
+                }
+            });
+        }
     }
 
     private ParserExtensionRegistry() { }
