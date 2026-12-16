@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.ServiceLoader;
 
 /** Connects compile-time module imports to lexical parser keyword plugins. */
 public final class ParserExtensionRegistry {
@@ -50,6 +51,9 @@ public final class ParserExtensionRegistry {
         registerModuleProvider("autobox", ParserExtensionRegistry::applyAutobox);
         registerModuleProvider("autobox::Core", ParserExtensionRegistry::applyAutoboxCore);
         registerModuleProvider("Moose::Autobox", ParserExtensionRegistry::applyMooseAutobox);
+        for (ParserModuleProvider provider : ServiceLoader.load(ParserModuleProvider.class)) {
+            registerModuleProvider(provider.moduleName(), provider::apply);
+        }
     }
 
     private ParserExtensionRegistry() { }

@@ -57,3 +57,15 @@ parser mode flags that the plugin changes, restore them in `finally`, and avoid
 leaving temporary token edits or scope state behind after parsing. Parser
 registration is compile-time and lexical; runtime `import` alone cannot make
 new syntax available to source that has already been parsed.
+
+## Java provider discovery
+
+A Java plugin JAR may expose a `ParserModuleProvider` through
+`META-INF/services/org.perlonjava.frontend.parser.ParserModuleProvider`.
+Each provider names one Perl module and receives `use`/`no` updates with the
+live parser and import arguments. Providers should register keywords when
+enabled and remove them when disabled. This SPI does not load Perl-level
+plugins and does not constrain the mutable parser; providers remain responsible
+for restoring parser state when a callback declines or reports malformed input.
+Service providers are discovered by the runtime class loader during parser
+registry initialization.

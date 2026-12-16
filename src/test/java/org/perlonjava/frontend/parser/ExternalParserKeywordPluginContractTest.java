@@ -114,4 +114,22 @@ class ExternalParserKeywordPluginContractTest extends PerlRuntimeTestBase {
             PerlLanguageProvider.resetAll();
         }
     }
+
+    @Test
+    void serviceProviderIsDiscoveredAndRemainsLexicalAcrossEval() throws Exception {
+        String program = "use ParserKeywordServiceFixture; print(service_answer); "
+                + "my $value = eval q{ use ParserKeywordServiceFixture; service_answer }; "
+                + "print $value; no ParserKeywordServiceFixture; print(service_answer);";
+        for (boolean interpreter : new boolean[] {false, true}) {
+            CompilerOptions options = new CompilerOptions();
+            options.code = program;
+            options.fileName = "external_parser_keyword_service.t";
+            RuntimeArray.push(options.inc, new RuntimeScalar("src/main/perl/lib"));
+            options.useInterpreter = interpreter;
+            PerlLanguageProvider.executePerlCode(options, true);
+            assertEquals("7373service_answer", capturedOut.toString(StandardCharsets.UTF_8));
+            capturedOut.reset();
+            PerlLanguageProvider.resetAll();
+        }
+    }
 }
