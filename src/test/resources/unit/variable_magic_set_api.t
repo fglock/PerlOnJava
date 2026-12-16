@@ -23,9 +23,11 @@ is(shift @contexts, 'scalar', 'set callback runs in scalar context');
 ++ $value;
 is_deeply(shift @sets, ['SCALAR', 13, 'tag'], 'increment triggers set magic after changing the value');
 is(shift @contexts, 'scalar', 'increment callback runs in scalar context');
+is_deeply(\@sets, [], 'increment triggers set magic once');
 --$value;
 is_deeply(shift @sets, ['SCALAR', 12, 'tag'], 'decrement triggers set magic after changing the value');
 is(shift @contexts, 'scalar', 'decrement callback runs in scalar context');
+is_deeply(\@sets, [], 'decrement triggers set magic once');
 
 ok(dispell($value, $wiz), 'dispell removes set magic');
 $value = 21;
