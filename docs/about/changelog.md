@@ -17,8 +17,8 @@ priorities and future plans.
 - Add partial `Scope::Upper` support for `want_at` caller-context queries.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
-- Add `meta::get_package` and `meta::get_this_package` for package-level
-  method installation.
+- Add `meta::get_package`, `meta::get_this_package`, and immediate
+  subpackage enumeration for the partial metaprogramming API.
 
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
