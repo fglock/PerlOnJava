@@ -1,11 +1,42 @@
 # Parser keyword plugins
 
-PerlOnJava's parser has an internal extension point for compile-time keywords
-that produce the same AST consumed by the JVM and interpreter backends. The
-current API is intended for bundled language integrations; it is not yet a
-stable third-party plugin SDK.
+PerlOnJava's parser has an extension point for compile-time keywords that
+produce the same AST consumed by the JVM and interpreter backends. Java
+integrations should use the constrained SDK in
+`org.perlonjava.api.parser`. The mutable parser interfaces in
+`org.perlonjava.frontend.parser` remain internal integration APIs.
+
+## Stable Java SDK
+
+Implement `org.perlonjava.api.parser.ParserModuleProvider` and register the
+class in
+`META-INF/services/org.perlonjava.api.parser.ParserModuleProvider`. The
+provider receives its module name, a lexical enable/disable flag, string
+import arguments, and a `ParserExtensionContext`. Use that context to register
+or remove keyword handlers; it does not expose the live `Parser`. Its methods
+are valid only while `apply` is running.
+
+`ParserKeywordHandler` receives a `KeywordParseContext` for one callback. The
+context exposes immutable token views, whitespace-aware lookahead and
+consumption, `expect`, normal Perl expression parsing, literal node helpers,
+and source-located errors. The context expires when the callback returns and
+must not be retained. Returning `null` from `parseExpression` declines the
+keyword; the core parser restores the token cursor before ordinary identifier
+parsing. A statement handler must consume the complete syntax it owns.
+
+The contract is versioned as API version `1`. Its supported types and method
+semantics are the compatibility boundary; the legacy interfaces documented
+below do not receive that guarantee. The result type is the public AST `Node`
+interface. Plugins can return a node from `parseExpression` or use the literal
+helpers; AST implementation constructors remain internal.
+
+This SDK supports Java service providers. It does not load Perl-level plugin
+modules or provide source rewriting and token insertion.
 
 ## Plugin contract
+
+The following lower-level interfaces are retained for bundled integrations
+and existing embedders; they are not the stable SDK.
 
 Implement `ParserKeywordPlugin` and register it under the keyword text. At a
 statement boundary, `parse(Parser parser, String keyword)` receives the live
@@ -35,14 +66,12 @@ parser, an enabled flag, and import arguments; it should remove its keywords
 when disabled. Nested blocks and `eval` use the parser's existing scope and
 snapshot behavior.
 
-This registration hook and `ParserKeywordPlugin` are still experimental
-embedding interfaces. They expose the live parser and do not provide binary
-compatibility guarantees or a Perl-level mechanism for loading arbitrary
-third-party plugins. In expression position, a callback that returns
-`null` declines the keyword, and any cursor changes made by that callback are
-discarded before ordinary identifier parsing continues. A statement callback
-must consume the whole construct or report a source-aware parse error. A
-constrained parser context and a stable external plugin SDK remain open work.
+This registration hook and `ParserKeywordPlugin` are experimental embedding
+interfaces. They expose the live parser and do not provide binary compatibility
+guarantees. In expression position, a callback that returns `null` declines
+the keyword, and any cursor changes made by that callback are discarded before
+ordinary identifier parsing continues. A statement callback must consume the
+whole construct or report a source-aware parse error.
 
 The built-in `Function::Parameters` provider is a small example. It registers
 `fun` and `method` by default, honors selective keyword imports, and lowers

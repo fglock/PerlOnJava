@@ -135,4 +135,28 @@ class ExternalParserKeywordPluginContractTest extends PerlRuntimeTestBase {
             PerlLanguageProvider.resetAll();
         }
     }
+
+    @Test
+    void stableServiceProviderUsesConstrainedTokenAndExpressionContext() throws Exception {
+        String program = "BEGIN { package ParserKeywordStableFixture; our $VERSION = '1.00'; "
+                + "sub import {} sub unimport {} "
+                + "$INC{'ParserKeywordStableFixture.pm'} = __FILE__; } "
+                + "use ParserKeywordStableFixture qw(stable_sum stable_answer); "
+                + "print(stable_sum(2 + 3)); print(stable_answer); "
+                + "my $value = eval q{ use ParserKeywordStableFixture qw(stable_sum); "
+                + "stable_sum(4 + 5) }; print $value; "
+                + "no ParserKeywordStableFixture; print(stable_sum);";
+        for (boolean interpreter : new boolean[] {false, true}) {
+            CompilerOptions options = new CompilerOptions();
+            options.code = program;
+            options.fileName = "stable_external_parser_keyword.t";
+            RuntimeArray.push(options.inc, new RuntimeScalar("src/main/perl/lib"));
+            options.useInterpreter = interpreter;
+            PerlLanguageProvider.executePerlCode(options, true);
+            assertEquals("5849stable_sum", capturedOut.toString(StandardCharsets.UTF_8),
+                    "stable provider context and lexical lifecycle on interpreter=" + interpreter);
+            capturedOut.reset();
+            PerlLanguageProvider.resetAll();
+        }
+    }
 }

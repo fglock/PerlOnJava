@@ -18,6 +18,7 @@ priorities and future plans.
   and compares per-file pass counts with a committed baseline, and
   `make perl5-baseline-update` to refresh that baseline.
 - Add a scalar private-data subset of `Variable::Magic` for XS-dependent modules.
+- Add a constrained Java SPI for external parser keyword providers.
 - Add scalar `Variable::Magic` set callbacks for XS-dependent modules.
 - Release exception payloads when `Syntax::Keyword::Try` catch variables leave
   scope.
@@ -30,7 +31,6 @@ priorities and future plans.
 - Add partial `Scope::Upper` support for `want_at` caller-context queries.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
-<<<<<<< HEAD
 - Match JVM semantics for skipped lexical declarations, localized hash slices,
   and `sprintf` format context in the bytecode interpreter.
 - Preserve interpreter source locations, dynamic CODE-slot lookup, read-only
