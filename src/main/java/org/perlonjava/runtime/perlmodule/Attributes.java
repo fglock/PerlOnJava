@@ -459,6 +459,11 @@ public class Attributes extends PerlModuleBase {
         if (compiled instanceof org.perlonjava.backend.bytecode.InterpretedCode) {
             transferCompileTimeBuiltinAttributes(
                     compiled, compileTimeAttributes, deferredConst);
+            // Compile-time attribute handlers may have kept a separate scalar
+            // referring to the placeholder CV. Redirect those references to
+            // the materialized CV for identity and invocation while keeping
+            // the ordinary callable scalar on the materialized CV directly.
+            placeholder.setDefinitionAlias(compiled);
             compiled.__SUB__ = compileTimeRef;
             compileTimeRef.value = compiled;
             finalizeCompileTimeAttributes(compiled);
