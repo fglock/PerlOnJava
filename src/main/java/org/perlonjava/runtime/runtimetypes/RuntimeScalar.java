@@ -200,8 +200,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     private void notifyModifiedWatchers() {
         ExtendedState state = extendedState;
-        if (state == null) return;
-        if (watcherMutationDepth == 0 && state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty()) {
+        if (state == null || watcherMutationDepth > 0) return;
+        if (state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty()) {
             RuntimeArray args = new RuntimeArray(this);
             for (RuntimeScalar callback : new ArrayList<>(state.modifiedWatchers.values())) {
                 RuntimeCode.apply(callback, args, RuntimeContextType.VOID);
