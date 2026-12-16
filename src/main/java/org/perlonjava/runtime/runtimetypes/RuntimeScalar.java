@@ -3190,6 +3190,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // For references (blessed or not), return the identity hash code
                 // of the referent, matching Scalar::Util::refaddr semantics.
                 if (value != null) {
+                    if (value instanceof RuntimeCode code) {
+                        yield new RuntimeScalar(code.canonicalReferenceTarget().getDoubleRef());
+                    }
                     yield new RuntimeScalar(System.identityHashCode(value));
                 }
                 yield scalarZero;

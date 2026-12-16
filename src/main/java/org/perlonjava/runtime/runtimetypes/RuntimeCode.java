@@ -2111,6 +2111,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * walking the Java object graph.
      */
     boolean hasPerlOwnerForCapture() {
+        return hasBasePerlOwnerForCapture()
+                || (definitionAlias != null
+                    ? definitionAlias.hasBasePerlOwnerForCaptureOtherThan(null)
+                    : hasDefinitionAliasOwner());
+    }
+
+    private boolean hasBasePerlOwnerForCapture() {
         return refCount > 0
                 || hasActiveCodeOwner()
                 || hasCallTransferOwner()
@@ -2139,6 +2146,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         // Do not use refCount here: this release path handles CODE objects
         // whose compatibility count can remain positive after their last
         // real scalar owner has gone away.
+        return hasBasePerlOwnerForCaptureOtherThan(excludedOwner)
+                || (definitionAlias != null
+                    ? definitionAlias.hasBasePerlOwnerForCaptureOtherThan(excludedOwner)
+                    : hasDefinitionAliasOwner());
+    }
+
+    private boolean hasBasePerlOwnerForCaptureOtherThan(PerlOwnerSlot excludedOwner) {
         return hasStashCodeSlotOwner()
                 || hasActiveCodeOwner()
                 || hasCallTransferOwner()
@@ -2146,6 +2160,17 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 || (PerlRuntime.currentOrNull() != null && SpecialBlock.hasPendingEndBlock(this))
                 || isConstantCv
                 || constantValue != null;
+    }
+
+    private boolean hasDefinitionAliasOwner() {
+        synchronized (definitionAliases) {
+            definitionAliases.removeIf(reference -> reference.get() == null);
+            for (WeakReference<RuntimeCode> reference : definitionAliases) {
+                RuntimeCode alias = reference.get();
+                if (alias != null && alias.hasBasePerlOwnerForCaptureOtherThan(null)) return true;
+            }
+        }
+        return false;
     }
 
     private boolean hasCurrentPerlOwnerSlotsOtherThan(PerlOwnerSlot excludedOwner) {
@@ -4586,6 +4611,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     private volatile WarningBitsCache warningBitsCache;
     // Functional interface for direct subroutine invocation (preferred for generated classes)
     public PerlSubroutine subroutine;
+    /** Compile-time CODE reference placeholder for this materialized CV. */
+    private RuntimeCode definitionAlias;
+    /** Weak placeholders whose compile-time CODE references alias this CV. */
+    private final List<WeakReference<RuntimeCode>> definitionAliases = new ArrayList<>();
     /** Literal keys for the compiler-proven simple hash mutation method path. */
     public String[] stableHashMutationMethodKeys;
     private volatile StableHashMethodFieldCellCache stableHashMethodFieldCellCache;
@@ -6029,6 +6058,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * captures, those are released recursively.
      */
     public void releaseCaptures() {
+        if (definitionAlias != null) {
+            definitionAlias.releaseCaptures();
+            return;
+        }
         if (hasActiveCodeOwner()) {
             deferFinalReleaseToActiveCode();
             return;
@@ -6040,6 +6073,17 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         capturedAggregates = null;
         capturedAggregateOwnerSlots = null;
         releaseCaptureEdges(captures);
+        synchronized (definitionAliases) {
+            for (WeakReference<RuntimeCode> reference : definitionAliases) {
+                RuntimeCode alias = reference.get();
+                if (alias == null) continue;
+                alias.capturedScalars = null;
+                alias.capturedScalarOwnerSlots = null;
+                alias.capturedAggregates = null;
+                alias.capturedAggregateOwnerSlots = null;
+            }
+            definitionAliases.clear();
+        }
     }
 
     private void retireReplacedCaptureEdges(RetiredCaptureEdges captures) {
@@ -6127,6 +6171,29 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     public RuntimeCode(String prototype, List<String> attributes) {
         this.prototype = prototype;
         this.attributes = attributes;
+    }
+
+    /** Link a compile-time CV placeholder to its materialized interpreter CV. */
+    public void setDefinitionAlias(RuntimeCode target) {
+        if (target == null || target == this) return;
+        definitionAlias = target;
+        synchronized (target.definitionAliases) {
+            target.definitionAliases.add(new WeakReference<>(this));
+        }
+        capturedScalars = target.capturedScalars;
+        capturedScalarOwnerSlots = target.capturedScalarOwnerSlots;
+        capturedAggregates = target.capturedAggregates;
+        capturedAggregateOwnerSlots = target.capturedAggregateOwnerSlots;
+    }
+
+    /** Canonical RuntimeCode identity for Perl reference comparisons. */
+    public RuntimeCode canonicalReferenceTarget() {
+        RuntimeCode target = this;
+        Set<RuntimeCode> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        while (target.definitionAlias != null && seen.add(target)) {
+            target = target.definitionAlias;
+        }
+        return target;
     }
 
     public RuntimeCode(MethodHandle methodObject, Object codeObject, String prototype) {
@@ -13897,6 +13964,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private RuntimeList apply(RuntimeArray a, int callContext, PerlRuntime cachedRuntime) {
+        if (definitionAlias != null && definitionAlias != this) {
+            return definitionAlias.apply(a, callContext);
+        }
         if (boundRuntime != null && cachedRuntime != boundRuntime
                 && PerlRuntime.currentOrNull() != boundRuntime) {
             try (PerlRuntime.Binding ignored = boundRuntime.bind()) {
@@ -14362,8 +14432,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * @return a string representing the CODE reference
      */
     public String toStringRef() {
-        registerReferenceAddress();
-        String ref = "CODE(0x" + referenceAddressHex() + ")";
+        RuntimeCode canonical = canonicalReferenceTarget();
+        canonical.registerReferenceAddress();
+        String ref = "CODE(0x" + canonical.referenceAddressHex() + ")";
         return (blessId == 0
                 ? ref
                 : NameNormalizer.getBlessStr(blessId) + "=" + ref);
@@ -14375,7 +14446,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * @return an integer representing the CODE reference
      */
     public int getIntRef() {
-        return this.hashCode();
+        return canonicalReferenceTarget().hashCode();
     }
 
     /**
@@ -14384,7 +14455,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * @return a double representing the CODE reference
      */
     public double getDoubleRef() {
-        return this.hashCode();
+        return canonicalReferenceTarget().hashCode();
     }
 
     /**
