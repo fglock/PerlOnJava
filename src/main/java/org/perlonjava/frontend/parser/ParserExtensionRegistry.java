@@ -97,8 +97,10 @@ public final class ParserExtensionRegistry {
         if (!parsers.isEmpty()) {
             Parser parser = parsers.peek();
             ScopedSymbolTable target = SpecialBlockParser.getCompileTimePragmaMutationScope();
-            applySyntaxKeywordTry(parser,
-                    target == null ? parser.ctx.symbolTable : target, enabled, arguments);
+            applySyntaxKeywordTry(parser, target, enabled, arguments);
+            if (parser.ctx.symbolTable != target) {
+                applySyntaxKeywordTry(parser, parser.ctx.symbolTable, enabled, arguments);
+            }
         }
     }
 
