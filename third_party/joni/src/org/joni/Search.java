@@ -39,7 +39,7 @@ final class Search {
         final IntHolder holder = new IntHolder();
         holder.value = p;
         while (tP < tEnd) {
-            int lowlen = enc.mbcCaseFold(caseFoldFlag, bytes, holder, end, buf);
+            int lowlen = PerlCaseFold.mbcCaseFold(enc, caseFoldFlag, bytes, holder, end, buf);
             if (lowlen > tEnd - tP) return false;
             if (lowlen == 1) {
                 if (t[tP++] != buf[0])

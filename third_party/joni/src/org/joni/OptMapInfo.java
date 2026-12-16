@@ -54,7 +54,7 @@ final class OptMapInfo {
         addChar(bytes[p], enc);
 
         caseFoldFlag &= ~Config.INTERNAL_ENC_CASE_FOLD_MULTI_CHAR;
-        CaseFoldCodeItem[]items = enc.caseFoldCodesByString(caseFoldFlag, bytes, p, end);
+        CaseFoldCodeItem[]items = PerlCaseFold.caseFoldCodes(enc, caseFoldFlag, bytes, p, end);
 
         byte[] buf = new byte[Config.ENC_CODE_TO_MBC_MAXLEN];
         for (int i=0; i<items.length; i++) {
