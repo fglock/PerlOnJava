@@ -15,6 +15,11 @@ public final class ExternalServiceParserProvider implements ParserModuleProvider
                     int index = active.tokenIndex++;
                     return new NumberNode("73", index);
                 }
+
+                public Node parseExpression(Parser active, String keyword) {
+                    int index = active.tokenIndex++;
+                    return new NumberNode("73", index);
+                }
             });
         } else {
             parser.removeKeywordPlugin("service_answer");

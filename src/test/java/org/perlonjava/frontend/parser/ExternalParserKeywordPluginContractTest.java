@@ -117,7 +117,10 @@ class ExternalParserKeywordPluginContractTest extends PerlRuntimeTestBase {
 
     @Test
     void serviceProviderIsDiscoveredAndRemainsLexicalAcrossEval() throws Exception {
-        String program = "use ParserKeywordServiceFixture; print(service_answer); "
+        String program = "BEGIN { package ParserKeywordServiceFixture; our $VERSION = '1.00'; "
+                + "sub import {} sub unimport {} "
+                + "$INC{'ParserKeywordServiceFixture.pm'} = __FILE__; } "
+                + "use ParserKeywordServiceFixture; print(service_answer); "
                 + "my $value = eval q{ use ParserKeywordServiceFixture; service_answer }; "
                 + "print $value; no ParserKeywordServiceFixture; print(service_answer);";
         for (boolean interpreter : new boolean[] {false, true}) {
