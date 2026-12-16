@@ -146,7 +146,8 @@ public final class ParserExtensionRegistry {
             for (RuntimeBase argument : arguments.elements) {
                 String option = unwrap(argument).toString();
                 if (!option.isEmpty() && !"try".equals(option)
-                        && !":experimental".equals(option)) {
+                        && !":experimental".equals(option)
+                        && !":experimental(typed)".equals(option)) {
                     throw new IllegalArgumentException(
                             "Syntax::Keyword::Try: unsupported import option " + option);
                 }

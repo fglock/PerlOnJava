@@ -1101,6 +1101,16 @@ public class EmitStatement {
                 "(Lorg/perlonjava/runtime/runtimetypes/ExecutionRuntimeState;)I", false);
         mv.visitVarInsn(Opcodes.ISTORE, jvmFrameDepthSlot);
 
+        int exceptionSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+        boolean hasFilteredCatch = node.catchClauses.stream()
+                .anyMatch(clause -> clause.filterExpression != null);
+        int unmatchedExceptionSlot = hasFilteredCatch
+                ? emitterVisitor.ctx.symbolTable.allocateLocalVariable() : -1;
+        if (unmatchedExceptionSlot >= 0) {
+            mv.visitInsn(Opcodes.ACONST_NULL);
+            mv.visitVarInsn(Opcodes.ASTORE, unmatchedExceptionSlot);
+        }
+
         // Define the try-catch block before visiting labels for maximum ASM compatibility
         mv.visitTryCatchBlock(tryStart, tryEnd, catchBlock, "java/lang/Throwable");
 
@@ -1117,6 +1127,7 @@ public class EmitStatement {
 
         // Exception handler
         mv.visitLabel(catchBlock);
+        mv.visitVarInsn(Opcodes.ASTORE, exceptionSlot);
 
         mv.visitVarInsn(Opcodes.ALOAD, emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
         mv.visitVarInsn(Opcodes.ILOAD, jvmFrameDepthSlot);
@@ -1125,63 +1136,97 @@ public class EmitStatement {
                 "unwindJvmFramesToDepth",
                 "(Lorg/perlonjava/runtime/runtimetypes/ExecutionRuntimeState;I)V", false);
 
-        // --------- Store the exception in the catch parameter ---------
-        // Preserve a reference passed to die; non-Perl exceptions become strings.
-        int catchScopeIndex = node.catchParameter != null
-                ? emitterVisitor.ctx.symbolTable.enterScope() : -1;
+        // Preserve the exception payload while ordered filters select a clause.
+        mv.visitVarInsn(Opcodes.ALOAD, exceptionSlot);
         mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                 "org/perlonjava/runtime/runtimetypes/ErrorMessageUtil",
                 "exceptionValue",
                 "(Ljava/lang/Throwable;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
-        if (node.catchParameter != null) {
-            // Transform catch parameter to 'my' and bind the exception value.
-            OperatorNode catchParameter = new OperatorNode("my", node.catchParameter, node.tokenIndex);
-            catchParameter.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
-            mv.visitInsn(Opcodes.SWAP);
-            mv.visitMethodInsn(
-                    Opcodes.INVOKEVIRTUAL,
-                    "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
-                    "set",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
-                    false);
-            mv.visitInsn(Opcodes.POP);
-        } else {
-            mv.visitLdcInsn("main::@");
-            mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                    "org/perlonjava/runtime/runtimetypes/GlobalVariable",
-                    "getGlobalVariable",
-                    "(Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
-                    false);
-            mv.visitInsn(Opcodes.SWAP);
-            mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
-                    "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
-                    "set",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
-                    false);
-            mv.visitInsn(Opcodes.POP);
+        int caughtValueSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+        mv.visitVarInsn(Opcodes.ASTORE, caughtValueSlot);
+
+        boolean lastClauseCanFallThrough = false;
+        for (int clauseIndex = 0; clauseIndex < node.catchClauses.size(); clauseIndex++) {
+            var clause = node.catchClauses.get(clauseIndex);
+            Label nextClause = new Label();
+            Label cleanup = new Label();
+            int matchSlot = clause.filterExpression != null
+                    ? emitterVisitor.ctx.symbolTable.allocateLocalVariable() : -1;
+            int catchScopeIndex = clause.catchParameter != null
+                    ? emitterVisitor.ctx.symbolTable.enterScope() : -1;
+            if (clause.catchParameter != null) {
+                    // Bind the exception before evaluating the filter.
+                    mv.visitVarInsn(Opcodes.ALOAD, caughtValueSlot);
+                    OperatorNode catchParameter = new OperatorNode(
+                            "my", clause.catchParameter, clause.tokenIndex);
+                    catchParameter.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                    mv.visitInsn(Opcodes.SWAP);
+                    mv.visitMethodInsn(
+                            Opcodes.INVOKEVIRTUAL,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                            "set",
+                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                            false);
+                    mv.visitInsn(Opcodes.POP);
+
+                    mv.visitLdcInsn("main::@");
+                    mv.visitLdcInsn("");
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/GlobalVariable",
+                            "setGlobalVariable",
+                            "(Ljava/lang/String;Ljava/lang/String;)V", false);
+            } else {
+                    mv.visitLdcInsn("main::@");
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/GlobalVariable",
+                            "getGlobalVariable",
+                            "(Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                            false);
+                    mv.visitVarInsn(Opcodes.ALOAD, caughtValueSlot);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                            "set",
+                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                            false);
+                    mv.visitInsn(Opcodes.POP);
+            }
+
+            if (clause.filterExpression != null) {
+                clause.filterExpression.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                        "org/perlonjava/runtime/runtimetypes/RuntimeBase",
+                        EmitOperator.booleanConversionMethod(emitterVisitor, "getBoolean"),
+                        "()Z", false);
+                mv.visitVarInsn(Opcodes.ISTORE, matchSlot);
+                mv.visitVarInsn(Opcodes.ILOAD, matchSlot);
+                mv.visitJumpInsn(Opcodes.IFEQ, cleanup);
+            }
+
+            clause.catchBlock.accept(emitterVisitor);
+            if (resultSlot >= 0) mv.visitVarInsn(Opcodes.ASTORE, resultSlot);
+            mv.visitLabel(cleanup);
+            if (catchScopeIndex >= 0) {
+                emitScopeExitNullStores(emitterVisitor.ctx, catchScopeIndex, true);
+                emitterVisitor.ctx.symbolTable.exitScope(catchScopeIndex);
+            }
+
+            if (clause.filterExpression != null) {
+                mv.visitVarInsn(Opcodes.ILOAD, matchSlot);
+                mv.visitJumpInsn(Opcodes.IFEQ, nextClause);
+                mv.visitJumpInsn(Opcodes.GOTO, finallyStart);
+                mv.visitLabel(nextClause);
+                lastClauseCanFallThrough = clauseIndex == node.catchClauses.size() - 1;
+            } else {
+                mv.visitJumpInsn(Opcodes.GOTO, finallyStart);
+                lastClauseCanFallThrough = false;
+                break;
+            }
         }
-        // --------- end of store the catch parameter ---------
 
-        // The catch variable now owns the exception.  Clear only the local
-        // $@ binding before executing the catch body.
-        if (node.catchParameter != null) {
-            mv.visitLdcInsn("main::@");
-            mv.visitLdcInsn("");
-            mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                    "org/perlonjava/runtime/runtimetypes/GlobalVariable",
-                    "setGlobalVariable",
-                    "(Ljava/lang/String;Ljava/lang/String;)V", false);
-        }
-
-        node.catchBlock.accept(emitterVisitor);
-
-        if (resultSlot >= 0) {
-            mv.visitVarInsn(Opcodes.ASTORE, resultSlot);
-        }
-
-        if (catchScopeIndex >= 0) {
-            emitScopeExitNullStores(emitterVisitor.ctx, catchScopeIndex, true);
-            emitterVisitor.ctx.symbolTable.exitScope(catchScopeIndex);
+        if (lastClauseCanFallThrough) {
+            mv.visitVarInsn(Opcodes.ALOAD, exceptionSlot);
+            mv.visitVarInsn(Opcodes.ASTORE, unmatchedExceptionSlot);
+            mv.visitJumpInsn(Opcodes.GOTO, finallyStart);
         }
 
         if (tryFinallyContext != null) {
@@ -1221,6 +1266,15 @@ public class EmitStatement {
                     "<init>", "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V", false);
             mv.visitInsn(Opcodes.ATHROW);
             mv.visitLabel(normalCompletion);
+        }
+
+        if (unmatchedExceptionSlot >= 0) {
+            Label noUnmatchedException = new Label();
+            mv.visitVarInsn(Opcodes.ALOAD, unmatchedExceptionSlot);
+            mv.visitJumpInsn(Opcodes.IFNULL, noUnmatchedException);
+            mv.visitVarInsn(Opcodes.ALOAD, unmatchedExceptionSlot);
+            mv.visitInsn(Opcodes.ATHROW);
+            mv.visitLabel(noUnmatchedException);
         }
 
         if (resultSlot >= 0) {

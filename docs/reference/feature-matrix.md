@@ -486,7 +486,8 @@ in this capability matrix.
 - ✅  **`while` `until` Statement modifiers**: `last`, `redo`, `next` give an error `Can't "last" outside a loop block`.
 - ✅  **`for` `foreach` Statement modifiers**: Loop modifiers for `for` and `foreach` are implemented.
 - ✅  **`continue` blocks**: `continue` blocks in looks are implemented.
-- ✅  **`try`/`catch`** try-catch is supported.
+- ✅  **`try`/`catch`** try-catch is supported; `Syntax::Keyword::Try` also supports
+  ordered typed catches with `isa` and `=~` predicates.
 - ✅  **`eval` string with closure variables**: String eval resolves lexicals used
   only by generated functions and nested callbacks, including overloaded
   expressions.
