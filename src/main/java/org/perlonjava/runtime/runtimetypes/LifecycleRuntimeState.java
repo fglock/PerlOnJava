@@ -432,9 +432,8 @@ final class LifecycleRuntimeState {
     final ConcurrentHashMap<Integer, RuntimeScalar> destroyMethodCache = new ConcurrentHashMap<>();
     final Set<RuntimeBase> destroyableObjects =
             Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
-    // Perl invokes DESTROY for blessed objects in refcount cycles during
-    // global destruction. Keep a weak registry so those
-    // cycles remain discoverable without extending object lifetime.
+    // Track DESTROY-capable objects for global-shutdown checks without making
+    // this registry an owner.
     final WeakIdentitySet<RuntimeBase> globalDestroyables = new WeakIdentitySet<>();
     final Set<RuntimeBase> statementBoundaryDestroyableObjects =
             Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));

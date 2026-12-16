@@ -102,6 +102,23 @@ public class GlobalDestruction {
             }
         }
 
+        // Perl's refcount cycles remain alive until process shutdown. Visit
+        // live entries from the weak registry after ordinary global roots so
+        // their methods and captured code are still available. A thread runtime
+        // has cloned roots that may still be owned by its parent; shared objects
+        // use their separate cross-thread lifetime accounting.
+        PerlRuntime runtime = PerlRuntime.current();
+        if (runtime.perlThreadId() == 0
+                && runtime.threadRegistry().size() == 0
+                && !runtime.threadRegistry().hasThreadHistory()) {
+            for (RuntimeBase base : DestroyDispatch.snapshotGlobalDestroyables()) {
+                // Shared values have their own cross-thread lifetime accounting.
+                if (!base.threadShared && hasOnlyContainerReferenceOwners(base)) {
+                    destroyBaseIfTracked(base, visited, deferredCodeCleanup);
+                }
+            }
+        }
+
         // Perl treats its standard output handle as an IO::Handle object at
         // global destruction.  Closing the Java stream alone skips a Perl
         // IO::Handle::DESTROY method, which is observable (and in particular
@@ -121,6 +138,20 @@ public class GlobalDestruction {
         // Releasing a global closure can enqueue the final decrement for a
         // captured lexical. Drain that decrement before global teardown ends.
         MortalList.flush();
+    }
+
+    private static boolean hasOnlyContainerReferenceOwners(RuntimeBase base) {
+        boolean hasContainerOwner = false;
+        for (PerlOwnerSlot.Kind kind : PerlOwnerSlot.Kind.values()) {
+            int count = base.ownerSlotCount(kind);
+            if (count == 0) continue;
+            switch (kind) {
+                case ARRAY_ELEMENT, HASH_ELEMENT, ARRAY_ALIAS_CELL, HASH_ALIAS_CELL,
+                        SCALAR_REFERENCE_CONTENTS -> hasContainerOwner = true;
+                default -> { return false; }
+            }
+        }
+        return hasContainerOwner;
     }
 
     private static void destroyStandardOutputHandle(Set<RuntimeBase> visited) {
