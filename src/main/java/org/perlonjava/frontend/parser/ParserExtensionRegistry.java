@@ -8,6 +8,7 @@ import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalarType;
 import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
+import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 
 import java.util.Map;
 import java.util.ArrayList;
@@ -94,7 +95,10 @@ public final class ParserExtensionRegistry {
             boolean enabled, RuntimeList arguments) {
         Deque<Parser> parsers = ACTIVE_PARSERS.get();
         if (!parsers.isEmpty()) {
-            applySyntaxKeywordTry(parsers.peek(), enabled, arguments);
+            Parser parser = parsers.peek();
+            ScopedSymbolTable target = SpecialBlockParser.getCompileTimePragmaMutationScope();
+            applySyntaxKeywordTry(parser,
+                    target == null ? parser.ctx.symbolTable : target, enabled, arguments);
         }
     }
 
@@ -151,6 +155,12 @@ public final class ParserExtensionRegistry {
 
     private static void applySyntaxKeywordTry(
             Parser parser, boolean enabled, RuntimeList arguments) {
+        applySyntaxKeywordTry(parser, parser.ctx.symbolTable, enabled, arguments);
+    }
+
+    private static void applySyntaxKeywordTry(
+            Parser parser, ScopedSymbolTable symbolTable,
+            boolean enabled, RuntimeList arguments) {
         boolean requireCatchVariable = false;
         boolean forbidFinally = false;
         if (arguments != null) {
@@ -165,16 +175,15 @@ public final class ParserExtensionRegistry {
                             "Syntax::Keyword::Try: unsupported import option " + option);
                 }
                 if (":experimental".equals(option)) {
-                    parser.ctx.symbolTable.disableWarningCategory("experimental::try");
+                    symbolTable.disableWarningCategory("experimental::try");
                 }
                 requireCatchVariable |= "-require_var".equals(option);
                 forbidFinally |= "-no_finally".equals(option);
             }
         }
-        parser.ctx.symbolTable.setSyntaxKeywordTryOptions(
-                enabled, requireCatchVariable, forbidFinally);
-        if (enabled) parser.ctx.symbolTable.enableFeatureCategory("try");
-        else parser.ctx.symbolTable.disableFeatureCategory("try");
+        symbolTable.setSyntaxKeywordTryOptions(enabled, requireCatchVariable, forbidFinally);
+        if (enabled) symbolTable.enableFeatureCategory("try");
+        else symbolTable.disableFeatureCategory("try");
     }
 
     private static void applySyntaxFeatureMethod(
