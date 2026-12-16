@@ -1072,10 +1072,20 @@ public class EmitStatement {
         if (node.finallyBlock != null) {
             int returnValueSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
             int returnPendingSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+            int transferTargetSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
             mv.visitInsn(Opcodes.ICONST_0);
             mv.visitVarInsn(Opcodes.ISTORE, returnPendingSlot);
+            mv.visitInsn(Opcodes.ICONST_0);
+            mv.visitVarInsn(Opcodes.ISTORE, transferTargetSlot);
+            Set<String> internalLabels = new HashSet<>(EmitBlock.collectLabels(node.tryBlock));
+            for (var clause : node.catchClauses) {
+                internalLabels.addAll(EmitBlock.collectLabels(clause.catchBlock));
+            }
             tryFinallyContext = new JavaClassInfo.TryFinallyContext(
-                    null, returnValueSlot, returnPendingSlot,
+                    null, returnValueSlot, returnPendingSlot, transferTargetSlot,
+                    internalLabels,
+                    new HashSet<>(emitterVisitor.ctx.javaClassInfo.loopLabelStack),
+                    new ArrayList<>(),
                     emitterVisitor.ctx.javaClassInfo.activeTryFinallyContext);
         }
 
@@ -1089,7 +1099,9 @@ public class EmitStatement {
         if (tryFinallyContext != null) {
             tryFinallyContext = new JavaClassInfo.TryFinallyContext(
                     finallyStart, tryFinallyContext.returnValueSlot,
-                    tryFinallyContext.returnPendingSlot, tryFinallyContext.parent);
+                    tryFinallyContext.returnPendingSlot, tryFinallyContext.transferTargetSlot,
+                    tryFinallyContext.internalLabels, tryFinallyContext.loopsAtEntry,
+                    tryFinallyContext.transfers, tryFinallyContext.parent);
             emitterVisitor.ctx.javaClassInfo.activeTryFinallyContext = tryFinallyContext;
         }
 
@@ -1257,6 +1269,15 @@ public class EmitStatement {
         if (preserveCaughtValue != null) {
             mv.visitLabel(preserveCaughtValue);
         }
+        Label finallyBodyStart = node.finallyBlock != null ? new Label() : null;
+        Label finallyBodyEnd = node.finallyBlock != null ? new Label() : null;
+        Label finallyDieHandler = node.finallyBlock != null && unmatchedExceptionSlot >= 0
+                ? new Label() : null;
+        Label finallyBodyComplete = node.finallyBlock != null ? new Label() : null;
+        if (finallyDieHandler != null) {
+            mv.visitTryCatchBlock(finallyBodyStart, finallyBodyEnd, finallyDieHandler,
+                    "org/perlonjava/runtime/runtimetypes/PerlDieException");
+        }
         if (node.finallyBlock != null) {
             // Track the current finally body so local goto targets are allowed
             // while transfers out of finally remain compile-time errors.
@@ -1265,10 +1286,46 @@ public class EmitStatement {
             if (javaClassInfo.finallyLabelScopes == null) javaClassInfo.finallyLabelScopes = new ArrayDeque<>();
             javaClassInfo.finallyLabelScopes.push(EmitBlock.collectLabels(node.finallyBlock));
             try {
+                mv.visitLabel(finallyBodyStart);
                 node.finallyBlock.accept(emitterVisitor.with(RuntimeContextType.VOID));
+                mv.visitLabel(finallyBodyEnd);
             } finally {
                 javaClassInfo.finallyLabelScopes.pop();
                 javaClassInfo.finallyBlockDepth--;
+            }
+            if (finallyDieHandler != null) {
+                mv.visitJumpInsn(Opcodes.GOTO, finallyBodyComplete);
+                mv.visitLabel(finallyDieHandler);
+                int finallyExceptionSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+                mv.visitVarInsn(Opcodes.ASTORE, finallyExceptionSlot);
+                Label rethrowFinallyException = new Label();
+                mv.visitVarInsn(Opcodes.ALOAD, unmatchedExceptionSlot);
+                mv.visitJumpInsn(Opcodes.IFNULL, rethrowFinallyException);
+
+                mv.visitVarInsn(Opcodes.ALOAD, finallyExceptionSlot);
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/runtimetypes/ErrorMessageUtil",
+                        "exceptionValue",
+                        "(Ljava/lang/Throwable;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                        false);
+                mv.visitFieldInsn(Opcodes.GETSTATIC,
+                        "org/perlonjava/runtime/runtimetypes/RuntimeScalarCache",
+                        "scalarEmptyString",
+                        "Lorg/perlonjava/runtime/runtimetypes/RuntimeScalarReadOnly;");
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/operators/WarnDie",
+                        "warn",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;"
+                                + "Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)"
+                                + "Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                        false);
+                mv.visitInsn(Opcodes.POP);
+                mv.visitJumpInsn(Opcodes.GOTO, finallyBodyComplete);
+
+                mv.visitLabel(rethrowFinallyException);
+                mv.visitVarInsn(Opcodes.ALOAD, finallyExceptionSlot);
+                mv.visitInsn(Opcodes.ATHROW);
+                mv.visitLabel(finallyBodyComplete);
             }
         }
         Local.localTeardown(errorLocalLevel, mv,
@@ -1288,6 +1345,7 @@ public class EmitStatement {
                     "<init>", "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V", false);
             mv.visitInsn(Opcodes.ATHROW);
             mv.visitLabel(normalCompletion);
+            EmitControlFlow.emitTryFinallyTransferDispatch(emitterVisitor, tryFinallyContext);
         }
 
         if (unmatchedExceptionSlot >= 0) {
