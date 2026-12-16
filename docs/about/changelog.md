@@ -22,6 +22,7 @@ priorities and future plans.
   scope.
 - Match ordered `Syntax::Keyword::Try` typed catches with `isa` and `=~`.
 - Support `Syntax::Keyword::Try` finally-only blocks and import options.
+- Apply dynamic `Syntax::Keyword::Try` imports to the active parser in `BEGIN`.
 - Preserve the source package across nested imports and generated evals.
 - Clear stale readline diagnostics when a newer input handle is closed.
 - Add partial `Scope::Upper` support for `want_at` caller-context queries.

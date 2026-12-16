@@ -89,6 +89,15 @@ public final class ParserExtensionRegistry {
         }
     }
 
+    /** Apply a dynamic Syntax::Keyword::Try import while its BEGIN is compiling. */
+    public static void applyDynamicSyntaxKeywordTryImport(
+            boolean enabled, RuntimeList arguments) {
+        Deque<Parser> parsers = ACTIVE_PARSERS.get();
+        if (!parsers.isEmpty()) {
+            applySyntaxKeywordTry(parsers.peek(), enabled, arguments);
+        }
+    }
+
     private static void applyFunctionParameters(
             Parser parser, boolean enabled, RuntimeList arguments) {
         if (!enabled && (arguments == null || arguments.isEmpty())) {
