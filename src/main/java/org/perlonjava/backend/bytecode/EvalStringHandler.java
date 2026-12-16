@@ -187,7 +187,7 @@ public class EvalStringHandler {
                                              boolean isEvalbytes) {
         return evalStringList(perlCode, RuntimeScalarType.STRING, currentCode, registers,
                 sourceName, sourceLine, callContext, siteRegistry, siteStrictOptions,
-                siteFeatureFlags, isEvalbytes, null, -1, false, null, null);
+                siteFeatureFlags, isEvalbytes, null, -1, false, null, null, 0);
     }
 
     public static RuntimeList evalStringList(RuntimeScalar codeScalar,
@@ -218,7 +218,7 @@ public class EvalStringHandler {
         RuntimeCode.rejectTaintedEval(codeScalar);
         return evalStringList(codeScalar.toString(), codeScalar.type, currentCode, registers,
                 sourceName, sourceLine, callContext, siteRegistry, siteStrictOptions,
-                siteFeatureFlags, isEvalbytes, null, -1, false, null, null);
+                siteFeatureFlags, isEvalbytes, null, -1, false, null, null, 0);
     }
 
     public static RuntimeList evalStringList(RuntimeScalar codeScalar,
@@ -308,11 +308,34 @@ public class EvalStringHandler {
                                              boolean siteEnhancedXx,
                                              Map<String, OperatorNode> siteLexicalSubroutineBindings,
                                              Map<String, ParserKeywordPlugin> siteParserKeywordPlugins) {
+        return evalStringList(codeScalar, currentCode, registers, sourceName, sourceLine,
+                callContext, siteRegistry, siteStrictOptions, siteFeatureFlags, isEvalbytes,
+                siteWarningBits, siteRegexDebugFlags, siteEnhancedXx,
+                siteLexicalSubroutineBindings, siteParserKeywordPlugins, 0);
+    }
+
+    public static RuntimeList evalStringList(RuntimeScalar codeScalar,
+                                             InterpretedCode currentCode,
+                                             RuntimeBase[] registers,
+                                             String sourceName,
+                                             int sourceLine,
+                                             int callContext,
+                                             Map<String, Integer> siteRegistry,
+                                             int siteStrictOptions,
+                                             int siteFeatureFlags,
+                                             boolean isEvalbytes,
+                                             String siteWarningBits,
+                                             int siteRegexDebugFlags,
+                                             boolean siteEnhancedXx,
+                                             Map<String, OperatorNode> siteLexicalSubroutineBindings,
+                                             Map<String, ParserKeywordPlugin> siteParserKeywordPlugins,
+                                             int siteTryOptions) {
         RuntimeCode.rejectTaintedEval(codeScalar);
         return evalStringList(codeScalar.toString(), codeScalar.type, currentCode, registers,
                 sourceName, sourceLine, callContext, siteRegistry, siteStrictOptions,
                 siteFeatureFlags, isEvalbytes, siteWarningBits, siteRegexDebugFlags,
-                siteEnhancedXx, siteLexicalSubroutineBindings, siteParserKeywordPlugins);
+                siteEnhancedXx, siteLexicalSubroutineBindings, siteParserKeywordPlugins,
+                siteTryOptions);
     }
 
     private static RuntimeList evalStringList(String perlCode,
@@ -330,7 +353,8 @@ public class EvalStringHandler {
                                              int siteRegexDebugFlags,
                                              boolean siteEnhancedXx,
                                              Map<String, OperatorNode> siteLexicalSubroutineBindings,
-                                             Map<String, ParserKeywordPlugin> siteParserKeywordPlugins) {
+                                             Map<String, ParserKeywordPlugin> siteParserKeywordPlugins,
+                                             int siteTryOptions) {
         try (PerlRuntime.Binding runtimeBinding = PerlRuntime.current().bind()) {
         PerlLanguageProvider.CompilationLockGuard compilationLock =
                 PerlLanguageProvider.acquireCompilationLock();
@@ -407,6 +431,7 @@ public class EvalStringHandler {
                     byteStringUtf8Source ? RuntimeScalarType.STRING : sourceType,
                     isEvalbytes);
             ScopedSymbolTable symbolTable = new ScopedSymbolTable();
+            symbolTable.setSyntaxKeywordTryOptionsMask(siteTryOptions);
 
             // Add standard variables that are always available in eval context.
             // This matches PerlLanguageProvider and evalStringWithInterpreter which
