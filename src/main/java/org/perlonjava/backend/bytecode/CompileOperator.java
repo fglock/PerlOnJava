@@ -1697,7 +1697,10 @@ public class CompileOperator {
                             evalSiteRegexDebugFlags,
                             node instanceof EvalOperatorNode evalNode
                                     && evalNode.getSymbolTable()
-                                            .isFeatureCategoryEnabled("enhanced_xx") ? 1 : 0
+                                            .isFeatureCategoryEnabled("enhanced_xx") ? 1 : 0,
+                            node instanceof EvalOperatorNode evalNode
+                                    ? evalNode.getSymbolTable().getSyntaxKeywordTryOptionsMask()
+                                    : bytecodeCompiler.symbolTable.getSyntaxKeywordTryOptionsMask()
                     });
                     bytecodeCompiler.emitWithToken(Opcodes.EVAL_STRING, node.getIndex());
                     bytecodeCompiler.emitReg(rd);

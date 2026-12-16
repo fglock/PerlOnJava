@@ -460,6 +460,14 @@ public class ScopedSymbolTable {
         syntaxKeywordTryOptionsStack.set(syntaxKeywordTryOptionsStack.size() - 1, flags);
     }
 
+    public int getSyntaxKeywordTryOptionsMask() {
+        return syntaxKeywordTryOptionsStack.peek();
+    }
+
+    public void setSyntaxKeywordTryOptionsMask(int flags) {
+        syntaxKeywordTryOptionsStack.set(syntaxKeywordTryOptionsStack.size() - 1, flags);
+    }
+
     public boolean syntaxKeywordTryAllowsUnboundCatch() {
         int flags = syntaxKeywordTryOptionsStack.peek();
         return (flags & TRY_PROVIDER_ENABLED) != 0
