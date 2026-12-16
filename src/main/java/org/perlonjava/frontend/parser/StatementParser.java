@@ -687,9 +687,11 @@ public class StatementParser {
                     if (!isaFeatureWasEnabled) parser.ctx.symbolTable.disableFeatureCategory("isa");
                 }
                 TokenUtils.consume(parser, LexerTokenType.OPERATOR, ")");
-            } else if (!parser.syntaxKeywordTryAllowsUnboundCatch) {
+            } else if (!parser.ctx.symbolTable.syntaxKeywordTryAllowsUnboundCatch()) {
                 var location = parser.ctx.errorUtil.getSourceLocationAccurate(parser.tokenIndex);
-                throw new PerlParserException("catch block requires a (VAR) at "
+                String message = parser.ctx.symbolTable.syntaxKeywordTryRequiresCatchVariable()
+                        ? "Expected (VAR) for catch " : "catch block requires a (VAR) at ";
+                throw new PerlParserException(message
                         + location.fileName() + " line " + location.lineNumber() + ".\n");
             }
 
@@ -733,21 +735,26 @@ public class StatementParser {
                 if (catchScopeIndex >= 0) parser.ctx.symbolTable.exitScope(catchScopeIndex);
             }
         }
-        if (catchClauses.isEmpty()) {
-            var location = parser.ctx.errorUtil.getSourceLocationAccurate(index);
-            throw new PerlParserException("try statement requires a catch clause at "
-                    + location.fileName() + " line " + location.lineNumber() + ".\n");
-        }
-
         // Parse the optional finally block
         Node finallyBlock = null;
         int warningIndex = index;
         if (TokenUtils.peek(parser).text.equals("finally")) {
             warningIndex = parser.tokenIndex;
+            if (!parser.ctx.symbolTable.syntaxKeywordTryAllowsFinally()) {
+                var location = parser.ctx.errorUtil.getSourceLocationAccurate(parser.tokenIndex);
+                throw new PerlParserException("finally {} is not permitted here at "
+                        + location.fileName() + " line " + location.lineNumber() + ".\n");
+            }
             TokenUtils.consume(parser, LexerTokenType.IDENTIFIER); // finally
             TokenUtils.consume(parser, LexerTokenType.OPERATOR, "{");
             finallyBlock = ParseBlock.parseBlock(parser);
             TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
+        }
+
+        if (catchClauses.isEmpty() && finallyBlock == null) {
+            var location = parser.ctx.errorUtil.getSourceLocationAccurate(index);
+            throw new PerlParserException("try statement requires a catch or finally clause at "
+                    + location.fileName() + " line " + location.lineNumber() + ".\n");
         }
 
         if (parser.ctx.symbolTable.isWarningCategoryEnabled("experimental::try")) {

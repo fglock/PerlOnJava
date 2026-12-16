@@ -13,7 +13,8 @@ sub import {
     for my $option (@_) {
         die "Syntax::Keyword::Try: unsupported import option $option at $file line $line.\n"
             unless $option eq 'try' || $option eq ':experimental'
-                || $option eq ':experimental(typed)';
+                || $option eq ':experimental(typed)' || $option eq '-no_finally'
+                || $option eq '-require_var';
     }
     return;
 }
@@ -33,8 +34,11 @@ Syntax::Keyword::Try - PerlOnJava compatibility provider for try/catch/finally
 Enables PerlOnJava's native C<try>, C<catch>, and C<finally> syntax for the
 current lexical scope. The syntax is compiled to the shared try AST and works
 with both execution backends. Ordered typed catches support C<isa> and C<=~>
-predicates. C<try do> expressions are not provided. The C<:experimental>
-import option silences the try warning; C<:experimental(typed)> enables typed
-catch imports. The C<no> form removes the feature from the current scope.
+predicates, and a C<finally> block may appear without a C<catch>. C<try do>
+expressions are not provided. The C<:experimental> import option silences the
+try warning; C<:experimental(typed)> enables typed catch imports;
+C<-no_finally> rejects C<finally> clauses; and C<-require_var> requires a
+variable in every C<catch>. The C<no> form removes the feature from the current
+scope.
 
 =cut

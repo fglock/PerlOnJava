@@ -487,7 +487,7 @@ in this capability matrix.
 - ✅  **`for` `foreach` Statement modifiers**: Loop modifiers for `for` and `foreach` are implemented.
 - ✅  **`continue` blocks**: `continue` blocks in looks are implemented.
 - ✅  **`try`/`catch`** try-catch is supported; `Syntax::Keyword::Try` also supports
-  ordered typed catches with `isa` and `=~` predicates.
+  finally-only blocks and ordered typed catches with `isa` and `=~` predicates.
 - ✅  **`eval` string with closure variables**: String eval resolves lexicals used
   only by generated functions and nested callbacks, including overloaded
   expressions.
