@@ -1102,6 +1102,9 @@ public class EmitStatement {
         mv.visitVarInsn(Opcodes.ISTORE, jvmFrameDepthSlot);
 
         int exceptionSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+        int caughtValueSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+        mv.visitInsn(Opcodes.ACONST_NULL);
+        mv.visitVarInsn(Opcodes.ASTORE, caughtValueSlot);
         boolean hasFilteredCatch = node.catchClauses.stream()
                 .anyMatch(clause -> clause.filterExpression != null);
         int unmatchedExceptionSlot = hasFilteredCatch
@@ -1142,7 +1145,6 @@ public class EmitStatement {
                 "org/perlonjava/runtime/runtimetypes/ErrorMessageUtil",
                 "exceptionValue",
                 "(Ljava/lang/Throwable;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
-        int caughtValueSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
         mv.visitVarInsn(Opcodes.ASTORE, caughtValueSlot);
 
         boolean lastClauseCanFallThrough = false;
@@ -1235,6 +1237,21 @@ public class EmitStatement {
 
         // Finally block
         mv.visitLabel(finallyStart);
+        Label preserveCaughtValue = unmatchedExceptionSlot >= 0 ? new Label() : null;
+        if (preserveCaughtValue != null) {
+            mv.visitVarInsn(Opcodes.ALOAD, unmatchedExceptionSlot);
+            mv.visitJumpInsn(Opcodes.IFNONNULL, preserveCaughtValue);
+        }
+        mv.visitVarInsn(Opcodes.ALOAD, caughtValueSlot);
+        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                "scopeExitCleanup",
+                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)V", false);
+        mv.visitInsn(Opcodes.ACONST_NULL);
+        mv.visitVarInsn(Opcodes.ASTORE, caughtValueSlot);
+        if (preserveCaughtValue != null) {
+            mv.visitLabel(preserveCaughtValue);
+        }
         if (node.finallyBlock != null) {
             // Track the current finally body so local goto targets are allowed
             // while transfers out of finally remain compile-time errors.
