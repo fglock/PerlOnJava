@@ -142,21 +142,28 @@ public final class ParserExtensionRegistry {
 
     private static void applySyntaxKeywordTry(
             Parser parser, boolean enabled, RuntimeList arguments) {
+        boolean requireCatchVariable = false;
+        boolean forbidFinally = false;
         if (arguments != null) {
             for (RuntimeBase argument : arguments.elements) {
                 String option = unwrap(argument).toString();
                 if (!option.isEmpty() && !"try".equals(option)
                         && !":experimental".equals(option)
-                        && !":experimental(typed)".equals(option)) {
+                        && !":experimental(typed)".equals(option)
+                        && !"-no_finally".equals(option)
+                        && !"-require_var".equals(option)) {
                     throw new IllegalArgumentException(
                             "Syntax::Keyword::Try: unsupported import option " + option);
                 }
                 if (":experimental".equals(option)) {
                     parser.ctx.symbolTable.disableWarningCategory("experimental::try");
                 }
+                requireCatchVariable |= "-require_var".equals(option);
+                forbidFinally |= "-no_finally".equals(option);
             }
         }
-        parser.syntaxKeywordTryAllowsUnboundCatch = enabled;
+        parser.ctx.symbolTable.setSyntaxKeywordTryOptions(
+                enabled, requireCatchVariable, forbidFinally);
         if (enabled) parser.ctx.symbolTable.enableFeatureCategory("try");
         else parser.ctx.symbolTable.disableFeatureCategory("try");
     }

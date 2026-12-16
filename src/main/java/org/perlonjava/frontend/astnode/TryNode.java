@@ -5,7 +5,8 @@ import java.util.List;
 
 /**
  * The TryNode class represents a node in the abstract syntax tree (AST) that holds a "try-catch-finally" statement.
- * The parts of the statement are: "tryBlock", "catchBlock", and "finallyBlock".
+ * The statement has a try block, zero or more catch clauses, and an optional
+ * finally block. A finally-only statement has no catch clauses.
  * This class implements the Node interface, allowing it to be visited by a Visitor.
  */
 public class TryNode extends AbstractNode {

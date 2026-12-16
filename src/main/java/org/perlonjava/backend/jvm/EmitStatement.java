@@ -1105,9 +1105,10 @@ public class EmitStatement {
         int caughtValueSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
         mv.visitInsn(Opcodes.ACONST_NULL);
         mv.visitVarInsn(Opcodes.ASTORE, caughtValueSlot);
-        boolean hasFilteredCatch = node.catchClauses.stream()
+        boolean needsUnmatchedRethrow = node.catchClauses.isEmpty()
+                || node.catchClauses.stream()
                 .anyMatch(clause -> clause.filterExpression != null);
-        int unmatchedExceptionSlot = hasFilteredCatch
+        int unmatchedExceptionSlot = needsUnmatchedRethrow
                 ? emitterVisitor.ctx.symbolTable.allocateLocalVariable() : -1;
         if (unmatchedExceptionSlot >= 0) {
             mv.visitInsn(Opcodes.ACONST_NULL);
@@ -1225,7 +1226,11 @@ public class EmitStatement {
             }
         }
 
-        if (lastClauseCanFallThrough) {
+        if (node.catchClauses.isEmpty()) {
+            mv.visitVarInsn(Opcodes.ALOAD, exceptionSlot);
+            mv.visitVarInsn(Opcodes.ASTORE, unmatchedExceptionSlot);
+            mv.visitJumpInsn(Opcodes.GOTO, finallyStart);
+        } else if (lastClauseCanFallThrough) {
             mv.visitVarInsn(Opcodes.ALOAD, exceptionSlot);
             mv.visitVarInsn(Opcodes.ASTORE, unmatchedExceptionSlot);
             mv.visitJumpInsn(Opcodes.GOTO, finallyStart);

@@ -10,6 +10,7 @@ priorities and future plans.
 - Release exception payloads when `Syntax::Keyword::Try` catch variables leave
   scope.
 - Match ordered `Syntax::Keyword::Try` typed catches with `isa` and `=~`.
+- Support `Syntax::Keyword::Try` finally-only blocks and import options.
 - Preserve the source package across nested imports and generated evals.
 - Add partial `Scope::Upper` support for `want_at` caller-context queries.
 - Preserve object lifetimes across interpreter `eval` block returns.

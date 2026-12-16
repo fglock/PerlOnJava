@@ -9693,9 +9693,10 @@ public class BytecodeCompiler implements Visitor {
         emitReg(localizedErrorReg);
         emit(addToStringPool("main::@"));
 
-        boolean hasFilteredCatch = node.catchClauses.stream()
+        boolean needsUnmatchedRethrow = node.catchClauses.isEmpty()
+                || node.catchClauses.stream()
                 .anyMatch(clause -> clause.filterExpression != null);
-        int unmatchedReg = hasFilteredCatch ? allocateRegister() : -1;
+        int unmatchedReg = needsUnmatchedRethrow ? allocateRegister() : -1;
         if (unmatchedReg >= 0) {
             emit(Opcodes.LOAD_INT);
             emitReg(unmatchedReg);
@@ -9760,6 +9761,11 @@ public class BytecodeCompiler implements Visitor {
         emit(Opcodes.SET_SCALAR);
         emitReg(caughtErrorReg);
         emitReg(caughtErrorSourceReg);
+        if (node.catchClauses.isEmpty()) {
+            emit(Opcodes.LOAD_INT);
+            emitReg(unmatchedReg);
+            emitInt(1);
+        }
 
         List<Integer> catchEndPatchPositions = new ArrayList<>();
         boolean lastClauseCanFallThrough = false;
