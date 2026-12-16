@@ -16,10 +16,15 @@ sub import {
                 || $option eq ':experimental(typed)' || $option eq '-no_finally'
                 || $option eq '-require_var';
     }
+    Syntax::Keyword::Try::register_parser_keywords(@_);
     return;
 }
 
-sub unimport { return }
+sub unimport {
+    shift;
+    Syntax::Keyword::Try::unregister_parser_keywords(@_);
+    return;
+}
 
 1;
 
