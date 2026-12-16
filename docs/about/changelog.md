@@ -6,6 +6,9 @@ priorities and future plans.
 
 ## Work in progress
 
+- Tooling: added `make test-perl5-acceptance`, which runs the perl5 core suite
+  and compares per-file pass counts with a committed baseline, and
+  `make perl5-baseline-update` to refresh that baseline.
 - Preserve the source package across nested imports and generated evals.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.

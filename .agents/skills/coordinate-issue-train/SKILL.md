@@ -82,8 +82,8 @@ in at most one worktree; do not work around that refusal.
    they overlap, merge the groups, or order them and start the second from the
    first one's result.
 5. Reserve shared files for the coordinator. `docs/about/changelog.md`,
-   `docs/reference/feature-matrix.md`, and any other file that most groups
-   would touch are edited only during integration. Workers return the text.
+   `docs/reference/feature-matrix.md`, the perl5 acceptance baseline, and any
+   other file that most groups would touch are edited only during integration. Workers return the text.
 6. Order the stack with the lowest-risk group at the bottom. Removing a group
    invalidates every branch above it, so the group most likely to be removed
    belongs at the top.
@@ -113,7 +113,7 @@ Each assignment states:
 
 Workers validate narrowly. The broad gates run once, on the combined candidate.
 
-| Workers run | Workers do not run |
+| Workers run (each under `nice -n 19`) | Workers do not run |
 |---|---|
 | Standard `perl` on every new or changed test | `make` or any other gate target |
 | The no-test build from AGENTS.md: `./gradlew shadowJar installDist` | `git push`, PR creation |
@@ -166,12 +166,17 @@ Run this list on the candidate unless the maintainer recorded a different one.
 |---|---|---|
 | 1 | `nice -n 19 make` | Build and unit tests; already passed at freeze |
 | 2 | Push the stack, open the PRs | Starts GitHub CI on every platform |
-| 3 | `make test-interpreter` | Unit tests on the interpreter backend |
+| 3 | `nice -n 19 make test-interpreter` | Unit tests on the interpreter backend |
 | 4 | `nice -n 19 make test-bundled-modules` | Bundled CPAN module tests |
-| 5 | `make test-all` | Imported Perl core and module suites |
+| 5 | `nice -n 19 make test-perl5-acceptance` | Perl core suite against the committed baseline |
 | 6 | `nice -n 19 make test-cpan-release-acceptance` | CPAN acceptance |
 
 Rules for running them:
+
+- **Lowest priority, always.** The coordinator starts every verification
+  command, `make` included, under `nice -n 19`, and so does every worker build
+  and test. Never launch one without it. The train must not slow the
+  maintainer's other work on the host.
 
 - **One gate ledger.** Append one record per gate run to `logs/gates.tsv`:
   candidate SHA, tree SHA, command, start, end, exit status, log path. A result
@@ -189,9 +194,24 @@ Rules for running them:
   that fails on timeouts costs a rerun. Report a wait longer than an hour.
 - **CI overlaps the local gates.** The push in step 2 needs only `make`, so the
   platform matrix runs while steps 3 to 6 run locally.
-- **Suites with known failures.** `make test-all` is judged against a baseline
-  from the train base, with `dev/tools/compare_test_results.pl BASELINE
-  CANDIDATE`. Produce the baseline once per train base and reuse it.
+- **The perl5 baseline is committed.** `make test-perl5-acceptance` compares
+  against `dev/import-perl5/perl5-acceptance-baseline.txt`, so no base run is
+  needed. It fails on a lost passing test, a missing file, or a new timeout,
+  crash, or truncated run. A failure on files outside the train's changes
+  means a pre-existing problem; check it on the train base before attributing
+  it. After the run passes, if any file gained passing tests, refresh the
+  baseline with `make perl5-baseline-update` from that clean, committed
+  candidate and commit the result as a separate commit on the top stack
+  branch. This changes the tree, so re-run `make` and the unit-level gates on
+  the new tip, and carry the perl5 result over only because the commit changes
+  no executable file. The baseline is a reserved file; workers never edit it.
+  If `perl5/` was re-synced during the train, the baseline header names a
+  different upstream commit: refresh it in the same way.
+- **Poll gates every 10 minutes or longer.** The final gates run for hours, and
+  frequent polling spends context and host time without changing the outcome.
+  This replaces the mailbox skill's 1/2/5-minute schedule while a gate is the
+  only thing running. Prefer a background command that notifies on exit. Poll
+  sooner only on a signal: a worker message, a crash, or a host problem.
 - **Never interrupt a running gate** to apply a fix. Let it finish and collect
   every failure.
 
