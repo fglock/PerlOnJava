@@ -15,6 +15,7 @@ priorities and future plans.
   lvalue returns, special-variable magic, and alias ownership across cleanup.
 - Preserve blessed glob cleanup on explicit `undef` and create a fresh
   interpreter regex wrapper for each `qr//` evaluation.
+- Run `DESTROY` during single-threaded global shutdown for aggregate reference cycles.
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
 - Run CPAN test scripts with PerlOnJava when resolving `#!/usr/bin/env perl`.
