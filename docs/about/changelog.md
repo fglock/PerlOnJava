@@ -15,7 +15,8 @@ priorities and future plans.
   lvalue returns, special-variable magic, and alias ownership across cleanup.
 - Preserve blessed glob cleanup on explicit `undef` and create a fresh
   interpreter regex wrapper for each `qr//` evaluation.
-- Run `DESTROY` during single-threaded global shutdown for aggregate reference cycles.
+- Run `DESTROY` in owner order during single-threaded global shutdown for
+  aggregate reference cycles.
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
 - Preserve byte-key identity in constructed hashes, indirect UTF-8 imports and
