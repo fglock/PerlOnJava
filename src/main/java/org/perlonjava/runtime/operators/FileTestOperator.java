@@ -257,6 +257,12 @@ public class FileTestOperator {
             }
             case "-z" -> getScalarBoolean(state.lastBasicAttr.size() == 0);
             case "-l" -> getScalarBoolean(state.lastBasicAttr.isSymbolicLink());
+            case "-u" -> getScalarBoolean(state.lastNativeStatFields != null
+                    && (state.lastNativeStatFields.mode() & 04000) != 0);
+            case "-g" -> getScalarBoolean(state.lastNativeStatFields != null
+                    && (state.lastNativeStatFields.mode() & 02000) != 0);
+            case "-k" -> getScalarBoolean(state.lastNativeStatFields != null
+                    && (state.lastNativeStatFields.mode() & 01000) != 0);
             case "-T", "-B" -> {
                 // Handle -T/-B on _ without re-statting (preserves stat buffer)
                 // We need to resolve the path from the last stat argument and read file content
@@ -868,7 +874,10 @@ public class FileTestOperator {
                     yield getScalarBoolean(Files.isRegularFile(path) && filename.startsWith("/dev/"));
                 }
                 case "-u" -> {
-                    // Check if setuid bit is set using native stat mode bits
+                    // Special mode bits are available from native stat. The
+                    // Java POSIX permission view does not expose them, and
+                    // non-POSIX providers (including Windows) reject that
+                    // view entirely.
                     if (!Files.exists(path)) {
                         getGlobalVariable("main::!").set(2); // ENOENT
                         yield scalarUndef;
@@ -877,11 +886,11 @@ public class FileTestOperator {
                     if (state().lastNativeStatFields != null) {
                         yield getScalarBoolean((state().lastNativeStatFields.mode() & 04000) != 0);
                     }
-                    yield getScalarBoolean
-                            ((Files.getPosixFilePermissions(path).contains(PosixFilePermission.OWNER_EXECUTE)));
+                    yield scalarFalse;
                 }
                 case "-g" -> {
-                    // Check if setgid bit is set using native stat mode bits
+                    // POSIX attributes do not expose setgid; use native stat
+                    // when available and otherwise report no setgid bit.
                     if (!Files.exists(path)) {
                         getGlobalVariable("main::!").set(2); // ENOENT
                         yield scalarUndef;
@@ -890,11 +899,11 @@ public class FileTestOperator {
                     if (state().lastNativeStatFields != null) {
                         yield getScalarBoolean((state().lastNativeStatFields.mode() & 02000) != 0);
                     }
-                    yield getScalarBoolean
-                            ((Files.getPosixFilePermissions(path).contains(PosixFilePermission.GROUP_EXECUTE)));
+                    yield scalarFalse;
                 }
                 case "-k" -> {
-                    // Check for sticky bit using native stat mode bits
+                    // POSIX attributes do not expose the sticky bit; use
+                    // native stat when available and otherwise report false.
                     if (!Files.exists(path)) {
                         getGlobalVariable("main::!").set(2); // ENOENT
                         yield scalarUndef;
@@ -903,8 +912,7 @@ public class FileTestOperator {
                     if (state().lastNativeStatFields != null) {
                         yield getScalarBoolean((state().lastNativeStatFields.mode() & 01000) != 0);
                     }
-                    yield getScalarBoolean
-                            ((Files.getPosixFilePermissions(path).contains(PosixFilePermission.OTHERS_EXECUTE)));
+                    yield scalarFalse;
                 }
                 case "-T", "-B" -> {
                     // Check if file is text (-T) or binary (-B)
