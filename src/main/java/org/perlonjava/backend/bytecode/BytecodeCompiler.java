@@ -9693,6 +9693,15 @@ public class BytecodeCompiler implements Visitor {
         emitReg(localizedErrorReg);
         emit(addToStringPool("main::@"));
 
+        boolean hasFilteredCatch = node.catchClauses.stream()
+                .anyMatch(clause -> clause.filterExpression != null);
+        int unmatchedReg = hasFilteredCatch ? allocateRegister() : -1;
+        if (unmatchedReg >= 0) {
+            emit(Opcodes.LOAD_INT);
+            emitReg(unmatchedReg);
+            emitInt(0);
+        }
+
         int resultReg = allocateOutputRegister();
         int firstBodyReg = nextRegister;
         TryFinallyReturnTarget tryFinallyTarget = null;
@@ -9734,48 +9743,115 @@ public class BytecodeCompiler implements Visitor {
         emitReg(ignoredEvalResult);
         emit(RuntimeContextType.SCALAR);
 
-        // The implicit catch variable belongs to the catch body's lexical
-        // scope. Keep its register inside a dedicated compiler scope so the
-        // exception payload is released when the catch ends instead of being
-        // retained by the surrounding block.
-        boolean hasCatchParameterScope = node.catchParameter != null;
-        if (hasCatchParameterScope) enterScope();
-        try {
-            if (node.catchParameter != null) {
-                OperatorNode catchDeclaration = new OperatorNode(
-                        "my", node.catchParameter, node.getIndex());
-                compileNode(catchDeclaration, -1, RuntimeContextType.SCALAR);
-                int catchReg = lastResultReg;
+        // Keep a copy of the exception payload while ordered filters run.
+        // Each named catch gets its own lexical cell and clears $@ before its
+        // predicate or body executes.
+        int caughtErrorSourceReg = allocateRegister();
+        emit(Opcodes.LOAD_GLOBAL_SCALAR);
+        emitReg(caughtErrorSourceReg);
+        emit(addToStringPool("main::@"));
+        int caughtErrorReg = allocateRegister();
+        emit(Opcodes.LOAD_UNDEF);
+        emitReg(caughtErrorReg);
+        emit(Opcodes.SET_SCALAR);
+        emitReg(caughtErrorReg);
+        emitReg(caughtErrorSourceReg);
 
-                int errorReg = allocateRegister();
-                emit(Opcodes.LOAD_GLOBAL_SCALAR);
-                emitReg(errorReg);
-                emit(addToStringPool("main::@"));
-                emit(Opcodes.ASSIGN_LEXICAL_SCALAR);
-                emitReg(catchReg);
-                emitReg(errorReg);
+        List<Integer> catchEndPatchPositions = new ArrayList<>();
+        boolean lastClauseCanFallThrough = false;
+        for (int clauseIndex = 0; clauseIndex < node.catchClauses.size(); clauseIndex++) {
+            var clause = node.catchClauses.get(clauseIndex);
+            boolean hasParameter = clause.catchParameter != null;
+            int matchReg = clause.filterExpression == null ? -1 : allocateRegister();
+            if (hasParameter) enterScope();
+            int filterFailurePatch = -1;
+            int cleanupJumpPatch = -1;
+            try {
+                if (hasParameter) {
+                    OperatorNode catchDeclaration = new OperatorNode(
+                            "my", clause.catchParameter, clause.tokenIndex);
+                    compileNode(catchDeclaration, -1, RuntimeContextType.SCALAR);
+                    int catchReg = lastResultReg;
+                    emit(Opcodes.ASSIGN_LEXICAL_SCALAR);
+                    emitReg(catchReg);
+                    emitReg(caughtErrorReg);
 
-                // A named catch transfers the exception to its lexical
-                // variable and clears $@. An unbound catch leaves it in $@.
-                int emptyErrorReg = allocateRegister();
-                emit(Opcodes.LOAD_STRING);
-                emitReg(emptyErrorReg);
-                emit(addToStringPool(""));
-                emit(Opcodes.STORE_GLOBAL_SCALAR);
-                emit(addToStringPool("main::@"));
-                emitReg(emptyErrorReg);
+                    int emptyErrorReg = allocateRegister();
+                    emit(Opcodes.LOAD_STRING);
+                    emitReg(emptyErrorReg);
+                    emit(addToStringPool(""));
+                    emit(Opcodes.STORE_GLOBAL_SCALAR);
+                    emit(addToStringPool("main::@"));
+                    emitReg(emptyErrorReg);
+                } else {
+                    // A catch without a parameter observes the exception via $@.
+                    emit(Opcodes.STORE_GLOBAL_SCALAR);
+                    emit(addToStringPool("main::@"));
+                    emitReg(caughtErrorReg);
+                }
+
+                if (clause.filterExpression != null) {
+                    compileNode(clause.filterExpression, -1, RuntimeContextType.SCALAR);
+                    int filterReg = lastResultReg;
+                    emit(Opcodes.GOTO_IF_FALSE);
+                    emitReg(filterReg);
+                    filterFailurePatch = bytecodeSize;
+                    emitInt(0);
+                }
+
+                compileNode(clause.catchBlock, resultReg, currentCallContext);
+                if (lastResultReg >= 0) emitAliasWithTarget(resultReg, lastResultReg);
+
+                if (clause.filterExpression != null) {
+                    emit(Opcodes.LOAD_INT);
+                    emitReg(matchReg);
+                    emitInt(1);
+                    emit(Opcodes.GOTO);
+                    cleanupJumpPatch = bytecodeSize;
+                    emitInt(0);
+
+                    int filterFailurePc = bytecodeSize;
+                    patchIntOffset(filterFailurePatch, filterFailurePc);
+                    emit(Opcodes.LOAD_INT);
+                    emitReg(matchReg);
+                    emitInt(0);
+
+                    int cleanupPc = bytecodeSize;
+                    patchIntOffset(cleanupJumpPatch, cleanupPc);
+                }
+            } finally {
+                if (hasParameter) exitScope(true);
             }
 
-            compileNode(node.catchBlock, resultReg, currentCallContext);
-            if (lastResultReg >= 0) {
-                emitAliasWithTarget(resultReg, lastResultReg);
+            if (clause.filterExpression != null) {
+                emit(Opcodes.GOTO_IF_FALSE);
+                emitReg(matchReg);
+                int nextClausePatch = bytecodeSize;
+                emitInt(0);
+                emit(Opcodes.GOTO);
+                catchEndPatchPositions.add(bytecodeSize);
+                emitInt(0);
+                int nextClausePc = bytecodeSize;
+                patchIntOffset(nextClausePatch, nextClausePc);
+            } else {
+                emit(Opcodes.GOTO);
+                catchEndPatchPositions.add(bytecodeSize);
+                emitInt(0);
+                lastClauseCanFallThrough = false;
+                break;
             }
-        } finally {
-            if (hasCatchParameterScope) exitScope(true);
+            lastClauseCanFallThrough = clauseIndex == node.catchClauses.size() - 1;
+        }
+
+        if (lastClauseCanFallThrough) {
+            emit(Opcodes.LOAD_INT);
+            emitReg(unmatchedReg);
+            emitInt(1);
         }
 
         int finallyPc = bytecodeSize;
         patchIntOffset(gotoEndPos, finallyPc);
+        for (int patchPos : catchEndPatchPositions) patchIntOffset(patchPos, finallyPc);
         if (tryFinallyTarget != null) {
             for (int patchPos : tryFinallyTarget.gotoPatchPositions) {
                 patchIntOffset(patchPos, finallyPc);
@@ -9800,6 +9876,15 @@ public class BytecodeCompiler implements Visitor {
             emit(Opcodes.RETURN_NONLOCAL);
             emitReg(tryFinallyTarget.valueReg);
             patchIntOffset(normalCompletionPos, bytecodeSize);
+        }
+        if (unmatchedReg >= 0) {
+            emit(Opcodes.GOTO_IF_FALSE);
+            emitReg(unmatchedReg);
+            int noRethrowPos = bytecodeSize;
+            emitInt(0);
+            emit(Opcodes.RETHROW_CAUGHT);
+            emitReg(caughtErrorReg);
+            patchIntOffset(noRethrowPos, bytecodeSize);
         }
         lastResultReg = resultReg;
     }
