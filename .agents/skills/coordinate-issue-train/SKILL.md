@@ -123,6 +123,26 @@ Workers validate narrowly. The broad gates run once, on the combined candidate.
 Declare a limit on concurrent worker builds and require the mailbox launch
 mutex before each one. Workers continue with source review while waiting.
 
+### Regression tests are mandatory
+
+Every fix carries a permanent, project-owned regression test, as AGENTS.md
+requires for any externally observed failure. The coordinator enforces it
+before integrating a group:
+
+- the diff adds or strengthens a test under `src/test/resources/unit/` (or the
+  owning engine's test location) for each fixed issue;
+- the worker reports that the test passes on standard `perl`, fails on the
+  unfixed parent, and passes on both backends;
+- a one-off `/tmp` reproducer or a passing broad suite does not count.
+
+Workers cannot see gate failures, because they never run the broad gates: the
+first failure a worker learns of is the one the coordinator's central build
+reports. The central build is deliberate, since it keeps the host from being
+overloaded, so the correction loop below is the normal path and not an
+exception. A fix with a missing test, or with missing evidence, is returned in
+the same batched correction round as the build failures. It does not trigger a
+separate round and does not justify an extra build.
+
 ### Worker result
 
 A worker reports per issue: the commits, the regression test path, the `perl`
@@ -310,6 +330,30 @@ has limited space. Disk is released as work completes, not only at the end.
 
 The train removes only what it created. Worktrees and branches from other
 sessions are reported to the maintainer, not cleaned up.
+
+## Verify the issues and close them
+
+After the merge, the coordinator confirms that every selected issue is fixed
+on `master` before closing anything. A merged PR alone is not evidence.
+
+For each issue:
+
+1. Refresh the issue's reproducer and run it on the merged `master` build, on
+   both backends, under `nice -n 19`. Reuse the candidate's build when
+   `origin/master` still has the candidate's tree.
+2. Confirm that its regression test is on `master` and passes.
+3. **Fully fixed:** close the issue with a comment that names the merge commit,
+   the PR, and the regression test path.
+4. **Not fully fixed:** keep the issue open and add one detailed follow-up
+   comment with what is fixed and by which commit, what still fails with the
+   exact command and output, the tests that now cover the fixed part, the
+   suspected cause or remaining work, and any blocking issue. Release the
+   train's claim and say in the claim that work remains. Put the issue back in
+   the queue for a later train.
+
+Use closing references only for full resolution, as the triage guide requires.
+Do not close a partially fixed issue to make the train look complete, and do
+not close an issue the train did not select.
 
 ## Close out
 
