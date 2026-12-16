@@ -449,6 +449,37 @@ fork will be pseudo-processes on threads, the approach perl uses on Windows.
 
 ---
 
+## Why speed is hard to predict on the JVM
+
+<div class="define"><strong>JIT</strong>: the JVM compiles code to machine code while it runs, most-used code first. <strong>Warm-up</strong>: the time before that has happened. <strong>Inlining</strong>: copying a small sub into its caller.</div>
+
+<div class="tiers">
+<div class="t own">Our interpreter<small>the fallback</small></div>
+<div class="r">Very large subs, over <strong>64 KB</strong> once compiled · <code>goto $label</code> and <code>last $label</code> with a computed label</div>
+<div class="t l0">JVM interpreter<small>slow, starts at once</small></div>
+<div class="r">Every sub starts here · a sub over <strong>8,000 bytes</strong> once compiled stays here for good</div>
+<div class="t l1">Compiler "C1"<small>quick; faster code</small></div>
+<div class="r">After about <strong>200</strong> calls, or a loop that has run a few thousand times</div>
+<div class="t l2">Compiler "C2"<small>slow; much faster code</small></div>
+<div class="r">After about <strong>5,000</strong> calls, or a loop that has run tens of thousands of times</div>
+<div class="t l3">C2, with inlining<small>fastest</small></div>
+<div class="r">Up to <strong>35 bytes</strong>: always · up to <strong>325 bytes</strong>: only if called often · never more than <strong>15</strong> calls nested inside one another</div>
+</div>
+
+<p class="small muted">Bytes are the size of the compiled sub, not of your Perl source. The counts rise while the JVM is busy compiling, and a wrong guess sends a sub back to the JVM interpreter.</p>
+
+<div class="takeaway">The same sub can run in five ways, and a small edit can move it between them. Time your own code, and let it run a while.</div>
+
+Note:
+Do not read the rules. The point is how many there are. One sentence: perl runs your sub the same way on the first call and the millionth; the JVM does not.
+This is why a short benchmark misleads in both directions: too short and nothing was compiled yet; a tight loop and everything was inlined.
+C1 and C2 are the names of the JVM's two compilers. C1 compiles quickly and optimises little; C2 compiles slowly and optimises a lot.
+JPERL_SHOW_FALLBACK=1 jperl script.pl prints a note when a sub went to PerlOnJava's own interpreter.
+Static goto LABEL is compiled normally; only the computed form falls back.
+Numbers are the defaults of the Java 24 JVM, read with java -XX:+PrintFlagsFinal.
+
+---
+
 <!-- .slide: data-section="Try it" -->
 
 <div class="kicker">Question 3 · What does it cost to check?</div>

@@ -214,6 +214,20 @@
         }
         .answer { margin: 0 0 0.5em 0; padding-left: 0.85em; border-left: 5px solid var(--rule); line-height: 1.35; }
 
+        /* Execution tiers: one row per place a sub can run. The rules are
+           deliberately dense; the audience is meant to see how many there are. */
+        .tiers { display: grid; grid-template-columns: 9.2em 1fr; gap: 6px 14px; margin: 0.3em 0 0.5em 0; font-size: 0.74em; line-height: 1.32; }
+        .tiers .t { color: #ffffff; font-weight: 700; padding: 0.4em 0.6em; border-radius: 4px; display: flex; flex-direction: column; justify-content: center; }
+        .tiers .t small { font-weight: 500; font-size: 0.8em; opacity: 0.85; }
+        .tiers .r { background: var(--panel); border-left: 4px solid var(--rule); padding: 0.4em 0.7em; }
+        .tiers .r code { font-size: 0.86em; }
+        .tiers .r .flag { color: var(--muted); font-family: var(--r-code-font); font-size: 0.8em; }
+        .tiers .t.own { background: var(--amber); }
+        .tiers .t.l0 { background: #8a96a6; }
+        .tiers .t.l1 { background: #5f86b3; }
+        .tiers .t.l2 { background: #2f6fb0; }
+        .tiers .t.l3 { background: var(--dark); }
+
         /* Plain-language definition of a term the audience may have heard. */
         .define { color: var(--muted); font-size: 0.88em; margin-bottom: 0.7em; }
         .define strong { color: var(--ink); }
