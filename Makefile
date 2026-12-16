@@ -1,4 +1,4 @@
-.PHONY: all help clean test test-unit test-bench test-perl-optional test-cpan-tester test-import-perl5 test-interpreter check-thread-test-sources check-thread-core-test-sources check-thread-ecosystem-test-sources check-thread-regex-test-sources test-thread-tooling test-threads test-threads-core test-threads-core-platform test-threads-regex test-threads-release test-threads-ecosystem test-bundled-modules test-cpan-distroprefs test-cpan-release-acceptance test-exiftool test-all perl5-acceptance-run test-perl5-acceptance perl5-baseline-update test-gradle test-gradle-unit test-gradle-all test-gradle-parallel test-maven-parallel build run wrapper check-java-gradle dev ci sbom sbom-java sbom-perl sbom-clean check-links perl5-update perl5-sync perl5-sync-check check-bundled-modules update-bundled-modules
+.PHONY: all help clean test test-unit test-bench test-perl-optional test-cpan-tester test-import-perl5 test-interpreter check-thread-test-sources check-thread-core-test-sources check-thread-ecosystem-test-sources check-thread-regex-test-sources test-thread-tooling test-threads test-threads-core test-threads-core-platform test-threads-regex test-threads-release test-threads-ecosystem test-bundled-modules test-cpan-distroprefs test-cpan-release-acceptance test-exiftool test-all perl5-acceptance-run test-perl5-acceptance perl5-baseline-update perl5-acceptance-check-baseline test-gradle test-gradle-unit test-gradle-all test-gradle-parallel test-maven-parallel build run wrapper check-java-gradle dev ci sbom sbom-java sbom-perl sbom-clean check-links perl5-update perl5-sync perl5-sync-check check-bundled-modules update-bundled-modules
 
 PERL ?= perl
 GRADLE_ARGS ?=
@@ -546,11 +546,14 @@ perl5-acceptance-run:
 		> $(PERL5_ACCEPTANCE_DIR)/run.log 2>&1; \
 	echo "Runner exit status: $$?"
 
-test-perl5-acceptance: perl5-acceptance-run
+# The baseline is checked before the multi-hour run so a missing file fails fast.
+perl5-acceptance-check-baseline:
 	@if [ ! -f $(PERL5_ACCEPTANCE_BASELINE) ]; then \
-		echo "Error: $(PERL5_ACCEPTANCE_BASELINE) not found. Record one with 'make perl5-baseline-update'."; \
+		echo "Error: $(PERL5_ACCEPTANCE_BASELINE) not found. Record one with 'make perl5-acceptance-run perl5-baseline-update'."; \
 		exit 1; \
 	fi
+
+test-perl5-acceptance: perl5-acceptance-check-baseline perl5-acceptance-run
 	@recorded=$$(sed -n 's/^# perl5-commit: //p' $(PERL5_ACCEPTANCE_BASELINE)); \
 	current=$$(git -C perl5 rev-parse HEAD 2>/dev/null); \
 	if [ -n "$$recorded" ] && [ "$$recorded" != "$$current" ]; then \

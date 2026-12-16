@@ -65,6 +65,12 @@ Use a train identifier such as `train-YYYYMMDD-<topic>`. Branch names:
 | `train/<id>/work/<group>` | worker | The group's commits on the train base |
 | `train/<id>/stack/NN-<group>` | coordinator | The stack up to and including group `NN` |
 
+Create each worker worktree from the train base. `perl5/` and `perl5_t/` are
+untracked in the clone, so link them into each worktree (read-only) and add
+both names to the repository's `info/exclude`. Give workers absolute paths for
+every log: a relative path that passes through the `perl5_t` link resolves
+outside the worktree.
+
 Scope every Git command to its worktree with `git -C`. A branch is checked out
 in at most one worktree; do not work around that refusal.
 
@@ -109,6 +115,15 @@ Each assignment states:
 - stop conditions: a required change outside the owned paths, a fix that needs
   another group's result, or an issue that needs a design decision.
 
+A worker that stops on a design question reports its options and a
+recommendation. The coordinator decides when the question is about how to fix
+the issue and stays within the architecture and the maintainer's scope, then
+resumes the worker with the decision and its constraints. A question about
+scope, policy, a dependency pin, or an outward-facing action goes to the
+maintainer. Verify a worker's stated root cause against its evidence: a worker
+may refute the premise of its assignment, as happens when stale data is
+suspected and the cause is elsewhere.
+
 ### Worker validation budget
 
 Workers validate narrowly. The broad gates run once, on the combined candidate.
@@ -121,7 +136,16 @@ Workers validate narrowly. The broad gates run once, on the combined candidate.
 | The unfixed-parent check for each regression test | Edits to reserved files |
 
 Declare a limit on concurrent worker builds and require the mailbox launch
-mutex before each one. Workers continue with source review while waiting.
+mutex before each one. A directory lock is enough on one host:
+`until mkdir /tmp/<pool>-build.lock 2>/dev/null; do sleep 30; done`, released
+with `rmdir` immediately after the build, also on failure, and never held
+while tests run. Workers continue with source review while waiting.
+
+In a worktree, `./gradlew shadowJar installDist` can end with
+`BUILD FAILED` in `verifyJoniDistribution` after the jar is produced, also on
+an unmodified parent. Workers then build with `./gradlew shadowJar` and run
+`./jperl`, which uses the jar. The coordinator's `make` in the main clone is
+the build that counts.
 
 ### Regression tests are mandatory
 
