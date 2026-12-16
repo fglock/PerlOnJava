@@ -14158,7 +14158,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     popJvmClosureFrame(closureFrame);
                 }
                 popActiveCode(this, executionState, runtime.lifecycleState);
-                RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
+                // Eval blocks share their caller's diagnostic readline scope;
+                // only returning from a subroutine restores the saved handle.
+                if (!isEvalBlock) {
+                    RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
+                }
                 popArgs(executionState); // also pops hasArgsStack — see popArgs() implementation
                 finishActiveCodeOwnerRelease();
                 if (DebugState.isDebugMode()) {
@@ -14356,7 +14360,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     popJvmClosureFrame(closureFrame);
                 }
                 popActiveCode(this);
-                RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
+                // Eval blocks share their caller's diagnostic readline scope;
+                // only returning from a subroutine restores the saved handle.
+                if (!isEvalBlock) {
+                    RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
+                }
                 popArgs(); // also pops hasArgsStack — see popArgs() implementation
                 finishActiveCodeOwnerRelease();
                 if (DebugState.isDebugMode()) {
