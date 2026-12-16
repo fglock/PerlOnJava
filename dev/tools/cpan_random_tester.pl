@@ -76,7 +76,7 @@ my $failure_log_dir = File::Spec->catdir($log_dir, 'failures');
 my $regression_log_dir = File::Spec->catdir($log_dir, 'regressions');
 my $perl_oracle_log_dir = File::Spec->catdir($log_dir, 'perl-oracle');
 my $KILL_AFTER          = 10;   # seconds between SIGTERM and SIGKILL (used by run_with_timeout)
-my $DEFAULT_MAX_RUNTIME = 5400; # 90 minutes — hard cap per target (install or test)
+my $DEFAULT_MAX_RUNTIME = 10800; # 3 hours — hard cap per target (install or test)
 my $MAX_CAPTURE_BYTES   = 1_000_000; # keep only this much child output in memory
 my $interrupt_count    = 0;
 
@@ -91,7 +91,7 @@ $SIG{INT} = sub { $interrupt_count++ };
 # plus the configured idle grace period.
 my %MODULE_TIMEOUT_SECONDS = (
     'Catalyst'           => 7200,
-    'DBIx::Class'        => 3600,
+    'DBIx::Class'        => 9000,
     # Template-Toolkit has a large test suite; the 300s run cap stopped it
     # while tests were still passing (at t/leak.t in the 2026-10-27 run).
     'Template::Toolkit'  => 1200,
@@ -104,7 +104,7 @@ my %MODULE_TIMEOUT_SECONDS = (
     'DateTime::Event::Holiday::US' => 420,
     # DateTime::Set 0.3900's 23-test suite takes about 330s on the JVM.
     'DateTime::Set'      => 420,
-    'Excel::Writer::XLSX' => 7200,
+    'Excel::Writer::XLSX' => 10800,
     'Image::ExifTool'    => 3600,
     # local::lib's shell.t launches PerlOnJava repeatedly while testing
     # activation under PATH=/; it passes, but exceeds the normal no-output

@@ -73,18 +73,15 @@ open my $manifest, '>', File::Spec->catfile('blib', '.perlonjava-cpan-perl5lib')
 print {$manifest} $dependency_lib;
 close $manifest or die "close CPAN prerequisite manifest: $!";
 
-my $output_file = File::Spec->catfile($root, 'make-test.log');
 my @make = Text::ParseWords::shellwords($Config{make} || 'make');
-my $make_status;
-{
-    open local *STDOUT, '>', $output_file or die "create make output log: $!";
-    open local *STDERR, '>&STDOUT' or die "redirect make stderr: $!";
-    $make_status = system('timeout', '120', @make, 'test');
-}
-
-open my $output_fh, '<', $output_file or die "open make output log: $!";
-my $output = do { local $/; <$output_fh> };
-close $output_fh or die "close make output log: $!";
+require PerlOnJava::Process;
+my $result = PerlOnJava::Process::run_process(
+    argv => [@make, 'test'],
+    cwd => $target,
+    timeout => 120,
+);
+my $make_status = $result->{exit_code};
+my $output = $result->{output};
 
 diag($output) unless $make_status == 0;
 is($make_status, 0,
