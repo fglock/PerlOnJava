@@ -30,6 +30,7 @@ priorities and future plans.
 - Add partial `Scope::Upper` support for `want_at` caller-context queries.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
+<<<<<<< HEAD
 - Match JVM semantics for skipped lexical declarations, localized hash slices,
   and `sprintf` format context in the bytecode interpreter.
 - Preserve interpreter source locations, dynamic CODE-slot lookup, read-only
@@ -38,8 +39,8 @@ priorities and future plans.
   interpreter regex wrapper for each `qr//` evaluation.
 - Run `DESTROY` in owner order during single-threaded global shutdown for
   aggregate reference cycles.
-- Add `meta::get_package` and `meta::get_this_package` for package-level
-  method installation.
+- Add `meta::get_package`, `meta::get_this_package`, and immediate
+  subpackage enumeration for the partial metaprogramming API.
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
 - Run CPAN test scripts with PerlOnJava when resolving `#!/usr/bin/env perl`.

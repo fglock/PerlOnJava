@@ -40,4 +40,14 @@ sub add_named_sub {
 
 sub add_method { shift->add_named_sub(@_) }
 
+sub list_subpackages {
+    my ($self) = @_;
+    my $stash_name = $self->{name} . '::';
+    no strict 'refs';
+    return map {
+        my $name = substr($_, 0, -2);
+        ($name, __PACKAGE__->get($stash_name . $name));
+    } grep { length($_) > 2 && /::\z/ } keys %{$stash_name};
+}
+
 1;
