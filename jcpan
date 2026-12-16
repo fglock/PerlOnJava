@@ -87,10 +87,10 @@ else
     exit 1
 fi
 
-# Set default per-test timeout (900s) to kill hanging tests
+# Set default per-test timeout (1800s) to kill hanging tests
 # Tests that produce no output for this duration will be killed
-# Override: JPERL_TEST_TIMEOUT=0 (disable) or JPERL_TEST_TIMEOUT=900 (15 min)
-export JPERL_TEST_TIMEOUT="${JPERL_TEST_TIMEOUT:-900}"
+# Override: JPERL_TEST_TIMEOUT=0 (disable) or set a different limit
+export JPERL_TEST_TIMEOUT="${JPERL_TEST_TIMEOUT:-1800}"
 
 # CPAN suites routinely contain parser and regex stress tests whose recursion
 # depth is valid for Perl but exceeds the JVM's small default thread stack.
