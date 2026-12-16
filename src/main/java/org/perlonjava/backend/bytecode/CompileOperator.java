@@ -2423,6 +2423,10 @@ public class CompileOperator {
             bc.throwCompilerException("Can't \"goto\" into a \"given\" block", node.getIndex());
         }
         if (staticTarget != null) {
+            if (bc.emitTryFinallyGoto(labelStr, staticTarget, evalScope, node.getIndex())) {
+                bc.lastResultReg = -1;
+                return;
+            }
             // Static gotos bind to the nearest containing block, never to the
             // final entry of the name-only dynamic map.
             bc.emit(Opcodes.GOTO);
@@ -2438,6 +2442,10 @@ public class CompileOperator {
         }
         if (bc.isSmartmatchPredicate) {
             bc.throwCleanCompilerException("Can't find label " + labelStr, node.getIndex());
+        }
+        if (bc.emitTryFinallyGoto(labelStr, null, evalScope, node.getIndex())) {
+            bc.lastResultReg = -1;
+            return;
         }
         // Always use the resolver instead of emitting a raw PC jump.  A PC is
         // only valid after all enclosing construct prologues have run; raw

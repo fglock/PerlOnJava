@@ -710,8 +710,37 @@ public class BytecodeCompiler implements Visitor {
     // block, then escape its synthetic wrapper as a non-local return.
     // Non-final + no field initializer: pooled by cached-eval constructor (round 22).
     private Deque<TryFinallyReturnTarget> tryFinallyReturnTargets;
-    private record TryFinallyReturnTarget(int valueReg, int pendingReg,
-                                          List<Integer> gotoPatchPositions) {}
+    private record TryFinallyTransferKey(String kind, Object target) {}
+    private record DynamicGotoTarget(String label, String evalScope) {}
+    private record TryFinallyTransfer(int id, String kind, Object target, int tokenIndex) {}
+    private static final class TryFinallyReturnTarget {
+        final int valueReg;
+        final int pendingReg;
+        final int transferReg;
+        final List<Integer> gotoPatchPositions;
+        final Set<String> internalLabels;
+        final Set<LoopInfo> loopsAtEntry;
+        final Map<TryFinallyTransferKey, TryFinallyTransfer> transfers = new LinkedHashMap<>();
+        boolean inTryBody = true;
+
+        TryFinallyReturnTarget(int valueReg, int pendingReg, int transferReg,
+                List<Integer> gotoPatchPositions, Set<String> internalLabels,
+                Set<LoopInfo> loopsAtEntry) {
+            this.valueReg = valueReg;
+            this.pendingReg = pendingReg;
+            this.transferReg = transferReg;
+            this.gotoPatchPositions = gotoPatchPositions;
+            this.internalLabels = internalLabels;
+            this.loopsAtEntry = loopsAtEntry;
+        }
+
+        TryFinallyTransfer transfer(String kind, Object target, int tokenIndex) {
+            TryFinallyTransferKey key = new TryFinallyTransferKey(kind, target);
+            return transfers.computeIfAbsent(key,
+                    ignored -> new TryFinallyTransfer(transfers.size() + 1,
+                            kind, target, tokenIndex));
+        }
+    }
     // Counter tracking nesting depth inside finally blocks (control flow out of finally is prohibited)
     private int finallyBlockDepth;
     // Tracks whether any LOCAL_* or PUSH_LOCAL_VARIABLE opcodes are emitted (for DynamicVariableManager optimization)
@@ -9716,11 +9745,21 @@ public class BytecodeCompiler implements Visitor {
         if (node.finallyBlock != null) {
             int returnValueReg = allocateRegister();
             int returnPendingReg = allocateRegister();
+            int transferReg = allocateRegister();
             emit(Opcodes.LOAD_INT);
             emitReg(returnPendingReg);
             emitInt(0);
+            emit(Opcodes.LOAD_INT);
+            emitReg(transferReg);
+            emitInt(0);
+            Set<String> internalLabels = new HashSet<>();
+            collectTryFinallyLabels(node.tryBlock, internalLabels);
+            for (var clause : node.catchClauses) {
+                collectTryFinallyLabels(clause.catchBlock, internalLabels);
+            }
             tryFinallyTarget = new TryFinallyReturnTarget(returnValueReg,
-                    returnPendingReg, new ArrayList<>());
+                    returnPendingReg, transferReg, new ArrayList<>(),
+                    internalLabels, new HashSet<>(loopStack));
             tryFinallyReturnTargets.push(tryFinallyTarget);
         }
 
@@ -9738,6 +9777,7 @@ public class BytecodeCompiler implements Visitor {
         }
         emit(Opcodes.EVAL_END);
         emitReg(resultReg);
+        if (tryFinallyTarget != null) tryFinallyTarget.inTryBody = false;
 
         emit(Opcodes.GOTO);
         int gotoEndPos = bytecodeSize;
@@ -9892,12 +9932,88 @@ public class BytecodeCompiler implements Visitor {
             emit(Opcodes.MORTAL_POP_FLUSH);
         }
         if (node.finallyBlock != null) {
+            int finallyFirstBodyReg = nextRegister;
+            emitWithToken(Opcodes.EVAL_TRY, node.getIndex());
+            int finallyCatchOffsetPos = bytecodeSize;
+            emitInt(0);
+            // This handler is an implementation boundary around finally, not
+            // a Perl caller frame or eval BLOCK visible to caller().
+            emitReg(-finallyFirstBodyReg);
+            if (unmatchedReg >= 0) {
+                emit(Opcodes.GOTO_IF_FALSE);
+                emitReg(unmatchedReg);
+                int noPendingExceptionPos = bytecodeSize;
+                emitInt(0);
+                emit(Opcodes.STORE_GLOBAL_SCALAR);
+                emit(addToStringPool("main::@"));
+                emitReg(caughtErrorReg);
+                patchIntOffset(noPendingExceptionPos, bytecodeSize);
+            }
             finallyBlockDepth++;
             try {
                 compileNode(node.finallyBlock, -1, RuntimeContextType.VOID);
             } finally {
                 finallyBlockDepth--;
             }
+            int ignoredFinallyResultReg = allocateRegister();
+            emit(Opcodes.LOAD_UNDEF);
+            emitReg(ignoredFinallyResultReg);
+            emit(Opcodes.EVAL_END);
+            emitReg(ignoredFinallyResultReg);
+            emit(Opcodes.GOTO);
+            int finallyCaughtEndPos = bytecodeSize;
+            emitInt(0);
+
+            int finallyCatchPc = bytecodeSize;
+            patchIntOffset(finallyCatchOffsetPos, finallyCatchPc);
+            int ignoredFinallyCatchResultReg = allocateRegister();
+            emit(Opcodes.EVAL_CATCH);
+            emitReg(ignoredFinallyCatchResultReg);
+            emit(RuntimeContextType.SCALAR);
+
+            if (unmatchedReg >= 0) {
+                emit(Opcodes.GOTO_IF_FALSE);
+                emitReg(unmatchedReg);
+                int rethrowFinallyExceptionPos = bytecodeSize;
+                emitInt(0);
+
+                // When the try exception is already pending, a die in finally
+                // is a warning and the original payload remains authoritative.
+                int finallyWarningMessageReg = allocateRegister();
+                emit(Opcodes.LOAD_GLOBAL_SCALAR);
+                emitReg(finallyWarningMessageReg);
+                emit(addToStringPool("main::@"));
+                int finallyWarningLocationReg = allocateRegister();
+                emit(Opcodes.LOAD_STRING);
+                emitReg(finallyWarningLocationReg);
+                emit(addToStringPool(""));
+                emitWithToken(Opcodes.WARN, node.getIndex());
+                emitReg(finallyWarningMessageReg);
+                emitReg(finallyWarningLocationReg);
+                emit(Opcodes.STORE_GLOBAL_SCALAR);
+                emit(addToStringPool("main::@"));
+                emitReg(caughtErrorReg);
+                emit(Opcodes.GOTO);
+                int warningHandledPos = bytecodeSize;
+                emitInt(0);
+
+                patchIntOffset(rethrowFinallyExceptionPos, bytecodeSize);
+                int finallyExceptionReg = allocateRegister();
+                emit(Opcodes.LOAD_GLOBAL_SCALAR);
+                emitReg(finallyExceptionReg);
+                emit(addToStringPool("main::@"));
+                emit(Opcodes.RETHROW_CAUGHT);
+                emitReg(finallyExceptionReg);
+                patchIntOffset(warningHandledPos, bytecodeSize);
+            } else {
+                int finallyExceptionReg = allocateRegister();
+                emit(Opcodes.LOAD_GLOBAL_SCALAR);
+                emitReg(finallyExceptionReg);
+                emit(addToStringPool("main::@"));
+                emit(Opcodes.RETHROW_CAUGHT);
+                emitReg(finallyExceptionReg);
+            }
+            patchIntOffset(finallyCaughtEndPos, bytecodeSize);
         }
         emit(Opcodes.POP_LOCAL_LEVEL);
         emitReg(errorLocalLevelReg);
@@ -9910,6 +10026,7 @@ public class BytecodeCompiler implements Visitor {
             emit(Opcodes.RETURN_NONLOCAL);
             emitReg(tryFinallyTarget.valueReg);
             patchIntOffset(normalCompletionPos, bytecodeSize);
+            emitTryFinallyTransferDispatch(tryFinallyTarget);
         }
         if (unmatchedReg >= 0) {
             emit(Opcodes.GOTO_IF_FALSE);
@@ -9925,6 +10042,142 @@ public class BytecodeCompiler implements Visitor {
 
     boolean hasTryFinallyReturnTarget() {
         return !tryFinallyReturnTargets.isEmpty();
+    }
+
+    private static void collectTryFinallyLabels(Node node, Set<String> labels) {
+        if (node == null || node instanceof SubroutineNode) return;
+        if (node instanceof LabelNode label) {
+            labels.add(label.label);
+        } else if (node instanceof BlockNode block) {
+            labels.addAll(block.labels);
+            for (Node child : block.elements) collectTryFinallyLabels(child, labels);
+        } else if (node instanceof IfNode conditional) {
+            collectTryFinallyLabels(conditional.thenBranch, labels);
+            collectTryFinallyLabels(conditional.elseBranch, labels);
+        } else if (node instanceof For1Node loop) {
+            collectTryFinallyLabels(loop.body, labels);
+            collectTryFinallyLabels(loop.continueBlock, labels);
+        } else if (node instanceof For3Node loop) {
+            collectTryFinallyLabels(loop.body, labels);
+            collectTryFinallyLabels(loop.continueBlock, labels);
+        } else if (node instanceof OperatorNode operator) {
+            collectTryFinallyLabels(operator.operand, labels);
+        } else if (node instanceof ListNode list) {
+            for (Node child : list.elements) collectTryFinallyLabels(child, labels);
+        } else if (node instanceof BinaryOperatorNode binary) {
+            collectTryFinallyLabels(binary.left, labels);
+            collectTryFinallyLabels(binary.right, labels);
+        } else if (node instanceof TernaryOperatorNode ternary) {
+            collectTryFinallyLabels(ternary.trueExpr, labels);
+            collectTryFinallyLabels(ternary.falseExpr, labels);
+        } else if (node instanceof TryNode attempt) {
+            collectTryFinallyLabels(attempt.tryBlock, labels);
+            for (var clause : attempt.catchClauses) {
+                collectTryFinallyLabels(clause.catchBlock, labels);
+            }
+        }
+    }
+
+    boolean emitTryFinallyGoto(String label, GotoLabelTarget target,
+            String evalScope, int tokenIndex) {
+        if (finallyBlockDepth > 0) return false;
+        for (TryFinallyReturnTarget tryFinally : tryFinallyReturnTargets) {
+            if (tryFinally.internalLabels.contains(label)) continue;
+            Object destination = target != null ? target : new DynamicGotoTarget(label, evalScope);
+            emitTryFinallyTransfer(tryFinally, "goto", destination, tokenIndex);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean emitTryFinallyLoopControl(String operator, LoopInfo loop, int tokenIndex) {
+        if (finallyBlockDepth > 0) return false;
+        for (TryFinallyReturnTarget tryFinally : tryFinallyReturnTargets) {
+            if (!tryFinally.loopsAtEntry.contains(loop)) continue;
+            emitTryFinallyTransfer(tryFinally, operator, loop, tokenIndex);
+            return true;
+        }
+        return false;
+    }
+
+    private void emitTryFinallyTransfer(TryFinallyReturnTarget target,
+            String kind, Object destination, int tokenIndex) {
+        TryFinallyTransfer transfer = target.transfer(kind, destination, tokenIndex);
+        emit(Opcodes.LOAD_INT);
+        emitReg(target.transferReg);
+        emitInt(transfer.id);
+        if (target.inTryBody) {
+            int ignoredResultReg = allocateRegister();
+            emit(Opcodes.LOAD_UNDEF);
+            emitReg(ignoredResultReg);
+            emit(Opcodes.EVAL_END);
+            emitReg(ignoredResultReg);
+        }
+        emit(Opcodes.GOTO);
+        target.gotoPatchPositions.add(bytecodeSize);
+        emitInt(0);
+    }
+
+    private void emitTryFinallyTransferDispatch(TryFinallyReturnTarget source) {
+        for (TryFinallyTransfer transfer : source.transfers.values()) {
+            int idReg = allocateRegister();
+            emit(Opcodes.LOAD_INT);
+            emitReg(idReg);
+            emitInt(transfer.id);
+            int matchesReg = allocateRegister();
+            emit(Opcodes.EQ_NUM);
+            emitReg(matchesReg);
+            emitReg(source.transferReg);
+            emitReg(idReg);
+            emit(Opcodes.GOTO_IF_FALSE);
+            emitReg(matchesReg);
+            int skipTransferPos = bytecodeSize;
+            emitInt(0);
+
+            if (transfer.kind.equals("goto")) {
+                if (transfer.target instanceof GotoLabelTarget target) {
+                    if (!emitTryFinallyGoto(target.name, target, null, transfer.tokenIndex)) {
+                        emit(Opcodes.GOTO);
+                        int targetPatchPos = bytecodeSize;
+                        emitInt(0);
+                        if (target.pc != null) {
+                            patchIntOffset(targetPatchPos, target.pc);
+                        } else {
+                            pendingGotos.add(new Object[]{targetPatchPos, target});
+                        }
+                    } else {
+                        // The parent try/finally now owns the pending transfer.
+                    }
+                } else {
+                    DynamicGotoTarget target = (DynamicGotoTarget) transfer.target;
+                    if (!emitTryFinallyGoto(target.label, null, target.evalScope, transfer.tokenIndex)) {
+                        int targetReg = allocateOutputRegister();
+                        emit(Opcodes.LOAD_STRING);
+                        emitReg(targetReg);
+                        emit(addToStringPool(target.label));
+                        emitWithToken(Opcodes.GOTO_DYNAMIC, transfer.tokenIndex);
+                        emitReg(targetReg);
+                        emit(target.evalScope == null ? -1 : addToStringPool(target.evalScope));
+                    }
+                }
+            } else {
+                LoopInfo loop = (LoopInfo) transfer.target;
+                if (!emitTryFinallyLoopControl(transfer.kind, loop, transfer.tokenIndex)) {
+                    emitLoopControlScopeCleanup(loop);
+                    emit(Opcodes.MORTAL_FLUSH);
+                    emitLoopRegexRestoreForControl(loop);
+                    short opcode = transfer.kind.equals("last") ? Opcodes.LAST
+                            : transfer.kind.equals("next") ? Opcodes.NEXT : Opcodes.REDO;
+                    emitWithToken(opcode, transfer.tokenIndex);
+                    int targetPatchPos = bytecodeSize;
+                    emitInt(0);
+                    if (transfer.kind.equals("last")) loop.breakPcs.add(targetPatchPos);
+                    else if (transfer.kind.equals("next")) loop.nextPcs.add(targetPatchPos);
+                    else loop.redoPcs.add(targetPatchPos);
+                }
+            }
+            patchIntOffset(skipTransferPos, bytecodeSize);
+        }
     }
 
     void emitTryFinallyReturn(int valueReg) {
@@ -10368,6 +10621,10 @@ public class BytecodeCompiler implements Visitor {
                 LoopInfo targetLoop = localMatchLoops.get(i);
                 patchJump(matchPatchPos, bytecodeSize);
 
+                    if (emitTryFinallyLoopControl(op, targetLoop, node.getIndex())) {
+                        continue;
+                    }
+
                 emitLoopControlScopeCleanup(targetLoop);
                 emit(Opcodes.MORTAL_FLUSH);
                 emitLoopRegexRestoreForControl(targetLoop);
@@ -10495,6 +10752,11 @@ public class BytecodeCompiler implements Visitor {
         short opcode = op.equals("last") ? Opcodes.LAST
                 : op.equals("next") ? Opcodes.NEXT
                 : Opcodes.REDO;
+
+        if (emitTryFinallyLoopControl(op, targetLoop, node.getIndex())) {
+            if (op.equals("last")) lastResultReg = -1;
+            return;
+        }
 
         emitLoopControlScopeCleanup(targetLoop);
         emit(Opcodes.MORTAL_FLUSH);
