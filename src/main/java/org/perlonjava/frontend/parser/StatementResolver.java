@@ -35,6 +35,17 @@ import static org.perlonjava.frontend.parser.TokenUtils.peek;
  */
 public class StatementResolver {
 
+    // The expression before a statement modifier is the modifier's body.
+    private static boolean isStatementModifier(LexerToken token) {
+        if (token.type != LexerTokenType.IDENTIFIER) {
+            return false;
+        }
+        return switch (token.text) {
+            case "if", "unless", "while", "until", "for", "foreach" -> true;
+            default -> false;
+        };
+    }
+
     /**
      * A special block may have a prototype, but an ordinary call to a lexical
      * sub named END (or another phaser name) must remain a call.  Distinguish
@@ -1184,7 +1195,8 @@ public class StatementResolver {
         boolean expressionIsDiscarded = followingTokenIndex < parser.tokens.size()
                 && parser.tokens.get(followingTokenIndex).type != LexerTokenType.EOF
                 && !parser.tokens.get(followingTokenIndex).text.equals("}")
-                && !parser.tokens.get(followingTokenIndex).text.equals("sub");
+                && !parser.tokens.get(followingTokenIndex).text.equals("sub")
+                && !isStatementModifier(token);
 
         if (expression instanceof SubroutineNode anonymousSubroutine
                 && anonymousSubroutine.name == null
