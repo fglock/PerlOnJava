@@ -10160,6 +10160,12 @@ public class BytecodeCompiler implements Visitor {
                         emit(target.evalScope == null ? -1 : addToStringPool(target.evalScope));
                     }
                 }
+            } else if (transfer.kind.equals("control-return")) {
+                if (!emitTryFinallyControlReturn(source.valueReg, transfer.tokenIndex)) {
+                    emit(Opcodes.MORTAL_FLUSH);
+                    emit(Opcodes.RETURN);
+                    emitReg(source.valueReg);
+                }
             } else {
                 LoopInfo loop = (LoopInfo) transfer.target;
                 if (!emitTryFinallyLoopControl(transfer.kind, loop, transfer.tokenIndex)) {
@@ -10178,6 +10184,30 @@ public class BytecodeCompiler implements Visitor {
             }
             patchIntOffset(skipTransferPos, bytecodeSize);
         }
+    }
+
+    private boolean emitTryFinallyControlReturn(int valueReg, int tokenIndex) {
+        if (finallyBlockDepth > 0 || tryFinallyReturnTargets.isEmpty()) return false;
+        TryFinallyReturnTarget target = tryFinallyReturnTargets.peek();
+        int markerReg = separateReturnRegister(valueReg);
+        emit(Opcodes.PREPARE_SCOPE_RETURN);
+        emitReg(markerReg);
+        emitAliasWithTarget(target.valueReg, markerReg);
+        TryFinallyTransfer transfer = target.transfer("control-return", null, tokenIndex);
+        emit(Opcodes.LOAD_INT);
+        emitReg(target.transferReg);
+        emitInt(transfer.id);
+        if (target.inTryBody) {
+            int ignoredResultReg = allocateRegister();
+            emit(Opcodes.LOAD_UNDEF);
+            emitReg(ignoredResultReg);
+            emit(Opcodes.EVAL_END);
+            emitReg(ignoredResultReg);
+        }
+        emit(Opcodes.GOTO);
+        target.gotoPatchPositions.add(bytecodeSize);
+        emitInt(0);
+        return true;
     }
 
     void emitTryFinallyReturn(int valueReg) {
@@ -10608,9 +10638,11 @@ public class BytecodeCompiler implements Visitor {
             emitWithToken(createDynOp, node.getIndex());
             emitReg(rd);
             emitReg(dynamicLabelReg);
-            emit(Opcodes.MORTAL_FLUSH);
-            emit(Opcodes.RETURN);
-            emitReg(rd);
+            if (!emitTryFinallyControlReturn(rd, node.getIndex())) {
+                emit(Opcodes.MORTAL_FLUSH);
+                emit(Opcodes.RETURN);
+                emitReg(rd);
+            }
 
             // Local handlers for each runtime-matched label.
             short localOpcode = op.equals("last") ? Opcodes.LAST
@@ -10704,9 +10736,11 @@ public class BytecodeCompiler implements Visitor {
             emitReg(rd);
             int labelIdx = labelStr != null ? addToStringPool(labelStr) : 255;
             emitReg(labelIdx);
-            emit(Opcodes.MORTAL_FLUSH);
-            emit(Opcodes.RETURN);
-            emitReg(rd);
+            if (!emitTryFinallyControlReturn(rd, node.getIndex())) {
+                emit(Opcodes.MORTAL_FLUSH);
+                emit(Opcodes.RETURN);
+                emitReg(rd);
+            }
             return;
         }
 
