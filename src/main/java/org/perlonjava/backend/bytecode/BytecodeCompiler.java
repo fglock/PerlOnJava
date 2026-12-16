@@ -9702,6 +9702,13 @@ public class BytecodeCompiler implements Visitor {
             emitInt(0);
         }
 
+        // Keep the catch payload in a dedicated scalar while filters run. It
+        // starts empty so the normal try-completion path can share the cleanup
+        // block below without retaining a value from a recycled register.
+        int caughtErrorReg = allocateRegister();
+        emit(Opcodes.LOAD_UNDEF);
+        emitReg(caughtErrorReg);
+
         int resultReg = allocateOutputRegister();
         int firstBodyReg = nextRegister;
         TryFinallyReturnTarget tryFinallyTarget = null;
@@ -9750,9 +9757,6 @@ public class BytecodeCompiler implements Visitor {
         emit(Opcodes.LOAD_GLOBAL_SCALAR);
         emitReg(caughtErrorSourceReg);
         emit(addToStringPool("main::@"));
-        int caughtErrorReg = allocateRegister();
-        emit(Opcodes.LOAD_UNDEF);
-        emitReg(caughtErrorReg);
         emit(Opcodes.SET_SCALAR);
         emitReg(caughtErrorReg);
         emitReg(caughtErrorSourceReg);
@@ -9856,6 +9860,30 @@ public class BytecodeCompiler implements Visitor {
             for (int patchPos : tryFinallyTarget.gotoPatchPositions) {
                 patchIntOffset(patchPos, finallyPc);
             }
+        }
+
+        // A matched catch has left its lexical parameter scope before finally
+        // runs. Release the dispatch copy as well; only an unmatched payload
+        // must survive finally so it can be rethrown afterwards.
+        if (unmatchedReg >= 0) {
+            emit(Opcodes.GOTO_IF_FALSE);
+            emitReg(unmatchedReg);
+            int cleanupCaughtValuePos = bytecodeSize;
+            emitInt(0);
+            emit(Opcodes.GOTO);
+            int skipCaughtValueCleanupPos = bytecodeSize;
+            emitInt(0);
+            patchIntOffset(cleanupCaughtValuePos, bytecodeSize);
+            emit(Opcodes.MORTAL_PUSH_MARK);
+            emit(Opcodes.SCOPE_EXIT_CLEANUP);
+            emitReg(caughtErrorReg);
+            emit(Opcodes.MORTAL_POP_FLUSH);
+            patchIntOffset(skipCaughtValueCleanupPos, bytecodeSize);
+        } else {
+            emit(Opcodes.MORTAL_PUSH_MARK);
+            emit(Opcodes.SCOPE_EXIT_CLEANUP);
+            emitReg(caughtErrorReg);
+            emit(Opcodes.MORTAL_POP_FLUSH);
         }
         if (node.finallyBlock != null) {
             finallyBlockDepth++;
