@@ -2453,6 +2453,11 @@ public class BytecodeCompiler implements Visitor {
 
             compileNode(stmt, stmtTarget, stmtContext);
 
+            // A nested control-flow statement can leave the runtime caller hint
+            // state at its inner lexical scope. Restore the enclosing snapshot
+            // before later statements in this block observe caller()[10].
+            emitPostStatementLexicalRestore(stmt);
+
             // Save lastResultReg after the last meaningful statement so that subsequent
             // non-meaningful statements (e.g., package declarations with noReturnValue)
             // don't overwrite it with -1. In Perl 5, `package Foo;` and `sub name { ... }`
@@ -2546,22 +2551,9 @@ public class BytecodeCompiler implements Visitor {
             emit(Opcodes.POP_CONTROL_BLOCK);
         }
 
-        // A pragma inside a nested block (for example `use bytes`) changes the
-        // interpreter's runtime call-site hints through APPLY_COMPILER_FLAGS.
-        // Restore the enclosing lexical hints at block exit, matching
-        // EmitBlock.emitPostBlockStrictOptions() in the JVM backend.
-        if (node.postBlockStrictOptions != null) {
-            if (!node.getBooleanAnnotation("blockIsSubroutine")) {
-                emit(Opcodes.SET_CALL_SITE_WARNING_BITS);
-                emit(addToStringPool(node.postBlockWarningBits != null ? node.postBlockWarningBits : ""));
-            }
-            emit(Opcodes.SET_CALL_SITE_HINTS);
-            emit(node.postBlockStrictOptions);
-        }
-        if (node.postBlockFeatureFlags != null) {
-            emit(Opcodes.SET_CALL_SITE_FEATURE_FLAGS);
-            emit(node.postBlockFeatureFlags);
-        }
+        // Restore the enclosing lexical hint state at block exit as well as
+        // after nested statements, matching the JVM emitter's block handling.
+        emitPostStatementLexicalRestore(node);
 
         if (needsLocalRestore) {
             if (node.getBooleanAnnotation("interpreterDelayLocalRestoreUntilContinue")) {
@@ -2577,6 +2569,31 @@ public class BytecodeCompiler implements Visitor {
         popGotoLabelScope();
         // Set lastResultReg to the outer register (or -1 if VOID context)
         lastResultReg = outerResultReg;
+    }
+
+    private void emitPostStatementLexicalRestore(Node element) {
+        if (!(element instanceof AbstractNode abstractNode)) return;
+
+        Object hintHashId = abstractNode.getAnnotation("postBlockHintHashId");
+        if (hintHashId instanceof Integer id) {
+            emit(Opcodes.SET_CALL_SITE_HINT_HASH);
+            emit(id);
+        }
+
+        if (!(abstractNode instanceof BlockNode blockNode)) return;
+        if (blockNode.postBlockStrictOptions != null) {
+            if (!blockNode.getBooleanAnnotation("blockIsSubroutine")) {
+                emit(Opcodes.SET_CALL_SITE_WARNING_BITS);
+                emit(addToStringPool(blockNode.postBlockWarningBits != null
+                        ? blockNode.postBlockWarningBits : ""));
+            }
+            emit(Opcodes.SET_CALL_SITE_HINTS);
+            emit(blockNode.postBlockStrictOptions);
+        }
+        if (blockNode.postBlockFeatureFlags != null) {
+            emit(Opcodes.SET_CALL_SITE_FEATURE_FLAGS);
+            emit(blockNode.postBlockFeatureFlags);
+        }
     }
 
     /**
