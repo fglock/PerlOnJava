@@ -3902,6 +3902,30 @@ public class BytecodeCompiler implements Visitor {
             }
             return emitHashDerefGetForForeach(baseReg, keyReg, tokenIndex);
         }
+        // A class aggregate refalias needs the owning hash slot, even when
+        // the expression is otherwise compiled as a store target. The store
+        // fetch returns the current aggregate value for an existing key and
+        // loses the proxy needed to rebind the field itself.
+        String localKey = getConstantStringKey(keyExpr);
+        if (storeTarget && !storeIntermediate && localHashLvalueCompileDepth > 0
+                && localKey != null) {
+            int keyIdx = addToStringPool(localKey);
+            int rd = allocateOutputRegister();
+            if (isStrictRefsEnabled()) {
+                emit(Opcodes.HASH_DEREF_FETCH_FOR_LOCAL);
+                emitReg(rd);
+                emitReg(baseReg);
+                emit(keyIdx);
+            } else {
+                int pkgIdx = addToStringPool(getCurrentPackage());
+                emit(Opcodes.HASH_DEREF_FETCH_NONSTRICT_FOR_LOCAL);
+                emitReg(rd);
+                emitReg(baseReg);
+                emit(keyIdx);
+                emit(pkgIdx);
+            }
+            return rd;
+        }
         if (storeTarget) {
             int keyReg;
             if (keyExpr instanceof IdentifierNode identifier) {
@@ -8273,8 +8297,12 @@ public class BytecodeCompiler implements Visitor {
 
         boolean namedLexicalSub =
                 node.getAnnotation("lexicalSubDisplayName") instanceof String;
+        RuntimeScalar compileTimeAttributeCodeRef =
+                node.getAnnotation("compileTimeAttributeCodeRef") instanceof RuntimeScalar ref
+                        ? ref : null;
         if (closureVarIndices.isEmpty()
-                && ((node.name != null && !node.name.equals("<anon>")) || namedLexicalSub)
+                && ((node.name != null && !node.name.equals("<anon>"))
+                        || namedLexicalSub || compileTimeAttributeCodeRef != null)
                 && !subCode.inheritsSelfReference
                 && (node.attributes == null || !node.attributes.contains("const"))
                 && !subCompiler.hasStateVariableDeclarations) {
@@ -8282,9 +8310,6 @@ public class BytecodeCompiler implements Visitor {
             subCode.isOptreeCodeTemplate = true;
             RuntimeScalar codeScalar = new RuntimeScalar(subCode);
             subCode.__SUB__ = codeScalar;  // Set __SUB__ for self-reference
-            RuntimeScalar compileTimeAttributeCodeRef =
-                    node.getAnnotation("compileTimeAttributeCodeRef") instanceof RuntimeScalar ref
-                            ? ref : null;
             if (compileTimeAttributeCodeRef != null) {
                 codeScalar = Attributes.adoptCompileTimeCodeRef(
                         codeScalar, compileTimeAttributeCodeRef);
@@ -8299,9 +8324,6 @@ public class BytecodeCompiler implements Visitor {
             emit(constIdx);
         } else {
             // Has closures - emit CREATE_CLOSURE
-            RuntimeScalar compileTimeAttributeCodeRef =
-                    node.getAnnotation("compileTimeAttributeCodeRef") instanceof RuntimeScalar ref
-                            ? ref : null;
             if (compileTimeAttributeCodeRef != null
                     && compileTimeAttributeCodeRef.value instanceof RuntimeCode prototype) {
                 prototype.isClosurePrototype = true;
@@ -8358,10 +8380,10 @@ public class BytecodeCompiler implements Visitor {
             code.cvEndLine = endLoc.lineNumber();
         }
         // Eval strings intentionally retain their historical DUMMY fallback
-        // for source that cannot be mapped back to a file.  File-backed
-        // compilation, including CPAN test files, has a stable source unit
-        // and can safely expose the exact parser span.
-        if (sourceName == null || !new java.io.File(sourceName).isFile()) {
+        // for source that cannot be mapped back to a file. A file can carry a
+        // #line display name that is not its physical path, so use the parser's
+        // raw-source marker to distinguish eval strings from file-backed input.
+        if (errorUtil.getRawSourceText() != null) {
             return;
         }
         int endOffset = node.sourceEndTokenIndex >= 0

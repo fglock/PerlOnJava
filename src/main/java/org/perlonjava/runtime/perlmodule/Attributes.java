@@ -457,6 +457,21 @@ public class Attributes extends PerlModuleBase {
                 ? List.of() : new ArrayList<>(placeholder.attributes);
         boolean deferredConst = placeholder.deferredConstAttribute;
         if (compiled instanceof org.perlonjava.backend.bytecode.InterpretedCode) {
+            if (compiled.capturedScalars == null && compiled.capturedAggregates == null) {
+                // Compile-time attribute handlers retain a copy of the
+                // placeholder reference in their arguments. Keep that CODE
+                // identity stable when the interpreter materializes the
+                // anonymous body, and delegate its calls to the bytecode CV.
+                placeholder.adoptDefinitionFrom(compiled);
+                placeholder.subroutine = (runtimeArgs, callContext) ->
+                        RuntimeCode.apply(new RuntimeScalar(compiled), runtimeArgs, callContext);
+                placeholder.__SUB__ = compileTimeRef;
+                compiled.__SUB__ = compileTimeRef;
+                transferCompileTimeBuiltinAttributes(
+                        placeholder, compileTimeAttributes, deferredConst);
+                finalizeCompileTimeAttributes(placeholder);
+                return compileTimeRef;
+            }
             transferCompileTimeBuiltinAttributes(
                     compiled, compileTimeAttributes, deferredConst);
             // Compile-time attribute handlers may have kept a separate scalar

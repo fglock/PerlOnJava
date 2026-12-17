@@ -4150,7 +4150,30 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         if (!isLvalueCode(code)) {
             return;
         }
+        if (value instanceof RuntimeScalar scalar && scalar.isKeysLvalue()) {
+            // The keys-specific list-assignment diagnostic belongs to the
+            // assignment operation after the lvalue call returns.
+            return;
+        }
         requireWritableLvalueReturn(callContext, value);
+        if (value instanceof RuntimeControlFlowList flow
+                && flow.getControlFlowType() == ControlFlowType.RETURN) {
+            requireInterpreterLvalueReturn(code, flow.getReturnValue(), callContext);
+            return;
+        }
+        if (value instanceof RuntimeList list) {
+            for (RuntimeBase element : list.elements) {
+                requireInterpreterLvalueReturn(code, element, callContext);
+            }
+            return;
+        }
+        if (callContext == RuntimeContextType.LVALUE
+                && value instanceof RuntimeScalar scalar
+                && !scalar.isKeysLvalue()
+                && !(scalar instanceof RuntimeBaseProxy)
+                && !scalar.hasDurableLvalueStorage()) {
+            throw new PerlCompilerException("Can't return a readonly value from lvalue subroutine");
+        }
         if (callContext != RuntimeContextType.LVALUE
                 || !(value instanceof RuntimeScalar scalar)
                 || scalar.type != RuntimeScalarType.UNDEF
@@ -10763,7 +10786,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 if (isCarpStackActive() && isDestroyActiveOnStack()
                         && hasInterpreterEvalEntryLocation) {
                     CallerStack.CallerInfo carpCallSite = activeCallerSiteAt(
-                            trackedActiveCodeFrame + 1);
+                            trackedActiveCodeFrame);
                     if (carpCallSite != null && carpCallSite.filename() != null
                             && carpCallSite.line() > 0) {
                         locationFile = carpCallSite.filename();

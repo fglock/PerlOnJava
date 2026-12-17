@@ -430,6 +430,19 @@ public class MyVarCleanupStack {
                         "MyVarCleanupStack.retainBlessedGlobAliases (lexical alias)");
             }
         }
+        for (RuntimeBase value : RuntimeCode.snapshotAllActiveLexicals().values()) {
+            if (value instanceof RuntimeScalar scalar
+                    && (scalar.type == RuntimeScalarType.GLOB
+                        || scalar.type == RuntimeScalarType.GLOBREFERENCE)
+                    && scalar.value == glob
+                    && !WeakRefRegistry.isweak(scalar)
+                    && !scalar.refCountOwned
+                    && seen.put(scalar, Boolean.TRUE) == null) {
+                RuntimeScalar.acquireCountedOwnerForCurrentValue(
+                        scalar, referent, scalar.countedOwnerKind(),
+                        "MyVarCleanupStack.retainBlessedGlobAliases (active lexical)");
+            }
+        }
         for (RuntimeScalar scalar : GlobalVariable.scalarSlots().values()) {
             if (scalar != null
                     && (scalar.type == RuntimeScalarType.GLOB
