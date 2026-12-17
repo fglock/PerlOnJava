@@ -8126,6 +8126,10 @@ public class BytecodeCompiler implements Visitor {
         // Step 4: Compile the subroutine body
         // Sub-compiler will use parentRegistry to resolve captured variables
         InterpretedCode subCode = subCompiler.compile(node.block);
+        // A compiled anonymous sub has a body just like a named definition.
+        // Keep this distinct from unresolved named forward declarations: B::CV
+        // uses the flag to decide whether START is available.
+        subCode.hasBodyDefinition = true;
         VariableCollectorVisitor codeMetadata = new VariableCollectorVisitor(new HashSet<>());
         if (node.block != null) {
             node.block.accept(codeMetadata);
