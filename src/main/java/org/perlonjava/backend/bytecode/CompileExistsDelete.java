@@ -2,6 +2,7 @@ package org.perlonjava.backend.bytecode;
 
 import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.runtime.runtimetypes.NameNormalizer;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
 
 import java.util.ArrayList;
@@ -30,7 +31,29 @@ public class CompileExistsDelete {
         // must not evaluate a string name as a subroutine reference first.
         if (arg instanceof OperatorNode ampersand
                 && ampersand.operator.equals("&")
-                && !(ampersand.operand instanceof IdentifierNode)) {
+                && ampersand.operand instanceof IdentifierNode idNode) {
+            // A static exists(&name) probe must observe the live stash slot.
+            // Compiling &name as an ordinary CODE value captures the CV seen
+            // while compiling the file; that CV can differ from a runtime
+            // typeglob assignment or a fresh interpreter symbol table.
+            String subName = NameNormalizer.normalizeVariableName(
+                    idNode.name, bc.getCurrentPackage());
+            int nameReg = bc.allocateRegister();
+            int nameIdx = bc.addToConstantPool(new RuntimeScalar(subName));
+            bc.emit(Opcodes.LOAD_CONST);
+            bc.emitReg(nameReg);
+            bc.emit(nameIdx);
+            int packageIdx = bc.addToStringPool(bc.getCurrentPackage());
+            int rd = bc.allocateOutputRegister();
+            bc.emit(Opcodes.EXISTS_CODE_DYNAMIC);
+            bc.emitReg(rd);
+            bc.emitReg(nameReg);
+            bc.emit(packageIdx);
+            bc.lastResultReg = rd;
+            return;
+        }
+        if (arg instanceof OperatorNode ampersand
+                && ampersand.operator.equals("&")) {
             bc.compileNode(ampersand.operand, -1, RuntimeContextType.SCALAR);
             int nameReg = bc.lastResultReg;
             int packageIdx = bc.addToStringPool(bc.getCurrentPackage());
