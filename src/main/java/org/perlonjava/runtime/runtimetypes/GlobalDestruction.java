@@ -107,6 +107,11 @@ public class GlobalDestruction {
         // weak DESTROY registry so Perl's global destruction phase can still
         // dispatch their destructors without making the registry an owner.
         for (RuntimeBase referent : DestroyDispatch.snapshotGlobalDestroyables()) {
+            // A child interpreter can finish while a shared object is still
+            // owned by a parent thread. Global teardown must not consume that
+            // other thread's live Perl reference; the final owner will run its
+            // destructor when its own runtime exits.
+            if (referent.threadShared && referent.hasPerlStrongOwner()) continue;
             destroyBaseIfTracked(referent, visited, deferredCodeCleanup);
         }
 
