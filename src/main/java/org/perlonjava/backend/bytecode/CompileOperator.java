@@ -1389,8 +1389,10 @@ public class CompileOperator {
                         }
                     }
                 }
-                boolean needsCallsiteCache = RegexLiteralAnalyzer.constantString(
-                        operand.elements.get(0)) != null;
+                // A qr// expression creates a Perl-visible wrapper each time
+                // it is evaluated, even when its pattern is a literal. Cache
+                // wrappers only for modifiers whose semantics require reuse.
+                boolean needsCallsiteCache = false;
                 Node flagsNode = operand.elements.get(1);
                 if (flagsNode instanceof StringNode) {
                     String flags = ((StringNode) flagsNode).value;
