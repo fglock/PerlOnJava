@@ -1,4 +1,4 @@
-.PHONY: all help clean test test-unit test-bench test-perl-optional test-cpan-tester test-import-perl5 test-interpreter check-thread-test-sources check-thread-core-test-sources check-thread-ecosystem-test-sources check-thread-regex-test-sources test-thread-tooling test-threads test-threads-core test-threads-core-platform test-threads-regex test-threads-release test-threads-ecosystem test-bundled-modules test-cpan-distroprefs test-cpan-release-acceptance test-exiftool test-all test-gradle test-gradle-unit test-gradle-all test-gradle-parallel test-maven-parallel build run wrapper check-java-gradle dev ci sbom sbom-java sbom-perl sbom-clean check-links perl5-update perl5-sync perl5-sync-check check-bundled-modules update-bundled-modules
+.PHONY: all help clean test test-unit test-bench test-perl-optional test-cpan-tester test-import-perl5 test-interpreter check-thread-test-sources check-thread-core-test-sources check-thread-ecosystem-test-sources check-thread-regex-test-sources test-thread-tooling test-threads test-threads-core test-threads-core-platform test-threads-regex test-threads-release test-threads-ecosystem test-bundled-modules test-cpan-distroprefs test-cpan-release-acceptance test-exiftool test-all perl5-acceptance-run test-perl5-acceptance perl5-baseline-update perl5-acceptance-check-baseline test-gradle test-gradle-unit test-gradle-all test-gradle-parallel test-maven-parallel build run wrapper check-java-gradle dev ci sbom sbom-java sbom-perl sbom-clean check-links perl5-update perl5-sync perl5-sync-check check-bundled-modules update-bundled-modules
 
 PERL ?= perl
 GRADLE_ARGS ?=
@@ -134,6 +134,8 @@ help:
 	@echo "  make test-threads           ithreads compatibility gate"
 	@echo "  make test-cpan-distroprefs  Bundled CPAN distroprefs checks"
 	@echo "  make test-all               Imported Perl core and module suites"
+	@echo "  make test-perl5-acceptance  Perl core suite compared with the committed baseline"
+	@echo "  make perl5-baseline-update  Record the last acceptance run as the new baseline"
 	@echo "  make test-bench             Benchmark-runner contract tests"
 	@echo ""
 	@echo "Documentation and release"
@@ -515,6 +517,69 @@ test-perl5:
 		echo "Error: perl5_t/t/ directory not found. Run 'perl dev/import-perl5/sync.pl' first."; \
 		exit 1; \
 	fi
+
+# Perl 5 core acceptance gate. Runs perl5_t/t with the acceptance runner
+# options and compares per-file pass counts with the committed baseline. The
+# comparison fails on a lost passing test, a missing file, or a timeout, crash,
+# or truncated run that the baseline does not already record. Run output stays
+# under build/reports/ so the gate needs no path outside the checkout.
+PERL5_ACCEPTANCE_BASELINE := dev/import-perl5/perl5-acceptance-baseline.txt
+PERL5_ACCEPTANCE_DIR := build/reports/perl5-acceptance
+PERL5_ACCEPTANCE_RUNNER_OPTIONS := --jobs 5 --timeout 600
+
+# Run the suite and keep the log. Separate from the comparison so that a first
+# baseline can be recorded from a run that has nothing to compare against.
+perl5-acceptance-run:
+	@if [ ! -d perl5_t/t ]; then \
+		echo "Error: perl5_t/t/ directory not found. Run 'perl dev/import-perl5/sync.pl' first."; \
+		exit 1; \
+	fi
+	@mkdir -p $(PERL5_ACCEPTANCE_DIR)
+	@rm -f $(PERL5_ACCEPTANCE_DIR)/run.log $(PERL5_ACCEPTANCE_DIR)/results.json \
+		$(PERL5_ACCEPTANCE_DIR)/comparison.json $(PERL5_ACCEPTANCE_DIR)/source-commit
+	@commit=$$(git rev-parse HEAD); \
+	if [ -n "$$(git status --porcelain)" ]; then commit="$$commit-dirty"; fi; \
+	echo "$$commit" > $(PERL5_ACCEPTANCE_DIR)/source-commit
+	@echo "perl5 acceptance run log: $(PERL5_ACCEPTANCE_DIR)/run.log"
+	@timeout 14400 $(PERL) dev/tools/perl_test_runner.pl $(PERL5_ACCEPTANCE_RUNNER_OPTIONS) \
+		--output $(PERL5_ACCEPTANCE_DIR)/results.json perl5_t/t \
+		> $(PERL5_ACCEPTANCE_DIR)/run.log 2>&1; \
+	echo "Runner exit status: $$?"
+
+# The baseline is checked before the multi-hour run so a missing file fails fast.
+perl5-acceptance-check-baseline:
+	@if [ ! -f $(PERL5_ACCEPTANCE_BASELINE) ]; then \
+		echo "Error: $(PERL5_ACCEPTANCE_BASELINE) not found. Record one with 'make perl5-acceptance-run perl5-baseline-update'."; \
+		exit 1; \
+	fi
+
+test-perl5-acceptance: perl5-acceptance-check-baseline perl5-acceptance-run
+	@recorded=$$(sed -n 's/^# perl5-commit: //p' $(PERL5_ACCEPTANCE_BASELINE)); \
+	current=$$(git -C perl5 rev-parse HEAD 2>/dev/null); \
+	if [ -n "$$recorded" ] && [ "$$recorded" != "$$current" ]; then \
+		echo "Warning: baseline was recorded for perl5 $$recorded; the local perl5 checkout is at $${current:-unknown}."; \
+	fi
+	$(PERL) dev/tools/compare_test_results.pl --fail-on-regression --fail-on-new-invalid \
+		--output $(PERL5_ACCEPTANCE_DIR)/comparison.json \
+		$(PERL5_ACCEPTANCE_BASELINE) $(PERL5_ACCEPTANCE_DIR)/run.log
+
+# Record the last acceptance run as the baseline. This never starts a run: the
+# baseline is replaced only from a finished run of a clean, identified commit.
+perl5-baseline-update:
+	@if [ ! -f $(PERL5_ACCEPTANCE_DIR)/run.log ]; then \
+		echo "Error: no acceptance run found. Run 'make perl5-acceptance-run' first."; \
+		exit 1; \
+	fi
+	@commit=$$(cat $(PERL5_ACCEPTANCE_DIR)/source-commit); \
+	case "$$commit" in \
+		*-dirty) echo "Error: the acceptance run used an uncommitted tree ($$commit)."; exit 1;; \
+	esac; \
+	$(PERL) dev/tools/perl5_acceptance_baseline.pl \
+		--output $(PERL5_ACCEPTANCE_BASELINE) \
+		--perl5-commit "$$(git -C perl5 rev-parse HEAD 2>/dev/null || echo unknown)" \
+		--source-commit "$$commit" \
+		--runner-options "$(PERL5_ACCEPTANCE_RUNNER_OPTIONS)" \
+		$(PERL5_ACCEPTANCE_DIR)/run.log
 
 # Perl 5 module tests (auto-discovers all subdirectories in perl5_t/ except t/)
 # Run 'perl dev/import-perl5/sync.pl' first to populate perl5_t/

@@ -3667,7 +3667,8 @@ class Parser extends Lexer {
         ApplyCaseFoldArg arg = new ApplyCaseFoldArg(
                 env, cc, ascCc, foldCc, cc.propertyFoldMask(),
                 preservePropertyAsciiCrossings);
-        enc.applyAllCaseFold(env.caseFoldFlagFor(env.option), ApplyCaseFold.INSTANCE, arg);
+        PerlCaseFold.applyAllCaseFold(enc, env.caseFoldFlagFor(env.option),
+                ApplyCaseFold.INSTANCE, arg);
         if (syntax.op2OptionPerl()) {
             ApplyCaseFold.applyPerlSimpleClassClosure(arg);
         }
@@ -3677,7 +3678,7 @@ class Parser extends Lexer {
         if (Option.isPerlAsciiStrict(env.option) && !cc.isNot()) {
             PerlAsciiStrictClassMultiFold strictFolds =
                     new PerlAsciiStrictClassMultiFold(enc, cc, foldCc);
-            enc.applyAllCaseFold(regex.caseFoldFlag, strictFolds, null);
+            PerlCaseFold.applyAllCaseFold(enc, regex.caseFoldFlag, strictFolds, null);
             ListNode alternatives = strictFolds.alternatives();
             if (alternatives != null) node = ListNode.newAlt(node, alternatives);
         }

@@ -6,6 +6,16 @@ priorities and future plans.
 
 ## Work in progress
 
+- Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
+  classes and backreferences; Joni supplements the JCodings fold tables with the
+  pinned Perl fold data.
+- Threads: `threads->kill('KILL')` now reaches a detached thread that has a KILL
+  handler, so the `t/test.pl` `watchdog()` can be cancelled and no longer ends
+  `re/pat_advanced.t` and `re/pat_advanced_thr.t` mid-run.
+- Test runner: `lib/croak.t` gets a 1200s timeout floor.
+- Tooling: added `make test-perl5-acceptance`, which runs the perl5 core suite
+  and compares per-file pass counts with a committed baseline, and
+  `make perl5-baseline-update` to refresh that baseline.
 - Preserve the source package across nested imports and generated evals.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
@@ -37,6 +47,7 @@ priorities and future plans.
 - Preserve strict-subs syntax errors in dynamic calls and clear stale input context after localized glob restoration.
 - Preserve pending gzip input when inflation uses limited output buffers.
 - Keep imported CVs callable through cloned direct-call sites after namespace cleanup.
+- Preserve `B::CV::START` for interpreter code bodies without line metadata.
 - Require exact Unicode character names for strict `\N{...}` lookups through the
   ICU fallback.
 
