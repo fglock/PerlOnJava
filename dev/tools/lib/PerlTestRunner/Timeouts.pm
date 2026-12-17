@@ -38,9 +38,15 @@ sub timeout_for_test {
         if $normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?re/pat(?:_thr)?\.t$}
         && $base_timeout < 900;
 
+    # lib/croak.t starts one JVM per diagnostic program (344 of them). That
+    # takes about 290s on a loaded host and over 400s under the parallel
+    # acceptance run, so a 600s deadline leaves no margin.
+    return 1200
+        if $normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?lib/croak\.t$}
+        && $base_timeout < 1200;
+
     return 600 if $normalized_file =~ m{
-          (?:^|/)(?:perl5_t/t/)?lib/croak\.t$
-        | (?:^|/)(?:perl5_t/t/)?re/pat_psycho(?:_thr)?\.t$
+          (?:^|/)(?:perl5_t/t/)?re/pat_psycho(?:_thr)?\.t$
         | (?:^|/)(?:perl5_t/t/)?op/gv\.t$
         | (?:^|/)(?:perl5_t/t/)?re/pat_advanced(?:_thr)?\.t$
         | (?:^|/)(?:perl5_t/t/)?re/regexp_qr_embed_thr\.t$

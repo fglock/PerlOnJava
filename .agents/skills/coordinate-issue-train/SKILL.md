@@ -65,6 +65,12 @@ Use a train identifier such as `train-YYYYMMDD-<topic>`. Branch names:
 | `train/<id>/work/<group>` | worker | The group's commits on the train base |
 | `train/<id>/stack/NN-<group>` | coordinator | The stack up to and including group `NN` |
 
+Create each worker worktree from the train base. `perl5/` and `perl5_t/` are
+untracked in the clone, so link them into each worktree (read-only) and add
+both names to the repository's `info/exclude`. Give workers absolute paths for
+every log: a relative path that passes through the `perl5_t` link resolves
+outside the worktree.
+
 Scope every Git command to its worktree with `git -C`. A branch is checked out
 in at most one worktree; do not work around that refusal.
 
@@ -82,8 +88,8 @@ in at most one worktree; do not work around that refusal.
    they overlap, merge the groups, or order them and start the second from the
    first one's result.
 5. Reserve shared files for the coordinator. `docs/about/changelog.md`,
-   `docs/reference/feature-matrix.md`, and any other file that most groups
-   would touch are edited only during integration. Workers return the text.
+   `docs/reference/feature-matrix.md`, the perl5 acceptance baseline, and any
+   other file that most groups would touch are edited only during integration. Workers return the text.
 6. Order the stack with the lowest-risk group at the bottom. Removing a group
    invalidates every branch above it, so the group most likely to be removed
    belongs at the top.
@@ -109,11 +115,20 @@ Each assignment states:
 - stop conditions: a required change outside the owned paths, a fix that needs
   another group's result, or an issue that needs a design decision.
 
+A worker that stops on a design question reports its options and a
+recommendation. The coordinator decides when the question is about how to fix
+the issue and stays within the architecture and the maintainer's scope, then
+resumes the worker with the decision and its constraints. A question about
+scope, policy, a dependency pin, or an outward-facing action goes to the
+maintainer. Verify a worker's stated root cause against its evidence: a worker
+may refute the premise of its assignment, as happens when stale data is
+suspected and the cause is elsewhere.
+
 ### Worker validation budget
 
 Workers validate narrowly. The broad gates run once, on the combined candidate.
 
-| Workers run | Workers do not run |
+| Workers run (each under `nice -n 19`) | Workers do not run |
 |---|---|
 | Standard `perl` on every new or changed test | `make` or any other gate target |
 | The no-test build from AGENTS.md: `./gradlew shadowJar installDist` | `git push`, PR creation |
@@ -121,7 +136,36 @@ Workers validate narrowly. The broad gates run once, on the combined candidate.
 | The unfixed-parent check for each regression test | Edits to reserved files |
 
 Declare a limit on concurrent worker builds and require the mailbox launch
-mutex before each one. Workers continue with source review while waiting.
+mutex before each one. A directory lock is enough on one host:
+`until mkdir /tmp/<pool>-build.lock 2>/dev/null; do sleep 30; done`, released
+with `rmdir` immediately after the build, also on failure, and never held
+while tests run. Workers continue with source review while waiting.
+
+In a worktree, `./gradlew shadowJar installDist` can end with
+`BUILD FAILED` in `verifyJoniDistribution` after the jar is produced, also on
+an unmodified parent. Workers then build with `./gradlew shadowJar` and run
+`./jperl`, which uses the jar. The coordinator's `make` in the main clone is
+the build that counts.
+
+### Regression tests are mandatory
+
+Every fix carries a permanent, project-owned regression test, as AGENTS.md
+requires for any externally observed failure. The coordinator enforces it
+before integrating a group:
+
+- the diff adds or strengthens a test under `src/test/resources/unit/` (or the
+  owning engine's test location) for each fixed issue;
+- the worker reports that the test passes on standard `perl`, fails on the
+  unfixed parent, and passes on both backends;
+- a one-off `/tmp` reproducer or a passing broad suite does not count.
+
+Workers cannot see gate failures, because they never run the broad gates: the
+first failure a worker learns of is the one the coordinator's central build
+reports. The central build is deliberate, since it keeps the host from being
+overloaded, so the correction loop below is the normal path and not an
+exception. A fix with a missing test, or with missing evidence, is returned in
+the same batched correction round as the build failures. It does not trigger a
+separate round and does not justify an extra build.
 
 ### Worker result
 
@@ -166,12 +210,17 @@ Run this list on the candidate unless the maintainer recorded a different one.
 |---|---|---|
 | 1 | `nice -n 19 make` | Build and unit tests; already passed at freeze |
 | 2 | Push the stack, open the PRs | Starts GitHub CI on every platform |
-| 3 | `make test-interpreter` | Unit tests on the interpreter backend |
+| 3 | `nice -n 19 make test-interpreter` | Unit tests on the interpreter backend |
 | 4 | `nice -n 19 make test-bundled-modules` | Bundled CPAN module tests |
-| 5 | `make test-all` | Imported Perl core and module suites |
+| 5 | `nice -n 19 make test-perl5-acceptance` | Perl core suite against the committed baseline |
 | 6 | `nice -n 19 make test-cpan-release-acceptance` | CPAN acceptance |
 
 Rules for running them:
+
+- **Lowest priority, always.** The coordinator starts every verification
+  command, `make` included, under `nice -n 19`, and so does every worker build
+  and test. Never launch one without it. The train must not slow the
+  maintainer's other work on the host.
 
 - **One gate ledger.** Append one record per gate run to `logs/gates.tsv`:
   candidate SHA, tree SHA, command, start, end, exit status, log path. A result
@@ -189,9 +238,24 @@ Rules for running them:
   that fails on timeouts costs a rerun. Report a wait longer than an hour.
 - **CI overlaps the local gates.** The push in step 2 needs only `make`, so the
   platform matrix runs while steps 3 to 6 run locally.
-- **Suites with known failures.** `make test-all` is judged against a baseline
-  from the train base, with `dev/tools/compare_test_results.pl BASELINE
-  CANDIDATE`. Produce the baseline once per train base and reuse it.
+- **The perl5 baseline is committed.** `make test-perl5-acceptance` compares
+  against `dev/import-perl5/perl5-acceptance-baseline.txt`, so no base run is
+  needed. It fails on a lost passing test, a missing file, or a new timeout,
+  crash, or truncated run. A failure on files outside the train's changes
+  means a pre-existing problem; check it on the train base before attributing
+  it. After the run passes, if any file gained passing tests, refresh the
+  baseline with `make perl5-baseline-update` from that clean, committed
+  candidate and commit the result as a separate commit on the top stack
+  branch. This changes the tree, so re-run `make` and the unit-level gates on
+  the new tip, and carry the perl5 result over only because the commit changes
+  no executable file. The baseline is a reserved file; workers never edit it.
+  If `perl5/` was re-synced during the train, the baseline header names a
+  different upstream commit: refresh it in the same way.
+- **Poll gates every 10 minutes or longer.** The final gates run for hours, and
+  frequent polling spends context and host time without changing the outcome.
+  This replaces the mailbox skill's 1/2/5-minute schedule while a gate is the
+  only thing running. Prefer a background command that notifies on exit. Poll
+  sooner only on a signal: a worker message, a crash, or a host problem.
 - **Never interrupt a running gate** to apply a fix. Let it finish and collect
   every failure.
 
@@ -290,6 +354,30 @@ has limited space. Disk is released as work completes, not only at the end.
 
 The train removes only what it created. Worktrees and branches from other
 sessions are reported to the maintainer, not cleaned up.
+
+## Verify the issues and close them
+
+After the merge, the coordinator confirms that every selected issue is fixed
+on `master` before closing anything. A merged PR alone is not evidence.
+
+For each issue:
+
+1. Refresh the issue's reproducer and run it on the merged `master` build, on
+   both backends, under `nice -n 19`. Reuse the candidate's build when
+   `origin/master` still has the candidate's tree.
+2. Confirm that its regression test is on `master` and passes.
+3. **Fully fixed:** close the issue with a comment that names the merge commit,
+   the PR, and the regression test path.
+4. **Not fully fixed:** keep the issue open and add one detailed follow-up
+   comment with what is fixed and by which commit, what still fails with the
+   exact command and output, the tests that now cover the fixed part, the
+   suspected cause or remaining work, and any blocking issue. Release the
+   train's claim and say in the claim that work remains. Put the issue back in
+   the queue for a later train.
+
+Use closing references only for full resolution, as the triage guide requires.
+Do not close a partially fixed issue to make the train look complete, and do
+not close an issue the train did not select.
 
 ## Close out
 
