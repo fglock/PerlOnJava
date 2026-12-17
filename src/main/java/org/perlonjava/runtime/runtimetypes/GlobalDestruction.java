@@ -102,6 +102,14 @@ public class GlobalDestruction {
             }
         }
 
+        // File-scoped lexical cycles are no longer reachable from a package
+        // stash after the main CV returns. Keep them discoverable through the
+        // weak DESTROY registry so Perl's global destruction phase can still
+        // dispatch their destructors without making the registry an owner.
+        for (RuntimeBase referent : DestroyDispatch.snapshotGlobalDestroyables()) {
+            destroyBaseIfTracked(referent, visited, deferredCodeCleanup);
+        }
+
         // Perl treats its standard output handle as an IO::Handle object at
         // global destruction.  Closing the Java stream alone skips a Perl
         // IO::Handle::DESTROY method, which is observable (and in particular
