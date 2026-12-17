@@ -19,6 +19,9 @@ priorities and future plans.
 - Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
   classes and backreferences; Joni supplements the JCodings fold tables with the
   pinned Perl fold data.
+- Regex: under `/i`, a multi-character fold such as `ss` for U+00DF no longer lets one
+  character stand for a longer run of literals or classes (`/^sss$/i` no longer
+  matches a lone U+00DF).
 - Threads: `threads->kill('KILL')` now reaches a detached thread that has a KILL
   handler, so the `t/test.pl` `watchdog()` can be cancelled and no longer ends
   `re/pat_advanced.t` and `re/pat_advanced_thr.t` mid-run.
