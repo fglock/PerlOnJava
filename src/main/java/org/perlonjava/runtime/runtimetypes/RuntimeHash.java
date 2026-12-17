@@ -1985,6 +1985,11 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         }
         if (isEnvironmentHash) key = new RuntimeScalar(normalizeEnvironmentKey(key.toString()));
         validateHashDelete(key.toString());
+        // Only a hash restricted through Internals::SvREADONLY may lose keys;
+        // magic hashes such as %+ and %- are read-only outright.
+        if (type == READONLY_HASH && legalHashKeys == null) {
+            throw new PerlCompilerException("Modification of a read-only value attempted");
+        }
         return switch (type) {
             case PLAIN_HASH, READONLY_HASH -> {
                 String k = key.toString();
