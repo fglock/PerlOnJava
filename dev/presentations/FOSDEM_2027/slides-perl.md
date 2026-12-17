@@ -385,7 +385,7 @@ This slide is what the audience takes back to their employer; spend the time on 
 <div class="figure">
 <div><div class="n">575 / 575</div><div class="l">selected files from perl's own <code>t/</code> directory complete without unexpected failures</div></div>
 <div><div class="n">680,762</div><div class="l">planned checks in those files; 0 unexpected failures; 10,335 skipped</div></div>
-<div><div class="n">1,891</div><div class="l">checks pass in the tests that ship with perl's thread modules; the tests are not modified</div></div>
+<div><div class="n">1,891</div><div class="l">more checks, in a separate set: the tests that ship with perl's four thread modules, not modified</div></div>
 </div>
 
 <div class="ask">Take modules at random from all of CPAN. What share pass every one of their tests here?</div>

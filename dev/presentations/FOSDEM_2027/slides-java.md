@@ -473,9 +473,9 @@ This is the "Revivify" point of the abstract: existing software gets a new place
 ## Evidence
 
 <div class="figure">
-<div><div class="n">575 / 575</div><div class="l">selected files from Perl's own core test suite complete without unexpected failures (680,762 planned checks)</div></div>
+<div><div class="n">575 / 575</div><div class="l">selected files from Perl's own core test suite complete without unexpected failures</div></div>
+<div><div class="n">680,762</div><div class="l">planned checks in those files; 0 unexpected failures; 10,335 skipped</div></div>
 <div><div class="n">70.9%</div><div class="l">of a random CPAN sample pass their own tests, among modules that pass under perl (5,447 of 7,686)</div></div>
-<div><div class="n">1,891</div><div class="l">checks pass in the tests that ship with Perl's thread modules, unmodified, on both engines</div></div>
 </div>
 
 - Perl has no formal specification. **The test suites are the specification**, so we run them.
@@ -488,6 +488,7 @@ This is the "Revivify" point of the abstract: existing software gets a new place
 Note:
 Core snapshot dated 2026-10-03; CPAN report dated 2026-12-07. Refresh both before the talk.
 Applications that install from CPAN and run: Moose, DBIx::Class, Catalyst, Mojolicious, Dancer2.
+If asked about threads: the test suites of Perl's four thread modules are a separate set, 64 files and 1,891 checks, and pass unmodified on both engines.
 
 ---
 
