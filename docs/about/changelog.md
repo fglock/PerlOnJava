@@ -100,7 +100,8 @@ priorities and future plans.
   eval call-site lines and delayed-readline diagnostic context.
 - Find blessed lexical cycles during global destruction so their `DESTROY`
   methods run after the main program returns, while preserving thread-shared
-  objects that still have a live Perl owner in another thread.
+  objects that still have a live Perl owner in another thread and destroying
+  lexical parents before their package-rooted dependencies.
 - Fix `*name = \&CORE::builtin` aliases and `defined &$coderef` for `CORE::` coderefs on the
   interpreter backend.
 - Name uninitialized operands and use Perl's operator descriptions in warnings on
