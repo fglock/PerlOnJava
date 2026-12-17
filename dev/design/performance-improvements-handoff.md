@@ -660,10 +660,12 @@ interpreter-wide gate retained known failures matching the base, so it is
 reported as non-green rather than as a pass.
 
 All fixes and their permanent regression tests remain together with the
-performance improvements in the successor PR for UAT. Close #2375 only after
-that PR is open and a `git cherry` completeness check accounts for each
-original commit as either represented by an equivalent patch or included in
-the successor branch.
+performance improvements in successor PR
+[#2418](https://github.com/fglock/PerlOnJava/pull/2418) on
+`perf/proven-2375`, so the full change set is available for UAT. PR #2375 was
+closed after #2418 was verified open and the `git cherry` completeness check
+accounted for every original commit as either an equivalent patch or an
+equivalent successor change. Review hosted CI and UAT on #2418 before merge.
 
 The check was run as
 `git cherry -v perf/proven-2375 origin/perf/issues-2368-2370`: 78 original
