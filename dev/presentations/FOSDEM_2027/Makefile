@@ -6,7 +6,7 @@ help:
 	@echo "FOSDEM 2027 decks:"
 	@echo "  make java   - Free Java devroom deck   (slides-java.md)"
 	@echo "  make perl   - Perl and Raku devroom deck (slides-perl.md)"
-	@echo "  make count  - Slide count per deck (limit: 20)"
+	@echo "  make count  - Slide count per deck (limit: 21)"
 	@echo ""
 	@echo "Keys: arrows navigate, S speaker notes, F fullscreen, O overview."
 	@echo "PDF:  open the deck URL with &print-pdf appended and print to PDF."

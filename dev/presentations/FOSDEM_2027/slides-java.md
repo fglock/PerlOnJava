@@ -389,6 +389,35 @@ Project rule: a speed claim needs a repeatable, checksum-verified, paired measur
 
 ---
 
+## One Perl sub, five ways to run
+
+<div class="tiers">
+<div class="t own">PerlOnJava interpreter<small>never a JVM method</small></div>
+<div class="r">Sub over <strong>64 KB</strong> of bytecode, the JVM method limit · <code>goto EXPR</code> and <code>last</code>/<code>next</code>/<code>redo EXPR</code> with a computed label · generated class fails verification</div>
+<div class="t l0">HotSpot interpreter<small>tier 0</small></div>
+<div class="r">Every method starts here · over <strong>8,000 bytes</strong> of bytecode it stays here for good <span class="flag">DontCompileHugeMethods</span></div>
+<div class="t l1">C1<small>tier 3, with profiling</small></div>
+<div class="r"><strong>200</strong> calls, or 2,000 calls + loop iterations with at least 100 calls · a loop still running: 60,000 iterations, replaced on the stack <span class="flag">Tier3*Threshold</span></div>
+<div class="t l2">C2<small>tier 4</small></div>
+<div class="r"><strong>5,000</strong> calls, or 15,000 calls + loop iterations with at least 600 calls · a loop still running: 40,000 iterations <span class="flag">Tier4*Threshold</span></div>
+<div class="t l3">C2, callee inlined<small>where the speed is</small></div>
+<div class="r">Callee up to <strong>35 bytes</strong>: always · up to <strong>325 bytes</strong>: only if the call site runs at least once per four runs of its caller · not if the callee is already compiled to more than 2,500 bytes of machine code · at most <strong>15</strong> calls nested inside one another <span class="flag">MaxInlineSize FreqInlineSize InlineSmallCode MaxInlineLevel</span></div>
+</div>
+
+<p class="small muted">And the rules move: while many methods wait for the compiler threads, as at start-up, the call thresholds rise · a speculation that fails sends the method back to tier 0. Defaults of HotSpot 24; some differ per platform.</p>
+
+<div class="takeaway">These budgets were tuned for hand-written Java. A Perl sub is one generated method, and it can cross every one of them. Its speed cannot be predicted from the source; it has to be measured.</div>
+
+Note:
+Do not read the rules. One sentence: the same Perl sub can land on any of these five rows, and a small edit to the Perl source can move it from one row to another.
+Why it bites generated code: one Perl sub becomes one apply method, and each Perl call passes through several small runtime methods, each of which uses one of the 15 inlining levels.
+Row 1 is the second engine from earlier. It is itself Java code, so HotSpot compiles the interpreter loop; a sub there is not necessarily slower than a JVM method stuck in tier 0.
+Before falling back at 64 KB, the compiler first tries to move a large block into its own method.
+Numbers read from java -XX:+PrintFlagsFinal on Temurin 24.0.2. "Runs at least once per four runs of its caller" is InlineFrequencyRatio = 0.25, taken from the C1 profile.
+If asked about -Xcomp or ahead-of-time compilation: they skip tier 0, but compile without a profile, so the inlining decisions are worse, not better.
+
+---
+
 <!-- .slide: data-section="Bridges" -->
 
 ## Replacing C extensions with Java
