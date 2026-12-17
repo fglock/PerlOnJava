@@ -70,7 +70,8 @@ priorities and future plans.
 - Preserve interpreter source metadata for anonymous subs and use the correct
   eval call-site lines and delayed-readline diagnostic context.
 - Find blessed lexical cycles during global destruction so their `DESTROY`
-  methods run after the main program returns.
+  methods run after the main program returns, while preserving thread-shared
+  objects that still have a live Perl owner in another thread.
 - Fix `*name = \&CORE::builtin` aliases and `defined &$coderef` for `CORE::` coderefs on the
   interpreter backend.
 - Name uninitialized operands and use Perl's operator descriptions in warnings on
