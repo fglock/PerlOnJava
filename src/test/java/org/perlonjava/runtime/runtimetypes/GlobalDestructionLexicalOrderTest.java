@@ -19,8 +19,8 @@ class GlobalDestructionLexicalOrderTest {
                 package GlobalDestroyOrder::Hub;
                 sub DESTROY { push @main::global_destroy_order, 'hub'; }
                 package main;
-                my $driver = bless {}, 'GlobalDestroyOrder::Driver';
-                my $hub = bless { driver => $driver }, 'GlobalDestroyOrder::Hub';
+                our $driver_root = bless {}, 'GlobalDestroyOrder::Driver';
+                my $hub = bless { driver => $driver_root }, 'GlobalDestroyOrder::Hub';
                 """;
 
         for (boolean interpreter : new boolean[]{false, true}) {
