@@ -1,6 +1,6 @@
 # Performance improvements handoff
 
-Status: Active (updated 2026-12-15)
+Status: Active (updated 2026-12-17)
 
 This document has two parts. [Part 1](#part-1-open-task-life-cli-warmup) is
 the open engineering task and is written so that an experienced engineer who
@@ -605,6 +605,65 @@ maintainer decision before any code.
   records the delivered steps, the measurements, and what was not done.
 
 ## Part 2: State of PR #2375
+
+### Proven-work comparison against master (2026-12-17)
+
+The final candidate JAR at `d0a93ed46d332b401373a40ea74cccc9c671668b` was
+compared with a JAR built from its exact base, `3f8e8f6a5`. This closes the
+attribution gap in the earlier run against v5.44.1. Both JARs were pinned, and
+the 19 named target workloads were measured in one run with 12 initial pairs
+per workload, then top-ups until each workload had at least 12 eligible pairs.
+All 654 engine launches verified requested niceness 19. The only exclusions
+were pairs that did not satisfy checksum and warmup-stability eligibility.
+
+The aggregate is `build/perf/p1-aggregate.json`; its raw inputs are
+`build/perf/p1-stage1.json` and `build/perf/p1-topup-*.json`. These generated
+artifacts are local. Candidate JAR SHA256 is
+`042d1a0f6880940306fba0b711fc7e4194d6ee01e7cbf334a2f89f262d72b18f`; base JAR
+SHA256 is `2dc9d6ef4ee17c77a6f2d9ba3befea9c1d3b5aee525dec3c07013af5a7bb7ed0`.
+The JH candidate contains the `-XX:C1MaxInlineSize=20` launcher setting, so
+the same all-workload run also checks that candidate configuration against the
+base without rebuilding during measurement. This comparison establishes the
+combined branch result, not the flag's isolated effect.
+
+Every paired 95% interval is above 1.0, with at least 12 eligible pairs per
+workload and no measured workload regression:
+
+| Workload | Candidate/base geometric mean | Paired 95% interval | Eligible pairs |
+|---|---:|---|---:|
+| call_lexical_implicit | 2.122 | 2.047-2.199 | 14 |
+| call_lexical_explicit | 2.181 | 2.118-2.252 | 13 |
+| call_literal | 1.843 | 1.794-1.892 | 12 |
+| closure_constant | 1.800 | 1.734-1.854 | 19 |
+| method_get_implicit | 2.186 | 2.132-2.245 | 13 |
+| method_get_self | 1.635 | 1.579-1.691 | 14 |
+| method_add_lexical | 2.168 | 2.078-2.264 | 17 |
+| method_add_literal | 1.586 | 1.543-1.624 | 12 |
+| method_add_unused_arg | 2.041 | 1.987-2.095 | 13 |
+| method_return_self | 1.681 | 1.609-1.751 | 13 |
+| object_construct_release | 1.550 | 1.508-1.595 | 12 |
+| small_array_construct_push | 1.698 | 1.651-1.755 | 14 |
+| life | 1.600 | 1.565-1.633 | 25 |
+| closure | 1.887 | 1.846-1.940 | 12 |
+| dispatch | 1.626 | 1.586-1.676 | 12 |
+| numeric | 1.889 | 1.824-1.959 | 13 |
+| string | 1.621 | 1.558-1.690 | 13 |
+| regex | 1.455 | 1.408-1.500 | 12 |
+| json | 3.589 | 3.467-3.724 | 12 |
+
+These are paired artifact-attribution results, not Perl-parity acceptance
+results. The source branch also includes the permanent interpreter regression
+test for restoring lexical hints after nested `foreach` blocks. Standard Perl,
+the JVM backend, and the interpreter backend each pass that focused test. The
+full `make` and bundled-module gates passed on the same candidate commit. The
+interpreter-wide gate retained known failures matching the base, so it is
+reported as non-green rather than as a pass.
+
+All fixes and their permanent regression tests remain together with the
+performance improvements in the successor PR for UAT. Close #2375 only after
+that PR is open and a `git cherry` completeness check accounts for each
+original commit as either represented by an equivalent patch or included in
+the successor branch.
 
 ### Goal
 
