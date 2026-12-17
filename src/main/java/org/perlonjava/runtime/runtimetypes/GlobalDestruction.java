@@ -6,6 +6,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.PriorityQueue;
@@ -34,23 +35,6 @@ public class GlobalDestruction {
                 Collections.newSetFromMap(new IdentityHashMap<>());
         Set<RuntimeCode> deferredCodeCleanup =
                 Collections.newSetFromMap(new IdentityHashMap<>());
-
-        // The weak registry includes file-scoped lexical cycles that are no
-        // longer reachable from a package stash. Destroy registered objects
-        // in reverse blessing order before walking package roots. A lexical
-        // object may own a package-rooted dependency; the parent must run
-        // DESTROY first so it can release that dependency before the package
-        // traversal reaches it. The registry does not keep objects alive.
-        ArrayList<RuntimeBase> destroyables = DestroyDispatch.snapshotGlobalDestroyables();
-        for (int i = destroyables.size() - 1; i >= 0; i--) {
-            RuntimeBase referent = destroyables.get(i);
-            // A child interpreter can finish while a shared object is still
-            // owned by a parent thread. Global teardown must not consume that
-            // other thread's live Perl reference; the final owner will run its
-            // destructor when its own runtime exits.
-            if (referent.threadShared && referent.hasPerlStrongOwner()) continue;
-            destroyBaseIfTracked(referent, visited, deferredCodeCleanup);
-        }
 
         // Snapshot the collections before iterating: a DESTROY callback may
         // mutate GlobalVariable.{globalVariables,globalArrays,globalHashes}
@@ -135,7 +119,8 @@ public class GlobalDestruction {
             ArrayList<RuntimeBase> candidates = DestroyDispatch.snapshotGlobalDestroyables();
             for (RuntimeBase base : orderByContainerOwnership(candidates)) {
                 // Shared values have their own cross-thread lifetime accounting.
-                if (!base.threadShared && hasOnlyContainerReferenceOwners(base)) {
+                if (!base.threadShared && hasOnlyContainerReferenceOwners(base)
+                        && participatesInOwnerCycle(base)) {
                     destroyBaseIfTracked(base, visited, deferredCodeCleanup);
                 }
             }
@@ -499,6 +484,27 @@ public class GlobalDestruction {
                 destroyIfTracked(elem, visited, deferredCodeCleanup);
             }
         }
+    }
+
+    private static boolean participatesInOwnerCycle(RuntimeBase start) {
+        if (start == null) return false;
+        Set<RuntimeBase> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        Deque<RuntimeBase> pending = new ArrayDeque<>();
+        visited.add(start);
+        pending.addLast(start);
+        while (!pending.isEmpty()) {
+            RuntimeBase current = pending.removeLast();
+            for (PerlOwnerSlot slot : current.ownerSlotSnapshot()) {
+                if (!slot.isActive() || slot.referent() != current) continue;
+                RuntimeScalar owner = slot.countedScalarOwner();
+                if (owner == null) owner = slot.untrackedScalarOwner();
+                if (owner == null || owner.value != current) continue;
+                RuntimeBase container = owner.containerOwner;
+                if (container == start) return true;
+                if (container != null && visited.add(container)) pending.addLast(container);
+            }
+        }
+        return false;
     }
 
 }
