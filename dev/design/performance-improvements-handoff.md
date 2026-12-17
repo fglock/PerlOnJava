@@ -665,6 +665,23 @@ that PR is open and a `git cherry` completeness check accounts for each
 original commit as either represented by an equivalent patch or included in
 the successor branch.
 
+The check was run as
+`git cherry -v perf/proven-2375 origin/perf/issues-2368-2370`: 78 original
+patches are exact patch matches (`-`), and the nine differing patch IDs (`+`)
+were matched to the following successor commits and their current tests/docs:
+
+| Original PR commit | Successor commit | Matched change |
+|---|---|---|
+| `ab1a0781e` | `e077f9464` | Track blessed aggregates when lifetime is observable, with focused tests |
+| `11f23e0d1` | `88709913c` | Record improved interpreter fallback diagnostics |
+| `bd83135f3` | `0295bbaca` | Release lexicals before restoring an earlier local, with regression test |
+| `fa8a1191d` | `70f3749f5` | Reuse generated JVM locals by liveness, with large-main compilation coverage |
+| `1f3af47a0` | `755e6d3f0` | Reject rvalue hash dereference assignment under strict refs, with regression test |
+| `8e70d70bd` | `a09bf65e1`, `2b3611186` | Fix goto/local restore verifier paths with focused JVM/interpreter coverage |
+| `a8def3aec` | `b86d67d2b` | Record paired release comparison and remaining call-cost profile |
+| `abf48babc` | `ed0c1b6b6` | Record changelog entries for performance and interpreter fixes |
+| `5995b4cb6` | `36db76642` | Name uninitialized warning operands and operators, with a permanent test |
+
 ### Goal
 
 Every measured workload must be at least 30% faster than release v5.44.1 on
