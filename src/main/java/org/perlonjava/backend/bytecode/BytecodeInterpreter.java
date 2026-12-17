@@ -5499,7 +5499,8 @@ public class BytecodeInterpreter {
                                 RuntimeCode.incrementEvalDepth();
 
                                 boolean pushedCallerFrame = visibleEvalFrame
-                                        && InterpreterState.pushEvalFrameForCurrentInterpreter(pc - 3);
+                                        && InterpreterState.pushEvalFrameForCurrentInterpreter(
+                                                pcHolder[0]);
                                 evalCallerFrameStack.push(pushedCallerFrame);
                                 if (pushedCallerFrame) {
                                     frame.virtualEvalFrameDepth++;
