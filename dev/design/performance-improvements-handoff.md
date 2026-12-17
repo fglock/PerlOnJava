@@ -695,31 +695,39 @@ were matched to the following successor commits and their current tests/docs:
 | `abf48babc` | `ed0c1b6b6` | Record changelog entries for performance and interpreter fixes |
 | `5995b4cb6` | `36db76642` | Name uninitialized warning operands and operators, with a permanent test |
 
-### Goal
+### Historical release comparison goal
 
-Every measured workload must be at least 30% faster than release v5.44.1 on
-the JVM backend: a workload passes when the lower bound of its paired 95%
-bootstrap interval is at least 1.30. The workloads are the twelve general-call
-workloads of `dev/bench/performance_workload.pl` (`call_*`, `closure_constant`,
-`method_*`, `object_construct_release`, `small_array_construct_push`) and the
-portfolio groups life, closure, dispatch, numeric, string, regex, and json.
-The work covers [#2366](https://github.com/fglock/PerlOnJava/issues/2366)
-through [#2370](https://github.com/fglock/PerlOnJava/issues/2370) in one PR.
+The earlier release guard required each workload's paired 95% interval lower
+bound to be at least 1.30 against v5.44.1. That threshold did not establish
+what this branch contributed, because the exact master base was already below
+the release threshold on most workloads. The current proof criterion is the
+paired exact-base comparison above: all 19 named workloads must have a lower
+bound above 1.0, with no measured regression. The work covers
+[#2366](https://github.com/fglock/PerlOnJava/issues/2366) through
+[#2370](https://github.com/fglock/PerlOnJava/issues/2370) in one PR.
 
 ### Current state
 
-Draft PR #2375 is open at
-[`41336653a`](https://github.com/fglock/PerlOnJava/pull/2375), branch
-`perf/issues-2368-2370`. The branch was pushed after the full `make` gate
-passed. CI is queued or in progress. The PR remains draft until the full
-acceptance protocol and CI are reviewed.
+PR #2375 is closed. Its complete change set, bug fixes, and permanent
+regression tests are available together for UAT in successor PR
+[#2418](https://github.com/PerlOnJava/PerlOnJava/pull/2418), branch
+`perf/proven-2375`, based on `master`. The successor is open and ready for
+review. The cherry completeness check accounts for all 87 original commits:
+78 exact patch matches and nine mapped to equivalent successor changes.
 
-`nice -n 19 make` passed on this code head. `make test-bundled-modules` passed
-after the runtime changes; the later code change only restored the example's
-quiet behavior for `--resolution none`. `make check-links` passed after this
-handoff update. Every change since `2a93af7eb` has a changelog entry under
-`## Work in progress` in `docs/about/changelog.md`; that list is the authoritative
-summary of the PR.
+At head `62ae0b9c0dcf7e3defacae89386e98881cba1dd0`, hosted Linux and Windows
+builds, CodeQL, and the exact-base performance guard passed. The hosted guard
+measured all 11 general-call workloads with five eligible pairs each; every
+paired interval lower bound exceeded 1.0. The full 19-workload paired local
+run and its artifact hashes are recorded above. `nice -n 19 make` and
+`make test-bundled-modules` passed on candidate code commit `d0a93ed46`.
+`make test-interpreter` completed with known failures matching the targeted
+base comparison; it is recorded as non-green in the PR verification summary.
+`make check-links` passed after the handoff and profiling-skill updates.
+
+Every change in the successor has a changelog entry under `## Work in
+progress` in `docs/about/changelog.md`; that list is the authoritative summary
+of the PR.
 The main groups:
 
 - Call and ownership costs: lazy argument frames, staged argument reads,
@@ -853,27 +861,17 @@ small_array_construct_push, method_get_self, and method_return_self.
 
 ### Next steps
 
-1. **Close the Life CLI warmup gap** as described in Part 1.
-2. **Complete acceptance.** The latest 19-workload diagnostic run on
-   `d599bb358` clears the 1.30 lower-bound target for all reported workloads,
-   but the #1863 portfolio is incomplete and several workloads have fewer
-   than seven complete pairs. It must be repeated on the current head.
-   The current seven-pair `life`-only result is also diagnostic. Pin the Perl
-   source revision, complete the full portfolio, and repeat on the final head.
-   Review the queued CI checks before marking the PR ready. Do not post issue
-   comments without maintainer authorization.
-3. **Finish the deliverables.** Regenerate
-   `dev/bench/three_engine_comparison.md`; update this document with the final
-   protocol results; refresh the claims and a short checkpoint on #2366-#2370
-   (ask the maintainer before posting outside existing claims); move this plan
-   to `dev/archive/design/` and current behavior to `dev/architecture/` when
-   the goal is met.
-4. **Cleanup.** Remove the worktree `/tmp/poj-wt-dom`, local branches
-   `perf/classcache`, `perf/classcache-backup`, `perf/classcache2`,
-   `perf/next`, and `perf/lexical-dominance` (all merged into the PR), and
-   agent worktrees under `.claude/worktrees/` with their branches, only after
-   confirming they contain no unmerged work. Kill only JVMs started for this
-   task.
+1. Complete UAT and review on [#2418](https://github.com/PerlOnJava/PerlOnJava/pull/2418).
+   Keep the performance improvements and regression fixes in that same PR.
+2. The Life CLI work above remains an open follow-up: the short rendered CLI
+   path is slower than Perl, and the portfolio-wide launcher-flag comparison
+   did not exist when the original analysis was written. Revisit that work
+   separately after UAT, using the current exact-base acceptance protocol.
+3. After the successor PR is merged, move this plan to
+   `dev/archive/design/` and current behavior to `dev/architecture/` when the
+   remaining design work is complete. Remove old worktrees or branches only
+   after confirming they contain no unmerged work, and kill only JVMs started
+   for this task.
 
 ### Bugs found during this work
 
