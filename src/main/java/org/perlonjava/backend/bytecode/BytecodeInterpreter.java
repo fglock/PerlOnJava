@@ -2666,9 +2666,16 @@ public class BytecodeInterpreter {
                                 int target = bytecode[pc++];
                                 int reference = bytecode[pc++];
                                 boolean hashTarget = bytecode[pc++] != 0;
-                                registers[target] = registers[target].getFirst()
-                                        .aliasAggregateLvalueReference(
-                                                registers[reference].getFirst(), hashTarget);
+                                RuntimeBase targetValue = registers[target];
+                                RuntimeScalar referenceValue = registers[reference].getFirst();
+                                if (targetValue instanceof RuntimeHashProxyEntry hashEntry) {
+                                    registers[target] = hashEntry.aliasToAggregateReference(referenceValue);
+                                } else if (targetValue instanceof RuntimeArrayProxyEntry arrayEntry) {
+                                    registers[target] = arrayEntry.aliasToAggregateReference(referenceValue);
+                                } else {
+                                    registers[target] = targetValue.getFirst()
+                                            .aliasAggregateLvalueReference(referenceValue, hashTarget);
+                                }
                             }
 
                             case Opcodes.ALIAS_GLOBAL_SCALAR -> {
