@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+<<<<<<< HEAD
 - Add a constrained Java SPI for external parser keyword providers.
 - Add scalar `Variable::Magic` set callbacks for XS-dependent modules.
 - Release exception payloads when `Syntax::Keyword::Try` catch variables leave
@@ -14,6 +15,18 @@ priorities and future plans.
 - Support `Syntax::Keyword::Try` finally-only blocks and import options.
 - Apply dynamic `Syntax::Keyword::Try` imports to the active parser in `BEGIN`.
 - Run async `finally` and `defer` cleanup when an awaited future is cancelled.
+=======
+- Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
+  classes and backreferences; Joni supplements the JCodings fold tables with the
+  pinned Perl fold data.
+- Threads: `threads->kill('KILL')` now reaches a detached thread that has a KILL
+  handler, so the `t/test.pl` `watchdog()` can be cancelled and no longer ends
+  `re/pat_advanced.t` and `re/pat_advanced_thr.t` mid-run.
+- Test runner: `lib/croak.t` gets a 1200s timeout floor.
+- Tooling: added `make test-perl5-acceptance`, which runs the perl5 core suite
+  and compares per-file pass counts with a committed baseline, and
+  `make perl5-baseline-update` to refresh that baseline.
+>>>>>>> origin/master
 - Preserve the source package across nested imports and generated evals.
 - Add partial `Scope::Upper` support for `want_at` caller-context queries.
 - Preserve object lifetimes across interpreter `eval` block returns.

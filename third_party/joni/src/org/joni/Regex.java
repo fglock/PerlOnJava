@@ -560,7 +560,7 @@ public final class Regex {
             for (int i = 0; i < Config.CHAR_TABLE_SIZE; i++) map[i] = (byte)(USE_SUNDAY_QUICK_SEARCH ? len + 1 : len);
 
             for (int i = 0; i < ilen; i += clen) {
-                if (ignoreCase) items = enc.caseFoldCodesByString(caseFoldFlag, bytes, s + i, end);
+                if (ignoreCase) items = PerlCaseFold.caseFoldCodes(enc, caseFoldFlag, bytes, s + i, end);
                 clen = setupBMSkipMapCheck(bytes, s + i, end, items, buf);
                 if (clen == 0) return true;
 
@@ -576,7 +576,7 @@ public final class Regex {
             for (int i = 0; i < Config.CHAR_TABLE_SIZE; i++) intMap[i] = (USE_SUNDAY_QUICK_SEARCH ? len + 1 : len);
 
             for (int i = 0; i < ilen; i += clen) {
-                if (ignoreCase) items = enc.caseFoldCodesByString(caseFoldFlag, bytes, s + i, end);
+                if (ignoreCase) items = PerlCaseFold.caseFoldCodes(enc, caseFoldFlag, bytes, s + i, end);
                 clen = setupBMSkipMapCheck(bytes, s + i, end, items, buf);
                 if (clen == 0) return true;
 

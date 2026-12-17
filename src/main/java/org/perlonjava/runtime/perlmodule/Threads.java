@@ -327,10 +327,12 @@ public final class Threads extends PerlModuleBase {
         if (args.size() < 2) throw new IllegalArgumentException("Usage: $thr->kill('SIG...')");
         String signal = normalizeSignal(args.get(1));
         PerlThreadControlBlock thread = findKnownThread(hash);
-        // Java cannot deliver Perl's uncatchable KILL semantics to a detached
-        // carrier. Preserve the documented explicit no-op for that one signal;
-        // ordinary safe signals remain deliverable to running detached threads.
-        if (thread != null && thread.isDetached() && "KILL".equals(signal)) {
+        // KILL is a catchable pseudo-signal for threads: it runs the target's
+        // $SIG{KILL} handler like any other. A detached thread that installed
+        // one (the test.pl watchdog) must receive it; without a handler there
+        // is nothing to deliver and the call stays an explicit no-op.
+        if (thread != null && thread.isDetached() && "KILL".equals(signal)
+                && !(thread.isRunning() && thread.hasSignalHandler(signal))) {
             return RuntimeScalarCache.scalarUndef.getList();
         }
         if (thread == null || !thread.isRunning()) {

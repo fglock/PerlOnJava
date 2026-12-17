@@ -1,7 +1,7 @@
 # PerlOnJava at FOSDEM 2027
 
 Two talks, one per devroom. Each slot is 25 minutes including questions, so
-each deck is limited to 20 slides and is written for 20 minutes of speaking.
+each deck is limited to 21 slides and is written for 20 minutes of speaking.
 
 | Devroom | Abstract | Slides | Audience |
 |---|---|---|---|

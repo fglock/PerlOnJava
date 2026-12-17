@@ -2180,7 +2180,7 @@ final class Analyser extends Parser {
 
         while (value < end) {
             int ovalue = value;
-            int len = enc.mbcCaseFold(regex.caseFoldFlagFor(regex.options), bytes, this, end, buf);
+            int len = PerlCaseFold.mbcCaseFold(enc, regex.caseFoldFlagFor(regex.options), bytes, this, end, buf);
 
             for (int i = 0; i < len; i++) {
                 if (bytes[ovalue + i] != buf[i]) {
@@ -2189,7 +2189,7 @@ final class Analyser extends Parser {
                     System.arraycopy(bytes, sn.p, sbuf, 0, ovalue - sn.p);
                     value = ovalue;
                     while (value < end) {
-                        len = enc.mbcCaseFold(regex.caseFoldFlagFor(regex.options), bytes, this, end, buf);
+                        len = PerlCaseFold.mbcCaseFold(enc, regex.caseFoldFlagFor(regex.options), bytes, this, end, buf);
                         for (i = 0; i < len; i++) {
                             if (sp >= sbuf.length) {
                                 byte[]tmp = new byte[sbuf.length << 1];
@@ -2327,7 +2327,7 @@ final class Analyser extends Parser {
         if (Encoding.isAscii(codePoint)) return false;
 
         int firstEnd = p + enc.length(bytes, p, end);
-        CaseFoldCodeItem[] items = enc.caseFoldCodesByString(
+        CaseFoldCodeItem[] items = PerlCaseFold.caseFoldCodes(enc,
                 regex.caseFoldFlag, bytes, p, end);
         for (CaseFoldCodeItem item : items) {
             for (int foldedCodePoint : item.code) {
@@ -2348,7 +2348,7 @@ final class Analyser extends Parser {
         ListNode alternatives = newAlt(exact, null);
         ListNode tail = alternatives;
 
-        CaseFoldCodeItem[] items = enc.caseFoldCodesByString(
+        CaseFoldCodeItem[] items = PerlCaseFold.caseFoldCodes(enc,
                 regex.caseFoldFlag, bytes, p, end);
         for (CaseFoldCodeItem item : items) {
             if (item.byteLen != end - p) continue;
@@ -2382,7 +2382,7 @@ final class Analyser extends Parser {
     private int perlAsciiStrictSafeMultiSourceEnd(byte[] bytes, int p, int end,
                                                    int singleEnd) {
         int safeEnd = singleEnd;
-        CaseFoldCodeItem[] items = enc.caseFoldCodesByString(
+        CaseFoldCodeItem[] items = PerlCaseFold.caseFoldCodes(enc,
                 regex.caseFoldFlag, bytes, p, end);
         for (CaseFoldCodeItem item : items) {
             int itemEnd = p + item.byteLen;
@@ -2458,7 +2458,7 @@ final class Analyser extends Parser {
         StringNode stringNode = null;
 
         while (p < end) {
-            CaseFoldCodeItem[]items = enc.caseFoldCodesByString(
+            CaseFoldCodeItem[]items = PerlCaseFold.caseFoldCodes(enc,
                     regex.caseFoldFlagFor(regex.options), bytes, p, end);
             int len = enc.length(bytes, p, end);
 
@@ -2618,7 +2618,7 @@ final class Analyser extends Parser {
                                                 int codePoint, int foldLength) {
         if (foldLength <= 1) return true;
 
-        CaseFoldCodeItem[] items = enc.caseFoldCodesByString(
+        CaseFoldCodeItem[] items = PerlCaseFold.caseFoldCodes(enc,
                 regex.caseFoldFlagFor(regex.options), bytes, p, next);
         for (int index = 0; index < foldLength; index++) {
             int sibling = PerlCaseFold.simpleFoldClassCodePoint(codePoint, index);

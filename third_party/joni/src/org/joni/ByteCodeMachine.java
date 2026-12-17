@@ -153,10 +153,10 @@ class ByteCodeMachine extends StackMachine implements MatchView {
 
         while (s1 < end1) {
             value = s1;
-            int len1 = enc.mbcCaseFold(caseFlodFlag, bytes, this, textEnd, buf1);
+            int len1 = PerlCaseFold.mbcCaseFold(enc, caseFlodFlag, bytes, this, textEnd, buf1);
             s1 = value;
             value = s2;
-            int len2 = enc.mbcCaseFold(caseFlodFlag, bytes, this, textEnd, buf2);
+            int len2 = PerlCaseFold.mbcCaseFold(enc, caseFlodFlag, bytes, this, textEnd, buf2);
             s2 = value;
 
             if (len1 != len2) return false;
@@ -191,7 +191,7 @@ class ByteCodeMachine extends StackMachine implements MatchView {
                 if (s1 >= end1) break;
                 ascii1 = Encoding.isAscii(enc.mbcToCode(bytes, s1, end1));
                 value = s1;
-                len1 = enc.mbcCaseFold(caseFoldFlag, bytes, this, end1, buf1);
+                len1 = PerlCaseFold.mbcCaseFold(enc, caseFoldFlag, bytes, this, end1, buf1);
                 s1 = value;
                 p1 = 0;
             }
@@ -200,7 +200,7 @@ class ByteCodeMachine extends StackMachine implements MatchView {
                 if (s2 >= range) return false;
                 ascii2 = Encoding.isAscii(enc.mbcToCode(bytes, s2, range));
                 value = s2;
-                len2 = enc.mbcCaseFold(caseFoldFlag, bytes, this, range, buf2);
+                len2 = PerlCaseFold.mbcCaseFold(enc, caseFoldFlag, bytes, this, range, buf2);
                 s2 = value;
                 p2 = 0;
             }
@@ -974,7 +974,7 @@ class ByteCodeMachine extends StackMachine implements MatchView {
         byte[]lowbuf = cfbuf();
 
         value = s;
-        int len = enc.mbcCaseFold(currentCaseFoldFlag(), bytes, this, end, lowbuf);
+        int len = PerlCaseFold.mbcCaseFold(enc, currentCaseFoldFlag(), bytes, this, end, lowbuf);
         s = value;
 
         if (s > range) {opFail(); return;}
@@ -1018,7 +1018,7 @@ class ByteCodeMachine extends StackMachine implements MatchView {
                 if (perlAsciiStrictRejectsFold(s, bs[ps])) {opFail(); return;}
 
                 value = s;
-                int len = enc.mbcCaseFold(currentCaseFoldFlag(), bytes, this, end, lowbuf);
+                int len = PerlCaseFold.mbcCaseFold(enc, currentCaseFoldFlag(), bytes, this, end, lowbuf);
                 s = value;
 
                 if (s > range) {opFail(); return;}
@@ -1037,7 +1037,7 @@ class ByteCodeMachine extends StackMachine implements MatchView {
                 if (perlAsciiStrictRejectsFold(s, code[ip])) {opFail(); return;}
 
                 value = s;
-                int len = enc.mbcCaseFold(currentCaseFoldFlag(), bytes, this, end, lowbuf);
+                int len = PerlCaseFold.mbcCaseFold(enc, currentCaseFoldFlag(), bytes, this, end, lowbuf);
                 s = value;
 
                 if (s > range) {opFail(); return;}
@@ -1378,7 +1378,7 @@ class ByteCodeMachine extends StackMachine implements MatchView {
         int value = enc.mbcToCode(bytes, s, s + length);
         int[] foldedValues = null;
         if (deferred != null) {
-            CaseFoldCodeItem[] items = enc.caseFoldCodesByString(
+            CaseFoldCodeItem[] items = PerlCaseFold.caseFoldCodes(enc,
                     regex.caseFoldFlag, bytes, s, s + length);
             int count = 0;
             for (CaseFoldCodeItem item : items) {
