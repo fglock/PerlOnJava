@@ -3029,6 +3029,15 @@ public class BytecodeInterpreter {
                                 int rd = bytecode[pc++];
                                 int rs = bytecode[pc++];
                                 RuntimeBase rdVal = registers[rd];
+                                if (rdVal instanceof ScalarSpecialVariable specialVariable
+                                        && specialVariable.hasSpecialAssignmentBehavior()) {
+                                    // SET_SCALAR must preserve magic assignment
+                                    // semantics. Resolving the proxy through
+                                    // scalar() would write to a detached copy.
+                                    RuntimeScalar.assignTo(registers[rs], specialVariable);
+                                    registers[rd] = specialVariable;
+                                    break;
+                                }
                                 RuntimeScalar rdScalar;
                                 if (rdVal == null || isImmutableProxy(rdVal)) {
                                     rdScalar = new RuntimeScalar();
