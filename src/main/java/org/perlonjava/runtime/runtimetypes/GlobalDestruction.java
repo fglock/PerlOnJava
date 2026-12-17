@@ -106,7 +106,9 @@ public class GlobalDestruction {
         // stash after the main CV returns. Keep them discoverable through the
         // weak DESTROY registry so Perl's global destruction phase can still
         // dispatch their destructors without making the registry an owner.
-        for (RuntimeBase referent : DestroyDispatch.snapshotGlobalDestroyables()) {
+        ArrayList<RuntimeBase> destroyables = DestroyDispatch.snapshotGlobalDestroyables();
+        for (int i = destroyables.size() - 1; i >= 0; i--) {
+            RuntimeBase referent = destroyables.get(i);
             // A child interpreter can finish while a shared object is still
             // owned by a parent thread. Global teardown must not consume that
             // other thread's live Perl reference; the final owner will run its
