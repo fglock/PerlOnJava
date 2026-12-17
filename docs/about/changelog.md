@@ -18,6 +18,7 @@ priorities and future plans.
   and compares per-file pass counts with a committed baseline, and
   `make perl5-baseline-update` to refresh that baseline.
 - Preserve the source package across nested imports and generated evals.
+- Clear stale readline diagnostics when a newer input handle is closed.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
 - Match JVM semantics for skipped lexical declarations, localized hash slices,
