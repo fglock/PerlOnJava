@@ -406,7 +406,7 @@ Project rule: a speed claim needs a repeatable, checksum-verified, paired measur
 
 <p class="small muted">And the rules move: while many methods wait for the compiler threads, as at start-up, the call thresholds rise · a speculation that fails sends the method back to tier 0. Defaults of HotSpot 24; some differ per platform.</p>
 
-<div class="takeaway">These budgets were tuned for hand-written Java. A Perl sub is one generated method, and it can cross every one of them. Nobody needs to read this slide: we measure.</div>
+<div class="takeaway">These budgets were tuned for hand-written Java. A Perl sub is one generated method, and it can cross every one of them. Its speed cannot be predicted from the source; it has to be measured.</div>
 
 Note:
 Do not read the rules. One sentence: the same Perl sub can land on any of these five rows, and a small edit to the Perl source can move it from one row to another.
