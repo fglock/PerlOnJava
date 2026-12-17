@@ -62,6 +62,15 @@ priorities and future plans.
   regex capture variables once per concatenation operand.
 - Fix interpreter lexicals skipped by a forward `goto` keeping a stale register value
   instead of reading as undefined.
+- Preserve special scalar assignment behavior in the interpreter, including the
+  rejection of defined `${^ENCODING}` assignments.
+- Resolve `exists &name` against live CODE slots and keep repeated literal `qr//`
+  wrappers independent on the interpreter backend.
+- Preserve aggregate field lvalue proxies during interpreter reference aliasing.
+- Preserve interpreter source metadata for anonymous subs and use the correct
+  eval call-site lines and delayed-readline diagnostic context.
+- Find blessed lexical cycles during global destruction so their `DESTROY`
+  methods run after the main program returns.
 - Fix `*name = \&CORE::builtin` aliases and `defined &$coderef` for `CORE::` coderefs on the
   interpreter backend.
 - Name uninitialized operands and use Perl's operator descriptions in warnings on
