@@ -3223,6 +3223,10 @@ final class Analyser extends Parser {
         for (ListNode start = sequence; start != null;
                 previous = start, start = start.tail) {
             if (!isReverseFoldClassSequenceRunAtom(start.value)) continue;
+            // A literal with no case variants is carried as the prefix of the
+            // run that follows it; treating it as a run member would end the
+            // run one atom early.
+            if (start.tail != null && isReverseFoldClassPrefixAtom(start.value)) continue;
             Node[] classes = new Node[3];
             ListNode cursor = start;
             int count = 0;
@@ -3692,7 +3696,7 @@ final class Analyser extends Parser {
 
     private boolean reverseFoldNodeIsFullyConsumed(Node node, int consumed,
                                                    int prefixEnd) {
-        if (prefixEnd >= 0 && node instanceof StringNode string) {
+        if (prefixEnd >= 0 && reverseFoldClassCore(node) instanceof StringNode string) {
             int suffixChars = 0;
             for (int p = prefixEnd; p < string.end; p += enc.length(string.bytes, p, string.end)) {
                 suffixChars++;
@@ -3716,27 +3720,84 @@ final class Analyser extends Parser {
     }
 
     private boolean reverseFoldMixedTailRepresentable(Node last, int consumed) {
-        Node unwrapped = last;
-        while (unwrapped instanceof QuantifierNode quantifier
+        return reverseFoldLiteralTail(last, consumed) != null;
+    }
+
+    /**
+     * The literal text left over once {@code consumed} code points of the node
+     * as written have been folded, or null when what is left is not plain
+     * literal text.  An earlier pass keeps the source text as the first branch
+     * of an alternation, so that branch is the text being measured.
+     */
+    private java.io.ByteArrayOutputStream reverseFoldLiteralTail(Node node, int consumed) {
+        java.io.ByteArrayOutputStream tail = new java.io.ByteArrayOutputStream();
+        return reverseFoldCollectTail(node, consumed, tail) ? tail : null;
+    }
+
+    private boolean reverseFoldCollectTail(Node node, int consumed,
+                                           java.io.ByteArrayOutputStream tail) {
+        while (node instanceof QuantifierNode quantifier
                 && quantifier.lower == 1 && quantifier.upper == 1) {
-            unwrapped = quantifier.target;
+            node = quantifier.target;
         }
-        if (unwrapped instanceof StringNode) return true;
-        int width = reverseFoldFixedWidth(last);
+        if (node instanceof ListNode alt && node.getType() == NodeType.ALT) {
+            return reverseFoldCollectTail(alt.value, consumed, tail);
+        }
+        if (node instanceof StringNode string) {
+            int p = string.p;
+            for (int index = 0; index < consumed; index++) {
+                if (p >= string.end) return false;
+                p += enc.length(string.bytes, p, string.end);
+            }
+            tail.write(string.bytes, p, string.end - p);
+            return true;
+        }
+        if (node instanceof ListNode list && node.getType() == NodeType.LIST) {
+            int remaining = consumed;
+            for (ListNode item = list; item != null; item = item.tail) {
+                if (remaining == 0) {
+                    if (!reverseFoldCollectTail(item.value, 0, tail)
+                            || !(reverseFoldOriginalNode(item.value) instanceof StringNode)) {
+                        return false;
+                    }
+                    continue;
+                }
+                int width = reverseFoldOriginalWidth(item.value);
+                if (width < 0) return false;
+                if (width <= remaining) {
+                    remaining -= width;
+                } else {
+                    if (!reverseFoldCollectTail(item.value, remaining, tail)) return false;
+                    remaining = 0;
+                }
+            }
+            return remaining == 0;
+        }
+        int width = reverseFoldOriginalWidth(node);
         return width >= 0 && width == consumed;
+    }
+
+    private Node reverseFoldOriginalNode(Node node) {
+        while (true) {
+            if (node instanceof QuantifierNode quantifier
+                    && quantifier.lower == 1 && quantifier.upper == 1) {
+                node = quantifier.target;
+            } else if (node instanceof ListNode alt && node.getType() == NodeType.ALT) {
+                node = alt.value;
+            } else {
+                return node;
+            }
+        }
     }
 
     private Node appendPerlReverseFoldMixedSuffix(StringNode candidate, Node node,
                                                    int consumed) {
-        Node core = reverseFoldClassCore(node);
-        if (!(core instanceof StringNode string)) {
-            return appendReverseFoldClassSuffix(candidate, node);
+        java.io.ByteArrayOutputStream tail = reverseFoldLiteralTail(node, consumed);
+        if (tail == null || tail.size() == 0) {
+            return tail == null ? appendReverseFoldClassSuffix(candidate, node) : candidate;
         }
-        int suffix = string.p;
-        for (int index = 0; index < consumed && suffix < string.end; index++) {
-            suffix += enc.length(string.bytes, suffix, string.end);
-        }
-        if (suffix < string.end) candidate.catBytes(string.bytes, suffix, string.end);
+        byte[] bytes = tail.toByteArray();
+        candidate.catBytes(bytes, 0, bytes.length);
         return candidate;
     }
 
@@ -3772,6 +3833,16 @@ final class Analyser extends Parser {
      * a single class atom.  That distinction matters for /:[f]f[i]:/i and
      * similar three-code-point full folds.
      */
+    private boolean isReverseFoldClassPrefixAtom(Node node) {
+        if (!(node instanceof StringNode string) || !string.isAmbig()
+                || string.length(enc) != 1) {
+            return false;
+        }
+        int codePoint = enc.mbcToCode(string.bytes, string.p, string.end);
+        return PerlCaseFold.simpleFoldClassLength(codePoint) == 0
+                && !isPotentialReverseFoldComponent(codePoint);
+    }
+
     /**
      * A sequence atom that can also be copied into a candidate branch.  Nodes
      * such as anchors are not part of a folded run, and must not be treated as

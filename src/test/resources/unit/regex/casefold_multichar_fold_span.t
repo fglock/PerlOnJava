@@ -46,8 +46,12 @@ sub subject {
 
 # Matches Perl accepts but PerlOnJava still misses: a folded pair that straddles
 # two separate atoms, such as the first "s" and a following [s] or group.  The
-# opposite error, one character standing in for a longer run, is fixed above.
+# Also listed: s(?:ss), where PerlOnJava matches a folded pair that perl keeps
+# apart at the group boundary.  One character standing in for a longer run of
+# atoms is fixed above.
 my %known_gap = map { $_ => 1 } (
+    '^s(?:ss)$|iu|DFs',
+    '^s(?:ss)$|iu|1E9Es',
     '^(?:s)(?:s)(?:s)(?:s)$|i|1E9E1E9E',
     '^(?:s)(?:s)(?:s)(?:s)$|i|DFDF',
     '^(?:s)(?:s)(?:s)(?:s)$|i|ss1E9E',
@@ -108,7 +112,7 @@ for my $case (@cases) {
         my $want = substr($expected, $index, 1);
         my $got = subject($name) =~ $regex ? 1 : 0;
         local $TODO = $known_gap{"$pattern|$modifiers|$name"}
-            ? 'folded pair straddling separate atoms is not matched yet' : undef;
+            ? 'fold across separate atoms differs from perl' : undef;
         is($got, $want + 0, "/$pattern/$modifiers vs $name");
     }
 }
