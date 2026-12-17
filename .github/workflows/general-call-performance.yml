@@ -9,7 +9,6 @@ on:
       - 'src/test/resources/unit/**'
       - 'dev/bench/**'
       - '.github/workflows/general-call-performance.yml'
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
-      PREVIOUS_RELEASE_TAG: v5.44.1
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
       GENERAL_WORKLOADS: >-
         call_lexical_implicit call_lexical_explicit call_literal
         closure_constant method_get_implicit method_get_self
@@ -53,19 +52,19 @@ jobs:
           set -euo pipefail
           nice -n 19 make 2>&1 | tee "$RUNNER_TEMP/general-call-candidate-make.log"
 
-      - name: Build the previous release JAR
+      - name: Build the exact pull request base JAR
         timeout-minutes: 90
         run: |
           set -euo pipefail
-          release_tree="$RUNNER_TEMP/perlonjava-$PREVIOUS_RELEASE_TAG"
-          git worktree add --detach "$release_tree" "$PREVIOUS_RELEASE_TAG"
+          base_tree="$RUNNER_TEMP/perlonjava-pr-base"
+          git worktree add --detach "$base_tree" "$BASE_SHA"
           (
-            cd "$release_tree"
-            nice -n 19 make 2>&1 | tee "$RUNNER_TEMP/general-call-release-make.log"
-            cp target/perlonjava-5.44.1.jar "$RUNNER_TEMP/perlonjava-v5.44.1.jar"
+            cd "$base_tree"
+            nice -n 19 make 2>&1 | tee "$RUNNER_TEMP/general-call-base-make.log"
+            cp target/perlonjava-5.44.2.jar "$RUNNER_TEMP/perlonjava-pr-base.jar"
           )
           shasum -a 256 target/perlonjava-5.44.2.jar \
-            "$RUNNER_TEMP/perlonjava-v5.44.1.jar" \
+            "$RUNNER_TEMP/perlonjava-pr-base.jar" \
             > "$RUNNER_TEMP/general-call-jar-hashes.txt"
 
       - name: Test benchmark workloads and regression guard
@@ -74,7 +73,7 @@ jobs:
           python3 -m unittest discover -s dev/bench/tests -v
           env -u PERL5LIB -u PERL5OPT python3 dev/bench/performance_over_perl.py \
             --jperl-jar target/perlonjava-5.44.2.jar \
-            --reference-jperl-jar "$RUNNER_TEMP/perlonjava-v5.44.1.jar" \
+            --reference-jperl-jar "$RUNNER_TEMP/perlonjava-pr-base.jar" \
             --workloads $GENERAL_WORKLOADS \
             --pairs 5 \
             --initial-warmup-windows 5 \
@@ -82,16 +81,17 @@ jobs:
             --measurement-windows 7 \
             --window-seconds 1.0 \
             --nice 19 \
-            --output "$RUNNER_TEMP/general-call-candidate-vs-v5.44.1.json"
+            --output "$RUNNER_TEMP/general-call-candidate-vs-base.json"
           python3 dev/bench/performance_regression_guard.py \
-            "$RUNNER_TEMP/general-call-candidate-vs-v5.44.1.json"
+            "$RUNNER_TEMP/general-call-candidate-vs-base.json" \
+            --minimum-lower-bound 1.0
 
-      - name: Remove the previous-release worktree
+      - name: Remove the pull request base worktree
         if: always()
         run: |
-          release_tree="$RUNNER_TEMP/perlonjava-$PREVIOUS_RELEASE_TAG"
-          if [ -d "$release_tree" ]; then
-            git worktree remove --force "$release_tree"
+          base_tree="$RUNNER_TEMP/perlonjava-pr-base"
+          if [ -d "$base_tree" ]; then
+            git worktree remove --force "$base_tree"
           fi
 
       - name: Upload regression report
@@ -101,8 +101,8 @@ jobs:
           name: general-call-performance-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/general-call-candidate-make.log
-            ${{ runner.temp }}/general-call-release-make.log
+            ${{ runner.temp }}/general-call-base-make.log
             ${{ runner.temp }}/general-call-jar-hashes.txt
-            ${{ runner.temp }}/general-call-candidate-vs-v5.44.1.json
-            ${{ runner.temp }}/general-call-candidate-vs-v5.44.1-logs/
+            ${{ runner.temp }}/general-call-candidate-vs-base.json
+            ${{ runner.temp }}/general-call-candidate-vs-base-logs/
           if-no-files-found: warn
