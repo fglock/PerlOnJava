@@ -2667,13 +2667,15 @@ public class BytecodeInterpreter {
                                 int reference = bytecode[pc++];
                                 boolean hashTarget = bytecode[pc++] != 0;
                                 RuntimeBase targetValue = registers[target];
+                                RuntimeScalar targetScalar = targetValue instanceof RuntimeScalar scalar
+                                        ? scalar : targetValue.getFirst();
                                 RuntimeScalar referenceValue = registers[reference].getFirst();
-                                if (targetValue instanceof RuntimeHashProxyEntry hashEntry) {
+                                if (targetScalar instanceof RuntimeHashProxyEntry hashEntry) {
                                     registers[target] = hashEntry.aliasToAggregateReference(referenceValue);
-                                } else if (targetValue instanceof RuntimeArrayProxyEntry arrayEntry) {
+                                } else if (targetScalar instanceof RuntimeArrayProxyEntry arrayEntry) {
                                     registers[target] = arrayEntry.aliasToAggregateReference(referenceValue);
                                 } else {
-                                    registers[target] = targetValue.getFirst()
+                                    registers[target] = targetScalar
                                             .aliasAggregateLvalueReference(referenceValue, hashTarget);
                                 }
                             }
@@ -3029,7 +3031,9 @@ public class BytecodeInterpreter {
                                 int rd = bytecode[pc++];
                                 int rs = bytecode[pc++];
                                 RuntimeBase rdVal = registers[rd];
-                                if (rdVal instanceof ScalarSpecialVariable specialVariable
+                                RuntimeScalar destination = rdVal instanceof RuntimeScalar scalar
+                                        ? scalar : rdVal == null ? null : rdVal.getFirst();
+                                if (destination instanceof ScalarSpecialVariable specialVariable
                                         && specialVariable.hasSpecialAssignmentBehavior()) {
                                     // SET_SCALAR must preserve magic assignment
                                     // semantics. Resolving the proxy through

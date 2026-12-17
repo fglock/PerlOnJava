@@ -56,7 +56,9 @@ public class GlobalRuntimeScalar extends RuntimeScalar {
 
     public static RuntimeScalar makeLocal(String fullName) {
         RuntimeScalar original = GlobalVariable.getGlobalVariable(fullName);
-        if (original instanceof ScalarSpecialVariable sv && sv.variableId == ScalarSpecialVariable.Id.INPUT_LINE_NUMBER) {
+        if (original instanceof ScalarSpecialVariable sv
+                && (sv.variableId == ScalarSpecialVariable.Id.INPUT_LINE_NUMBER
+                        || sv.variableId == ScalarSpecialVariable.Id.REMOVED_ENCODING)) {
             DynamicVariableManager.pushLocalVariable(original);
             return original;
         }
