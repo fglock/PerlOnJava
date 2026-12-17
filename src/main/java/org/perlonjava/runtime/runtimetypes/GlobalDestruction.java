@@ -31,6 +31,23 @@ public class GlobalDestruction {
         Set<RuntimeCode> deferredCodeCleanup =
                 Collections.newSetFromMap(new IdentityHashMap<>());
 
+        // The weak registry includes file-scoped lexical cycles that are no
+        // longer reachable from a package stash. Destroy registered objects
+        // in reverse blessing order before walking package roots. A lexical
+        // object may own a package-rooted dependency; the parent must run
+        // DESTROY first so it can release that dependency before the package
+        // traversal reaches it. The registry does not keep objects alive.
+        ArrayList<RuntimeBase> destroyables = DestroyDispatch.snapshotGlobalDestroyables();
+        for (int i = destroyables.size() - 1; i >= 0; i--) {
+            RuntimeBase referent = destroyables.get(i);
+            // A child interpreter can finish while a shared object is still
+            // owned by a parent thread. Global teardown must not consume that
+            // other thread's live Perl reference; the final owner will run its
+            // destructor when its own runtime exits.
+            if (referent.threadShared && referent.hasPerlStrongOwner()) continue;
+            destroyBaseIfTracked(referent, visited, deferredCodeCleanup);
+        }
+
         // Snapshot the collections before iterating: a DESTROY callback may
         // mutate GlobalVariable.{globalVariables,globalArrays,globalHashes}
         // (e.g. by creating a new tied variable, opening/closing handles,
@@ -100,21 +117,6 @@ public class GlobalDestruction {
             for (RuntimeScalar elem : new ArrayList<>(hash.elements.values())) {
                 destroyIfTracked(elem, visited, deferredCodeCleanup);
             }
-        }
-
-        // File-scoped lexical cycles are no longer reachable from a package
-        // stash after the main CV returns. Keep them discoverable through the
-        // weak DESTROY registry so Perl's global destruction phase can still
-        // dispatch their destructors without making the registry an owner.
-        ArrayList<RuntimeBase> destroyables = DestroyDispatch.snapshotGlobalDestroyables();
-        for (int i = destroyables.size() - 1; i >= 0; i--) {
-            RuntimeBase referent = destroyables.get(i);
-            // A child interpreter can finish while a shared object is still
-            // owned by a parent thread. Global teardown must not consume that
-            // other thread's live Perl reference; the final owner will run its
-            // destructor when its own runtime exits.
-            if (referent.threadShared && referent.hasPerlStrongOwner()) continue;
-            destroyBaseIfTracked(referent, visited, deferredCodeCleanup);
         }
 
         // Perl treats its standard output handle as an IO::Handle object at
