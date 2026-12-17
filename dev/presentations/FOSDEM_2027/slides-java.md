@@ -72,7 +72,7 @@ A **Perl 5 compiler and runtime written in Java**. Perl source goes in, JVM clas
 ./jperl -E 'say "Hello from the JVM"'
 ```
 
-- One JAR, no native code. Linux, macOS, Windows. Java 24 or later.
+- One JAR, no native code. The same file runs on Linux, macOS, and Windows. Java 24 or later.
 - Follows *blead*, the development branch of Perl 5.
 - The tools have the same names as Perl's, with a `j` in front: `jperl`, `jcpan`, `jprove`, `jperldoc`.
 - Independent free software, same license as Perl.
@@ -272,7 +272,7 @@ A **register-based bytecode interpreter**, written in Java, built from the same 
 <div class="takeaway">HotSpot combines an interpreter with compilers. PerlOnJava does the same, one level above HotSpot.</div>
 
 Note:
-On eval-string compilation PerlOnJava measured 1.4 times JRuby's throughput. It is the one workload where it leads; the chart is two slides ahead.
+On eval-string compilation PerlOnJava measured 1.4 times JRuby's throughput. It is the one workload where it leads; the chart is three slides ahead.
 
 ---
 
@@ -310,7 +310,7 @@ Cost: every reference assignment and scope exit has a check, even when it is a n
 ## Three ideas so far
 
 <div class="cards">
-<div><div class="n">1 · Boxes</div>Every variable is a heap object with identity. That is why closures are simple.</div>
+<div><div class="n">1 · Boxes</div>Every variable is a heap object with identity, so it can be referenced and captured.</div>
 <div><div class="n">2 · One call shape</div><code>apply(RuntimeArray, int)</code> returns a <code>RuntimeList</code>. Always.</div>
 <div><div class="n">3 · Two engines</div>JVM classes for code that runs many times; an interpreter for <code>eval</code> and very large subs.</div>
 </div>
@@ -475,7 +475,7 @@ This is the "Revivify" point of the abstract: existing software gets a new place
 <div class="figure">
 <div><div class="n">575 / 575</div><div class="l">selected files from Perl's own core test suite complete without unexpected failures (680,762 planned checks)</div></div>
 <div><div class="n">70.9%</div><div class="l">of a random CPAN sample pass their own tests, among modules that pass under perl (5,447 of 7,686)</div></div>
-<div><div class="n">1,891</div><div class="l">assertions of the unchanged upstream thread-module tests pass, on both engines</div></div>
+<div><div class="n">1,891</div><div class="l">checks pass in the tests that ship with Perl's thread modules, unmodified, on both engines</div></div>
 </div>
 
 - Perl has no formal specification. **The test suites are the specification**, so we run them.
@@ -483,7 +483,7 @@ This is the "Revivify" point of the abstract: existing software gets a new place
 - The core figure excludes some files and includes skipped checks. It is a dated measurement, not a claim of full compatibility.
 - To check what you run: a bill of materials (SBOM) inside the JAR lists every Java library and bundled Perl module. It is **not a sandbox**; isolate untrusted Perl in a container.
 
-<div class="takeaway">Correctness comes first. The numbers are reproducible, and their limits are written next to them.</div>
+<div class="takeaway">Correctness comes first. Every number on this slide can be reproduced from the repository.</div>
 
 Note:
 Core snapshot dated 2026-10-03; CPAN report dated 2026-12-07. Refresh both before the talk.
@@ -516,16 +516,17 @@ Async/await was implemented with suspension and resumption, which is related exp
 ## Perl on the JVM: three ideas
 
 <div class="cards">
-<div><div class="n">1 · Boxes</div>Variables have identity. This makes closures simple.</div>
-<div><div class="n">2 · One call shape</div>Always correct. Today 2.5 to 7 times slower than perl.</div>
-<div><div class="n">3 · Two engines</div>JVM classes, plus an interpreter for <code>eval</code>.</div>
+<div><div class="n">1 · Boxes</div>Every variable is a heap object that can be referenced and captured.</div>
+<div><div class="n">2 · One call shape</div>Every sub is <code>apply(args, context)</code> and returns a list.</div>
+<div><div class="n">3 · Two engines</div>JVM classes, plus an interpreter for special cases.</div>
 </div>
 
-Passing Perl's own tests and 70.9% of a random CPAN sample. Not solved yet: `fork`, and call performance.
+It passes 575 selected files of Perl's core tests, and 70.9% of a random CPAN sample. Not solved yet: `fork`, and call performance.
 
 <div class="lead"><strong>github.com/fglock/PerlOnJava</strong><br><code>git clone</code>, <code>make</code>, <code>./jperl -E 'say "hello"'</code></div>
 
 Note:
 Leave this slide up during questions.
 Security: behaviour is verified by tests written by other people; contents by the CycloneDX bill of materials at META-INF/sbom/sbom.json; no native code is built or loaded for Perl modules; reports go through SECURITY.md. It is not a sandbox, taint mode should not be the primary control, and only the latest release gets fixes. AI-assisted commits are labelled and human-reviewed (AI_POLICY.md).
+If asked about Groovy: it was designed for the JVM and has no C implementation to compare with, so it does not show the cost of porting an existing language. JRuby does, and it is in the benchmark.
 Likely questions: why not Truffle; why Java 24; startup time; GraalVM native image; how eval sees lexicals. Startup is not measured in the benchmark shown, so do not quote a figure for it.

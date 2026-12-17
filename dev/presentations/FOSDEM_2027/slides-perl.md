@@ -50,7 +50,7 @@ A **second implementation of Perl 5**. Your Perl source is compiled and run by a
 
 - The tools you know, with a `j` in front: `jperl`, `jcpan`, `jprove`, `jperldoc`.
 - Follows *blead*; reports itself as Perl 5.44. More than 150 modules bundled.
-- Linux, macOS, Windows. Same license as Perl.
+- One JAR file; the same file runs on Linux, macOS, and Windows. Same license as Perl.
 - No separate build step: `BEGIN`, `use`, source filters, and `eval` work as in perl.
 
 <div class="takeaway">It does not use the <code>perl</code> binary. JRuby runs Ruby on the JVM; PerlOnJava does the same for Perl.</div>
@@ -80,23 +80,27 @@ Say the "no" out loud. It makes everything after it more credible.
 
 ## The JVM in 60 seconds, for people who have never compiled Java
 
-| You know | On the Java side |
+This slide is about Java in general. It is not about PerlOnJava.
+
+| In the Perl world | In the Java world |
 |---|---|
 | `perl`, the program that runs your code | `java`, the Java virtual machine (JVM) |
 | perl's internal op tree | **bytecode**: compact instructions the JVM executes |
 | a tarball of modules, or a fatpacked script | a **JAR**: one zip file holding everything |
-| XS | JNI (we use neither) |
+| XS: calling C code from Perl | JNI or JNA: calling C code from Java |
 | reference counting frees memory at once | a **garbage collector** frees it later, in the background |
 | CPAN | Maven Central |
 
 - The JVM starts by interpreting bytecode, then turns the most-used parts into machine code while the program runs. That is the **JIT**.
 - It is on servers, laptops, and phones, and operations teams already know how to run it.
 
-<div class="takeaway">You will not write Java and you will not run a Java compiler. You need <code>java</code> installed, the way you need <code>perl</code> installed.</div>
+<div class="takeaway">With PerlOnJava you stay in the left column: Perl source, CPAN, <code>jperl</code>. You write no Java. You only need <code>java</code> installed.</div>
 
 Note:
 This slide exists so that nobody is lost when the words JAR, bytecode, JIT or garbage collector come up. Do not rush it.
 The garbage collector row matters later: it is why DESTROY was hard.
+The table compares the two ecosystems only. What PerlOnJava does with XS and CPAN comes later: XS modules get a Java implementation, and CPAN is used through jcpan.
+JNI is the original interface, JNA is a library that makes it easier, and recent Java versions add the Foreign Function and Memory API.
 
 ---
 
@@ -109,13 +113,14 @@ The garbage collector row matters later: it is why DESTROY was hard.
 | | At the workshop | Today |
 |---|---|---|
 | `DESTROY` | "Incompatible with the JVM" | Runs at the same moment as in perl, with `weaken` |
-| Threads | Not implemented | `threads`, `threads::shared`, `Thread::Queue`, `Thread::Semaphore` |
-| Regex | Java's engine plus a translation layer | A Perl-compatible engine: recursion, variable-length lookbehind |
+| Threads | Not implemented | `threads`, `threads::shared`, `Thread::Queue` |
+| Regex | Java's engine plus a translation layer | A Perl-compatible engine, with recursion |
 | CPAN | Copy pure-Perl modules by hand | `jcpan install`; Moose bundled |
-| Core tests | About 200,000 | 680,762 planned checks, 575 of 575 selected files |
+| Taint mode (`-T`) | Partial | Implemented |
+| Core tests | About 200,000 | 680,762 checks in 575 files |
 | `fork` | No | Still no |
 
-<div class="takeaway fragment">Two of the three. The next three slides show them.</div>
+<div class="takeaway fragment">Two of the three: <code>DESTROY</code> and threads. The next slides show them.</div>
 
 Note:
 The "at the workshop" column is taken from that deck (dev/presentations/German_Perl_Raku_Workshop_2026), which listed fork, DESTROY and threading as JVM-incompatible.
@@ -143,7 +148,7 @@ say "after the block";
 
 **How:** references are counted only for objects that need it: those blessed into a class with `DESTROY`, and anything you `weaken`. All other data is left to the JVM, so cycles in plain data do not leak.
 
-<div class="takeaway">Guard objects, scope-based cleanup, and <code>weaken</code>-based caches behave as you expect.</div>
+<div class="takeaway">An object that releases a lock, a file, or a transaction when it goes out of scope works as it does under perl.</div>
 
 Note:
 Output is identical under perl, jperl, and jperl --interpreter; checked for this deck.
@@ -174,7 +179,7 @@ say $total;                                   # 2870
 
 <div class="ask">What has to change in this script to run it on the JVM?</div>
 
-<div class="answer fragment"><strong>Nothing.</strong> Same ithreads model as perl. The unchanged upstream thread tests pass: 1,891 assertions.</div>
+<div class="answer fragment"><strong>Nothing.</strong> Same ithreads model as perl. The tests that ship with perl's thread modules pass without changes: 1,891 checks.</div>
 
 Note:
 $Config{useithreads} is defined. Each thread gets its own copy of the interpreter; only :shared data is common.
@@ -200,7 +205,7 @@ say "ok" if "price: 1200 EUR" =~ /(?<=price:\s{1,5})\d+/;  # variable-length loo
 
 <div class="answer fragment">Both print <strong>ok</strong>. Also: grapheme clusters, Unicode properties, <code>(*SKIP)</code> and <code>(*FAIL)</code>, <code>(?{ code })</code> and <code>(??{ code })</code>.</div>
 
-<div class="takeaway">A pattern that perl accepts is no longer rejected because the host platform's regex engine lacks the feature.</div>
+<div class="takeaway">Patterns that perl accepts are no longer rejected because Java's regex engine lacks a feature.</div>
 
 Note:
 Both examples print "ok" under perl, jperl and jperl --interpreter; checked for this deck.
@@ -216,7 +221,7 @@ Remaining regex gaps are tracked in the feature matrix; this is not a claim of c
 
 <div class="cards">
 <div><div class="n">DESTROY</div>at the right moment, with <code>weaken</code></div>
-<div><div class="n">Threads</div>ithreads, unchanged upstream tests pass</div>
+<div><div class="n">Threads</div>ithreads; perl's own thread tests pass</div>
 <div><div class="n">Regex</div>recursion, lookbehind, control verbs</div>
 </div>
 
@@ -249,7 +254,7 @@ An XS module contains C code compiled against perl's internals. A JVM cannot loa
 
 No C compiler is needed, on any platform.
 
-<div class="takeaway">XS is replaced one module at a time. If something fails, first check for an XS dependency that has no Java version yet.</div>
+<div class="takeaway">Each XS module needs its own Java implementation, written by hand. If a module fails to load, first check if it depends on an XS module that has none yet.</div>
 
 Note:
 This is the largest practical limit for adoption, so name it clearly.
@@ -358,7 +363,8 @@ perl.eval("use lib 'legacy/lib'; use Billing::Rules;");
 Object total = perl.eval("Billing::Rules::total_for('2027-01')");
 ```
 
-- It is Java's standard way to host a scripting language. They add one JAR; you give them a `lib/` directory.
+- It is Java's standard way to run a scripting language. They add the PerlOnJava JAR to their application.
+- Your Perl modules stay as ordinary files in a directory (here `legacy/lib`).
 - The business rules stay in Perl, tested with their existing Perl tests.
 - Not done yet: passing Java objects in as Perl variables. Today, values go in through the source text.
 
@@ -379,7 +385,7 @@ This slide is what the audience takes back to their employer; spend the time on 
 <div class="figure">
 <div><div class="n">575 / 575</div><div class="l">selected files from perl's own <code>t/</code> directory complete without unexpected failures</div></div>
 <div><div class="n">680,762</div><div class="l">planned checks in those files; 0 unexpected failures; 10,335 skipped</div></div>
-<div><div class="n">1,891</div><div class="l">assertions of the unchanged upstream thread-module tests pass</div></div>
+<div><div class="n">1,891</div><div class="l">checks pass in the tests that ship with perl's thread modules; the tests are not modified</div></div>
 </div>
 
 <div class="ask">Take modules at random from all of CPAN. What share pass every one of their tests here?</div>
@@ -414,7 +420,7 @@ Refresh from dev/cpan-reports/cpan-compatibility.md before the talk.
 
 **What it is not:** a sandbox. Untrusted Perl still needs a container. Only the latest release gets fixes. It is maintained by volunteers.
 
-<div class="takeaway">Treat it like any new dependency: check what you can inspect and run again.</div>
+<div class="takeaway">Treat it like any new dependency: run the tests yourself, and read the list of its contents.</div>
 
 Note:
 The bill of materials is in CycloneDX format, generated on every build, and usable with the usual vulnerability scanners. Java dependencies are watched weekly for updates.
@@ -516,7 +522,7 @@ Modules installed by jcpan go to a PerlOnJava-specific directory, not into perl'
 
 <div class="cards">
 <div><div class="n">1 · Does my code run?</div>DESTROY, threads, regex, Moose, DBI, Dancer2: yes. <code>fork</code>: no.</div>
-<div><div class="n">2 · How do you know?</div>575 of 575 core test files. 70.9% of a random CPAN sample.</div>
+<div><div class="n">2 · How do you know?</div>575 of 575 selected core test files. 70.9% of a random CPAN sample.</div>
 <div><div class="n">3 · What does it cost?</div><code>git clone</code>, <code>make</code>, <code>jprove -r t/</code></div>
 </div>
 
