@@ -651,6 +651,17 @@ workload and no measured workload regression:
 | regex | 1.455 | 1.408-1.500 | 12 |
 | json | 3.589 | 3.467-3.724 | 12 |
 
+Hosted CI initially ran the legacy guard against v5.44.1 and failed nine of
+the eleven general-call workloads, with lower bounds from 0.244 to 0.742. A
+separate five-pair control used the exact master JAR and master launcher
+against v5.44.1: ten workload ratios were below 0.8, while
+`method_add_literal` measured 1.586 (95% interval 1.543-1.634). That base
+control is diagnostic because the old JAR has no backend probes and the run
+was on macOS, but it shows the release guard cannot isolate this PR's effect.
+The successor PR's CI comparison now builds and compares against the exact PR
+base, with a 1.0 lower-bound threshold; the v5.44.1 result remains visible as
+a diagnostic.
+
 These are paired artifact-attribution results, not Perl-parity acceptance
 results. The source branch also includes the permanent interpreter regression
 test for restoring lexical hints after nested `foreach` blocks. Standard Perl,
