@@ -13,7 +13,7 @@ snakeyaml-engine = "3.2"
 snappy-java = "1.1.10.12"
 sqlite-jdbc = "3.54.1.0"
 tomlj = "2.2.0"
-zstd-jni = "1.5.7-8"
+zstd-jni = "1.6.0-2"
 zxing = "3.5.4"
 
 [libraries]
