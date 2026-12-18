@@ -113,16 +113,30 @@ public class GlobalDestruction {
         // has cloned roots that may still be owned by its parent; shared objects
         // use their separate cross-thread lifetime accounting.
         PerlRuntime runtime = PerlRuntime.current();
-        if (runtime.perlThreadId() == 0
+        boolean singleThreaded = runtime.perlThreadId() == 0
                 && runtime.threadRegistry().size() == 0
-                && !runtime.threadRegistry().hasThreadHistory()) {
-            ArrayList<RuntimeBase> candidates = DestroyDispatch.snapshotGlobalDestroyables();
-            for (RuntimeBase base : orderByContainerOwnership(candidates)) {
-                // Shared values have their own cross-thread lifetime accounting.
-                if (!base.threadShared && hasOnlyContainerReferenceOwners(base)
-                        && participatesInOwnerCycle(base)) {
+                && !runtime.threadRegistry().hasThreadHistory();
+        if (singleThreaded) {
+            // Order enclosing aggregates before their children. Shared values
+            // use their separate cross-thread lifetime accounting. Cyclic
+            // lexical owners also need this order to preserve Perl's reverse
+            // blessing order at shutdown.
+            for (RuntimeBase base : orderByContainerOwnership(destroyables)) {
+                if (!base.threadShared && (hasOnlyContainerReferenceOwners(base)
+                        || participatesInOwnerCycle(base))) {
                     destroyBaseIfTracked(base, visited, deferredCodeCleanup);
                 }
+            }
+        }
+        // A lexical cycle may not have a package-stash root. Preserve reverse
+        // blessing order for those cycles and leave shared values with live Perl
+        // owners in another thread for that runtime's teardown.
+        if (!singleThreaded) {
+            for (int i = destroyables.size() - 1; i >= 0; i--) {
+                RuntimeBase referent = destroyables.get(i);
+                if (!participatesInOwnerCycle(referent)) continue;
+                if (referent.threadShared && referent.hasPerlStrongOwner()) continue;
+                destroyBaseIfTracked(referent, visited, deferredCodeCleanup);
             }
         }
 
