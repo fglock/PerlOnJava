@@ -80,6 +80,8 @@ priorities and future plans.
 - Preserve strict-subs syntax errors in dynamic calls and clear stale input context after localized glob restoration.
 - Clear stale filehandle context after a readline helper returns.
 - Preserve filehandle diagnostics across eval blocks without leaking them past subroutine calls.
+- Map invalid Windows paths to Perl open errors and match Win32's no-op `chown`
+  success behavior.
 - Avoid void-context warnings for constants used as statement-modifier bodies
   or regex callback bodies.
 - Preserve cached stat results across JAR resources and stacked file tests,

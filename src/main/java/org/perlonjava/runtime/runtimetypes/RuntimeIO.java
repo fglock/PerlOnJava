@@ -1120,6 +1120,11 @@ public class RuntimeIO extends RuntimeScalar {
         } catch (IOException e) {
             handleIOException(e, "open failed");
             fh = null;
+        } catch (java.nio.file.InvalidPathException e) {
+            // Windows rejects characters such as `|` while constructing a
+            // Path. Perl reports an ordinary open failure for these names.
+            handleIOError(22); // EINVAL
+            fh = null;
         }
         return fh;
     }
