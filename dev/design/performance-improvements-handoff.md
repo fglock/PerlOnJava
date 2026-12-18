@@ -1,6 +1,6 @@
 # Performance improvements handoff
 
-Status: Active (updated 2026-12-17)
+Status: Active (updated 2026-12-18)
 
 This document has two parts. [Part 1](#part-1-open-task-life-cli-warmup) is
 the open engineering task and is written so that an experienced engineer who
@@ -708,22 +708,25 @@ bound above 1.0, with no measured regression. The work covers
 
 ### Current state
 
-PR #2375 is closed. Its complete change set, bug fixes, and permanent
-regression tests are available together for UAT in successor PR
-[#2418](https://github.com/PerlOnJava/PerlOnJava/pull/2418), branch
-`perf/proven-2375`, based on `master`. The successor is open and ready for
-review. The cherry completeness check accounts for all 87 original commits:
-78 exact patch matches and nine mapped to equivalent successor changes.
+PR #2375 is closed. The cherry completeness check accounts for all 87
+original commits: 78 exact patch matches and nine mapped to equivalent
+successor changes. PR #2418 remains open on `perf/proven-2375`, at remote head
+`c5245b0f3`; the verified source commit `c7a9d6952` is local and not yet
+published.
 
-At head `62ae0b9c0dcf7e3defacae89386e98881cba1dd0`, hosted Linux and Windows
-builds, CodeQL, and the exact-base performance guard passed. The hosted guard
-measured all 11 general-call workloads with five eligible pairs each; every
-paired interval lower bound exceeded 1.0. The full 19-workload paired local
-run and its artifact hashes are recorded above. `nice -n 19 make` and
-`make test-bundled-modules` passed on candidate code commit `d0a93ed46`.
-`make test-interpreter` completed with known failures matching the targeted
-base comparison; it is recorded as non-green in the PR verification summary.
-`make check-links` passed after the handoff and profiling-skill updates.
+At source commit `c7a9d6952`, `nice -n 19 make` passed. The three focused tied
+lvalue regression files pass on standard Perl and both PerlOnJava backends.
+The full `make test-interpreter` run exited 2: 3,062/3,067 files passed, with
+one baseline assertion failure, two baseline setup errors, the baseline
+`list_deep_nested_eval.t` timeout, and a timeout in
+`regex/anyof_complete_simple_fold_contract.t`. The latter passes in an isolated
+30-second interpreter run; the exact-base report recorded it passing in
+57.27 seconds, so the 60-second timeout under eight concurrent workers remains
+unresolved and must not be reported as a green gate. The generated full-run
+report is `test_interpreter_results.json` in the candidate worktree.
+
+Updating the rebased PR head requires a force-push and is waiting for explicit
+maintainer approval. UAT can begin after the update is authorized and visible.
 
 Every change in the successor has a changelog entry under `## Work in
 progress` in `docs/about/changelog.md`; that list is the authoritative summary
@@ -887,6 +890,8 @@ also cover the `main::Foo` declaration spelling bug that was exposed during
 integration. `unit/cwd.t` was not a regression: system Perl fails the same
 assertion when run from `/tmp`, which resolves through `/private/tmp`; the
 required gates ran from the main checkout.
+The tied lvalue return and tied AUTOLOAD mutation fixes also have permanent
+coverage and pass on standard Perl and both PerlOnJava backends.
 
 ### Investigations carried over
 

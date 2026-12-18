@@ -69,6 +69,8 @@ priorities and future plans.
 - Preserve aggregate field lvalue proxies during interpreter reference aliasing.
 - Preserve interpreter source metadata for anonymous subs and use the correct
   eval call-site lines and delayed-readline diagnostic context.
+- Preserve tied hash and array lvalue proxies through interpreter subroutine
+  returns, so stores complete before the local tie handler is released.
 - Find blessed lexical cycles during global destruction so their `DESTROY`
   methods run after the main program returns, while preserving thread-shared
   objects that still have a live Perl owner in another thread and preserving
