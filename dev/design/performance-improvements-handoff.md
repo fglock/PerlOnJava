@@ -716,14 +716,21 @@ published.
 
 At source commit `c7a9d6952`, `nice -n 19 make` passed. The three focused tied
 lvalue regression files pass on standard Perl and both PerlOnJava backends.
-The full `make test-interpreter` run exited 2: 3,062/3,067 files passed, with
-one baseline assertion failure, two baseline setup errors, the baseline
-`list_deep_nested_eval.t` timeout, and a timeout in
-`regex/anyof_complete_simple_fold_contract.t`. The latter passes in an isolated
-30-second interpreter run; the exact-base report recorded it passing in
-57.27 seconds, so the 60-second timeout under eight concurrent workers remains
-unresolved and must not be reported as a green gate. The generated full-run
-report is `test_interpreter_results.json` in the candidate worktree.
+Commit `bd85875b2` schedules
+`regex/anyof_complete_simple_fold_contract.t` with the full interpreter-gate
+resource budget while retaining its 60-second timeout. The new scheduler
+contract test and existing scheduler suite pass 33/33. `nice -n 19 make` passed
+on `bd85875b2` in 14m22s.
+
+The full `make test-interpreter` run on `bd85875b2` exited 2: 3,063/3,067 files
+passed. The only remaining non-passes are the exact-base failures:
+`carp_moo_demolish_location.t` (one assertion), setup errors in
+`large_generated_source_readline.t` and `module_build_nested_pm_staged.t`, and
+the `list_deep_nested_eval.t` timeout. The scheduled simple-fold contract
+passed all 33 assertions in 22.54 seconds. Do not report the full gate as
+green; it still has those four base failures. The generated report is
+`test_interpreter_results.json` in the candidate worktree, and the full log is
+`/tmp/poj2418-final-test-interpreter-after-scheduler.log`.
 
 Updating the rebased PR head requires a force-push and is waiting for explicit
 maintainer approval. UAT can begin after the update is authorized and visible.
