@@ -31,7 +31,7 @@ import java.util.ArrayList;
  *
  * @see RuntimeArray
  */
-public class TieArray extends ArrayList<RuntimeScalar> {
+public class TieArray extends ArrayList<RuntimeScalar> implements TiedObjectRelease {
 
     /**
      * The tied object (handler) that implements the tie interface methods.

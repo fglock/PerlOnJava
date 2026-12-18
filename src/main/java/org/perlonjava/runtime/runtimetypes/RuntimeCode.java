@@ -60,6 +60,8 @@ import static org.perlonjava.runtime.runtimetypes.SpecialBlock.runUnitcheckBlock
  * It provides functionality to compile, store, and execute Perl subroutines and eval strings.
  */
 public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
+    /** Empty native argument array shared by generated zero-argument calls. */
+    public static final RuntimeBase[] EMPTY_CALL_ARGUMENTS = new RuntimeBase[0];
     private static final CallerStack.CallerInfo NO_ACTIVE_CALL_SITE =
             new CallerStack.CallerInfo(null, null, 0);
     private static final java.util.concurrent.atomic.AtomicLong CORE_EVALBYTES_TAGS =
@@ -165,12 +167,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 new java.util.ArrayList<>();
         private int size;
         private final ExecutionRuntimeState ownerState;
-        private final int argumentDepth;
+        private int argumentDepth;
         private RuntimeArray materializedArguments;
+        private RuntimeCode deferredTarget;
 
-        private CallArguments(int capacity) {
-            values = new RuntimeBase[Math.max(0, capacity)];
-            ownerState = PerlRuntime.current().executionState();
+        private CallArguments(int capacity, ExecutionRuntimeState executionState) {
+            values = capacity <= 0 ? EMPTY_CALL_ARGUMENTS : new RuntimeBase[capacity];
+            ownerState = executionState;
+            argumentDepth = ownerState.argsStack.size();
+            ownerState.callArgumentFrames.add(this);
+        }
+
+        private void restartEmpty() {
             argumentDepth = ownerState.argsStack.size();
             ownerState.callArgumentFrames.add(this);
         }
@@ -187,7 +195,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // referent count. A mortal return keeps its exact RETURN_VALUE
             // release queued until this alias frame leaves.
             if (value instanceof RuntimeScalar scalar) {
-                if (!hasPersistentArgumentCell(scalar)) {
+                boolean persistentCell = hasPersistentArgumentCell(scalar);
+                if (!persistentCell) {
                     temporaryArgumentCells.computeIfAbsent(
                             scalar, TemporaryArgumentCell::new);
                 }
@@ -196,9 +205,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 // A captured CV needs an independent call-frame owner because
                 // weakening a local copy can retire the scalar cell's own edge.
                 // Empty capture arrays continue to use the ordinary @_ owner.
-                if (!WeakRefRegistry.isweak(scalar)
-                        && scalar.type == RuntimeScalarType.CODE
+                if (scalar.type == RuntimeScalarType.CODE
                         && scalar.value instanceof RuntimeCode code
+                        && !WeakRefRegistry.isweak(scalar)
                         && argumentAliasContainer(scalar) == null
                         && (hasNoCaptureMetadata(code) || hasCapturedPadValues(code))
                         && !code.hasIndependentPerlOwnerSlotForArgument()) {
@@ -206,13 +215,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     owner.acquireCountedIdentity(code);
                     temporaryCodeArgumentOwners.add(owner);
                 }
-                boolean pendingStrongRelease = !WeakRefRegistry.isweak(scalar)
-                        && ((scalar.type & RuntimeScalarType.REFERENCE_BIT) != 0
+                boolean pendingStrongRelease = ((scalar.type & RuntimeScalarType.REFERENCE_BIT) != 0
                             || scalar.type == RuntimeScalarType.GLOB
                             || scalar.type == RuntimeScalarType.CODE)
                         && scalar.value instanceof RuntimeBase referent
+                        && !WeakRefRegistry.isweak(scalar)
                         && MortalList.hasPendingStrongReleaseFor(referent);
-                if (hasPersistentArgumentCell(scalar)
+                if (persistentCell
                         || hasCurrentCountedCellOwner(scalar)
                         || pendingStrongRelease) {
                     argumentAliasOwners.add(scalar.retainArgumentAliasOwner());
@@ -235,8 +244,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
 
         private boolean needsStagedArgumentValueOwner(RuntimeScalar scalar) {
-            if (scalar == null || WeakRefRegistry.isweak(scalar)
-                    || (scalar.type & RuntimeScalarType.REFERENCE_BIT) == 0
+            if (scalar == null || (scalar.type & RuntimeScalarType.REFERENCE_BIT) == 0
+                    || WeakRefRegistry.isweak(scalar)
                     || !(scalar.value instanceof RuntimeBase referent)) {
                 return false;
             }
@@ -313,6 +322,15 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             return args;
         }
 
+        RuntimeArray materializedArgumentsIfPresent() {
+            return materializedArguments;
+        }
+
+        @Override
+        public RuntimeArray getArrayOfAlias() {
+            return toRuntimeArray();
+        }
+
         public void finish() {
             ownerState.callArgumentFrames.remove(this);
             Throwable failure = null;
@@ -337,14 +355,16 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     }
                 }
             }
-            TemporaryArgumentCell[] temporaryCells =
-                    temporaryArgumentCells.values().toArray(new TemporaryArgumentCell[0]);
-            temporaryArgumentCells.clear();
-            for (TemporaryArgumentCell temporaryCell : temporaryCells) {
-                RuntimeScalar scalar = temporaryCell.scalar;
-                if (!cleanedArgumentCells.contains(scalar) && temporaryCell.wasChanged()) {
-                    failure = attemptCleanup(
-                            failure, () -> RuntimeScalar.scopeExitCleanup(scalar));
+            if (!temporaryArgumentCells.isEmpty()) {
+                TemporaryArgumentCell[] temporaryCells =
+                        temporaryArgumentCells.values().toArray(new TemporaryArgumentCell[0]);
+                temporaryArgumentCells.clear();
+                for (TemporaryArgumentCell temporaryCell : temporaryCells) {
+                    RuntimeScalar scalar = temporaryCell.scalar;
+                    if (!cleanedArgumentCells.contains(scalar) && temporaryCell.wasChanged()) {
+                        failure = attemptCleanup(
+                                failure, () -> RuntimeScalar.scopeExitCleanup(scalar));
+                    }
                 }
             }
             failure = releaseStagedArgumentOwners(listResultOwners, failure);
@@ -369,6 +389,27 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             ArrayList<ArgumentContainerOwner> transferred = new ArrayList<>(argumentContainerOwners);
             argumentContainerOwners.clear();
             return transferred;
+        }
+
+        private List<ArgumentContainerOwner> transferStagedContainerOwners() {
+            ArrayList<ArgumentContainerOwner> transferred = new ArrayList<>(argumentContainerOwners);
+            argumentContainerOwners.clear();
+            return transferred;
+        }
+
+        private boolean hasPlainScalarArguments() {
+            for (int i = 0; i < size; i++) {
+                if (values[i] == null || values[i].getClass() != RuntimeScalar.class
+                        || ((RuntimeScalar) values[i]).type == RuntimeScalarType.CODE) return false;
+            }
+            return true;
+        }
+
+        private void prependMethodInvocant(RuntimeScalar invocant) {
+            int previousSize = size;
+            add(invocant);
+            System.arraycopy(values, 0, values, 1, previousSize);
+            values[0] = invocant;
         }
 
         /** Release a partially evaluated call that will never enter its callee. */
@@ -661,7 +702,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     public static CallArguments newCallArguments(int capacity) {
-        return new CallArguments(capacity);
+        return newCallArguments(capacity, PerlRuntime.current().executionState());
+    }
+
+    public static CallArguments newCallArguments(int capacity, ExecutionRuntimeState executionState) {
+        return new CallArguments(capacity, executionState);
     }
 
     /**
@@ -1518,6 +1563,43 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         state.evalPseudoConstantScopes.add(null);  // lazy: allocate only when a sub is promoted
     }
 
+    /** Start observing backends used by subsequent string eval executions. */
+    public static void startEvalBackendObservation() {
+        PerlRuntime.current().executionState().observedEvalBackends = 0;
+    }
+
+    /** Stop observation and report all backends seen since it was started. */
+    public static String stopEvalBackendObservation() {
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        int observed = state.observedEvalBackends;
+        state.observedEvalBackends = -1;
+        return switch (observed) {
+            case 1 -> "jvm";
+            case 2 -> "interpreter";
+            case 3 -> "mixed";
+            default -> "unknown";
+        };
+    }
+
+    /** Enter an actual string-eval body, recording its backend when requested. */
+    public static void incrementEvalDepthForCode(RuntimeCode code) {
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        if (state.observedEvalBackends >= 0) {
+            if (code == null || code.isBuiltin || code.compilerSupplier != null
+                    || (code.subroutine == null && code.methodHandle == null
+                        && !(code instanceof InterpretedCode))) {
+                state.observedEvalBackends |= 4;
+            } else if (code instanceof InterpretedCode || code.codeObject instanceof InterpretedCode
+                    || code.subroutine instanceof InterpretedCode) {
+                state.observedEvalBackends |= 2;
+            } else {
+                state.observedEvalBackends |= 1;
+            }
+        }
+        state.evalDepth++;
+        state.evalPseudoConstantScopes.add(null);
+    }
+
     public static void decrementEvalDepth() {
         ExecutionRuntimeState state = PerlRuntime.current().executionState();
         java.util.LinkedHashMap<String, RuntimeScalar> promotions =
@@ -1576,7 +1658,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * Push/pop is handled by RuntimeCode.apply() methods.
      * Access via getCurrentArgs() for Java-implemented functions that need caller's @_.
      */
-    private static Deque<RuntimeArray> argsStack() {
+    private static ArgumentFrameStack argsStack() {
         return PerlRuntime.current().executionState().argsStack;
     }
 
@@ -1714,15 +1796,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
         private int removeAllLexicalCells(RuntimeBase cell) {
             if (cells == null) return 0;
-            int removed = 0;
-            for (Map.Entry<String, RuntimeBase> entry
-                    : new ArrayList<>(cells.entrySet())) {
+            // Collect matches first: removal mutates the map, but most frames
+            // hold no matching name and must not pay for a copy.
+            List<String> names = null;
+            for (Map.Entry<String, RuntimeBase> entry : cells.entrySet()) {
                 if (entry.getValue() == cell) {
-                    remove(entry.getKey());
-                    removed++;
+                    if (names == null) names = new ArrayList<>(2);
+                    names.add(entry.getKey());
                 }
             }
-            return removed;
+            if (names == null) return 0;
+            for (String name : names) remove(name);
+            return names.size();
         }
 
     }
@@ -1808,8 +1893,54 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * @return The current @_ array, or null if not in a subroutine
      */
     public static RuntimeArray getCurrentArgs() {
-        Deque<RuntimeArray> stack = argsStack();
+        ArgumentFrameStack stack = argsStack();
         return stack.isEmpty() ? null : stack.peek();
+    }
+
+    /** Resolve a deferred generated-method parameter on its first use. */
+    public static RuntimeArray materializeJvmArguments(RuntimeArray arguments) {
+        if (arguments != null) return arguments;
+        RuntimeArray active = getCurrentArgs();
+        if (active == null) throw new IllegalStateException("missing active argument frame");
+        return active;
+    }
+
+    /** Capture the current argument frame before evaluating a subscript. */
+    public static Object captureArgumentFrame(RuntimeArray arguments) {
+        if (arguments != null) return arguments;
+        Object frame = PerlRuntime.current().executionState().argsStack.peekFrame();
+        if (frame == null) throw new IllegalStateException("missing active argument frame");
+        return frame;
+    }
+
+    /** Read an existing scalar alias without constructing an unobserved array. */
+    public static RuntimeScalar getArgumentElement(Object frame, int index) {
+        if (frame instanceof CallArguments staged) {
+            RuntimeArray array = staged.materializedArgumentsIfPresent();
+            if (array == null && staged.hasPlainScalarArguments()) {
+                int normalized = index < 0 ? staged.size + index : index;
+                if (normalized >= 0 && normalized < staged.size) {
+                    return (RuntimeScalar) staged.values[normalized];
+                }
+            }
+            return staged.toRuntimeArray().get(index);
+        }
+        return ((RuntimeArray) frame).get(index);
+    }
+
+    public static RuntimeScalar getArgumentElement(Object frame, RuntimeScalar index) {
+        if (frame instanceof CallArguments staged && staged.materializedArgumentsIfPresent() == null
+                && staged.hasPlainScalarArguments() && index != null
+                && index.getClass() == RuntimeScalar.class && index.type == INTEGER) {
+            int value = index.getInt();
+            int normalized = value < 0 ? staged.size + value : value;
+            if (normalized >= 0 && normalized < staged.size) {
+                return (RuntimeScalar) staged.values[normalized];
+            }
+        }
+        RuntimeArray array = frame instanceof CallArguments staged
+                ? staged.toRuntimeArray() : (RuntimeArray) frame;
+        return array.get(index);
     }
 
     /**
@@ -1868,12 +1999,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     /** Return the active call's live @_ array at the given stack depth. */
     public static RuntimeArray getActiveArgsAt(int depth) {
-        if (depth < 0) return null;
-        int i = 0;
-        for (RuntimeArray args : argsStack()) {
-            if (i++ == depth) return args;
-        }
-        return null;
+        return argsStack().getAt(depth);
     }
 
     /** Resolve {@code __CLASS__} from the active method or constructor invocant. */
@@ -2125,10 +2251,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         // it. Once a slot release reaches this point, capture liveness comes
         // from the remaining owner identities and non-scalar CODE roots.
         if (PerlRuntime.currentOrNull() == null
-                || hasPerlOwnerForCaptureOtherThan(null)
                 || (padConstantOwnerSlots.isEmpty()
                     && codeTemplateOwnerSlots.isEmpty()
-                    && compiledDirectCallSiteOwners.isEmpty())) {
+                    && compiledDirectCallSiteOwners.isEmpty())
+                || hasPerlOwnerForCaptureOtherThan(null)) {
             return;
         }
         clearPadConstantWeakRefs();
@@ -2707,6 +2833,16 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
     }
 
+    /** Complete the common initialization path for a plain scalar {@code my}. */
+    public static RuntimeScalar finishMyScalarInitialization(
+            RuntimeBase currentSub, RuntimeScalar scalar, String variableName) {
+        RuntimeScalar resolved = (RuntimeScalar) resolveLexicalAlias(
+                currentSub, scalar, variableName);
+        resolved.setLexicalDisplayName(variableName);
+        registerCurrentActiveLexical(variableName, resolved);
+        return resolved;
+    }
+
     /** Backfill lexical owner identities when registration follows the first pad bind. */
     static void noteMyVarRegistered(RuntimeBase cell) {
         if (!(cell instanceof RuntimeArray || cell instanceof RuntimeHash
@@ -2798,13 +2934,19 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         for (ActiveLexicalFrame frame : activeLexicalFrames(state)) {
             removed += frame.removeAllLexicalCells(cell);
         }
-        for (Map.Entry<String, RuntimeBase> entry
-                : new ArrayList<>(state.topLevelLexicals.entrySet())) {
+        List<String> topLevelNames = null;
+        for (Map.Entry<String, RuntimeBase> entry : state.topLevelLexicals.entrySet()) {
             if (entry.getValue() != cell) continue;
-            state.topLevelLexicals.remove(entry.getKey());
-            PerlOwnerSlot ownerSlot = state.topLevelLexicalOwnerSlots.remove(entry.getKey());
-            if (ownerSlot != null) ownerSlot.release();
-            removed++;
+            if (topLevelNames == null) topLevelNames = new ArrayList<>(2);
+            topLevelNames.add(entry.getKey());
+        }
+        if (topLevelNames != null) {
+            for (String name : topLevelNames) {
+                state.topLevelLexicals.remove(name);
+                PerlOwnerSlot ownerSlot = state.topLevelLexicalOwnerSlots.remove(name);
+                if (ownerSlot != null) ownerSlot.release();
+                removed++;
+            }
         }
         return removed;
     }
@@ -2872,13 +3014,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * @return The caller's @_ array, or null if not available
      */
     public static RuntimeArray getCallerArgs() {
-        Deque<RuntimeArray> stack = argsStack();
-        if (stack.size() < 2) {
-            return null;
-        }
-        // Convert to array to access by index (skip top element)
-        RuntimeArray[] arr = stack.toArray(new RuntimeArray[0]);
-        return arr[1];
+        return argsStack().getAt(1);
     }
 
     /**
@@ -2981,6 +3117,39 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
     }
 
+    private static void pushStagedArgs(CallArguments staged, ExecutionRuntimeState state) {
+        ArrayList<RuntimeScalar> original = new ArrayList<>(staged.size);
+        ArrayList<RuntimeScalar.ArgumentAliasOwner> aliases = new ArrayList<>();
+        List<ArgumentContainerOwner> containers = null;
+        boolean argsPushed = false, aliasesPushed = false, containersPushed = false;
+        boolean pristinePushed = false;
+        try {
+            for (int i = 0; i < staged.size; i++) {
+                RuntimeScalar scalar = (RuntimeScalar) staged.values[i];
+                original.add(scalar);
+                if (hasPersistentArgumentCell(scalar)) aliases.add(scalar.retainArgumentAliasOwner());
+            }
+            containers = staged.transferStagedContainerOwners();
+            state.argsStack.pushStaged(staged);
+            argsPushed = true;
+            state.argumentAliasOwnerFrames.push(aliases);
+            aliasesPushed = true;
+            state.argumentContainerOwnerFrames.push(containers);
+            containersPushed = true;
+            state.pristineArgsStack.push(original.isEmpty() ? EMPTY_ARGUMENT_SNAPSHOT : original);
+            pristinePushed = true;
+            state.inheritedArgumentFrames.push(false);
+        } catch (Throwable failure) {
+            if (pristinePushed) popPristineArgs(state);
+            if (containersPushed) state.argumentContainerOwnerFrames.pop();
+            if (aliasesPushed) state.argumentAliasOwnerFrames.pop();
+            if (argsPushed) state.argsStack.popIfMaterialized();
+            Throwable pending = releaseArgumentAliasOwners(aliases, failure);
+            if (containers != null) pending = releaseArgumentContainerOwners(containers, pending);
+            rethrowCleanupFailure(pending);
+        }
+    }
+
     private static void retainArgumentAliasOwners(
             RuntimeArray args, List<RuntimeScalar.ArgumentAliasOwner> owners) {
         for (RuntimeScalar scalar : args.elements) {
@@ -2993,6 +3162,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         Deque<List<RuntimeScalar>> stack = executionState.pristineArgsStack;
         if (stack.isEmpty()) return;
         List<RuntimeScalar> frame = stack.pop();
+        // An index is built only when argument identity is queried. Without
+        // one there is nothing to retire, even if the same frame is active
+        // elsewhere on the stack (as with the shared empty snapshot).
+        if (!executionState.pristineArgsIdentityIndex.containsKey(frame)) return;
         boolean stillActive = false;
         for (List<RuntimeScalar> activeFrame : stack) {
             if (activeFrame == frame) {
@@ -3108,13 +3281,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         PerlRuntime runtime = PerlRuntime.currentOrNull();
         if (runtime == null) return;
         ExecutionRuntimeState state = runtime.executionState();
-        Iterator<RuntimeArray> argumentFrames = state.argsStack.iterator();
+        Iterator<Object> argumentFrames = state.argsStack.rawFrames();
         Iterator<List<RuntimeScalar.ArgumentAliasOwner>> ownerFrames =
                 state.argumentAliasOwnerFrames.iterator();
         while (argumentFrames.hasNext() && ownerFrames.hasNext()) {
-            RuntimeArray activeArgs = argumentFrames.next();
+            Object activeArgs = argumentFrames.next();
             List<RuntimeScalar.ArgumentAliasOwner> owners = ownerFrames.next();
-            if (activeArgs != args) continue;
+            if (!ArgumentFrameStack.ownsMaterializedArray(activeArgs, args)) continue;
             RuntimeScalar.ArgumentAliasOwner aliasOwnerToRelease = null;
             for (Iterator<RuntimeScalar.ArgumentAliasOwner> iterator = owners.iterator();
                     iterator.hasNext();) {
@@ -3220,13 +3393,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private static void popArgs(ExecutionRuntimeState executionState) {
-        Deque<RuntimeArray> stack = executionState.argsStack;
+        ArgumentFrameStack stack = executionState.argsStack;
         boolean inheritedArgumentFrame = !executionState.inheritedArgumentFrames.isEmpty()
                 && executionState.inheritedArgumentFrames.pop();
         RuntimeArray exitedArgs = null;
         Throwable failure = null;
         if (!inheritedArgumentFrame && !stack.isEmpty()) {
-            exitedArgs = stack.pop();
+            exitedArgs = stack.popIfMaterialized();
             if (!executionState.argumentAliasOwnerFrames.isEmpty()) {
                 failure = releaseArgumentAliasOwners(
                         executionState.argumentAliasOwnerFrames.pop(), failure);
@@ -3337,12 +3510,52 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         Set<RuntimeScalar> aliases = executionState.pristineArgsIdentityIndex.get(frame);
         if (aliases != null) return aliases;
         if (frame.isEmpty()) return Set.of();
-        aliases = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (RuntimeScalar argument : frame) {
-            if (argument != null) aliases.add(argument);
+        if (frame.size() <= SMALL_ARGUMENT_FRAME) {
+            aliases = new SmallIdentitySet(frame);
+        } else {
+            aliases = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (RuntimeScalar argument : frame) {
+                if (argument != null) aliases.add(argument);
+            }
         }
         executionState.pristineArgsIdentityIndex.put(frame, aliases);
         return aliases;
+    }
+
+    private static final int SMALL_ARGUMENT_FRAME = 8;
+
+    /** Immutable identity set over a short argument frame; cheaper than a hash map per call. */
+    private static final class SmallIdentitySet extends java.util.AbstractSet<RuntimeScalar> {
+        private final RuntimeScalar[] members;
+
+        SmallIdentitySet(List<RuntimeScalar> frame) {
+            RuntimeScalar[] collected = new RuntimeScalar[frame.size()];
+            int count = 0;
+            for (int i = 0, n = collected.length; i < n; i++) {
+                RuntimeScalar member = frame.get(i);
+                if (member != null) collected[count++] = member;
+            }
+            members = count == collected.length
+                    ? collected : java.util.Arrays.copyOf(collected, count);
+        }
+
+        @Override
+        public boolean contains(Object candidate) {
+            for (RuntimeScalar member : members) {
+                if (member == candidate) return true;
+            }
+            return false;
+        }
+
+        @Override
+        public Iterator<RuntimeScalar> iterator() {
+            return java.util.Arrays.asList(members).iterator();
+        }
+
+        @Override
+        public int size() {
+            return members.length;
+        }
     }
 
     /** Resolve the explicit source frame associated with a queued scalar owner. */
@@ -3689,9 +3902,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     /** Acquire rvalue reference owners before lexical cleanup can retire their referents. */
     public static RuntimeBase prepareScopeReturn(
             RuntimeBase returned, int callContext, boolean copyScalars) {
-        if (!copyScalars || callContext == RuntimeContextType.VOID
-                || callContext == RuntimeContextType.LVALUE
-                || callContext == RuntimeContextType.LVALUE_LIST) return returned;
+        if (callContext == RuntimeContextType.LVALUE
+                || callContext == RuntimeContextType.LVALUE_LIST) {
+            retainTiedScopeResultOwners(returned);
+            return returned;
+        }
+        if (!copyScalars || callContext == RuntimeContextType.VOID) return returned;
         // A CODE object can reach this path directly from a `do` block or
         // conditional expression without first passing through a RuntimeScalar.
         // Acquire the return owner before the expression's lexical scope exits.
@@ -3837,7 +4053,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             return;
         }
         if (value instanceof RuntimeScalar scalar
-                && scalar.type == RuntimeScalarType.READONLY_SCALAR) {
+                && scalar.type == RuntimeScalarType.READONLY_SCALAR
+                && (!(scalar instanceof RuntimeBaseProxy)
+                    || scalar instanceof RuntimeScalarReadOnly)) {
             throw new PerlCompilerException("Can't return a readonly value from lvalue subroutine");
         }
         if (value instanceof RuntimeControlFlowList flow
@@ -3906,7 +4124,40 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         if (!isLvalueCode(code)) {
             return;
         }
+        if (value instanceof RuntimeScalar scalar && scalar.isKeysLvalue()) {
+            // The keys-specific list-assignment diagnostic belongs to the
+            // assignment operation after the lvalue call returns.
+            return;
+        }
         requireWritableLvalueReturn(callContext, value);
+        if (value instanceof RuntimeControlFlowList flow
+                && flow.getControlFlowType() == ControlFlowType.RETURN) {
+            requireInterpreterLvalueReturn(code, flow.getReturnValue(), callContext);
+            return;
+        }
+        if (value instanceof RuntimeList list) {
+            if (callContext == RuntimeContextType.LVALUE_LIST && list.keyValueHashSlice) {
+                // Key expressions are read-only metadata; only the alternating
+                // value cells are returned as foreach lvalues.
+                for (int index = 1; index < list.elements.size(); index += 2) {
+                    requireInterpreterLvalueReturn(code, list.elements.get(index), callContext);
+                }
+                return;
+            }
+            for (RuntimeBase element : list.elements) {
+                requireInterpreterLvalueReturn(code, element, callContext);
+            }
+            return;
+        }
+        if (callContext == RuntimeContextType.LVALUE
+                && value instanceof RuntimeScalar scalar
+                && !scalar.isKeysLvalue()
+                && !(scalar instanceof RuntimeBaseProxy)
+                && !(scalar.type == RuntimeScalarType.TIED_SCALAR
+                    && scalar.value instanceof TiedVariableBase)
+                && !scalar.hasDurableLvalueStorage()) {
+            throw new PerlCompilerException("Can't return a readonly value from lvalue subroutine");
+        }
         if (callContext != RuntimeContextType.LVALUE
                 || !(value instanceof RuntimeScalar scalar)
                 || scalar.type != RuntimeScalarType.UNDEF
@@ -5451,6 +5702,38 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
     }
 
+    /**
+     * Exception handler for generated subroutines whose lexicals are not
+     * registered on {@link MyVarCleanupStack} (see CleanupNeededVisitor).
+     * Any operator can throw, so without this a lexical that copied a
+     * reference argument would keep its referent's count after the frame is
+     * gone. $SIG{__DIE__} runs first because Perl calls it before unwinding,
+     * while these lexicals still own their values. Non-local returns and
+     * exit keep their established handling at the call boundary.
+     *
+     * @return the throwable the generated handler must rethrow
+     */
+    public static Throwable retireUnregisteredLexicalsOnThrow(
+            Throwable thrown, Object[] locals, String[] scalarNames) {
+        if (thrown instanceof PerlNonLocalReturnException
+                || thrown instanceof PerlExitException
+                || thrown instanceof PerlThreadExitException) {
+            return thrown;
+        }
+        if (thrown instanceof RuntimeException runtimeException) {
+            thrown = WarnDie.maybeInvokeUnhandledDieHandler(runtimeException);
+        }
+        for (int i = 0; i < locals.length; i++) {
+            Object local = locals[i];
+            if (local == null) continue;
+            MortalList.evalExceptionScopeCleanup(local);
+            if (scalarNames[i] != null && local instanceof RuntimeBase cell) {
+                unbindCurrentActiveLexical(cell, scalarNames[i]);
+            }
+        }
+        return thrown;
+    }
+
     /** Unbind the innermost exact name/cell binding when a backend unwinds a scope. */
     public static void unbindCurrentActiveLexical(RuntimeBase cell, String variableName) {
         if (cell == null || variableName == null || PerlRuntime.currentOrNull() == null) return;
@@ -5476,7 +5759,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * state-variable store), so preserve that source identity at binding time.
      */
     private void tagGeneratedLexicalSubCell(String variableName, RuntimeBase cell) {
-        if (!(cell instanceof RuntimeScalar scalar) || scalar.lexicalSubName != null) {
+        if (!(cell instanceof RuntimeScalar scalar) || scalar.lexicalSubName != null
+                || !variableName.contains("__lexsub_")) {
             return;
         }
         String name = variableName.startsWith("$") ? variableName.substring(1) : variableName;
@@ -8613,7 +8897,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
             // Execute the interpreted code
             // Track eval depth for $^S support
-            incrementEvalDepth();
+            incrementEvalDepthForCode(interpretedCode);
             pushActiveEvalSource(evalFilename, evalString);
             try {
                 // Eval STRING is an execution boundary: resolve a goto &sub
@@ -9091,10 +9375,72 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                          CallArguments args, String autoboxBindings,
                                          int callContext) {
         try {
+            RuntimeCode deferred = deferredCachedMethod(callsiteId, runtimeScalar, method,
+                    args, autoboxBindings, callContext);
+            if (deferred != null) {
+                return invokeDeferredCachedMethod(deferred, runtimeScalar, args, callContext);
+            }
             return callCached(callsiteId, runtimeScalar, method, currentSub,
-                    args.argumentValues(), autoboxBindings, callContext);
+                    args.toRuntimeArray(), autoboxBindings, callContext);
         } finally {
             args.finish();
+        }
+    }
+
+    private static RuntimeCode deferredCachedMethod(int callsiteId, RuntimeScalar invocant,
+            RuntimeScalar method, CallArguments args, String autoboxBindings, int context) {
+        if (autoboxBindings != null || invocant == null || method == null
+                || invocant.getClass() != RuntimeScalar.class
+                || args.size >= args.values.length || !args.hasPlainScalarArguments()
+                || DebugState.isDebugMode() || context == RuntimeContextType.METHOD_CODEREF) return null;
+        int blessId = methodInvocantBlessId(invocant, method);
+        if (blessId == 0) return null;
+        PerlRuntime runtime = PerlRuntime.current();
+        RuntimeCode code = runtime.runtimeCodeState().cachedInlineMethod(
+                callsiteId, blessId, System.identityHashCode(method.value));
+        if (code == null || code.compilerSupplier != null || code.codeObject == null
+                || !(code.codeObject.getClass().getClassLoader()
+                        instanceof org.perlonjava.backend.jvm.CustomClassLoader)
+                || code.isBuiltin || code.isMapGrepBlock || code.isEvalBlock
+                || code.isClassMethod || code.isClosurePrototype || code.constantValue != null
+                || code.stableHashMutationMethodKeys != null
+                || code.autoloadVariableName != null || !code.signatureNamedParams.isEmpty()
+                || "%".equals(code.signatureSlurpySigil)
+                || (code.boundRuntime != null && code.boundRuntime != runtime)) return null;
+        return code;
+    }
+
+    private static RuntimeList invokeDeferredCachedMethod(RuntimeCode code, RuntimeScalar invocant,
+            CallArguments args, int callContext) {
+        PerlRuntime runtime = PerlRuntime.current();
+        ExecutionRuntimeState state = runtime.executionState();
+        int cleanupMark = MyVarCleanupStack.pushMark(state);
+        try {
+            MethodInvocantLease hold = acquireInternalMethodInvocantHold(invocant);
+            RuntimeScalar.ArgumentAliasOwner alias = hold == null
+                    ? acquireUntrackedMethodInvocantAlias(invocant, null) : null;
+            try {
+                args.prependMethodInvocant(methodInvocantArgument(invocant));
+                MortalList.pushMark(runtime.lifecycleState);
+                try {
+                    return applyCachedMethod(code, null, callContext, runtime, args);
+                } finally {
+                    MortalList.popMark(runtime.lifecycleState);
+                }
+            } finally {
+                try { if (hold != null) hold.release(false); }
+                finally { releaseMethodInvocantAlias(alias); }
+            }
+        } catch (RuntimeException e) {
+            if (!(e instanceof PerlExitException)) {
+                MyVarCleanupStack.unwindTo(cleanupMark, state);
+                MortalList.flush();
+            }
+            throw e;
+        } finally {
+            if (state.myVarCleanupStack.size() > cleanupMark) {
+                MyVarCleanupStack.popMark(cleanupMark, state);
+            }
         }
     }
 
@@ -9225,23 +9571,41 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             return callCached(callsiteId, runtimeScalar.tiedFetch(), method,
                     currentSub, methodArgs, autoboxBindings, callContext);
         }
-        MethodInvocantLease pjMethodInvHold = acquireInternalMethodInvocantHold(runtimeScalar);
+        int blessId = methodInvocantBlessId(runtimeScalar, method);
+        int methodHash = 0;
+        RuntimeCodeRuntimeState runtimeCodeState = null;
+        RuntimeCode cachedCode = null;
+        if (blessId != 0) {
+            methodHash = System.identityHashCode(method.value);
+            runtimeCodeState = methodRuntime.runtimeCodeState();
+            cachedCode = runtimeCodeState.cachedInlineMethod(callsiteId, blessId, methodHash);
+            if (cachedCode != null
+                    && cachedCode.subroutine == null && cachedCode.methodHandle == null) {
+                cachedCode = null;
+            }
+        }
+        if (blessId == 0 && (autoboxBindings == null || autoboxBindings.isEmpty())
+                && (method.type == RuntimeScalarType.STRING
+                        || method.type == RuntimeScalarType.BYTE_STRING)) {
+            RuntimeCode classMethod = cachedClassNameInvocantMethod(
+                    callsiteId, runtimeScalar, method, currentSub, methodRuntime);
+            if (classMethod != null) {
+                // A class-name string owns no referent, so no invocant hold is needed.
+                return invokeCachedMethodHit(classMethod, runtimeScalar, method,
+                        methodArgs, callContext, 0, methodRuntime, false);
+            }
+        }
+        boolean deferInvocantHold = cachedCode != null
+                && canDeferStableHashMethodInvocantHold(cachedCode, callContext);
+        MethodInvocantLease pjMethodInvHold = deferInvocantHold
+                ? null : acquireInternalMethodInvocantHold(runtimeScalar);
         RuntimeScalar.ArgumentAliasOwner argumentAliasHold =
-                pjMethodInvHold == null ? acquireUntrackedMethodInvocantAlias(runtimeScalar, null) : null;
+                deferInvocantHold || pjMethodInvHold != null
+                        ? null : acquireUntrackedMethodInvocantAlias(runtimeScalar, null);
         try {
-            int blessId = methodInvocantBlessId(runtimeScalar, method);
-            int methodHash = 0;
-            RuntimeCodeRuntimeState runtimeCodeState = null;
-            if (blessId != 0) {
-                methodHash = System.identityHashCode(method.value);
-                runtimeCodeState = methodRuntime.runtimeCodeState();
-                RuntimeCode cachedCode = runtimeCodeState.cachedInlineMethod(
-                        callsiteId, blessId, methodHash);
-                if (cachedCode != null
-                        && (cachedCode.subroutine != null || cachedCode.methodHandle != null)) {
-                    return invokeCachedMethodHit(cachedCode, runtimeScalar, method,
-                            methodArgs, callContext, blessId, methodRuntime);
-                }
+            if (cachedCode != null) {
+                return invokeCachedMethodHit(cachedCode, runtimeScalar, method,
+                        methodArgs, callContext, blessId, methodRuntime, deferInvocantHold);
             }
             return callCachedMethodMiss(callsiteId, runtimeScalar, method, currentSub,
                     methodArgs, callContext, blessId, methodHash,
@@ -9253,6 +9617,87 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 releaseMethodInvocantAlias(argumentAliasHold);
             }
         }
+    }
+
+    /**
+     * Resolve {@code "Class"->method} through the per-call-site class-name cache.
+     * Returns null whenever the general dispatcher must decide: the string names
+     * an open filehandle, the method is qualified or autoloaded, or the body is
+     * not compiled yet. Opening a filehandle does not invalidate method caches,
+     * so every hit re-probes the cached glob name.
+     */
+    private static RuntimeCode cachedClassNameInvocantMethod(
+            int callsiteId, RuntimeScalar runtimeScalar, RuntimeScalar method,
+            RuntimeScalar currentSub, PerlRuntime methodRuntime) {
+        RuntimeScalar invocant = runtimeScalar;
+        while (invocant.type == RuntimeScalarType.READONLY_SCALAR) {
+            invocant = (RuntimeScalar) invocant.value;
+        }
+        if (invocant.type != RuntimeScalarType.STRING
+                && invocant.type != RuntimeScalarType.BYTE_STRING) {
+            return null;
+        }
+        String invocantName = invocant.toString();
+        if (invocantName.isEmpty()) return null;
+        String methodName = method.toString();
+        String currentPackage = currentSub != null
+                && currentSub.type == RuntimeScalarType.CODE
+                && currentSub.value instanceof RuntimeCode callerCode
+                ? callerCode.packageName : getActivePackageName();
+        if (currentPackage == null) currentPackage = "main";
+        RuntimeCodeRuntimeState state = methodRuntime.runtimeCodeState();
+        int index = state.cachedClassMethodIndex(
+                callsiteId, invocantName, methodName, currentPackage);
+        if (index >= 0) {
+            RuntimeCode code = state.classMethodCacheCode[index];
+            if (code.compilerSupplier == null
+                    && (code.subroutine != null || code.methodHandle != null)
+                    && !GlobalVariable.isGlobalIODefined(GlobalVariable.resolveAliasedFqn(
+                            state.classMethodCacheGlobName[index]))) {
+                return code;
+            }
+            return null;
+        }
+        if (methodName.contains("::") || methodName.startsWith(INDIRECT_BLOCK_METHOD_PREFIX)) {
+            return null;
+        }
+        String globName = NameNormalizer.normalizeVariableName(invocantName, currentPackage);
+        if (GlobalVariable.isGlobalIODefined(GlobalVariable.resolveAliasedFqn(globName))) {
+            return null;
+        }
+        String perlClassName = normalizeClassNameInvocant(invocantName);
+        if ("__ANON__".equals(perlClassName)) return null;
+        RuntimeScalar resolved = InheritanceResolver.findMethodInHierarchy(
+                methodName, perlClassName, null, 0);
+        if (resolved == null || resolved.type != RuntimeScalarType.CODE
+                || !(resolved.value instanceof RuntimeCode code)) {
+            return null;
+        }
+        if (code.compilerSupplier != null || code.autoloadVariableName != null
+                || (code.subroutine == null && code.methodHandle == null)) {
+            return null;
+        }
+        state.cacheClassMethod(callsiteId, invocantName, methodName, currentPackage,
+                globName, code);
+        return code;
+    }
+
+    /**
+     * The package a non-empty class-name invocant string addresses. Perl
+     * drops one leading "::" and a leading "main::" that qualifies a further
+     * name, but keeps a trailing "::": the string "Foo::" names the package
+     * whose symbols live in "Foo::::". Barewords such as Foo::->new are
+     * stripped by the parser, not here.
+     */
+    private static String normalizeClassNameInvocant(String perlClassName) {
+        if (perlClassName.equals("::")) {
+            // The root-package spelling `"::"->method` addresses the
+            // deliberately distinct main:::: namespace (perl5 op/method),
+            // whose package name is "::".
+            return "::";
+        }
+        perlClassName = NameNormalizer.canonicalPackageName(perlClassName);
+        return perlClassName.isEmpty() ? "main" : perlClassName;
     }
 
     private static int methodInvocantBlessId(RuntimeScalar runtimeScalar, RuntimeScalar method) {
@@ -9268,10 +9713,30 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 : 0;
     }
 
+    /**
+     * Whether a cached stable hash method may run before its invocant hold.
+     * The compiler proved that the body calls no subroutine and touches only
+     * literal hash fields and an integer argument; the runtime argument check
+     * then proves no overloading, tie or warning can run Perl code. Without a
+     * __DIE__ handler nothing can release the invocant during the call, so the
+     * hold is taken only if the call falls back to the general path.
+     */
+    private static boolean canDeferStableHashMethodInvocantHold(
+            RuntimeCode code, int callContext) {
+        boolean stableShape = code.stableHashMutationShapeFinalized
+                ? code.stableHashMutationShapeEligible
+                : hasStableHashMutationMethodShape(code);
+        return stableShape
+                && callContext == RuntimeContextType.SCALAR
+                && code.autoloadVariableName == null
+                && !DebugState.isDebugMode()
+                && !WarnDie.dieHandlerMayRun();
+    }
+
     private static RuntimeList invokeCachedMethodHit(
             RuntimeCode code, RuntimeScalar runtimeScalar, RuntimeScalar method,
             RuntimeArray methodArgs, int callContext, int blessId,
-            PerlRuntime methodRuntime) {
+            PerlRuntime methodRuntime, boolean invocantHoldDeferred) {
         RuntimeArray args = methodArgs;
         String[] stableHashKeys = code.stableHashMutationMethodKeys;
         boolean stableMethodArgumentRecycle = callContext == RuntimeContextType.SCALAR
@@ -9300,7 +9765,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             if (stableHashFastPath) {
                 return invokeStableHashMutationMethodHit(code, args, callContext, methodRuntime);
             }
-            return invokeGeneralCachedMethodHit(code, args, callContext, methodRuntime);
+            if (!invocantHoldDeferred) {
+                return invokeGeneralCachedMethodHit(code, args, callContext, methodRuntime);
+            }
+            MethodInvocantLease hold = acquireInternalMethodInvocantHold(runtimeScalar);
+            RuntimeScalar.ArgumentAliasOwner alias = hold == null
+                    ? acquireUntrackedMethodInvocantAlias(runtimeScalar, null) : null;
+            try {
+                return invokeGeneralCachedMethodHit(code, args, callContext, methodRuntime);
+            } finally {
+                try { if (hold != null) hold.release(false); }
+                finally { releaseMethodInvocantAlias(alias); }
+            }
         } catch (Throwable e) {
             if (e instanceof RuntimeException) throw (RuntimeException) e;
             throw new RuntimeException(e);
@@ -9447,18 +9923,70 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     private static RuntimeList applyCachedMethod(
             RuntimeCode code, RuntimeArray args, int callContext,
             PerlRuntime cachedRuntime) {
+        return applyCachedMethod(code, args, callContext, cachedRuntime, null);
+    }
+
+    private static RuntimeList applyCachedMethod(
+            RuntimeCode code, RuntimeArray args, int callContext,
+            PerlRuntime cachedRuntime, CallArguments staged) {
         int foreachSourceOwnerDepth = MortalList.foreachSourceOwnerDepth();
         try {
             RuntimeList result = withMethodHasArgs(code, () -> {
                 // Preserve LVALUE here: generated code performs the callable check
                 // from the raw context. Normalizing it first would silently turn a
                 // forbidden lvalue method assignment into an ordinary scalar call.
-                if (cachedRuntime != null && code.compilerSupplier == null
-                        && (code.boundRuntime == null || code.boundRuntime == cachedRuntime)
-                        && code.constantValue == null) {
-                    return code.apply(args, callContext, cachedRuntime);
+                // The cached path enters the instance apply directly, so it
+                // must save the caller's lexical context exactly as the static
+                // apply facades do; otherwise caller()[8..10], warnings::* and
+                // the callee's runtime warning bits see a stale outer frame.
+                org.perlonjava.runtime.CompilationRuntimeState compilationState =
+                        PerlRuntime.current().compilationState;
+                int callerCallSiteHints = WarningBitsRegistry.getCallSiteHints(compilationState);
+                String callerCallSiteWarningBits = WarningBitsRegistry.getCallSiteBits();
+                String warningBits = getWarningBitsForCode(code, compilationState);
+                if (warningBits != null) {
+                    WarningBitsRegistry.pushCurrent(warningBits, compilationState);
                 }
-                return code.apply(args, callContext);
+                String savedRuntimeWarningBits = compilationState.runtimeWarningBits;
+                compilationState.runtimeWarningBits = warningBits;
+                Set<String> savedRuntimeDisabledWarnings =
+                        compilationState.runtimeDisabledWarningCategories;
+                compilationState.runtimeDisabledWarningCategories =
+                        code.lexicalDisabledWarningCategories;
+                RuntimeScalar warningScopeScalar =
+                        GlobalVariable.getGlobalVariable(GlobalContext.WARNING_SCOPE);
+                int savedRuntimeWarningScope = enterCalleeWarningScope(warningScopeScalar);
+                WarningBitsRegistry.pushCallerBits(
+                        compilationState,
+                        callerDisabledWarningCategories(
+                                compilationState,
+                                savedRuntimeDisabledWarnings,
+                                savedRuntimeWarningScope));
+                WarningBitsRegistry.pushCallerHints(compilationState);
+                HintHashRegistry.pushCallerHintHash(compilationState);
+                org.perlonjava.runtime.FeatureFlagsRegistry.pushCallerFeatureFlags(compilationState);
+                WarningBitsRegistry.setCallSiteHints(compilationState, code.lexicalHints);
+                try {
+                    if (cachedRuntime != null && code.compilerSupplier == null
+                            && (code.boundRuntime == null || code.boundRuntime == cachedRuntime)
+                            && code.constantValue == null) {
+                        return code.apply(args, callContext, cachedRuntime, staged);
+                    }
+                    return code.apply(args, callContext);
+                } finally {
+                    WarningBitsRegistry.setCallSiteHints(compilationState, callerCallSiteHints);
+                    WarningBitsRegistry.setCallSiteBits(callerCallSiteWarningBits);
+                    HintHashRegistry.popCallerHintHash(compilationState);
+                    org.perlonjava.runtime.FeatureFlagsRegistry.popCallerFeatureFlags(compilationState);
+                    WarningBitsRegistry.popCallerHints(compilationState);
+                    WarningBitsRegistry.popCallerBits(compilationState);
+                    compilationState.runtimeWarningBits = savedRuntimeWarningBits;
+                    compilationState.runtimeDisabledWarningCategories = savedRuntimeDisabledWarnings;
+                    restoreCallerWarningScope(warningScopeScalar, savedRuntimeWarningScope);
+                    if (warningBits != null) {
+                        WarningBitsRegistry.popCurrent(compilationState);
+                    }
+                }
             });
             return finishCachedMethodResult(code, callContext, result);
         } catch (PerlNonLocalReturnException e) {
@@ -9512,7 +10040,26 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                                int callContext) {
         RuntimeCode code = method != null && method.type == RuntimeScalarType.CODE
                 && method.value instanceof RuntimeCode runtimeCode ? runtimeCode : null;
-        return withMethodHasArgs(code, () -> apply(method, args, callContext));
+        // Carp's destructor rethrow needs the DESTROY invocation location.
+        // Preserve it on the active CV so interpreter synthetic-eval frames
+        // do not replace the source line with the eval block's line.
+        CallerStack.CallerInfo directCallSite = code != null
+                && "DESTROY".equals(code.subName) ? CallerStack.peek(0) : null;
+        ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
+        if (directCallSite != null && directCallSite.filename() != null
+                && directCallSite.line() > 0) {
+            executionState.pendingDirectCallSites.push(directCallSite);
+        } else {
+            directCallSite = null;
+        }
+        try {
+            return withMethodHasArgs(code, () -> apply(method, args, callContext));
+        } finally {
+            if (directCallSite != null
+                    && executionState.pendingDirectCallSites.peek() == directCallSite) {
+                executionState.pendingDirectCallSites.pop();
+            }
+        }
     }
 
     private static RuntimeList withMethodHasArgs(
@@ -9667,23 +10214,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 return call(globRef, method, currentSub, args, callContext);
             }
             
-            if (perlClassName.equals("::")) {
-                // The root-package spelling `"::"->method` addresses the
-                // deliberately distinct main:::: namespace (perl5 op/method).
-                perlClassName = "main::::";
-            } else if (perlClassName.endsWith("::")) {
-                perlClassName = perlClassName.substring(0, perlClassName.length() - 2);
-            }
-            if (perlClassName.startsWith("::")) {
-                perlClassName = perlClassName.substring(2);
-            }
-            if (perlClassName.startsWith("main::")) {
-                perlClassName = perlClassName.substring(6);
-            }
-            if (perlClassName.isEmpty()) {
-                // Nothing left
-                perlClassName = "main";
-            }
+            perlClassName = normalizeClassNameInvocant(perlClassName);
         }
 
         // Method name can be:
@@ -10213,10 +10744,15 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     locationFile = locationFrameInfo.get(6);
                     locationLine = locationFrameInfo.get(7);
                 }
-                if (isCarpStackActive() && isDestroyActiveOnStack()
-                        && hasInterpreterEvalEntryLocation) {
-                    CallerStack.CallerInfo carpCallSite = activeCallerSiteAt(
-                            trackedActiveCodeFrame + 1);
+                if (requestedFrame > 0 && isCarpStackActive()
+                        && isDestroyActiveOnStack()) {
+                    // Carp walks caller frames while formatting errors. In a
+                    // fully interpreted eval, that walk can expose the
+                    // synthetic eval location instead of the preserved
+                    // DESTROY call site. Leave caller(0) untouched because
+                    // user die handlers rely on its immediate caller.
+                    CallerStack.CallerInfo carpCallSite =
+                            activeCallerSiteForSubroutine("DESTROY");
                     if (carpCallSite != null && carpCallSite.filename() != null
                             && carpCallSite.line() > 0) {
                         locationFile = carpCallSite.filename();
@@ -11045,6 +11581,41 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 return site;
             }
             previous = active;
+        }
+        return null;
+    }
+
+    private static CallerStack.CallerInfo activeCallerSiteForSubroutine(String subName) {
+        ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
+        Iterator<RuntimeCode> codeIterator = executionState.activeCodeStack.iterator();
+        Iterator<CallerStack.CallerInfo> siteIterator =
+                executionState.activeCodeCallSites.iterator();
+        RuntimeCode previous = null;
+        int logicalFrame = 0;
+        String callerPackage = null;
+        while (codeIterator.hasNext() && siteIterator.hasNext()) {
+            RuntimeCode active = codeIterator.next();
+            CallerStack.CallerInfo site = siteIterator.next();
+            if (isCompilerWrapperPair(active, previous)) continue;
+            if (subName.equals(active.subName)) {
+                if (site != null && site.filename() != null && site.line() > 0) {
+                    return site;
+                }
+                callerPackage = getCallerPackageAtCallerFrame(logicalFrame);
+                break;
+            }
+            logicalFrame++;
+            previous = active;
+        }
+        if (callerPackage != null) {
+            List<CallerStack.CallerInfo> callerSites = CallerStack.getStack();
+            for (int i = callerSites.size() - 1; i >= 0; i--) {
+                CallerStack.CallerInfo site = callerSites.get(i);
+                if (callerPackage.equals(site.packageName())
+                        && site.filename() != null && site.line() > 0) {
+                    return site;
+                }
+            }
         }
         return null;
     }
@@ -12266,7 +12837,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     // Eval STRING must allow next/last/redo to propagate to the enclosing scope.
     // The caller is responsible for handling RuntimeControlFlowList markers.
     public static RuntimeList applyEval(RuntimeScalar runtimeScalar, RuntimeArray a, int callContext) {
-        incrementEvalDepth();
+        incrementEvalDepthForCode(runtimeScalar != null && runtimeScalar.type == RuntimeScalarType.CODE
+                && runtimeScalar.value instanceof RuntimeCode code ? code : null);
         try {
             RuntimeList result = apply(runtimeScalar, a, callContext);
             result = resolveTailCalls(result, callContext);
@@ -12473,8 +13045,26 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeScalar runtimeScalar, String subroutineName,
             CallArguments stagedArguments, int callContext) {
         try {
+            stagedArguments.deferredTarget = null;
+            if (!"tailcall".equals(subroutineName) && runtimeScalar != null
+                    && runtimeScalar.type == RuntimeScalarType.CODE
+                    && runtimeScalar.value instanceof RuntimeCode code
+                    && code.compilerSupplier == null && code.codeObject != null
+                    && code.codeObject.getClass().getClassLoader()
+                            instanceof org.perlonjava.backend.jvm.CustomClassLoader
+                    && !code.isBuiltin && !code.isMapGrepBlock && !code.isEvalBlock
+                    && !code.isClassMethod && !code.isClosurePrototype
+                    && code.constantValue == null && code.signatureNamedParams.isEmpty()
+                    && !"%".equals(code.signatureSlurpySigil)
+                    && (code.boundRuntime == null || code.boundRuntime == PerlRuntime.current())
+                    && !DebugState.isDebugMode() && stagedArguments.hasPlainScalarArguments()) {
+                stagedArguments.deferredTarget = code;
+            }
+            // Preserve argument-alias side effects before the apply path
+            // rechecks the direct-call target.
+            if (stagedArguments.deferredTarget == null) stagedArguments.toRuntimeArray();
             return apply(runtimeScalar, subroutineName,
-                    (RuntimeBase) stagedArguments.toRuntimeArray(), callContext);
+                    (RuntimeBase) stagedArguments, callContext);
         } finally {
             stagedArguments.finish();
         }
@@ -12485,15 +13075,36 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                               RuntimeBase[] args, int callContext,
                                               String callerPackage, String callerFile,
                                               int callerLine) {
-        CallArguments stagedArguments = newCallArguments(args.length);
+        return applyAtLocation(runtimeScalar, subroutineName, args, callContext,
+                callerPackage, callerFile, callerLine, PerlRuntime.current().executionState());
+    }
+
+    public static RuntimeList applyAtLocation(RuntimeScalar runtimeScalar, String subroutineName,
+                                              RuntimeBase[] args, int callContext,
+                                              String callerPackage, String callerFile,
+                                              int callerLine, ExecutionRuntimeState executionState) {
+        CallArguments stagedArguments = args.length == 0
+                ? executionState.recycledEmptyCallArguments : null;
+        if (stagedArguments == null) {
+            stagedArguments = newCallArguments(args.length, executionState);
+        } else {
+            executionState.recycledEmptyCallArguments = null;
+            stagedArguments.restartEmpty();
+        }
+        boolean completed = false;
         try {
             for (RuntimeBase arg : args) {
                 stagedArguments.add(arg);
             }
-            return applyAtLocation(runtimeScalar, subroutineName, stagedArguments,
-                    callContext, callerPackage, callerFile, callerLine);
+            RuntimeList result = applyAtLocation(runtimeScalar, subroutineName, stagedArguments,
+                    callContext, callerPackage, callerFile, callerLine, executionState);
+            completed = true;
+            return result;
         } finally {
             stagedArguments.finish();
+            if (completed && args.length == 0 && executionState.recycledEmptyCallArguments == null) {
+                executionState.recycledEmptyCallArguments = stagedArguments;
+            }
         }
     }
 
@@ -12502,7 +13113,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                               CallArguments args, int callContext,
                                               String callerPackage, String callerFile,
                                               int callerLine) {
-        ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
+        return applyAtLocation(runtimeScalar, subroutineName, args, callContext,
+                callerPackage, callerFile, callerLine, PerlRuntime.current().executionState());
+    }
+
+    public static RuntimeList applyAtLocation(RuntimeScalar runtimeScalar, String subroutineName,
+                                              CallArguments args, int callContext,
+                                              String callerPackage, String callerFile,
+                                              int callerLine, ExecutionRuntimeState executionState) {
         String pkg = callerPackage == null ? "main" : callerPackage;
         CallerStack.CallerInfo directCallSite =
                 new CallerStack.CallerInfo(pkg, callerFile, callerLine);
@@ -13022,7 +13640,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         if (runtimeScalar.type == RuntimeScalarType.CODE) {
 
             // Transform the value in the stack to RuntimeArray of aliases (Perl variable `@_`)
-            RuntimeArray a = list.getArrayOfAlias();
+            RuntimeCode initialCode = (RuntimeCode) runtimeScalar.value;
+            CallArguments staged = list instanceof CallArguments candidate
+                    && candidate.deferredTarget == initialCode ? candidate : null;
+            RuntimeArray a = staged == null ? list.getArrayOfAlias() : null;
 
             RuntimeList debuggerResult = DebugHooks.dispatchSubroutine(runtimeScalar, a, callContext);
             if (debuggerResult != null) {
@@ -13113,7 +13734,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 boolean returnedTailCall = false;
                 try {
                     // Cast the value to RuntimeCode and call apply()
-                    RuntimeList result = code.apply(subroutineName, a, callContext);
+                    RuntimeList result = staged == null
+                            ? code.apply(subroutineName, a, callContext)
+                            : code.apply(subroutineName, a, staged, callContext);
                     returnedTailCall = result instanceof RuntimeControlFlowList cfList
                             && cfList.getControlFlowType() == ControlFlowType.TAILCALL;
                     if (result instanceof RuntimeControlFlowList flow
@@ -13299,6 +13922,22 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return base.createReference();
     }
 
+    /**
+     * CORE:: subroutine wrappers are generated lazily on the first named
+     * reference. Returns the generated CV's slot when {@code name} is a CORE
+     * builtin whose wrapper is not yet defined, otherwise {@code codeRef}.
+     */
+    public static RuntimeScalar materializeCoreWrapper(String name, RuntimeScalar codeRef) {
+        if (name.startsWith("CORE::") && codeRef.type == RuntimeScalarType.CODE
+                && codeRef.value instanceof RuntimeCode rc && !rc.defined()) {
+            String opName = name.substring(6);
+            if (org.perlonjava.runtime.CoreSubroutineGenerator.generateWrapper(opName)) {
+                return GlobalVariable.getGlobalCodeRef(name);
+            }
+        }
+        return codeRef;
+    }
+
     // Return a reference to the subroutine with this name: \&$a
     public static RuntimeScalar createCodeReference(RuntimeScalar runtimeScalar, String packageName) {
         return createCodeReference(runtimeScalar, packageName, null);
@@ -13465,14 +14104,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 ? GlobalVariable.getGlobalCodeRefForNamedReference(name)
                 : pseudoConstantCodeRef;
 
-        // Lazily generate CORE:: subroutine wrappers on first reference
-        if (name.startsWith("CORE::") && codeRef.type == RuntimeScalarType.CODE
-                && codeRef.value instanceof RuntimeCode rc && !rc.defined()) {
-            String opName = name.substring(6);
-            if (org.perlonjava.runtime.CoreSubroutineGenerator.generateWrapper(opName)) {
-                codeRef = GlobalVariable.getGlobalCodeRef(name);
-            }
-        }
+        codeRef = materializeCoreWrapper(name, codeRef);
 
         if (codeRef.type == RuntimeScalarType.CODE && codeRef.value instanceof RuntimeCode runtimeCode
                 && !runtimeCode.defined()) {
@@ -13891,10 +14523,15 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private RuntimeList apply(RuntimeArray a, int callContext, PerlRuntime cachedRuntime) {
+        return apply(a, callContext, cachedRuntime, null);
+    }
+
+    private RuntimeList apply(RuntimeArray a, int callContext, PerlRuntime cachedRuntime,
+            CallArguments staged) {
         if (boundRuntime != null && cachedRuntime != boundRuntime
                 && PerlRuntime.currentOrNull() != boundRuntime) {
             try (PerlRuntime.Binding ignored = boundRuntime.bind()) {
-                return apply(a, callContext, null);
+                return apply(a, callContext, null, staged);
             }
         }
         requireClassMethodInstance(this, a);
@@ -13987,7 +14624,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // subroutine; a read in a helper must not leak after it returns.
             RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
             // Always push args for getCurrentArgs() support (used by List::Util::any/all/etc.)
-            pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock, executionState);
+            if (staged == null) {
+                pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock, executionState);
+            } else {
+                pushStagedArgs(staged, executionState);
+            }
             pushCallContext(callContext, executionState);
             pushActiveCode(this, executionState);
 
@@ -14117,9 +14758,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     public RuntimeList apply(String subroutineName, RuntimeArray a, int callContext) {
+        return apply(subroutineName, a, null, callContext);
+    }
+
+    private RuntimeList apply(String subroutineName, RuntimeArray a,
+            CallArguments staged, int callContext) {
         if (boundRuntime != null && PerlRuntime.currentOrNull() != boundRuntime) {
             try (PerlRuntime.Binding ignored = boundRuntime.bind()) {
-                return apply(subroutineName, a, callContext);
+                return apply(subroutineName, a, staged, callContext);
             }
         }
         if (constantValue != null) {
@@ -14191,7 +14837,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 DebugHooks.enterSubroutine(debugSubName);
             }
             // Always push args for getCurrentArgs() support (used by List::Util::any/all/etc.)
-            pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock);
+            if (staged == null) {
+                pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock);
+            } else {
+                pushStagedArgs(staged, PerlRuntime.current().executionState());
+            }
             pushCallContext(callContext);
             // Keep delayed readline diagnostics scoped to this call frame.
             RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
@@ -14360,7 +15010,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         String ref = "CODE(0x" + referenceAddressHex() + ")";
         return (blessId == 0
                 ? ref
-                : NameNormalizer.getBlessStr(blessId) + "=" + ref);
+                : NameNormalizer.getBlessDisplayStr(blessId) + "=" + ref);
     }
 
     /**

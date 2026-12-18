@@ -999,6 +999,20 @@ public class ScopedSymbolTable {
      *
      * @return A TreeMap of variable index to variable name for all visible variables.
      */
+    /**
+     * Returns every entry in the active scope chain, including entries hidden
+     * by a shadowing declaration, compared by identity. A later caller can
+     * then tell which visible entries were declared after this point.
+     */
+    public Set<SymbolTable.SymbolEntry> getAllScopedEntries() {
+        Set<SymbolTable.SymbolEntry> entries =
+                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (int i = symbolTableStack.size() - 1; i >= 0; i--) {
+            entries.addAll(symbolTableStack.get(i).variableIndex.values());
+        }
+        return entries;
+    }
+
     public Map<Integer, SymbolTable.SymbolEntry> getAllVisibleVariables() {
         // Check if the result is already cached
         if (visibleVariablesCache != null) {

@@ -652,7 +652,7 @@ sub next_generation_flat64_into {
     my ($row, $row_off, $above_off, $below_off, $word, $idx, $cell,
         $left_w, $right_w, $n_left, $n_right, $above, $above_l, $above_r,
         $i, $below, $below_l, $below_r, $above_left, $above_right,
-        $below_left, $below_right, $shift_tmp, $s1, $c1, $s2, $c2, $s3, $c3,
+        $below_left, $below_right, $s1, $c1, $s2, $c2, $s3, $c3,
         $sum0, $c4, $cc1_sum, $cc1_carry, $cc2_sum, $cc2_carry,
         $sum1, $c5, $sum2, $c6);
     $row = 0;
@@ -666,16 +666,10 @@ sub next_generation_flat64_into {
             $cell = $curr->[$idx];
             $left_w = $word > 0 ? $curr->[$idx - 1] : 0;
             $right_w = $word < $words_per_row - 1 ? $curr->[$idx + 1] : 0;
-            $n_left = $cell >> 1;
-            $n_left = $n_left & $low_63_mask;
-            $shift_tmp = $left_w & $high_bit64;
-            $shift_tmp = $shift_tmp >> 63;
-            $n_left = $n_left | $shift_tmp;
-            $n_right = $cell << 1;
-            $n_right = $n_right & $clear_low_bit_mask;
-            $shift_tmp = $right_w & 1;
-            $shift_tmp = $shift_tmp << 63;
-            $n_right = $n_right | $shift_tmp;
+            $n_left = (($cell >> 1) & $low_63_mask)
+                    | (($left_w & $high_bit64) >> 63);
+            $n_right = (($cell << 1) & $clear_low_bit_mask)
+                     | (($right_w & 1) << 63);
             $above = 0;
             $above_l = 0;
             $above_r = 0;
@@ -694,26 +688,14 @@ sub next_generation_flat64_into {
                 $below_l = $word > 0 ? $curr->[$i - 1] : 0;
                 $below_r = $word < $words_per_row - 1 ? $curr->[$i + 1] : 0;
             }
-            $above_left = $above >> 1;
-            $above_left = $above_left & $low_63_mask;
-            $shift_tmp = $above_l & $high_bit64;
-            $shift_tmp = $shift_tmp >> 63;
-            $above_left = $above_left | $shift_tmp;
-            $above_right = $above << 1;
-            $above_right = $above_right & $clear_low_bit_mask;
-            $shift_tmp = $above_r & 1;
-            $shift_tmp = $shift_tmp << 63;
-            $above_right = $above_right | $shift_tmp;
-            $below_left = $below >> 1;
-            $below_left = $below_left & $low_63_mask;
-            $shift_tmp = $below_l & $high_bit64;
-            $shift_tmp = $shift_tmp >> 63;
-            $below_left = $below_left | $shift_tmp;
-            $below_right = $below << 1;
-            $below_right = $below_right & $clear_low_bit_mask;
-            $shift_tmp = $below_r & 1;
-            $shift_tmp = $shift_tmp << 63;
-            $below_right = $below_right | $shift_tmp;
+            $above_left = (($above >> 1) & $low_63_mask)
+                        | (($above_l & $high_bit64) >> 63);
+            $above_right = (($above << 1) & $clear_low_bit_mask)
+                         | (($above_r & 1) << 63);
+            $below_left = (($below >> 1) & $low_63_mask)
+                        | (($below_l & $high_bit64) >> 63);
+            $below_right = (($below << 1) & $clear_low_bit_mask)
+                         | (($below_r & 1) << 63);
             $s1 = $above_left ^ $above ^ $above_right;
             $c1 = ($above_left & $above) | ($above & $above_right) | ($above_left & $above_right);
             $s2 = $n_left ^ $n_right ^ $below_left;
@@ -862,7 +844,7 @@ my @POPCOUNT = map { my $n=$_; my $c=0; while($n) { $c++; $n &= $n-1; } $c } (0.
 # This reduces per-character operations and speeds up display by ~2x.
 # Table is 64K entries but only built if braille display is actually used.
 # =============================================================================
-my @BRAILLE_PAIR;
+my (@BRAILLE_PAIR_TEXT, @BRAILLE_PAIR_COUNT);
 my $braille_pair_built = 0;
 
 sub init_braille_pair {
@@ -884,7 +866,8 @@ sub init_braille_pair {
                  ((($r0 >> 2) & 2) << 2) | ((($r1 >> 2) & 2) << 3) | ((($r2 >> 2) & 2) << 4) |
                  ((($r3 >> 2) & 1) << 6) | ((($r3 >> 2) & 2) << 6);
         
-        $BRAILLE_PAIR[$idx] = [$BRAILLE[$p1], $BRAILLE[$p2], $POPCOUNT[$p1] + $POPCOUNT[$p2]];
+        $BRAILLE_PAIR_TEXT[$idx] = $BRAILLE[$p1] . $BRAILLE[$p2];
+        $BRAILLE_PAIR_COUNT[$idx] = $POPCOUNT[$p1] + $POPCOUNT[$p2];
     }
     $braille_pair_built = 1;
 }
@@ -914,14 +897,13 @@ sub print_grid_braille {
             # Inner loop: 32 bits / 4 bits = 8 iterations = 16 braille chars per word
             for (my $bit = 0; $bit < 32; $bit += 4) {
                 # Pack 4 bits from each row into 16-bit index
-                my $idx = (($w0 >> $bit) & 0xF) |
-                         ((($w1 >> $bit) & 0xF) << 4) |
-                         ((($w2 >> $bit) & 0xF) << 8) |
-                         ((($w3 >> $bit) & 0xF) << 12);
-                
-                my $entry = $BRAILLE_PAIR[$idx];
-                $output .= $entry->[0] . $entry->[1];
-                $total_cells += $entry->[2];
+                my $idx = (($w0 >> $bit) & 15) |
+                         ((($w1 >> $bit) & 15) << 4) |
+                         ((($w2 >> $bit) & 15) << 8) |
+                         ((($w3 >> $bit) & 15) << 12);
+
+                $output .= $BRAILLE_PAIR_TEXT[$idx];
+                $total_cells += $BRAILLE_PAIR_COUNT[$idx];
             }
         }
         $output .= "\n";
@@ -987,14 +969,13 @@ sub print_grid_braille_flat {
             my $w3 = $row + 3 < $height ? ($grid->[$r3_off + $word_idx] // 0) : 0;
             
             for (my $bit = 0; $bit < 32; $bit += 4) {
-                my $idx = (($w0 >> $bit) & 0xF) |
-                         ((($w1 >> $bit) & 0xF) << 4) |
-                         ((($w2 >> $bit) & 0xF) << 8) |
-                         ((($w3 >> $bit) & 0xF) << 12);
-                
-                my $entry = $BRAILLE_PAIR[$idx];
-                $output .= $entry->[0] . $entry->[1];
-                $total_cells += $entry->[2];
+                my $idx = (($w0 >> $bit) & 15) |
+                         ((($w1 >> $bit) & 15) << 4) |
+                         ((($w2 >> $bit) & 15) << 8) |
+                         ((($w3 >> $bit) & 15) << 12);
+
+                $output .= $BRAILLE_PAIR_TEXT[$idx];
+                $total_cells += $BRAILLE_PAIR_COUNT[$idx];
             }
         }
         $output .= "\n";
@@ -1011,8 +992,23 @@ my $grid_flat; # Flat grid: $grid_flat->[$row * $words_per_row + $word_idx]
 my $benchmark_life_flat64_seed_grid;
 my $grid_flat_next;
 
-# Benchmark driver entry point. It reuses the algorithm above and keeps setup
-# and output outside the timed window while preserving the ordinary CLI path.
+sub run_life_flat64 {
+    my ($grid, $next_grid, $generation_count, $render_mode) = @_;
+    for (1 .. $generation_count) {
+        my $previous_grid = $grid;
+        $grid = next_generation_flat64_into($grid, $next_grid);
+        $next_grid = $previous_grid;
+
+        if ($render_mode ne "" && $render_mode ne "none") {
+            print_grid_braille_flat($grid) if $render_mode eq "braille";
+            print "Generation: $_\n";
+        }
+    }
+    return $grid;
+}
+
+# Benchmark driver entry point. It reuses the CLI's local-state simulation loop
+# and keeps setup and output outside its timed window.
 sub benchmark_life_flat64 {
     my ($requested_width, $requested_height, $generation_count) = @_;
     $algorithm = 'flat64';
@@ -1027,11 +1023,7 @@ sub benchmark_life_flat64 {
     }
     my $grid = $benchmark_life_flat64_seed_grid;
     my $next_grid = [(0) x ($height * $words_per_row)];
-    for (1 .. $generation_count) {
-        my $previous_grid = $grid;
-        $grid = next_generation_flat64_into($grid, $next_grid);
-        $next_grid = $previous_grid;
-    }
+    $grid = run_life_flat64($grid, $next_grid, $generation_count, "");
     return count_live_cells_flat($grid);
 }
 
@@ -1077,16 +1069,14 @@ if ($display_mode ne "none") {
 }
 
 # Run simulation
+if ($algorithm eq 'flat64') {
+    $grid_flat = run_life_flat64(
+        $grid_flat, $grid_flat_next, $generations, $display_mode);
+} else {
 for my $gen (1 .. $generations) {
-    if ($algorithm eq 'flat' || $algorithm eq 'flat64') {
-        if ($algorithm eq 'flat64') {
-            my $previous_grid = $grid_flat;
-            $grid_flat = next_generation_flat64_into($grid_flat, $grid_flat_next);
-            $grid_flat_next = $previous_grid;
-        } else {
-            $grid_flat = next_generation_flat($grid_flat);
-        }
-        
+    if ($algorithm eq 'flat') {
+        $grid_flat = next_generation_flat($grid_flat);
+
         if ($display_mode ne "none") {
             print_grid_braille_flat($grid_flat) if $display_mode eq "braille";
             print "Generation: $gen\n";
@@ -1111,6 +1101,7 @@ for my $gen (1 .. $generations) {
             print "Generation $gen: $live_cells live cells\n";
         }
     }
+}
 }
 
 my $end_time = time();

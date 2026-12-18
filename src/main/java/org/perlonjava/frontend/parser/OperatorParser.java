@@ -730,6 +730,10 @@ public class OperatorParser {
                         packageName, parser.ctx.symbolTable.getCurrentPackage());
                 if (typeAlias != null) {
                     packageName = typeAlias;
+                } else if (packageName.length() > 2 && packageName.endsWith("::")) {
+                    // A bareword class name drops its trailing "::" (my Foo:: $x
+                    // declares type Foo), unlike a class name given as a string.
+                    packageName = packageName.substring(0, packageName.length() - 2);
                 }
                 LexerToken afterType = peek(parser);
                 boolean followedBySigil = "$".equals(afterType.text) || "@".equals(afterType.text)

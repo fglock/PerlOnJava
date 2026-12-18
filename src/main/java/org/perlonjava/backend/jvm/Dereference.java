@@ -55,6 +55,44 @@ public class Dereference {
         if (node.left instanceof OperatorNode sigilNode) { // $ @ %
             String sigil = sigilNode.operator;
             if (sigil.equals("$") && sigilNode.operand instanceof IdentifierNode identifierNode) {
+                if ("_".equals(identifierNode.name) && "get".equals(arrayOperation)
+                        && node.right instanceof ArrayLiteralNode indices
+                        && indices.elements.size() == 1
+                        && emitterVisitor.ctx.symbolTable.getSymbolEntry("@_") != null
+                        && emitterVisitor.ctx.symbolTable.getSymbolEntry("@_").index() == 1) {
+                    MethodVisitor mv = emitterVisitor.ctx.mv;
+                    mv.visitVarInsn(Opcodes.ALOAD, 1);
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeCode", "captureArgumentFrame",
+                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;)Ljava/lang/Object;", false);
+                    int frameSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
+                    boolean pooled = frameSlot >= 0;
+                    if (!pooled) frameSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+                    mv.visitVarInsn(Opcodes.ASTORE, frameSlot);
+                    Node index = indices.elements.getFirst();
+                    Integer constant = null;
+                    if (index instanceof NumberNode number && number.value.indexOf('.') == -1) {
+                        try { constant = Integer.valueOf(number.value); }
+                        catch (NumberFormatException ignored) { }
+                    }
+                    if (constant != null) {
+                        mv.visitVarInsn(Opcodes.ALOAD, frameSlot);
+                        mv.visitLdcInsn(constant);
+                        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                                "org/perlonjava/runtime/runtimetypes/RuntimeCode", "getArgumentElement",
+                                "(Ljava/lang/Object;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
+                    } else {
+                        index.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                        mv.visitVarInsn(Opcodes.ALOAD, frameSlot);
+                        mv.visitInsn(Opcodes.SWAP);
+                        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                                "org/perlonjava/runtime/runtimetypes/RuntimeCode", "getArgumentElement",
+                                "(Ljava/lang/Object;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
+                    }
+                    if (pooled) emitterVisitor.ctx.javaClassInfo.releaseSpillSlot();
+                    EmitOperator.handleVoidContextForTied(emitterVisitor);
+                    return;
+                }
                 /*  $a[10]
                  *  BinaryOperatorNode: [
                  *    OperatorNode: $
@@ -1072,6 +1110,7 @@ public class Dereference {
             int holdSlot = -1;
             boolean pooledHold = false;
             Label holdStart = null;
+            int holdRangeOuter = 0;
             if (holdInvocantDuringArguments) {
                 holdSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
                 pooledHold = holdSlot >= 0;
@@ -1089,6 +1128,7 @@ public class Dereference {
                 emitterVisitor.ctx.javaClassInfo.activeMethodInvocantHoldSlots.push(holdSlot);
                 holdStart = new Label();
                 mv.visitLabel(holdStart);
+                holdRangeOuter = emitterVisitor.ctx.javaClassInfo.enterProtectedRange();
             }
 
             method.accept(scalarVisitor);
@@ -1116,7 +1156,7 @@ public class Dereference {
             // its existing ordering and larger calls do not consume locals.
             ListNode paramList = ListNode.makeList(arguments);
             int argCount = paramList.elements.size();
-            boolean directRuntimeArray = argCount <= 5
+            boolean directRuntimeArray = argCount > 0 && argCount <= 5
                     && paramList.elements.stream().allMatch(argument ->
                             argument instanceof NumberNode || argument instanceof StringNode);
 
@@ -1173,8 +1213,9 @@ public class Dereference {
                     if (pooledArgSlots[index]) emitterVisitor.ctx.javaClassInfo.releaseSpillSlot();
                 }
             } else {
-                if (argCount <= 127) mv.visitIntInsn(Opcodes.BIPUSH, argCount);
-                else mv.visitIntInsn(Opcodes.SIPUSH, argCount);
+                int stagedCapacity = argCount + 1;
+                if (stagedCapacity <= 127) mv.visitIntInsn(Opcodes.BIPUSH, stagedCapacity);
+                else mv.visitIntInsn(Opcodes.SIPUSH, stagedCapacity);
                 mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/RuntimeCode", "newCallArguments",
                         "(I)Lorg/perlonjava/runtime/runtimetypes/RuntimeCode$CallArguments;", false);
@@ -1187,6 +1228,8 @@ public class Dereference {
                 Label argumentsFailure = new Label();
                 Label argumentsReady = new Label();
                 mv.visitLabel(argumentsStart);
+                final int argumentsRangeOuter = emitterVisitor.ctx.javaClassInfo.enterProtectedRange();
+                if (argCount == 0) mv.visitInsn(Opcodes.NOP);
                 for (int index = 0; index < argCount; index++) {
                     int argSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
                     boolean pooledArg = argSlot >= 0;
@@ -1200,6 +1243,7 @@ public class Dereference {
                             "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V", false);
                     if (pooledArg) emitterVisitor.ctx.javaClassInfo.releaseSpillSlot();
                 }
+                emitterVisitor.ctx.javaClassInfo.exitProtectedRange(argumentsRangeOuter);
                 mv.visitLabel(argumentsEnd);
                 mv.visitJumpInsn(Opcodes.GOTO, argumentsReady);
                 mv.visitLabel(argumentsFailure);
@@ -1279,6 +1323,7 @@ public class Dereference {
                 // the temporary owner, matching RELEASE_METHOD_INVOCANT in
                 // the interpreter. Exceptions from argument evaluation or
                 // dispatch abandon the hold immediately and rethrow unchanged.
+                emitterVisitor.ctx.javaClassInfo.exitProtectedRange(holdRangeOuter);
                 Label holdEnd = new Label();
                 Label holdHandler = new Label();
                 Label afterHoldCleanup = new Label();
@@ -1319,12 +1364,12 @@ public class Dereference {
                 // Get or create a block-level dispatcher for the current loop state
                 emitterVisitor.ctx.javaClassInfo.ensureGotoCollections();
                 String loopStateSignature = emitterVisitor.ctx.javaClassInfo.getLoopStateSignature();
-                Label blockDispatcher = emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(loopStateSignature);
+                Label blockDispatcher = emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature));
                 boolean isFirstUse = (blockDispatcher == null);
 
                 if (isFirstUse) {
                     blockDispatcher = new Label();
-                    emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.put(loopStateSignature, blockDispatcher);
+                    emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.put(emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature), blockDispatcher);
                 }
 
                 Label notControlFlow = new Label();

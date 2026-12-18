@@ -11,6 +11,19 @@ The end-to-end benchmark protocol and worked guidance live in
 [`dev/bench/README.md`](../../../dev/bench/README.md) and
 [`dev/design/performance-over-perl.md`](../../../dev/design/performance-over-perl.md).
 
+## Scored benchmark launch
+
+Scored runs must launch outside the sandbox so the runner can verify process
+priority and capture representative host timing. Start them with the command
+runner's unsandboxed execution permission on the first attempt; do not start a
+scored run in the default sandbox and retry after priority verification fails.
+Before a long stage, run one unsandboxed pilot pair and inspect its report:
+both engines must have `priority_verified: true`, and neither may report a
+niceness-related `ineligible_reason`. Warmup instability is a separate
+eligibility issue and can be handled by the benchmark's documented sampling
+protocol. If unsandboxed execution is unavailable, stop before collecting
+scored data and report the limitation.
+
 ## Investigation workflow
 
 1. **Define the question and metric.** Name the exact workload, expected

@@ -58,6 +58,12 @@ public class WarnDie {
         return "DEFAULT".equals(s) || "IGNORE".equals(s);
     }
 
+    /** Whether a die at this point could run a Perl-level __DIE__ handler. */
+    public static boolean dieHandlerMayRun() {
+        RuntimeScalar sig = getGlobalHash("main::SIG").get("__DIE__");
+        return sig != null && sig.getDefinedBoolean();
+    }
+
     /** A localized CODE slot may remain declared while its callable body is absent. */
     private static boolean hasUsableSigHandler(RuntimeScalar sig) {
         if (sig == null || !sig.getDefinedBoolean()) {
@@ -202,20 +208,26 @@ public class WarnDie {
                 || unwrapped instanceof PerlThreadExitException) {
             return e;
         }
-        if (RuntimeCode.getEvalDepth() > 0) {
-            return e;
-        }
-
-        RuntimeScalar sig = getGlobalHash("main::SIG").get("__DIE__");
-        if (!hasUsableSigHandler(sig) || isReservedSigString(sig)) {
-            return e;
-        }
-
+        // Inside eval the handler is also invoked here, at the innermost
+        // subroutine boundary and before that frame releases its lexicals and
+        // local values. Perl calls $SIG{__DIE__} before unwinding, so a handler
+        // that drops the last outer reference to an object must not destroy it
+        // while a dying frame's lexical still owns it. catchEval only invokes
+        // the handler for errors that never crossed such a boundary.
+        //
+        // The first boundary decides for the whole unwind, including when no
+        // handler is installed there: an outer handler restored by unwinding
+        // a `local $SIG{__DIE__}` must not run for this error.
         var seen = PerlRuntime.current().executionState().unhandledDieHandlerSeen;
         if (seen.containsKey(unwrapped)) {
             return e;
         }
         seen.put(unwrapped, Boolean.TRUE);
+
+        RuntimeScalar sig = getGlobalHash("main::SIG").get("__DIE__");
+        if (!hasUsableSigHandler(sig) || isReservedSigString(sig)) {
+            return e;
+        }
 
         RuntimeArray args = new RuntimeArray();
         RuntimeArray.push(args, new RuntimeScalar(ErrorMessageUtil.stringifyException(unwrapped)));
@@ -240,6 +252,9 @@ public class WarnDie {
             }
             RuntimeCode.apply(sigHandler, args, RuntimeContextType.SCALAR);
         } catch (Throwable handlerException) {
+            // The replacement exception propagates instead of the original,
+            // so the original no longer needs a handled marker.
+            seen.remove(unwrapped);
             Throwable handled = unwrapException(handlerException);
             if (handled instanceof RuntimeException re) {
                 return re;
@@ -289,6 +304,12 @@ public class WarnDie {
             return scalarUndef;
         } else {
             err.set(new RuntimeScalar(ErrorMessageUtil.stringifyException(e)));
+        }
+
+        // Dispatch was already decided at the subroutine boundary the error
+        // crossed, while the handler in effect at the error was still visible.
+        if (PerlRuntime.current().executionState().unhandledDieHandlerSeen.remove(e) != null) {
+            return scalarUndef;
         }
 
         RuntimeScalar sig = getGlobalHash("main::SIG").get("__DIE__");
@@ -596,14 +617,60 @@ public class WarnDie {
 
     private static RuntimeBase warnWithCategory(RuntimeBase message, RuntimeScalar where, String category,
             String fileName, int lineNumber, boolean enabledByDefault, String warningBitsOverride) {
+        return switch (categoryDecision(category, enabledByDefault, warningBitsOverride)) {
+            case CATEGORY_FATAL -> die(message, where, fileName, lineNumber);
+            case CATEGORY_WARN -> warn(message, where, fileName, lineNumber);
+            default -> new RuntimeScalar();
+        };
+    }
+
+    private static final int CATEGORY_SUPPRESSED = 0;
+    private static final int CATEGORY_WARN = 1;
+    private static final int CATEGORY_FATAL = 2;
+
+    /**
+     * True when an operand is undefined for an uninitialized-value warning.
+     * The type check keeps the defined path cheap; magic scalars such as
+     * {@code $%} report type UNDEF but compute a defined value, so they are
+     * confirmed through {@link RuntimeScalar#getDefinedBoolean()}.
+     */
+    public static boolean isUndefinedOperand(RuntimeScalar value) {
+        return value.type == RuntimeScalarType.UNDEF && !value.getDefinedBoolean();
+    }
+
+    /**
+     * Emit "Use of uninitialized value[ NAME] in OPERATION".
+     * The variable name is resolved only after the category is known to be
+     * active, so callers on a suppressed path pay for the decision alone.
+     */
+    public static void warnUninitialized(RuntimeScalar value, String operation) {
+        warnUninitialized(value, operation, RuntimeScalarCache.scalarEmptyString);
+    }
+
+    /** Variant of {@link #warnUninitialized(RuntimeScalar, String)} with an explicit location. */
+    public static void warnUninitialized(RuntimeScalar value, String operation, RuntimeScalar where) {
+        int decision = categoryDecision("uninitialized", false, null);
+        if (decision == CATEGORY_SUPPRESSED) return;
+        String name = UninitializedValueNames.describe(value);
+        RuntimeScalar message = new RuntimeScalar("Use of uninitialized value"
+                + (name == null ? "" : " " + name) + " in " + operation);
+        if (decision == CATEGORY_FATAL) {
+            die(message, where, null, 0);
+        } else {
+            warn(message, where, null, 0);
+        }
+    }
+
+    private static int categoryDecision(String category, boolean enabledByDefault,
+            String warningBitsOverride) {
         if (WarningFlags.areWarningsForcedOff()) {
-            return new RuntimeScalar();
+            return CATEGORY_SUPPRESSED;
         }
         // Perl-core helpers use `local $^W = 0` to suppress ordinary warnings
         // while probing numeric/string behavior. Warnings enabled by default
         // (such as prototype mismatch) remain active unless lexically disabled.
         if (Warnings.isWarnFlagLocalized() && !Warnings.isWarnFlagSet() && !enabledByDefault) {
-            return new RuntimeScalar();
+            return CATEGORY_SUPPRESSED;
         }
 
         // Every RuntimeCode execution boundary installs and restores its
@@ -623,24 +690,24 @@ public class WarnDie {
         // If warning bits are available, check if this category is enabled
         if (WarningFlags.areWarningsForcedOn()) {
             if (warningBits != null && WarningFlags.isFatalInBits(warningBits, category)) {
-                return die(message, where, fileName, lineNumber);
+                return CATEGORY_FATAL;
             }
         } else if (warningBits != null) {
             if (WarningFlags.isEnabledInBits(warningBits, category)) {
                 // Category is lexically enabled - check for FATAL
                 if (WarningFlags.isFatalInBits(warningBits, category)) {
-                    return die(message, where, fileName, lineNumber);
+                    return CATEGORY_FATAL;
                 }
                 // Fall through to emit warning
             } else if (!Warnings.isWarnFlagSet() && !enabledByDefault) {
                 // Category not lexically enabled AND $^W not set - suppress
-                return new RuntimeScalar();
+                return CATEGORY_SUPPRESSED;
             }
             // If $^W is set, fall through to emit warning even if not lexically enabled
         } else {
             // No bits from caller - fall back to $^W global flag
             if (!Warnings.isWarnFlagSet() && !enabledByDefault) {
-                return new RuntimeScalar();
+                return CATEGORY_SUPPRESSED;
             }
         }
         
@@ -654,11 +721,9 @@ public class WarnDie {
                     ? WarningFlags.isWarningSuppressedAtRuntime(category)
                     : org.perlonjava.runtime.WarningBitsRegistry
                             .isRuntimeWarningCategoryDisabled(category))) {
-            return new RuntimeScalar();
+            return CATEGORY_SUPPRESSED;
         }
-        
-        // Issue as regular warning
-        return warn(message, where, fileName, lineNumber);
+        return CATEGORY_WARN;
     }
 
     /**
@@ -1085,12 +1150,11 @@ public class WarnDie {
      * @return String with filehandle context (including leading ", "), or null if no context
      */
     public static String getFilehandleContext() {
-        RuntimeIO handle = RuntimeIO.getLastAccessedHandle();
-        boolean usingRetainedReadlineHandle = false;
-        if (handle == null || (handle.currentLineNumber == 0 && handle.currentChunkNumber == 0)) {
-            handle = RuntimeIO.getLastReadlineHandle();
-            usingRetainedReadlineHandle = handle != null;
-        }
+        // $. tracks the last accessed handle beyond a helper's return. Error
+        // context follows the dynamically scoped readline handle instead, so
+        // a helper's input cannot decorate a later error in its caller.
+        RuntimeIO handle = RuntimeIO.getLastReadlineHandle();
+        boolean usingRetainedReadlineHandle = handle != null;
         if (handle != null && (handle.currentLineNumber > 0 || handle.currentChunkNumber > 0)) {
             String handleName = findFilehandleName(handle);
             if (handleName != null) {

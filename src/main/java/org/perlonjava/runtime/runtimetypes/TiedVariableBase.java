@@ -14,7 +14,7 @@ import org.perlonjava.runtime.mro.InheritanceResolver;
  * <li>Proper cleanup through DESTROY and UNTIE</li>
  * </ul>
  */
-public abstract class TiedVariableBase extends RuntimeBaseProxy {
+public abstract class TiedVariableBase extends RuntimeBaseProxy implements TiedObjectRelease {
     /**
      * The tied object (handler) that implements the tie interface methods.
      */

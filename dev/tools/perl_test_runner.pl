@@ -623,11 +623,21 @@ NATIVE_LAUNCHER
         ? File::Spec->rel2abs($local_test_dir, $old_dir)
         : $old_dir;
     chdir($local_test_dir) if $local_test_dir && -d $local_test_dir;
-    # Keep relative test paths relative to the selected working directory,
-    # matching the value Perl preserves in $0 when a script is invoked by path.
-    $test_name //= File::Spec->file_name_is_absolute($test_file)
-        ? $test_file
-        : File::Spec->abs2rel(File::Spec->rel2abs($test_file, $old_dir), $test_runner_cwd);
+    # Project-owned unit tests may chdir and launch nested Perl processes.
+    # Give those tests an absolute $0 so nested invocations still resolve the
+    # selected script after the working directory changes. Keep the existing
+    # relative-path behavior for upstream suites that rely on Perl's $0 rules.
+    if (!defined $test_name) {
+        if ($test_file =~ m{(?:^|/)src/test/resources/unit/}
+                && !File::Spec->file_name_is_absolute($test_file)) {
+            $test_name = File::Spec->rel2abs($test_file, $old_dir);
+        } else {
+            $test_name = File::Spec->file_name_is_absolute($test_file)
+                ? $test_file
+                : File::Spec->abs2rel(
+                    File::Spec->rel2abs($test_file, $old_dir), $test_runner_cwd);
+        }
+    }
 
     # stat.t checks -t and opens /dev/tty. The isolated runner session has no
     # controlling terminal, so run this test under script's pseudo-terminal.

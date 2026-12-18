@@ -1,6 +1,7 @@
 package org.perlonjava.frontend.analysis;
 
 import org.perlonjava.frontend.astnode.BinaryOperatorNode;
+import org.perlonjava.frontend.astnode.ArrayLiteralNode;
 import org.perlonjava.frontend.astnode.BlockNode;
 import org.perlonjava.frontend.astnode.HashLiteralNode;
 import org.perlonjava.frontend.astnode.IdentifierNode;
@@ -25,6 +26,9 @@ import java.util.Set;
 public final class RegexStateSnapshotAnalysis {
     private static final Set<String> SAFE_BINARY_OPERATORS = Set.of("=", "->", "+=", "+");
     private static final Set<String> SAFE_UNARY_OPERATORS = Set.of("$", "@", "my", "return");
+    private static final Set<String> PURE_BINARY_OPERATORS = Set.of(
+            "[", "+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>");
+    private static final Set<String> PURE_UNARY_OPERATORS = Set.of("$", "@", "return", "+", "-", "!", "~");
     private static final ClassValue<Field[]> AST_FIELDS = new ClassValue<>() {
         @Override
         protected Field[] computeValue(Class<?> type) {
@@ -41,6 +45,7 @@ public final class RegexStateSnapshotAnalysis {
      * closed because they may change dynamically scoped match variables.
      */
     public static boolean canSkipSnapshot(Node root) {
+        if (isPureExpressionTree(root)) return true;
         ReadOnlyArgumentUnpackAnalysis.Candidate candidate =
                 ReadOnlyArgumentUnpackAnalysis.analyze(root);
         if (candidate == null || !candidate.freshScalarReturn()
@@ -61,6 +66,28 @@ public final class RegexStateSnapshotAnalysis {
                 if ("@".equals(operator.operator)
                         && (!(operator.operand instanceof IdentifierNode identifier)
                             || !"_".equals(identifier.name))) return false;
+            }
+            if (!pushChildren(node, pending)) return false;
+        }
+        return true;
+    }
+
+    /** Expressions without match, mutation, calls, or unknown operations cannot alter match state. */
+    private static boolean isPureExpressionTree(Node root) {
+        if (root == null || RegexUsageDetector.containsRegexOperation(root)) return false;
+        Deque<Node> pending = new ArrayDeque<>();
+        Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        pending.push(root);
+        while (!pending.isEmpty()) {
+            Node node = pending.pop();
+            if (node == null || !seen.add(node)) continue;
+            if (!(isSafeNode(node) || node instanceof ArrayLiteralNode)) return false;
+            if (node instanceof BinaryOperatorNode binary
+                    && !PURE_BINARY_OPERATORS.contains(binary.operator)) return false;
+            if (node instanceof OperatorNode operator) {
+                if (!PURE_UNARY_OPERATORS.contains(operator.operator)) return false;
+                if (("$".equals(operator.operator) || "@".equals(operator.operator))
+                        && !(operator.operand instanceof IdentifierNode)) return false;
             }
             if (!pushChildren(node, pending)) return false;
         }

@@ -18,7 +18,12 @@ public class InterpreterFallbackException extends RuntimeException {
     public final String[] envNames;
     
     public InterpreterFallbackException(InterpretedCode interpretedCode, String[] envNames) {
-        super("JVM compilation failed, using interpreter fallback");
+        this(interpretedCode, envNames, null);
+    }
+
+    public InterpreterFallbackException(InterpretedCode interpretedCode, String[] envNames,
+                                        Throwable cause) {
+        super("JVM compilation failed, using interpreter fallback", cause);
         this.interpretedCode = interpretedCode;
         this.envNames = envNames;
     }

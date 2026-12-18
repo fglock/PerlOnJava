@@ -131,12 +131,13 @@ public class EmitStatement {
 
         java.util.Map<Integer, String> scalarNames =
                 ctx.symbolTable.getMyScalarNamesInScope(scopeIndex);
-        // Record my-variable indices and scalar pad names for eval exception cleanup.
-        // When evalCleanupLocals is non-null (set by EmitterMethodCreator for eval blocks),
-        // we record all my-variable local indices so the catch handler can emit cleanup
-        // for variables whose normal SCOPE_EXIT_CLEANUP was skipped by die.
+        java.util.List<Integer> scalarCleanupIndices = withoutIntegerOnlyScalars(
+                ctx, scalarIndices, scalarNames);
+        // Record value-owning my-variable indices and scalar pad names for eval
+        // exception cleanup. Integer-only scalars cannot retain a reference or
+        // handle, so the catch handler does not need to release their values.
         if (ctx.javaClassInfo.evalCleanupLocals != null) {
-            ctx.javaClassInfo.evalCleanupLocals.addAll(scalarIndices);
+            ctx.javaClassInfo.evalCleanupLocals.addAll(scalarCleanupIndices);
             ctx.javaClassInfo.evalCleanupLocals.addAll(hashIndices);
             ctx.javaClassInfo.evalCleanupLocals.addAll(arrayIndices);
             if (ctx.javaClassInfo.evalCleanupScalarNames != null) {
@@ -153,32 +154,28 @@ public class EmitStatement {
         // sub couldn't have weakened anything (the visitor proved it),
         // skip the per-variable unregister loop.
         //
-        // We deliberately DO NOT skip Phase 1 (scopeExitCleanup on
-        // scalars) or Phase 1b (scopeExitCleanupHash/Array): those fire
-        // DESTROY for blessed refs that entered this sub via @_ params
-        // or via return values. Skipping them breaks DBIC txn_scope_guard,
-        // tie_scalar DESTROY-on-untie, and other legitimate patterns
-        // where the sub receives a blessed ref it doesn't know about
-        // statically.
+        // The integer-only analysis may remove proven plain scalar locals
+        // from Phase 1. Keep cleanup for every other scalar, including
+        // blessed refs that entered this sub via @_ or return values; those
+        // preserve DBIC txn_scope_guard and DESTROY-on-untie behavior.
+        // Hash/array cleanup and the MortalList flush remain unchanged.
         //
         // JPERL_FORCE_CLEANUP=1 forces cleanupNeeded=true at the
         // EmitterMethodCreator level for correctness debugging.
         //
         // Phase R (classic_experiment_finding.md): we EXTEND the existing
         // skipMyVarCleanup gate to also suppress MyVarCleanupStack.register
-        // emission on `my` declarations in EmitVariable. We deliberately
-        // leave Phase 1/1b (scopeExitCleanup, cleanupHash/Array) and Phase 3
-        // (MortalList.flush) emitting unconditionally, per the safety note
-        // above — those fire DESTROY for refs that entered via @_ even if
-        // the sub's AST has no bless/weaken/user-sub-call and was marked
-        // cleanupNeeded=false.
+        // emission on `my` declarations in EmitVariable. Integer-only
+        // scalars separately skip value cleanup; other cleanup phases stay
+        // enabled for values that can own references or handles.
         boolean skipMyVarCleanup = !ctx.javaClassInfo.cleanupNeeded;
 
         // Only emit flush when there are variables that need cleanup.
         // Scopes with no my-variables (e.g., while/for loop bodies with no declarations)
         // skip the Phase 1/1b cleanup but still flush: pending entries from inner sub
         // scope exits (e.g., Foo->new()->method() chain temporaries) may need processing.
-        boolean needsCleanup = !scalarIndices.isEmpty() || !hashIndices.isEmpty() || !arrayIndices.isEmpty();
+        boolean needsCleanup = !scalarCleanupIndices.isEmpty()
+                || !hashIndices.isEmpty() || !arrayIndices.isEmpty();
 
         if (needsCleanup && returnedLvalueSlot >= 0) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, returnedLvalueSlot);
@@ -205,7 +202,7 @@ public class EmitStatement {
         // Run scopeExitCleanup for scalar variables after hash values.
         // This defers refCount decrements for blessed references with DESTROY,
         // and handles IO fd recycling for anonymous filehandle globs.
-        for (int idx : scalarIndices) {
+        for (int idx : scalarCleanupIndices) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
             if (returnedLvalueSlot >= 0) {
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, returnedLvalueSlot);
@@ -437,6 +434,21 @@ public class EmitStatement {
         return filtered;
     }
 
+    static java.util.List<Integer> withoutIntegerOnlyScalars(
+            EmitterContext ctx, java.util.List<Integer> indices,
+            java.util.Map<Integer, String> scalarNames) {
+        java.util.Set<String> integerOnly = ctx.javaClassInfo.integerOnlyLexicalNames;
+        if (indices.isEmpty() || integerOnly.isEmpty()) return indices;
+        java.util.List<Integer> filtered = new java.util.ArrayList<>(indices.size());
+        for (int idx : indices) {
+            String scalarName = scalarNames.get(idx);
+            String lexicalName = scalarName != null && scalarName.startsWith("$")
+                    ? scalarName.substring(1) : null;
+            if (lexicalName == null || !integerOnly.contains(lexicalName)) filtered.add(idx);
+        }
+        return filtered;
+    }
+
     /**
      * Emits bytecode to check for pending signals (like SIGALRM from alarm()).
      * This is a lightweight check - just a volatile boolean read if no signals are pending.
@@ -519,6 +531,8 @@ public class EmitStatement {
         List<String> branchLabels = new ArrayList<>();
         EmitBlock.collectIfChainLabels(node, branchLabels);
         int branchLabelsPushed = EmitBlock.pushNewGotoLabels(emitterVisitor.ctx.javaClassInfo, branchLabels);
+        List<GotoLabels> pendingBranchLabels =
+                EmitBlock.markPendingEntry(emitterVisitor.ctx.javaClassInfo, branchLabelsPushed);
 
         // Enter a new scope in the symbol table
         int scopeIndex = emitterVisitor.ctx.symbolTable.enterScope();
@@ -583,6 +597,7 @@ public class EmitStatement {
         if (needConditionValue) {
             emitterVisitor.ctx.mv.visitInsn(Opcodes.POP); // discard DUPed condition value
         }
+        EmitBlock.releasePendingEntry(pendingBranchLabels, node.thenBranch);
         node.thenBranch.accept(branchVisitor(emitterVisitor, node.thenBranch));
 
         // Jump to the end label after executing the then branch
@@ -593,6 +608,7 @@ public class EmitStatement {
 
         // Visit the else branch if it exists
         if (node.elseBranch != null) {
+            EmitBlock.releasePendingEntry(pendingBranchLabels, node.elseBranch);
             node.elseBranch.accept(branchVisitor(emitterVisitor, node.elseBranch));
         } else if (!needConditionValue) {
             // VOID context, no value needed on stack
@@ -1106,10 +1122,12 @@ public class EmitStatement {
 
         // Start of try block
         mv.visitLabel(tryStart);
+        final int tryRangeOuter = emitterVisitor.ctx.javaClassInfo.enterProtectedRange();
         node.tryBlock.accept(emitterVisitor);
         if (resultSlot >= 0) {
             mv.visitVarInsn(Opcodes.ASTORE, resultSlot);
         }
+        emitterVisitor.ctx.javaClassInfo.exitProtectedRange(tryRangeOuter);
         mv.visitLabel(tryEnd);
 
         // Jump to finally block if try completes without exception
@@ -1243,6 +1261,7 @@ public class EmitStatement {
         // @_ is at local variable slot 1 in subroutines (declared as "our" in symbol table)
         // This ensures the defer block sees the same @_ as the enclosing scope
         mv.visitVarInsn(Opcodes.ALOAD, 1);
+        EmitVariable.materializeArguments(mv);
         // Stack: RuntimeScalar, RuntimeArray (@_)
 
         // Create a new DeferBlock with the code reference and captured @_

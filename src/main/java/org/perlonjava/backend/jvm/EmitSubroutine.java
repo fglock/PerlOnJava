@@ -391,7 +391,7 @@ public class EmitSubroutine {
             } catch (VerifyError | ClassFormatError verificationFailure) {
                 InterpretedCode interpreted = EmitterMethodCreator.compileToInterpreter(
                         node.block, subCtx, node.useTryCatch);
-                throw new InterpreterFallbackException(interpreted, newEnv);
+                throw new InterpreterFallbackException(interpreted, newEnv, verificationFailure);
             } catch (NoSuchMethodException reflectionFailure) {
                 throw new PerlCompilerException(
                         "Failed to resolve generated subroutine: "
@@ -625,6 +625,9 @@ public class EmitSubroutine {
             }
         } catch (InterpreterFallbackException fallback) {
             // JVM compilation failed (e.g., ASM frame crash) - use InterpretedCode instead
+            if (System.getenv("JPERL_SHOW_FALLBACK") != null && fallback.getCause() != null) {
+                System.err.println(EmitterMethodCreator.fallbackDiagnostic(subCtx, node, fallback));
+            }
             if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("Using interpreter fallback for subroutine");
             
             // Set CvSTASH on the InterpretedCode if not already set
@@ -1255,6 +1258,7 @@ public class EmitSubroutine {
         if (node.left instanceof SubroutineNode subNode && subNode.useTryCatch) {
             mv.visitVarInsn(Opcodes.ALOAD, codeRefSlot);
             mv.visitVarInsn(Opcodes.ALOAD, 1);  // caller's @_ (slot 1) - shared, not copied
+            EmitVariable.materializeArguments(mv);
             pushApplyCallContext(emitterVisitor, node);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/RuntimeCode",
@@ -1297,6 +1301,7 @@ public class EmitSubroutine {
         if (node.getBooleanAnnotation("shareCallerArgs")) {
             mv.visitVarInsn(Opcodes.ALOAD, codeRefSlot);
             mv.visitVarInsn(Opcodes.ALOAD, 1);  // caller's @_ (slot 1) - shared, not copied
+            EmitVariable.materializeArguments(mv);
             pushApplyCallContext(emitterVisitor, node);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/RuntimeCode",
@@ -1366,13 +1371,14 @@ public class EmitSubroutine {
             } else {
                 mv.visitIntInsn(Opcodes.SIPUSH, argCount);
             }
+            mv.visitVarInsn(Opcodes.ALOAD, emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/RuntimeCode", "newCallArguments",
-                    "(I)Lorg/perlonjava/runtime/runtimetypes/RuntimeCode$CallArguments;", false);
+                    "(ILorg/perlonjava/runtime/runtimetypes/ExecutionRuntimeState;)Lorg/perlonjava/runtime/runtimetypes/RuntimeCode$CallArguments;", false);
         } else {
-            mv.visitInsn(Opcodes.ICONST_0);
-            mv.visitTypeInsn(Opcodes.ANEWARRAY,
-                    "org/perlonjava/runtime/runtimetypes/RuntimeBase");
+            mv.visitFieldInsn(Opcodes.GETSTATIC,
+                    "org/perlonjava/runtime/runtimetypes/RuntimeCode", "EMPTY_CALL_ARGUMENTS",
+                    "[Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;");
         }
         mv.visitVarInsn(Opcodes.ASTORE, argsArraySlot);
 
@@ -1388,6 +1394,8 @@ public class EmitSubroutine {
         Label argumentsFailure = stagedArguments ? new Label() : null;
         Label argumentsReady = stagedArguments ? new Label() : null;
         if (stagedArguments) mv.visitLabel(argumentsStart);
+        final int stagedRangeOuter = stagedArguments
+                ? emitterVisitor.ctx.javaClassInfo.enterProtectedRange() : 0;
         try {
             for (int index = 0; index < argCount; index++) {
                 int argSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
@@ -1445,6 +1453,7 @@ public class EmitSubroutine {
                     savedArgumentCallerLineOverride;
         }
         if (stagedArguments) {
+            emitterVisitor.ctx.javaClassInfo.exitProtectedRange(stagedRangeOuter);
             mv.visitLabel(argumentsEnd);
             mv.visitJumpInsn(Opcodes.GOTO, argumentsReady);
             mv.visitLabel(argumentsFailure);
@@ -1540,13 +1549,14 @@ public class EmitSubroutine {
         mv.visitLdcInsn(callerPackage == null ? "main" : callerPackage);
         mv.visitLdcInsn(callerFile == null ? "-e" : callerFile);
         mv.visitLdcInsn(callerLine);
+        mv.visitVarInsn(Opcodes.ALOAD, emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
         mv.visitMethodInsn(
                 Opcodes.INVOKESTATIC,
                 "org/perlonjava/runtime/runtimetypes/RuntimeCode",
                 "applyAtLocation",
                 stagedArguments
-                        ? "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;Lorg/perlonjava/runtime/runtimetypes/RuntimeCode$CallArguments;ILjava/lang/String;Ljava/lang/String;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;"
-                        : "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;[Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;ILjava/lang/String;Ljava/lang/String;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
+                        ? "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;Lorg/perlonjava/runtime/runtimetypes/RuntimeCode$CallArguments;ILjava/lang/String;Ljava/lang/String;ILorg/perlonjava/runtime/runtimetypes/ExecutionRuntimeState;)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;"
+                        : "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;[Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;ILjava/lang/String;Ljava/lang/String;ILorg/perlonjava/runtime/runtimetypes/ExecutionRuntimeState;)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
                 false); // Generate an .apply() call
 
         if (pooledArgsArray) {
@@ -1568,12 +1578,12 @@ public class EmitSubroutine {
             // Get or create a block-level dispatcher for the current loop state
             emitterVisitor.ctx.javaClassInfo.ensureGotoCollections();
             String loopStateSignature = emitterVisitor.ctx.javaClassInfo.getLoopStateSignature();
-            Label blockDispatcher = emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(loopStateSignature);
+            Label blockDispatcher = emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature));
             boolean isFirstUse = (blockDispatcher == null);
 
             if (isFirstUse) {
                 blockDispatcher = new Label();
-                emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.put(loopStateSignature, blockDispatcher);
+                emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.put(emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature), blockDispatcher);
             }
 
             Label notControlFlow = new Label();
@@ -1871,12 +1881,12 @@ public class EmitSubroutine {
         emitterVisitor.ctx.javaClassInfo.ensureGotoCollections();
         String loopStateSignature = emitterVisitor.ctx.javaClassInfo.getLoopStateSignature();
         Label blockDispatcher =
-                emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(loopStateSignature);
+                emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.get(emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature));
         boolean isFirstUse = blockDispatcher == null;
         if (isFirstUse) {
             blockDispatcher = new Label();
             emitterVisitor.ctx.javaClassInfo.blockDispatcherLabels.put(
-                    loopStateSignature, blockDispatcher);
+                    emitterVisitor.ctx.javaClassInfo.blockDispatcherKey(loopStateSignature), blockDispatcher);
         }
 
         Label notControlFlow = new Label();
@@ -2068,6 +2078,7 @@ public class EmitSubroutine {
         mv.visitJumpInsn(Opcodes.IF_ICMPNE, notGoto);
         if (emitterVisitor.ctx.javaClassInfo.gotoLabelStack != null)
         for (GotoLabels gotoLabels : emitterVisitor.ctx.javaClassInfo.gotoLabelStack) {
+            if (gotoLabels.pendingEntry) continue;
             Label nextGotoCheck = new Label();
             mv.visitVarInsn(Opcodes.ALOAD, emitterVisitor.ctx.javaClassInfo.controlFlowTempSlot);
             mv.visitTypeInsn(Opcodes.CHECKCAST,

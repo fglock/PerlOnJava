@@ -150,6 +150,11 @@ public class SpecialBlockParser {
         }
     }
 
+    /** Whether a BEGIN block or use/no import is currently executing. */
+    public static boolean isCompileTimeCodeRunning() {
+        return !compileTimeMutationScopes.get().isEmpty();
+    }
+
     public static void setCurrentScope(ScopedSymbolTable st) {
         symbolTable = st;
     }

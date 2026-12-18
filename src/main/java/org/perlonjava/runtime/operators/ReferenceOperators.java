@@ -14,6 +14,10 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarType.*;
 public class ReferenceOperators {
     /** Parser-only scalar prefix that identifies a one-argument bless. */
     public static final String IMPLICIT_PACKAGE_PREFIX = "\u0000implicit-bless-package:";
+    private static boolean traceClassMatches(String traceClass, String className) {
+        return traceClass != null && !traceClass.isEmpty() && className.contains(traceClass);
+    }
+
     /**
      * "Blesses" a Perl reference into an object by associating it with a class name.
      * This method is used to convert a Perl reference into an object of a specified class.
@@ -118,7 +122,13 @@ public class ReferenceOperators {
             // fix + RuntimeHash undef fast path on this branch, DBIC
             // is no longer affected — the underlying lifetime issues
             // that caused the detached-source errors are resolved.
-            str = GlobalVariable.resolveStashAlias(str);
+            // bless {}, "main::Foo" blesses into Foo, as in Perl.
+            String canonicalClass = NameNormalizer.canonicalPackageName(str);
+            if (canonicalClass != str) {
+                // Records the spelling a stash created here is named with.
+                NameNormalizer.stashName(str);
+            }
+            str = GlobalVariable.resolveStashAlias(canonicalClass);
             RuntimeBase referent = (RuntimeBase) runtimeScalar.value;
             if (!classConstruction && ClassRegistry.isClass(str)) {
                 throw new PerlCompilerException("Attempt to bless into a class");
@@ -140,11 +150,8 @@ public class ReferenceOperators {
             GlobalVariable.ensurePackageStash(str);
 
             // Optionally arm targeted refCount tracing for one selected class.
-            String traceClass = System.getenv("PJ_REFCOUNT_TRACE_CLASS");
-            boolean traceClassMatch = traceClass != null
-                    && !traceClass.isEmpty()
-                    && str.contains(traceClass);
-            if (RuntimeBase.refCountTraceEnabled() && traceClassMatch) {
+            if (RuntimeBase.refCountTraceEnabled()
+                    && traceClassMatches(System.getenv("PJ_REFCOUNT_TRACE_CLASS"), str)) {
                 referent.refCountTrace = true;
                 System.err.println("[REFCOUNT] *** ARMED *** base="
                     + System.identityHashCode(referent)
@@ -170,12 +177,26 @@ public class ReferenceOperators {
                     referent.setBlessId(newBlessId);
                 }
             } else {
+                boolean canSkipTracking = referent instanceof RuntimeHash
+                        || referent instanceof RuntimeArray;
+                boolean registeredScalarOwner = MyVarCleanupStack.isRegistered(runtimeScalar)
+                        || runtimeScalar instanceof GlobalRuntimeScalar
+                        // Package slots maintain an identity owner index. Temporary
+                        // map/grep aliases intentionally do not acquire that owner.
+                        || runtimeScalar.ownerSlotCount(PerlOwnerSlot.Kind.PACKAGE_SCALAR_SLOT) != 0
+                        || GlobalVariable.isTemporaryGlobalAliasValue(runtimeScalar);
+                boolean observableLifetime = !canSkipTracking
+                        || registeredScalarOwner
+                        || referent.threadShared
+                        || DestroyDispatch.classHasDestroy(newBlessId, str)
+                        || WeakRefRegistry.hasWeakRefsTo(referent)
+                        || hasTrackedChildren(referent);
+                if (!observableLifetime) {
+                    referent.setBlessId(newBlessId);
+                } else {
                 // First bless (or previously untracked)
                 boolean wasAlreadyBlessed = referent.blessId != 0;
                 referent.setBlessId(newBlessId);
-                // Always activate tracking for blessed objects. Even without
-                // DESTROY, we need cascading cleanup of hash/array elements
-                // (e.g., Moo objects like BlockRunner that hold strong refs).
 
                 // Retroactively count references stored in existing elements.
                 // When the hash/array was created (e.g., bless { key => $ref }),
@@ -244,6 +265,7 @@ public class ReferenceOperators {
                         !WeakRefRegistry.isweak(runtimeScalar));
                 // Activate the mortal mechanism
                 MortalList.setActive(true);
+                }
             }
             if (referent instanceof RuntimeGlob glob) {
                 MyVarCleanupStack.retainBlessedGlobAliases(glob, referent);
@@ -263,6 +285,27 @@ public class ReferenceOperators {
             throw new PerlCompilerException("Can't bless non-reference value");
         }
         return runtimeScalar;
+    }
+
+    private static boolean hasTrackedChildren(RuntimeBase referent) {
+        Iterable<RuntimeScalar> children = referent instanceof RuntimeHash hash
+                ? hash.elements.values()
+                : referent instanceof RuntimeArray array ? array.elements : null;
+        if (children == null) return false;
+        for (RuntimeScalar childRef : children) {
+            if (childRef == null || !RuntimeScalarType.isReference(childRef)
+                    || !(childRef.value instanceof RuntimeBase child)) continue;
+            if (child.isRefCountTracked() || child.isWeaklyRefCountTracked()
+                    || WeakRefRegistry.hasWeakRefsTo(child)
+                    || child instanceof RuntimeIO || child instanceof RuntimeGlob
+                    || child instanceof RuntimeCode
+                    || child instanceof org.perlonjava.runtime.regex.RuntimeRegex) return true;
+            String childClass = child.blessId == 0 ? null : NameNormalizer.getBlessStr(child.blessId);
+            if (childClass != null && DestroyDispatch.classHasDestroy(child.blessId, childClass)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -299,7 +342,7 @@ public class ReferenceOperators {
                     str = "CODE";
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "CODE" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "CODE" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case GLOB:
@@ -328,7 +371,7 @@ public class ReferenceOperators {
                     str = "Regexp";
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "Regexp" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "Regexp" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case REFERENCE:
@@ -361,7 +404,7 @@ public class ReferenceOperators {
                     str = ref;
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? ref : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? ref : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case ARRAYREFERENCE:
@@ -369,7 +412,7 @@ public class ReferenceOperators {
                     str = "ARRAY";
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "ARRAY" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "ARRAY" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case HASHREFERENCE:
@@ -377,7 +420,7 @@ public class ReferenceOperators {
                     str = "HASH";
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "HASH" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "HASH" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case GLOBREFERENCE:
@@ -387,10 +430,10 @@ public class ReferenceOperators {
                     // IO slot access (*{$fh}{IO}) returns IO::Handle class in Perl 5
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
                     str = blessId == 0 ? ((RuntimeIO) runtimeScalar.value).perlReferenceClassName()
-                            : NameNormalizer.getBlessStr(blessId);
+                            : NameNormalizer.getBlessDisplayStr(blessId);
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "GLOB" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "GLOB" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case FORMAT:
@@ -398,7 +441,7 @@ public class ReferenceOperators {
                     str = "FORMAT";
                 } else {
                     blessId = ((RuntimeBase) runtimeScalar.value).blessId;
-                    str = blessId == 0 ? "FORMAT" : NameNormalizer.getBlessStr(blessId);
+                    str = blessId == 0 ? "FORMAT" : NameNormalizer.getBlessDisplayStr(blessId);
                 }
                 break;
             case READONLY_SCALAR:

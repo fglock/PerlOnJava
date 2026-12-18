@@ -33,7 +33,8 @@ final class LifecycleRuntimeState {
     final ArrayList<String> pendingTransientOwnerKinds = new ArrayList<>();
     final ArrayList<MortalList.DeferredArgumentOwnerRelease> deferredArgumentOwnerReleases =
             new ArrayList<>();
-    final ArrayList<TiedVariableBase> pendingTiedReleases = new ArrayList<>();
+    final ArrayList<TiedObjectRelease> pendingTiedReleases = new ArrayList<>();
+    final ArrayList<TiedObjectRelease> pendingReturnedTiedReleases = new ArrayList<>();
     final ArrayList<RuntimeScalar> pendingIoReleases = new ArrayList<>();
     final ArrayList<RuntimeScalar> pendingUntrackedReturnOwnerReleases = new ArrayList<>();
     // One-shot list-assignment arrays keep their copied cells alive through the
@@ -553,6 +554,7 @@ final class LifecycleRuntimeState {
         pendingArgumentFrames.clear();
         pendingTransientOwnerKinds.clear();
         pendingTiedReleases.clear();
+        pendingReturnedTiedReleases.clear();
         pendingIoReleases.clear();
         statementBoundarySequence = 0;
         for (RuntimeScalar scalar : pendingUntrackedReturnOwnerReleases) {

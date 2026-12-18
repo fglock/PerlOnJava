@@ -1034,7 +1034,7 @@ public class BytecodeInterpreter {
                             }
 
                             // Handlers that only read frame state; see executeOpcodeGroup0.
-                            case Opcodes.NOP, Opcodes.MORTAL_FLUSH, Opcodes.MORTAL_STATEMENT_FLUSH, Opcodes.UNBIND_ACTIVE_LEXICAL, Opcodes.SNAPSHOT_SCOPE_RESULT, Opcodes.PREPARE_SCOPE_RETURN, Opcodes.RETURN_SCOPE_CLEANUP, Opcodes.RETURN_SCOPE_CLEANUP_HASH, Opcodes.RETURN_SCOPE_CLEANUP_ARRAY, Opcodes.GOTO, Opcodes.GOTO_IF_FALSE, Opcodes.GOTO_IF_TRUE, Opcodes.GOTO_IF_FALSE_NO_OVERLOAD, Opcodes.GOTO_IF_TRUE_NO_OVERLOAD, Opcodes.ALIAS, Opcodes.ALIAS_PRESERVE_READONLY, Opcodes.ALIAS_LVALUE_REFERENCE, Opcodes.ALIAS_AGGREGATE_LVALUE_REFERENCE, Opcodes.ALIAS_GLOBAL_SCALAR, Opcodes.ALIAS_GLOBAL_ARRAY, Opcodes.ALIAS_GLOBAL_HASH, Opcodes.LOAD_CONST, Opcodes.REGISTER_FORMAT, Opcodes.LOAD_INT, Opcodes.LOAD_STRING, Opcodes.LOAD_BYTE_STRING, Opcodes.LOAD_VSTRING, Opcodes.GLOB_OP, Opcodes.LOAD_UNDEF, Opcodes.LOAD_UNDEF_READONLY, Opcodes.MATERIALIZE_LEXICAL_SCALAR, Opcodes.INITIALIZE_LEXICAL_SCALAR, Opcodes.FOREACH_ALIAS_RETAIN, Opcodes.FOREACH_ALIAS_RELEASE, Opcodes.UNDEFINE_SCALAR, Opcodes.UNDEFINE_SCALAR_LVALUE, Opcodes.MY_SCALAR, Opcodes.REGISTER_MY_VAR, Opcodes.APPLY_LEXICAL_ALIAS, Opcodes.BIND_ACTIVE_LEXICAL, Opcodes.LOAD_GLOBAL_SCALAR, Opcodes.STORE_GLOBAL_SCALAR, Opcodes.RESTORE_FOREACH_GLOBAL_SCALAR, Opcodes.REJECT_READONLY_CAPTURE_ASSIGNMENT, Opcodes.STORE_GLOBAL_ARRAY, Opcodes.STORE_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_ARRAY, Opcodes.LOAD_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_CODE, Opcodes.STORE_GLOBAL_CODE, Opcodes.UNDEFINE_GLOBAL_CODE, Opcodes.UNDEFINE_CODE_REF, Opcodes.SET_SCALAR, Opcodes.COPY_DO_BLOCK_RESULT, Opcodes.REGEX_CALLBACK, Opcodes.REGEX_TEMPLATE, Opcodes.ASSIGN_LEXICAL_SCALAR, Opcodes.RELEASE_CONSUMED_TEMP, Opcodes.ADD_SCALAR, Opcodes.ADD_SCALAR_WARN, Opcodes.ADD_ASSIGN_SCALAR_WARN, Opcodes.SUB_SCALAR, Opcodes.MUL_SCALAR, Opcodes.DIV_SCALAR, Opcodes.MOD_SCALAR, Opcodes.POW_SCALAR, Opcodes.NEG_SCALAR, Opcodes.INTEGER_ADD, Opcodes.INTEGER_SUBTRACT, Opcodes.INTEGER_MULTIPLY,
+                            case Opcodes.NOP, Opcodes.MORTAL_FLUSH, Opcodes.MORTAL_STATEMENT_FLUSH, Opcodes.UNBIND_ACTIVE_LEXICAL, Opcodes.SNAPSHOT_SCOPE_RESULT, Opcodes.PREPARE_SCOPE_RETURN, Opcodes.RETURN_SCOPE_CLEANUP, Opcodes.RETURN_SCOPE_CLEANUP_HASH, Opcodes.RETURN_SCOPE_CLEANUP_ARRAY, Opcodes.GOTO, Opcodes.GOTO_IF_FALSE, Opcodes.GOTO_IF_TRUE, Opcodes.GOTO_IF_FALSE_NO_OVERLOAD, Opcodes.GOTO_IF_TRUE_NO_OVERLOAD, Opcodes.ALIAS, Opcodes.ALIAS_PRESERVE_READONLY, Opcodes.ALIAS_LVALUE_REFERENCE, Opcodes.ALIAS_AGGREGATE_LVALUE_REFERENCE, Opcodes.ALIAS_GLOBAL_SCALAR, Opcodes.ALIAS_GLOBAL_ARRAY, Opcodes.ALIAS_GLOBAL_HASH, Opcodes.LOAD_CONST, Opcodes.REGISTER_FORMAT, Opcodes.LOAD_INT, Opcodes.LOAD_STRING, Opcodes.LOAD_BYTE_STRING, Opcodes.LOAD_VSTRING, Opcodes.GLOB_OP, Opcodes.LOAD_UNDEF, Opcodes.LOAD_UNDEF_READONLY, Opcodes.MATERIALIZE_LEXICAL_SCALAR, Opcodes.INITIALIZE_LEXICAL_SCALAR, Opcodes.FOREACH_ALIAS_RETAIN, Opcodes.FOREACH_ALIAS_RELEASE, Opcodes.UNDEFINE_SCALAR, Opcodes.UNDEFINE_SCALAR_LVALUE, Opcodes.MY_SCALAR, Opcodes.REGISTER_MY_VAR, Opcodes.APPLY_LEXICAL_ALIAS, Opcodes.BIND_ACTIVE_LEXICAL, Opcodes.LOAD_GLOBAL_SCALAR, Opcodes.STORE_GLOBAL_SCALAR, Opcodes.RESTORE_FOREACH_GLOBAL_SCALAR, Opcodes.REJECT_READONLY_CAPTURE_ASSIGNMENT, Opcodes.STORE_GLOBAL_ARRAY, Opcodes.STORE_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_ARRAY, Opcodes.LOAD_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_CODE, Opcodes.STORE_GLOBAL_CODE, Opcodes.UNDEFINE_GLOBAL_CODE, Opcodes.UNDEFINE_CODE_REF, Opcodes.SET_SCALAR, Opcodes.COPY_DO_BLOCK_RESULT, Opcodes.REGEX_CALLBACK, Opcodes.REGEX_TEMPLATE, Opcodes.ASSIGN_LEXICAL_SCALAR, Opcodes.RELEASE_CONSUMED_TEMP, Opcodes.ADD_SCALAR, Opcodes.ADD_SCALAR_WARN, Opcodes.ADD_ASSIGN_SCALAR_WARN, Opcodes.SUB_SCALAR, Opcodes.MUL_SCALAR, Opcodes.DIV_SCALAR, Opcodes.MOD_SCALAR, Opcodes.POW_SCALAR, Opcodes.NEG_SCALAR, Opcodes.SUB_SCALAR_WARN, Opcodes.MUL_SCALAR_WARN, Opcodes.DIV_SCALAR_WARN, Opcodes.MOD_SCALAR_WARN, Opcodes.POW_SCALAR_WARN, Opcodes.NEG_SCALAR_WARN, Opcodes.INTEGER_ADD_WARN, Opcodes.INTEGER_SUBTRACT_WARN, Opcodes.INTEGER_MULTIPLY_WARN, Opcodes.INTEGER_ADD, Opcodes.INTEGER_SUBTRACT, Opcodes.INTEGER_MULTIPLY,
                                  Opcodes.INTEGER_BITWISE_AND, Opcodes.INTEGER_BITWISE_OR,
                                  Opcodes.INTEGER_BITWISE_XOR, Opcodes.INTEGER_NEGATE, Opcodes.INTEGER_ADD_ASSIGN, Opcodes.INTEGER_SUBTRACT_ASSIGN, Opcodes.INTEGER_MULTIPLY_ASSIGN, Opcodes.ADD_NO_OVERLOAD, Opcodes.SUB_NO_OVERLOAD, Opcodes.MUL_NO_OVERLOAD, Opcodes.DIV_NO_OVERLOAD, Opcodes.MOD_NO_OVERLOAD, Opcodes.POW_NO_OVERLOAD, Opcodes.NEG_NO_OVERLOAD, Opcodes.ADD_SCALAR_INT, Opcodes.CONCAT, Opcodes.REPEAT, Opcodes.LENGTH, Opcodes.COMPARE_NUM, Opcodes.COMPARE_STR, Opcodes.EQ_NUM, Opcodes.NE_NUM,
                                  Opcodes.LT_NUM, Opcodes.GT_NUM, Opcodes.LE_NUM, Opcodes.GE_NUM, Opcodes.EQ_STR,
@@ -2545,9 +2545,14 @@ public class BytecodeInterpreter {
                                 int returnReg = bytecode[pc++];
                                 RuntimeBase slot = registers[reg];
                                 if (slot instanceof RuntimeScalar rs) {
-                                    RuntimeScalar.releaseOrTransferSocketIoOwnerOnReturn(
-                                            rs, registers[returnReg]);
-                                    MortalList.deferDecrementIfNotCaptured(rs);
+                                    if (RuntimeCode.isLvalueCode(code)) {
+                                        RuntimeScalar.scopeExitCleanupPreservingReturnedLvalue(
+                                                rs, registers[returnReg]);
+                                    } else {
+                                        RuntimeScalar.releaseOrTransferSocketIoOwnerOnReturn(
+                                                rs, registers[returnReg]);
+                                        MortalList.deferDecrementIfNotCaptured(rs);
+                                    }
                                 }
                             }
 
@@ -2666,9 +2671,18 @@ public class BytecodeInterpreter {
                                 int target = bytecode[pc++];
                                 int reference = bytecode[pc++];
                                 boolean hashTarget = bytecode[pc++] != 0;
-                                registers[target] = registers[target].getFirst()
-                                        .aliasAggregateLvalueReference(
-                                                registers[reference].getFirst(), hashTarget);
+                                RuntimeBase targetValue = registers[target];
+                                RuntimeScalar targetScalar = targetValue instanceof RuntimeScalar scalar
+                                        ? scalar : targetValue.getFirst();
+                                RuntimeScalar referenceValue = registers[reference].getFirst();
+                                if (targetScalar instanceof RuntimeHashProxyEntry hashEntry) {
+                                    registers[target] = hashEntry.aliasToAggregateReference(referenceValue);
+                                } else if (targetScalar instanceof RuntimeArrayProxyEntry arrayEntry) {
+                                    registers[target] = arrayEntry.aliasToAggregateReference(referenceValue);
+                                } else {
+                                    registers[target] = targetScalar
+                                            .aliasAggregateLvalueReference(referenceValue, hashTarget);
+                                }
                             }
 
                             case Opcodes.ALIAS_GLOBAL_SCALAR -> {
@@ -3022,6 +3036,17 @@ public class BytecodeInterpreter {
                                 int rd = bytecode[pc++];
                                 int rs = bytecode[pc++];
                                 RuntimeBase rdVal = registers[rd];
+                                RuntimeScalar destination = rdVal instanceof RuntimeScalar scalar
+                                        ? scalar : rdVal == null ? null : rdVal.getFirst();
+                                if (destination instanceof ScalarSpecialVariable specialVariable
+                                        && specialVariable.hasSpecialAssignmentBehavior()) {
+                                    // SET_SCALAR must preserve magic assignment
+                                    // semantics. Resolving the proxy through
+                                    // scalar() would write to a detached copy.
+                                    RuntimeScalar.assignTo(registers[rs], specialVariable);
+                                    registers[rd] = specialVariable;
+                                    break;
+                                }
                                 RuntimeScalar rdScalar;
                                 if (rdVal == null || isImmutableProxy(rdVal)) {
                                     rdScalar = new RuntimeScalar();
@@ -3166,6 +3191,16 @@ public class BytecodeInterpreter {
 
                             case Opcodes.NEG_SCALAR -> {
                                 pc = InlineOpcodeHandler.executeNegScalar(bytecode, pc, registers);
+                            }
+
+                            case Opcodes.SUB_SCALAR_WARN, Opcodes.MUL_SCALAR_WARN, Opcodes.DIV_SCALAR_WARN,
+                                 Opcodes.MOD_SCALAR_WARN, Opcodes.POW_SCALAR_WARN, Opcodes.INTEGER_ADD_WARN,
+                                 Opcodes.INTEGER_SUBTRACT_WARN, Opcodes.INTEGER_MULTIPLY_WARN -> {
+                                pc = InlineOpcodeHandler.executeArithmeticWarn(opcode, bytecode, pc, registers);
+                            }
+
+                            case Opcodes.NEG_SCALAR_WARN -> {
+                                pc = InlineOpcodeHandler.executeNegScalarWarn(bytecode, pc, registers);
                             }
 
                             case Opcodes.INTEGER_ADD, Opcodes.INTEGER_SUBTRACT, Opcodes.INTEGER_MULTIPLY,
@@ -4689,7 +4724,11 @@ public class BytecodeInterpreter {
         // value semantics are the same as scalar context.
         if (context == RuntimeContextType.SCALAR || context == RuntimeContextType.LVALUE
                 || context == RuntimeContextType.OBJECT) {
-            RuntimeBase scalarResult = result.scalar();
+            RuntimeBase scalarResult;
+            if (context == RuntimeContextType.LVALUE && !result.isEmpty()) {
+                RuntimeBase lastResult = result.elements.getLast();
+                scalarResult = lastResult instanceof RuntimeBaseProxy ? lastResult : result.scalar();
+            } else scalarResult = result.scalar();
             registers[rd] = (context == RuntimeContextType.SCALAR
                     || context == RuntimeContextType.OBJECT) && isImmutableProxy(scalarResult)
                     ? ensureMutableScalar(scalarResult) : scalarResult;
@@ -5478,7 +5517,8 @@ public class BytecodeInterpreter {
                                 RuntimeCode.incrementEvalDepth();
 
                                 boolean pushedCallerFrame = visibleEvalFrame
-                                        && InterpreterState.pushEvalFrameForCurrentInterpreter(pc - 6);
+                                        && InterpreterState.pushEvalFrameForCurrentInterpreter(
+                                                pcHolder[0]);
                                 evalCallerFrameStack.push(pushedCallerFrame);
                                 if (pushedCallerFrame) {
                                     frame.virtualEvalFrameDepth++;

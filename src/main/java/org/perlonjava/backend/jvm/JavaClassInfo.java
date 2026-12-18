@@ -71,6 +71,15 @@ public class JavaClassInfo {
 
     /** Optional proven read-only {@code my (...) = @_} fast path for this generated CV. */
     public ReadOnlyArgumentUnpackAnalysis.Candidate readOnlyArgumentCandidate;
+    /** Unit root whose dominated scalar declarations may skip read materialization. */
+    public org.perlonjava.frontend.astnode.Node lexicalDominanceRoot;
+    /** Scalar names proven to hold no references, handles, or tied values. */
+    public Set<String> integerOnlyLexicalNames = Set.of();
+    /**
+     * Nonzero while emitting the regular-operator fallback of a native integer
+     * expression, so that fallback is not itself given a native path.
+     */
+    public int integerExpressionFallbackDepth;
     /** Runtime flag set when the live argument cells satisfy the fast-path guards. */
     public int readOnlyArgumentFlagSlot = -1;
     /** Borrowed argument cells cached in JVM locals for fast scalar reads. */
@@ -328,6 +337,31 @@ public class JavaClassInfo {
      * Allows multiple call sites with the same visible loops to share one dispatcher.
      */
     public Map<String, Label> blockDispatcherLabels;
+
+    /**
+     * Identifier of the innermost JVM exception range that is open while code is
+     * emitted, or 0 outside any. A block dispatcher is emitted inline at its first
+     * use, so it must not be shared with call sites outside that range: the range's
+     * handler would then merge frames from paths that never entered the range.
+     */
+    private int protectedRangeId;
+    private int protectedRangeCounter;
+
+    /** Opens a protected range; returns the value to pass to {@link #exitProtectedRange}. */
+    public int enterProtectedRange() {
+        int previous = protectedRangeId;
+        protectedRangeId = ++protectedRangeCounter;
+        return previous;
+    }
+
+    public void exitProtectedRange(int previous) {
+        protectedRangeId = previous;
+    }
+
+    /** Key under which a dispatcher for the given loop state may be shared. */
+    public String blockDispatcherKey(String loopStateSignature) {
+        return protectedRangeId == 0 ? loopStateSignature : loopStateSignature + "@range" + protectedRangeId;
+    }
 
     /**
      * Constants referenced via backslash (e.g., \"yay") inside this subroutine.
