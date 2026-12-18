@@ -10817,9 +10817,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     locationFile = locationFrameInfo.get(6);
                     locationLine = locationFrameInfo.get(7);
                 }
-                if (isCarpStackActive() && isDestroyActiveOnStack()
-                        && reportedCode != null
-                        && "Carp".equals(reportedCode.packageName)) {
+                if (requestedFrame > 0 && isCarpStackActive()
+                        && isDestroyActiveOnStack()) {
+                    // Carp walks caller frames while formatting errors. In a
+                    // fully interpreted eval, that walk can expose the
+                    // synthetic eval location instead of the preserved
+                    // DESTROY call site. Leave caller(0) untouched because
+                    // user die handlers rely on its immediate caller.
                     CallerStack.CallerInfo carpCallSite =
                             activeCallerSiteForSubroutine("DESTROY");
                     if (carpCallSite != null && carpCallSite.filename() != null
