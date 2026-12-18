@@ -69,6 +69,16 @@ sub profile_for_test {
         };
     }
 
+    # This nested-eval regression test runs close to the interpreter gate's
+    # 60-second timeout. Isolate it from other unit tests to avoid CPU
+    # contention without changing its timeout.
+    if ($normalized_file =~ m{(?:^|/)src/test/resources/unit/list_deep_nested_eval\.t$}) {
+        return {
+            class => 'heavy',
+            weight => 8,
+        };
+    }
+
     # examples.t launches nested Perl processes and has its own short watchdog.
     # Run it alone so the outer UAT's parallel workers cannot starve the child.
     if ($normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?test_pl/examples\.t$}) {
@@ -130,6 +140,7 @@ sub duration_priority {
     return 0 if $normalized_file =~ m{
           (?:^|/)(?:perl5_t/t/)?re/anyof(?:_thr)?\.t$
         | (?:^|/)src/test/resources/unit/regex/anyof_complete_simple_fold_contract\.t$
+        | (?:^|/)src/test/resources/unit/list_deep_nested_eval\.t$
     }x;
     return 1 if $normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?re/pat_thr\.t$};
     return 2 if $normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?re/pat\.t$};
