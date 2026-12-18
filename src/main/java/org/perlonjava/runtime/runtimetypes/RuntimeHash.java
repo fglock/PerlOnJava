@@ -245,6 +245,13 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         if (allHashValuesLocked || (lockedHashValues != null && lockedHashValues.contains(key))) {
             throw new PerlCompilerException("Attempt to delete readonly key '" + key + "' from a restricted hash");
         }
+        RuntimeScalar value = elements.get(key);
+        if (svReadonlyKeyRestriction && value != null
+                && (value instanceof RuntimeScalarReadOnly
+                        || value.type == RuntimeScalarType.READONLY_SCALAR)) {
+            throw new PerlCompilerException("Attempt to delete readonly key '" + key
+                    + "' from a restricted hash");
+        }
     }
 
     void resetElementMapAfterAutovivification() {
@@ -1704,6 +1711,9 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
     public RuntimeScalar getForExists(RuntimeScalar key) {
         String normalizedKey = isEnvironmentHash
                 ? normalizeEnvironmentKey(key.toString()) : key.toString();
+        if (legalHashKeys != null && !elements.containsKey(normalizedKey)) {
+            return new RuntimeScalar();
+        }
         if (type == AUTOVIVIFY_HASH) {
             if (org.perlonjava.runtime.perlmodule.Autovivification.suppresses(
                     org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
@@ -1902,7 +1912,6 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
     public RuntimeScalar exists(RuntimeScalar key) {
         warnForUninitializedKey(key, "exists");
         if (isEnvironmentHash) key = new RuntimeScalar(normalizeEnvironmentKey(key.toString()));
-        validateHashKey(key.toString(), "read");
         if (type == AUTOVIVIFY_HASH && org.perlonjava.runtime.perlmodule.Autovivification
                 .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
             return scalarFalse;
@@ -1923,7 +1932,6 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
 
     public RuntimeScalar exists(String key) {
         if (isEnvironmentHash) key = normalizeEnvironmentKey(key);
-        validateHashKey(key, "read");
         if (type == AUTOVIVIFY_HASH && org.perlonjava.runtime.perlmodule.Autovivification
                 .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
             return scalarFalse;
@@ -1977,8 +1985,13 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         }
         if (isEnvironmentHash) key = new RuntimeScalar(normalizeEnvironmentKey(key.toString()));
         validateHashDelete(key.toString());
+        // Only a hash restricted through Internals::SvREADONLY may lose keys;
+        // magic hashes such as %+ and %- are read-only outright.
+        if (type == READONLY_HASH && legalHashKeys == null) {
+            throw new PerlCompilerException("Modification of a read-only value attempted");
+        }
         return switch (type) {
-            case PLAIN_HASH -> {
+            case PLAIN_HASH, READONLY_HASH -> {
                 String k = key.toString();
                 RuntimeScalar value = elements.get(k);
                 boolean aliasCell = ownsHashAliasCell(k, value);
@@ -2026,7 +2039,6 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
                 yield deleteInContext(key, callContext);
             }
             case TIED_HASH -> TieHash.tiedDelete(this, key);
-            case READONLY_HASH -> throw new PerlCompilerException("Modification of a read-only value attempted");
             default -> throw new IllegalStateException("Unknown array type: " + type);
         };
     }

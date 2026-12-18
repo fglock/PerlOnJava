@@ -5,6 +5,7 @@ import org.perlonjava.runtime.runtimetypes.*;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Runtime bridge to the Future::AsyncAwait::Awaitable method contract. */
@@ -170,31 +171,25 @@ public final class FutureAsyncAwaitRuntime {
             }
             return;
         }
-        if (isCancelled(outer)) {
-            state.terminal.set(true);
-            suspension.releaseAwaitedOwner();
-            cleanupAbandonedFrame(suspension.frame);
-            state.clearOuterProbe();
-            state.callbackActive.set(false);
-            return;
-        }
         RuntimeList result;
         try {
             if (isCancelled(outer)) {
-                state.terminal.set(true);
-                suspension.releaseAwaitedOwner();
-                cleanupAbandonedFrame(suspension.frame);
-                state.clearOuterProbe();
-                return;
+                resumeCancellation(suspension.frame);
+            } else {
+                try {
+                    if (isCancelled(outer)) {
+                        resumeCancellation(suspension.frame);
+                    } else {
+                        suspension.setResult(get(suspension.awaited, suspension.context));
+                    }
+                } catch (Throwable error) {
+                    suspension.frame.resumeException = error;
+                }
             }
-            try {
-                suspension.setResult(get(suspension.awaited, suspension.context));
-            } catch (Throwable error) {
-                suspension.frame.resumeException = error;
-            } finally {
-                suspension.releaseAwaitedOwner();
-            }
-
+        } finally {
+            suspension.releaseAwaitedOwner();
+        }
+        try {
             result = resumeWithCallState(suspension.frame);
         } catch (Throwable error) {
             completeFailure(state, suspension.frame, error, callbackWarningHandler);
@@ -323,6 +318,25 @@ public final class FutureAsyncAwaitRuntime {
             RuntimeCode.popActiveCode(code);
             RuntimeCode.popArgs();
         }
+    }
+
+    /** Resume cancelled frames through normal exception unwinding so try/finally
+     * blocks and defer registrations are released by the interpreter. */
+    private static void resumeCancellation(SuspendedInterpreterFrame frame) {
+        List<DynamicVariableManager.SuspendedState> states = frame.suspendedDynamicStates;
+        Throwable pending = new CancellationException("async subroutine cancelled");
+        if (states != null) {
+            for (int i = states.size() - 1; i >= 0; i--) {
+                if (states.get(i).state() instanceof CancelBlock cancelBlock) {
+                    try {
+                        cancelBlock.run();
+                    } catch (Throwable error) {
+                        pending = error;
+                    }
+                }
+            }
+        }
+        frame.resumeException = pending;
     }
 
     private static final class AwaitState {

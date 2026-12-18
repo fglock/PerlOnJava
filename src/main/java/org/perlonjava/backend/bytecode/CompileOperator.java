@@ -217,14 +217,12 @@ public class CompileOperator {
             bc.throwCompilerException(opName + " requires array argument");
             return -1;
         }
-        OperatorNode arrayOp;
-        if (node.operand instanceof OperatorNode directOp && directOp.operator.equals("@")) {
-            arrayOp = directOp;
-        } else if (node.operand instanceof ListNode list && !list.elements.isEmpty()
-                && list.elements.get(0) instanceof OperatorNode listOp
-                && listOp.operator.equals("@")) {
-            arrayOp = listOp;
-        } else {
+        Node operand = node.operand;
+        if (operand instanceof ListNode list && !list.elements.isEmpty()) {
+            operand = list.elements.get(0);
+        }
+        operand = unwrapArrayDeclaration(operand);
+        if (!(operand instanceof OperatorNode arrayOp) || !arrayOp.operator.equals("@")) {
             bc.throwCompilerException(opName + " requires array variable: " + opName + " @array");
             return -1;
         }
@@ -261,6 +259,19 @@ public class CompileOperator {
             bc.throwCompilerException(opName + " requires array variable or dereferenced array");
             return -1;
         }
+    }
+
+    private static Node unwrapArrayDeclaration(Node operand) {
+        if (operand instanceof OperatorNode declaration
+                && (declaration.operator.equals("my")
+                || declaration.operator.equals("our")
+                || declaration.operator.equals("local"))) {
+            operand = declaration.operand;
+            if (operand instanceof ListNode list && list.elements.size() == 1) {
+                operand = list.elements.get(0);
+            }
+        }
+        return operand;
     }
 
     private static int emitLocationString(BytecodeCompiler bc, OperatorNode node) {
@@ -1695,7 +1706,10 @@ public class CompileOperator {
                             evalSiteRegexDebugFlags,
                             node instanceof EvalOperatorNode evalNode
                                     && evalNode.getSymbolTable()
-                                            .isFeatureCategoryEnabled("enhanced_xx") ? 1 : 0
+                                            .isFeatureCategoryEnabled("enhanced_xx") ? 1 : 0,
+                            node instanceof EvalOperatorNode evalNode
+                                    ? evalNode.getSymbolTable().getSyntaxKeywordTryOptionsMask()
+                                    : bytecodeCompiler.symbolTable.getSyntaxKeywordTryOptionsMask()
                     });
                     bytecodeCompiler.emitWithToken(Opcodes.EVAL_STRING, node.getIndex());
                     bytecodeCompiler.emitReg(rd);
@@ -2418,6 +2432,10 @@ public class CompileOperator {
             bc.throwCompilerException("Can't \"goto\" into a \"given\" block", node.getIndex());
         }
         if (staticTarget != null) {
+            if (bc.emitTryFinallyGoto(labelStr, staticTarget, evalScope, node.getIndex())) {
+                bc.lastResultReg = -1;
+                return;
+            }
             // Static gotos bind to the nearest containing block, never to the
             // final entry of the name-only dynamic map.
             bc.emit(Opcodes.GOTO);
@@ -2433,6 +2451,10 @@ public class CompileOperator {
         }
         if (bc.isSmartmatchPredicate) {
             bc.throwCleanCompilerException("Can't find label " + labelStr, node.getIndex());
+        }
+        if (bc.emitTryFinallyGoto(labelStr, null, evalScope, node.getIndex())) {
+            bc.lastResultReg = -1;
+            return;
         }
         // Always use the resolver instead of emitting a raw PC jump.  A PC is
         // only valid after all enclosing construct prologues have run; raw

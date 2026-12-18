@@ -21,6 +21,24 @@ public class ChownOperator {
      * @return RuntimeScalar with count of successfully changed files
      */
     public static RuntimeScalar chown(int ctx, RuntimeBase... args) {
+        // chown takes one flat LIST, so chown(@list) supplies uid, gid and
+        // the paths as separate items.
+        boolean needsFlattening = false;
+        for (RuntimeBase arg : args) {
+            if (!(arg instanceof RuntimeScalar)) {
+                needsFlattening = true;
+                break;
+            }
+        }
+        if (needsFlattening) {
+            java.util.List<RuntimeBase> flat = new java.util.ArrayList<>();
+            for (RuntimeBase arg : args) {
+                for (RuntimeScalar item : arg) {
+                    flat.add(item);
+                }
+            }
+            args = flat.toArray(new RuntimeBase[0]);
+        }
         if (args.length < 2) {
             // Need at least uid and gid
             return new RuntimeScalar(0);

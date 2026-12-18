@@ -1081,6 +1081,10 @@ public class Disassemble {
                         rs = interpretedCode.bytecode[pc++];
                         sb.append("DIE r").append(rs).append("\n");
                         break;
+                    case Opcodes.RETHROW_CAUGHT:
+                        rs = interpretedCode.bytecode[pc++];
+                        sb.append("RETHROW_CAUGHT r").append(rs).append("\n");
+                        break;
                     case Opcodes.WARN:
                         rs = interpretedCode.bytecode[pc++];
                         sb.append("WARN r").append(rs).append("\n");

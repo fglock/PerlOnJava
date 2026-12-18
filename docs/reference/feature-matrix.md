@@ -486,7 +486,8 @@ in this capability matrix.
 - ✅  **`while` `until` Statement modifiers**: `last`, `redo`, `next` give an error `Can't "last" outside a loop block`.
 - ✅  **`for` `foreach` Statement modifiers**: Loop modifiers for `for` and `foreach` are implemented.
 - ✅  **`continue` blocks**: `continue` blocks in looks are implemented.
-- ✅  **`try`/`catch`** try-catch is supported.
+- ✅  **`try`/`catch`** try-catch is supported; `Syntax::Keyword::Try` also supports
+  finally-only blocks and ordered typed catches with `isa` and `=~` predicates.
 - ✅  **`eval` string with closure variables**: String eval resolves lexicals used
   only by generated functions and nested callbacks, including overloaded
   expressions.
@@ -948,7 +949,8 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
   (including legacy `has`), methods, inheritance, roles with `:does`,
   `:repr(HASH)`, `BUILD`, `:strict(params)`, named `ADJUST :params`, and
   field parameters and accessors, including scalar `:accessor` fields.
-  The MOP subset covers class lookup, `name`, `superclasses`, and `add_method`.
+  The MOP subset covers a loadable `Object::Pad::MOP::Class` module, class
+  lookup, `name`, `superclasses`, and `add_method`.
 - ✅  **JSON::DWIW**: relaxed JSON conversion implemented over the bundled
   pure-Perl `JSON::PP` backend.
 - ✅  **Class::MethodMaker**: upstream 2.25 pure-Perl accessor generator with
@@ -984,12 +986,23 @@ The `:encoding()` layer supports all encodings provided by Java's `Charset.forNa
   API is supplied by its pure-Perl fallback.
 - ✅  **Scalar::Type** module backed by PerlOnJava scalar metadata (replaces native XS).
 - ✅  **Scalar::Readonly** scalar read-only query and mutation functions are backed by Java in place of XS.
+- 🟡 **Const::XS** provides `const`, recursive read-only operations, read-only
+  copies, and readonly status using PerlOnJava's runtime flags. Optional
+  `Import::Export` integration is not bundled.
+- 🟡 **meta** provides package lookup and caller-package lookup with named-sub
+  installation; glob, variable, and symbol meta-objects remain unsupported.
+- 🟡 **Scope::Upper** provides `want_at` for caller-frame contexts selected by
+  integer depth, including `HERE` and `UP`; non-local unwind and dynamic scope
+  operations are not implemented.
 - ✅ **PadWalker** supports `peek_my`, `peek_our`, `var_name`, `peek_sub`,
   `closed_over`, and `set_closed_over` using runtime-maintained lexical
   metadata on both backends.
 - 🟡 **Devel::Caller** supports `caller_cv` and `caller_args`.
   `called_with` and `caller_vars` expose argument values, and
   `called_as_method` is a stub.
+- 🟡 **Variable::Magic** supports wizard private-data constructors and `set`
+  callbacks on scalar variables through `wizard`, `cast`, `getdata`, and
+  `dispell`. Other callbacks and array/hash magic are not implemented.
 - ✅ **Devel::LexAlias** aliases local and captured lexical cells through
   code references and numeric caller levels on both backends.
 - ✅  **HTTP::CookieJar** module.

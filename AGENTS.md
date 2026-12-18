@@ -605,4 +605,5 @@ skill before starting that kind of task.
 | `create-release` | Version bump, changelog promotion, and release |
 | `write-release-changelog` | Condensing `Work in progress` into the release changelog and release notes |
 | `file-mailbox-coordination` | Coordinating local agents through a file mailbox |
+| `coordinate-issue-train` | Coordinating 20-30 issues through parallel fixes, one stacked candidate, and one validation |
 | `migrate-jna`, `fix-pat-sprintf` | Task-specific procedures retained for reference |

@@ -376,23 +376,31 @@ public class PrintVisitor implements Visitor {
         }
         indentLevel--;
 
-        // Visit the catch parameter
-        if (node.catchParameter != null) {
+        for (var clause : node.catchClauses) {
             appendIndent();
-            sb.append("CatchParameter:\n");
+            sb.append("CatchClause:\n");
             indentLevel++;
-            node.catchParameter.accept(this);
+            if (clause.catchParameter != null) {
+                appendIndent();
+                sb.append("CatchParameter:\n");
+                indentLevel++;
+                clause.catchParameter.accept(this);
+                indentLevel--;
+            }
+            if (clause.filterExpression != null) {
+                appendIndent();
+                sb.append("CatchFilter:\n");
+                indentLevel++;
+                clause.filterExpression.accept(this);
+                indentLevel--;
+            }
+            appendIndent();
+            sb.append("CatchBlock:\n");
+            indentLevel++;
+            if (clause.catchBlock != null) clause.catchBlock.accept(this);
+            indentLevel--;
             indentLevel--;
         }
-
-        // Visit the catch block
-        appendIndent();
-        sb.append("CatchBlock:\n");
-        indentLevel++;
-        if (node.catchBlock != null) {
-            node.catchBlock.accept(this);
-        }
-        indentLevel--;
 
         // Visit the finally block, if it exists
         if (node.finallyBlock != null) {

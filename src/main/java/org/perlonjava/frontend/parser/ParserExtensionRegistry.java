@@ -8,6 +8,7 @@ import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalarType;
 import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
+import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 
 import java.util.Map;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.regex.Pattern;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.ServiceLoader;
 
 /** Connects compile-time module imports to lexical parser keyword plugins. */
 public final class ParserExtensionRegistry {
@@ -49,6 +51,24 @@ public final class ParserExtensionRegistry {
         registerModuleProvider("autobox", ParserExtensionRegistry::applyAutobox);
         registerModuleProvider("autobox::Core", ParserExtensionRegistry::applyAutoboxCore);
         registerModuleProvider("Moose::Autobox", ParserExtensionRegistry::applyMooseAutobox);
+        for (ParserModuleProvider provider : ServiceLoader.load(ParserModuleProvider.class)) {
+            registerModuleProvider(provider.moduleName(), provider::apply);
+        }
+        for (org.perlonjava.api.parser.ParserModuleProvider provider
+                : ServiceLoader.load(org.perlonjava.api.parser.ParserModuleProvider.class)) {
+            registerModuleProvider(provider.moduleName(), (parser, enabled, arguments) -> {
+                StableParserExtensionContext context = new StableParserExtensionContext(parser);
+                List<String> stableArguments = arguments == null ? List.of()
+                        : arguments.elements.stream()
+                                .map(value -> unwrap(value).toString())
+                                .toList();
+                try {
+                    provider.apply(context, enabled, stableArguments);
+                } finally {
+                    context.expire();
+                }
+            });
+        }
     }
 
     private ParserExtensionRegistry() { }
@@ -86,6 +106,20 @@ public final class ParserExtensionRegistry {
         Deque<Parser> parsers = ACTIVE_PARSERS.get();
         if (!parsers.isEmpty()) {
             applyFunctionParameters(parsers.peek(), enabled, arguments);
+        }
+    }
+
+    /** Apply a dynamic Syntax::Keyword::Try import while its BEGIN is compiling. */
+    public static void applyDynamicSyntaxKeywordTryImport(
+            boolean enabled, RuntimeList arguments) {
+        Deque<Parser> parsers = ACTIVE_PARSERS.get();
+        if (!parsers.isEmpty()) {
+            Parser parser = parsers.peek();
+            ScopedSymbolTable target = SpecialBlockParser.getCompileTimePragmaMutationScope();
+            applySyntaxKeywordTry(parser, target, enabled, arguments);
+            if (parser.ctx.symbolTable != target) {
+                applySyntaxKeywordTry(parser, parser.ctx.symbolTable, enabled, arguments);
+            }
         }
     }
 
@@ -142,22 +176,35 @@ public final class ParserExtensionRegistry {
 
     private static void applySyntaxKeywordTry(
             Parser parser, boolean enabled, RuntimeList arguments) {
+        applySyntaxKeywordTry(parser, parser.ctx.symbolTable, enabled, arguments);
+    }
+
+    private static void applySyntaxKeywordTry(
+            Parser parser, ScopedSymbolTable symbolTable,
+            boolean enabled, RuntimeList arguments) {
+        boolean requireCatchVariable = false;
+        boolean forbidFinally = false;
         if (arguments != null) {
             for (RuntimeBase argument : arguments.elements) {
                 String option = unwrap(argument).toString();
                 if (!option.isEmpty() && !"try".equals(option)
-                        && !":experimental".equals(option)) {
+                        && !":experimental".equals(option)
+                        && !":experimental(typed)".equals(option)
+                        && !"-no_finally".equals(option)
+                        && !"-require_var".equals(option)) {
                     throw new IllegalArgumentException(
                             "Syntax::Keyword::Try: unsupported import option " + option);
                 }
                 if (":experimental".equals(option)) {
-                    parser.ctx.symbolTable.disableWarningCategory("experimental::try");
+                    symbolTable.disableWarningCategory("experimental::try");
                 }
+                requireCatchVariable |= "-require_var".equals(option);
+                forbidFinally |= "-no_finally".equals(option);
             }
         }
-        parser.syntaxKeywordTryAllowsUnboundCatch = enabled;
-        if (enabled) parser.ctx.symbolTable.enableFeatureCategory("try");
-        else parser.ctx.symbolTable.disableFeatureCategory("try");
+        symbolTable.setSyntaxKeywordTryOptions(enabled, requireCatchVariable, forbidFinally);
+        if (enabled) symbolTable.enableFeatureCategory("try");
+        else symbolTable.disableFeatureCategory("try");
     }
 
     private static void applySyntaxFeatureMethod(

@@ -6,6 +6,30 @@ priorities and future plans.
 
 ## Work in progress
 
+- Add a constrained Java SPI for external parser keyword providers.
+- Add scalar `Variable::Magic` set callbacks for XS-dependent modules.
+- Release exception payloads when `Syntax::Keyword::Try` catch variables leave
+  scope.
+- Match ordered `Syntax::Keyword::Try` typed catches with `isa` and `=~`.
+- Support `Syntax::Keyword::Try` finally-only blocks and import options.
+- Apply dynamic `Syntax::Keyword::Try` imports to the active parser in `BEGIN`.
+- Run async `finally` and `defer` cleanup when an awaited future is cancelled.
+- Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
+  classes and backreferences; Joni supplements the JCodings fold tables with the
+  pinned Perl fold data.
+- Encode: `find_encoding` loads `Encode::Alias` on demand, so names such as `windows 1252`
+  resolve; `chown(@list)` flattens its list and `chown` honours `CORE::GLOBAL::chown`;
+  `Template::Stash::XS` no longer shadows the `_assign` of Template::Stash 3.106 and later.
+- Regex: under `/i`, a multi-character fold such as `ss` for U+00DF no longer lets one
+  character stand for a longer run of literals or classes (`/^sss$/i` no longer
+  matches a lone U+00DF).
+- Threads: `threads->kill('KILL')` now reaches a detached thread that has a KILL
+  handler, so the `t/test.pl` `watchdog()` can be cancelled and no longer ends
+  `re/pat_advanced.t` and `re/pat_advanced_thr.t` mid-run.
+- Test runner: `lib/croak.t` gets a 1200s timeout floor.
+- Tooling: added `make test-perl5-acceptance`, which runs the perl5 core suite
+  and compares per-file pass counts with a committed baseline, and
+  `make perl5-baseline-update` to refresh that baseline.
 - Preserve the source package across nested imports and generated evals.
 - Clear stale readline diagnostics when a newer input handle is closed.
 - Preserve object lifetimes across interpreter `eval` block returns.
@@ -18,6 +42,9 @@ priorities and future plans.
   interpreter regex wrapper for each `qr//` evaluation.
 - Run `DESTROY` in owner order during single-threaded global shutdown for
   aggregate reference cycles.
+- Add partial `Scope::Upper` support for `want_at` caller-context queries.
+- Add `meta::get_package`, `meta::get_this_package`, and immediate
+  subpackage enumeration for the partial metaprogramming API.
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
 - Run CPAN test scripts with PerlOnJava when resolving `#!/usr/bin/env perl`.
@@ -65,6 +92,11 @@ priorities and future plans.
   arguments and correct parser handling of runtime `INIT`, strict vars and eval,
   user-defined `when` calls, statement modifiers, symbolic dereferences,
   heredoc and `__DATA__` boundaries, syntax error locations, and useless constants.
+- Preserve package dispatch for autobox factory invocants, accept `pop our
+  @ISA`, and load the Object::Pad MOP class through its module path.
+- Provide the `Const::XS` read-only variable API over PerlOnJava's readonly
+  runtime behavior, including nested structures and cyclic references; reject
+  missing base packages when their only symbol is `@ISA`.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 

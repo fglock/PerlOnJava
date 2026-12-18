@@ -1098,6 +1098,7 @@ sub new_streamed_test_block {
         stack_overflow       => 0,
         out_of_memory        => 0,
         syntax_error         => 0,
+        xs_unsupported       => 0,
     };
 }
 
@@ -1121,6 +1122,8 @@ sub update_streamed_test_block {
     $block->{stack_overflow}       = 1 if $line =~ /StackOverflowError/;
     $block->{out_of_memory}        = 1 if $line =~ /OutOfMemoryError/;
     $block->{syntax_error}         = 1 if $line =~ /syntax error/i;
+    $block->{xs_unsupported}       = 1
+        if $line =~ /XS module not supported on PerlOnJava|Can't load loadable object for module/i;
 
     if (!defined $block->{missing_pm} && $line =~ /Can't locate (\S+\.pm)/) {
         $block->{missing_pm} = $1;
@@ -1224,7 +1227,9 @@ sub finish_streamed_test_block {
 
         $r{error} = format_harness_failure_error(%{$block->{failure_counts}});
 
-        if (!$r{error}) {
+        if ($block->{xs_unsupported}) {
+            $r{error} = 'XS unsupported';
+        } elsif (!$r{error}) {
             if (defined $block->{missing_pm}) {
                 $r{error} = "Missing: $block->{missing_pm}";
             } elsif ($block->{stack_overflow}) {
@@ -2349,7 +2354,8 @@ sub generate_report {
     my $total_fail = scalar keys %fail_modules;
     my $total_skip = scalar keys %skip_modules;
     my $total_perl_fail = scalar keys %perl_fail_modules;
-    my $total      = $total_pass + $total_fail + $total_skip + $total_perl_fail;
+    my $total_sampled = $total_pass + $total_fail + $total_skip + $total_perl_fail;
+    my $total_tested = $total_pass + $total_fail;
     my $pass_pct = pass_percentage($total_pass, $total_fail);
 
     write_file_atomic($report_md, sub {
@@ -2368,13 +2374,20 @@ sub generate_report {
 
 | Metric | Count |
 |--------|-------|
-| **Modules Tested** | $total |
+| **Total modules sampled** | $total_sampled |
+| **Modules Tested** | $total_tested |
 | **Pass** | $total_pass ($pass_pct%) |
 | **Fail** | $total_fail |
+HEADER
+
+        print $fh <<SKIPPED_SUMMARY;
+
+| Skipped metric | Count |
+|----------------|-------|
 | **Skipped** | $total_skip |
 | **Skipped because Perl failed** | $total_perl_fail |
 
-HEADER
+SKIPPED_SUMMARY
 
         # ── Pass list ──
         print $fh "## Modules That Pass All Tests\n\n";
@@ -2487,15 +2500,11 @@ sub categorize_error {
     my ($r) = @_;
     my $err = $r->{error} // '';
 
-    return 'Timeout'              if $err =~ /TIMEOUT/i;
-    return 'Missing Dependencies' if $err =~ /Missing|Can't locate/i;
-    return 'Configure Failed'     if $err =~ /Configure/i;
-    return 'Stack/Memory'         if $err =~ /StackOverflow|OutOfMemory/i;
-    return 'PerlOnJava Limits'    if $err =~ /register limit/i;
-    return 'Syntax Error'         if $err =~ /Syntax error/i;
-    return 'Test Failures'        if $err =~ /subtests failed/i
-                                  || (defined $r->{tests} && $r->{tests} > 0);
-    return 'Other';
+    return 'Time out'         if $err =~ /TIMEOUT/i;
+    return 'XS unsupported'   if $err =~ /XS unsupported|XS module not supported on PerlOnJava|Can't load loadable object for module/i;
+    return 'Some tests fail'  if $err =~ /subtests failed|test programs failed/i
+                              || (defined $r->{tests} && $r->{tests} > 0);
+    return 'Fail';
 }
 
 sub pass_percentage {
