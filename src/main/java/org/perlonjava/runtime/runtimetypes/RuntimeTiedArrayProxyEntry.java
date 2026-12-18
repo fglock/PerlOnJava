@@ -45,6 +45,10 @@ public class RuntimeTiedArrayProxyEntry extends TiedVariableBase {
         this.outOfRangeOriginalIndex = outOfRangeOriginalIndex;
     }
 
+    boolean belongsTo(RuntimeArray array) {
+        return parent == array;
+    }
+
     @Override
     RuntimeScalar retainArgumentAliasHandlerOwner() {
         return tieHandle == null ? null

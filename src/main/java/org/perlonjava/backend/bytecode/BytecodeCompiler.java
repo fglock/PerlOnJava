@@ -1252,7 +1252,11 @@ public class BytecodeCompiler implements Visitor {
         // and must close it even when they declare no lexicals.
         boolean hasScopeVariables = !scalarIndices.isEmpty()
                 || !hashIndices.isEmpty() || !arrayIndices.isEmpty();
-        boolean needsCleanup = flush && (markAtScopeEntry || hasScopeVariables);
+        boolean lvalueScopeResult = compilingLvalueSubroutine && lastResultReg >= 0;
+        // Deferred releases for an lvalue result must survive this scope's
+        // cleanup so the caller can perform its STORE before tied magic dies.
+        boolean needsCleanup = flush
+                && (markAtScopeEntry || (hasScopeVariables && !lvalueScopeResult));
 
         // For ordinary scopes, push immediately before cleanup so only
         // cleanup releases drain here. A fresh-result do block uses its
@@ -1262,11 +1266,13 @@ public class BytecodeCompiler implements Visitor {
         }
 
         // The implicit final expression of a subroutine is returned after its
-        // outer scope exits.  Preserve anonymous IO aliases carried by that
-        // result just as explicit `return` does; otherwise IO::Socket's
-        // implicit `($left, $right)` return closes both socketpair ends before
-        // the caller receives them.
-        boolean preserveImplicitReturn = scopeIndices.isEmpty() && lastResultReg >= 0;
+        // outer scope exits. Lvalue subroutines also need to preserve their
+        // result across nested scope exits so lexical storage remains writable.
+        // Preserve anonymous IO aliases carried by ordinary results as well;
+        // otherwise IO::Socket's implicit `($left, $right)` return closes both
+        // socketpair ends before the caller receives them.
+        boolean preserveImplicitReturn = (scopeIndices.isEmpty() || lvalueScopeResult)
+                && lastResultReg >= 0;
         if (preserveImplicitReturn) {
             // Return materialization replaces this register with an owned RV
             // snapshot. Keep it separate from every lexical register, since
@@ -2447,6 +2453,9 @@ public class BytecodeCompiler implements Visitor {
                     && assignment.operator.equals("=")) || emptyListAssignment)) {
                 stmtContext = RuntimeContextType.VOID;
             } else {
+                // An lvalue CV must preserve the storage returned by its final
+                // expression through nested blocks and conditionals. The call
+                // boundary applies the caller's eventual rvalue conversion.
                 stmtContext = isLastStatement && node.getBooleanAnnotation("subroutineIsLvalue")
                         ? RuntimeContextType.RUNTIME : currentCallContext;
             }
@@ -2921,7 +2930,8 @@ public class BytecodeCompiler implements Visitor {
                 : node.getBooleanAnnotation("definedProbeArrayAccess")
                         ? Opcodes.ARRAY_GET_FOR_DEFINED_PROBE
                         : (currentCallContext == RuntimeContextType.LVALUE
-                                || currentCallContext == RuntimeContextType.LVALUE_LIST)
+                                || currentCallContext == RuntimeContextType.LVALUE_LIST
+                                || compilingLvalueSubroutine)
                                 && localHashLvalueCompileDepth == 0
                                         ? Opcodes.ARRAY_GET
                                         : shouldEmitHashFetchForLocal()
@@ -3363,7 +3373,8 @@ public class BytecodeCompiler implements Visitor {
             emitReg(hashReg);
             emitReg(scalarRefReg);
             emit(pkgIdx);
-            emit(currentCallContext == RuntimeContextType.LVALUE
+            emit(isLvalueSubroutineResultContext()
+                    || currentCallContext == RuntimeContextType.LVALUE
                     || currentCallContext == RuntimeContextType.LVALUE_LIST ? 1 : 0);
         } else if (leftOp.operand instanceof BlockNode blockNode) {
             // Hash dereference slice with block: @{$hashref}{keys}
@@ -3381,7 +3392,8 @@ public class BytecodeCompiler implements Visitor {
             emitReg(hashReg);
             emitReg(refReg);
             emit(pkgIdx);
-            emit(currentCallContext == RuntimeContextType.LVALUE
+            emit(isLvalueSubroutineResultContext()
+                    || currentCallContext == RuntimeContextType.LVALUE
                     || currentCallContext == RuntimeContextType.LVALUE_LIST ? 1 : 0);
         } else {
             throwCompilerException("Hash slice requires hash variable or reference");
@@ -3848,7 +3860,8 @@ public class BytecodeCompiler implements Visitor {
      */
     int emitHashDerefGet(int baseReg, Node keyExpr, int tokenIndex) {
         return emitHashDerefGet(baseReg, keyExpr, tokenIndex,
-                currentCallContext == RuntimeContextType.LVALUE
+                isLvalueSubroutineResultContext()
+                        || currentCallContext == RuntimeContextType.LVALUE
                         || currentCallContext == RuntimeContextType.LVALUE_LIST);
     }
 
@@ -3895,6 +3908,41 @@ public class BytecodeCompiler implements Visitor {
                 emit(pkgIdx);
             }
             return rd;
+        }
+        if (storeTarget && !storeIntermediate && isLvalueSubroutineResultContext()) {
+            int keyReg;
+            if (keyExpr instanceof IdentifierNode identifier) {
+                keyReg = allocateRegister();
+                int keyIdx = addToStringPool(identifier.name);
+                emit(Opcodes.LOAD_STRING);
+                emitReg(keyReg);
+                emit(keyIdx);
+            } else {
+                suppressLocalHashFetchForLocal++;
+                try {
+                    compileNode(keyExpr, -1, RuntimeContextType.SCALAR);
+                } finally {
+                    suppressLocalHashFetchForLocal--;
+                }
+                keyReg = lastResultReg;
+            }
+            int hashReg = allocateRegister();
+            if (isStrictRefsEnabled()) {
+                emitWithToken(Opcodes.DEREF_HASH, tokenIndex);
+                emitReg(hashReg);
+                emitReg(baseReg);
+            } else {
+                emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, tokenIndex);
+                emitReg(hashReg);
+                emitReg(baseReg);
+                emit(addToStringPool(getCurrentPackage()));
+            }
+            int resultReg = allocateOutputRegister();
+            emit(Opcodes.HASH_GET_FOR_LOCAL);
+            emitReg(resultReg);
+            emitReg(hashReg);
+            emitReg(keyReg);
+            return resultReg;
         }
         if (storeTarget) {
             int keyReg;
@@ -3958,7 +4006,8 @@ public class BytecodeCompiler implements Visitor {
 
     int emitHashDerefGetWithKeyReg(int baseReg, int keyReg, int tokenIndex) {
         return emitHashDerefGetWithKeyReg(baseReg, keyReg, tokenIndex,
-                currentCallContext == RuntimeContextType.LVALUE
+                isLvalueSubroutineResultContext()
+                        || currentCallContext == RuntimeContextType.LVALUE
                         || currentCallContext == RuntimeContextType.LVALUE_LIST);
     }
 
@@ -4050,7 +4099,8 @@ public class BytecodeCompiler implements Visitor {
      */
     int emitArrayDerefGet(int baseReg, Node indexExpr, int tokenIndex) {
         return emitArrayDerefGet(baseReg, indexExpr, tokenIndex,
-                currentCallContext == RuntimeContextType.LVALUE
+                isLvalueSubroutineResultContext()
+                        || currentCallContext == RuntimeContextType.LVALUE
                         || currentCallContext == RuntimeContextType.LVALUE_LIST);
     }
 
@@ -7247,6 +7297,7 @@ public class BytecodeCompiler implements Visitor {
             emit(packageIdx);
             emit(node.getBooleanAnnotation("autovivificationHashSliceStore") ? 1 : 0);
         } else if (isStrictRefsEnabled() && (node.getBooleanAnnotation("callArgumentHashDereference")
+                || isLvalueSubroutineResultContext()
                 || currentCallContext == RuntimeContextType.LVALUE
                 || currentCallContext == RuntimeContextType.LVALUE_LIST)) {
             emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
@@ -7700,8 +7751,13 @@ public class BytecodeCompiler implements Visitor {
     private boolean shouldEmitHashFetchForLocal() {
         return (currentCallContext == RuntimeContextType.LVALUE
                 || currentCallContext == RuntimeContextType.LVALUE_LIST
+                || isLvalueSubroutineResultContext()
                 || localHashLvalueCompileDepth > 0 || shouldPreserveForeachListAliases())
                 && suppressLocalHashFetchForLocal == 0;
+    }
+
+    private boolean isLvalueSubroutineResultContext() {
+        return compilingLvalueSubroutine;
     }
 
     private boolean shouldPreserveForeachListAliases() {
@@ -8328,11 +8384,15 @@ public class BytecodeCompiler implements Visitor {
             code.cvEndFile = endLoc.fileName();
             code.cvEndLine = endLoc.lineNumber();
         }
-        // Eval strings intentionally retain their historical DUMMY fallback
-        // for source that cannot be mapped back to a file. A file can carry a
-        // #line display name that is not its physical path, so use the parser's
-        // raw-source marker to distinguish eval strings from file-backed input.
-        if (errorUtil.getRawSourceText() != null) {
+        // Eval strings without a file-backed #line source retain their
+        // historical DUMMY fallback. Prefer the mapped filename here because
+        // it may name the real source file even when the eval's physical
+        // sourceName is synthetic.
+        String deparseSourceName = loc.fileName() == null
+                ? sourceName : loc.fileName();
+        java.nio.file.Path deparsePath = deparseSourceName == null
+                ? null : RuntimeIO.resolvePath(deparseSourceName, "B::Deparse");
+        if (deparsePath == null || !deparsePath.toFile().isFile()) {
             return;
         }
         int endOffset = node.sourceEndTokenIndex >= 0

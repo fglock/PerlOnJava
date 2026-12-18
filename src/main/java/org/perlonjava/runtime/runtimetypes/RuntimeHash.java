@@ -1701,6 +1701,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
                 && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
             return new RuntimeScalar();
         }
+        if (type == TIED_HASH) return getForLocal(key);
         return get(key);
     }
 

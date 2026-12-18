@@ -1150,12 +1150,11 @@ public class WarnDie {
      * @return String with filehandle context (including leading ", "), or null if no context
      */
     public static String getFilehandleContext() {
-        RuntimeIO handle = RuntimeIO.getLastAccessedHandle();
-        boolean usingRetainedReadlineHandle = false;
-        if (handle == null || (handle.currentLineNumber == 0 && handle.currentChunkNumber == 0)) {
-            handle = RuntimeIO.getLastReadlineHandle();
-            usingRetainedReadlineHandle = handle != null;
-        }
+        // $. tracks the last accessed handle beyond a helper's return. Error
+        // context follows the dynamically scoped readline handle instead, so
+        // a helper's input cannot decorate a later error in its caller.
+        RuntimeIO handle = RuntimeIO.getLastReadlineHandle();
+        boolean usingRetainedReadlineHandle = handle != null;
         if (handle != null && (handle.currentLineNumber > 0 || handle.currentChunkNumber > 0)) {
             String handleName = findFilehandleName(handle);
             if (handleName != null) {
