@@ -27,7 +27,7 @@ public class ParserTables {
     public static final Set<String> OVERRIDABLE_OP = Set.of(
             "bless",
             "atan2",
-            "caller", "chdir", "chmod", "close", "connect",
+            "caller", "chdir", "chmod", "chown", "close", "connect",
             "break", "die", "do", "dump",
             "exec", "exit",
             "fork",

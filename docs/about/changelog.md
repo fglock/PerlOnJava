@@ -17,6 +17,9 @@ priorities and future plans.
 - Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
   classes and backreferences; Joni supplements the JCodings fold tables with the
   pinned Perl fold data.
+- Encode: `find_encoding` loads `Encode::Alias` on demand, so names such as `windows 1252`
+  resolve; `chown(@list)` flattens its list and `chown` honours `CORE::GLOBAL::chown`;
+  `Template::Stash::XS` no longer shadows the `_assign` of Template::Stash 3.106 and later.
 - Regex: under `/i`, a multi-character fold such as `ss` for U+00DF no longer lets one
   character stand for a longer run of literals or classes (`/^sss$/i` no longer
   matches a lone U+00DF).
