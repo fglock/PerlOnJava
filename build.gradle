@@ -496,6 +496,10 @@ tasks.register('testModule', Test) {
 shadowJar {
     archiveClassifier.set('')
     destinationDirectory = file("$buildDir/../target")
+    filesMatching('META-INF/services/**') {
+        // Let Shadow's ServiceFileTransformer see every provider descriptor.
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
     manifest {
         attributes 'Main-Class': 'org.perlonjava.app.cli.Main'
         attributes 'Premain-Class': 'org.openjdk.jol.vm.InstrumentationSupport'
