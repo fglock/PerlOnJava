@@ -20,6 +20,8 @@ priorities and future plans.
   handler, so the `t/test.pl` `watchdog()` can be cancelled and no longer ends
   `re/pat_advanced.t` and `re/pat_advanced_thr.t` mid-run.
 - Test runner: `lib/croak.t` gets a 1200s timeout floor.
+- Run the full simple-fold interpreter contract without competing unit-test
+  load, preserving its existing strict per-test timeout.
 - Tooling: added `make test-perl5-acceptance`, which runs the perl5 core suite
   and compares per-file pass counts with a committed baseline, and
   `make perl5-baseline-update` to refresh that baseline.
