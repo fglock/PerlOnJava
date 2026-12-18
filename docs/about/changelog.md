@@ -32,8 +32,8 @@ priorities and future plans.
   `make perl5-baseline-update` to refresh that baseline.
 - Preserve the source package across nested imports and generated evals.
 - Allow Dancer2 CPAN acceptance up to two hours when progress is ongoing.
-- Keep readline diagnostics current when a newer handle closes, while
-  preserving implicit ARGV line context after EOF.
+- Keep readline diagnostic context for repeated warnings until the handle
+  closes, while preserving implicit ARGV line context after EOF.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
 - Match JVM semantics for skipped lexical declarations, localized hash slices,
