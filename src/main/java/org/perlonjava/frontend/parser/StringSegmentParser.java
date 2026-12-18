@@ -1097,7 +1097,7 @@ public abstract class StringSegmentParser {
             throw new IllegalStateException("invalid regex callback condition marker");
         }
         TokenUtils.consume(parser, LexerTokenType.OPERATOR, "{");
-        Node block = parseBlock(parser);
+        Node block = parseRegexCallbackBody();
         TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
         TokenUtils.consume(parser, LexerTokenType.OPERATOR, ")");
         segments.add(new StringNode("(?(", start));
@@ -1121,7 +1121,7 @@ public abstract class StringSegmentParser {
         int callbackSourceStart = parser.tokenIndex;
         TokenUtils.consume(parser, LexerTokenType.OPERATOR, "*");
         TokenUtils.consume(parser, LexerTokenType.OPERATOR, "{");
-        Node block = parseBlock(parser);
+        Node block = parseRegexCallbackBody();
         TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
         TokenUtils.consume(parser, LexerTokenType.OPERATOR, ")");
         segments.add(regexCallback(block, "OPTIMISTIC", start, sourceLine,
@@ -1188,7 +1188,7 @@ public abstract class StringSegmentParser {
         Node block;
         try {
             // Parse the block content using the Block parser - this handles heredocs properly
-            block = parseBlock(parser);
+            block = parseRegexCallbackBody();
 
             // Consume the closing "}"
             TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
@@ -1227,6 +1227,15 @@ public abstract class StringSegmentParser {
         String kind = isRecursive ? "DYNAMIC" : "BLOCK";
         segments.add(regexCallback(block, kind, savedTokenIndex, sourceLine,
                 "(" + regexSourceTokens(callbackSourceStart, parser.tokenIndex)));
+    }
+
+    private Node parseRegexCallbackBody() {
+        parser.enterRegexCallbackBody();
+        try {
+            return parseBlock(parser);
+        } finally {
+            parser.leaveRegexCallbackBody();
+        }
     }
 
     /**

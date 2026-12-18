@@ -111,9 +111,10 @@ sub test {
     # Test::Harness runs each test file as a subprocess, so we need PERL5LIB
     # Use "undef *Test::Harness::Switches" to disable the default -w switch,
     # matching standard ExtUtils::MakeMaker behavior (MM_Any::test_via_harness)
+    my $path_sep = $Config{path_sep} || ':';
     return <<"MAKE_FRAG";
 PERLONJAVA_CPAN_PERL5LIB = \$(shell if test -f blib/.perlonjava-cpan-perl5lib; then cat blib/.perlonjava-cpan-perl5lib; elif test -f .perlonjava-cpan-perl5lib; then cat .perlonjava-cpan-perl5lib; fi)
-PERLONJAVA_TEST_PERL5LIB = inc:\$(INST_LIB):\$(INST_ARCHLIB):\$(PERLONJAVA_CPAN_PERL5LIB):\$\$PERL5LIB
+PERLONJAVA_TEST_PERL5LIB = inc${path_sep}\$(INST_LIB)${path_sep}\$(INST_ARCHLIB)${path_sep}\$(PERLONJAVA_CPAN_PERL5LIB)${path_sep}\$\$PERL5LIB
 
 test :: pure_all
 	JPERL_OPTS="\$\${PERLONJAVA_TEST_JPERL_OPTS:-\$\$JPERL_OPTS}" PERL5LIB="\$(PERLONJAVA_TEST_PERL5LIB)" \$(FULLPERL) "-MExtUtils::Command::MM" "-MTest::Harness" "-e" "undef *Test::Harness::Switches; test_harness(\$(TEST_VERBOSE), '\$(INST_LIB)', '\$(INST_ARCHLIB)')" $tests

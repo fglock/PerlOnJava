@@ -3368,7 +3368,8 @@ public class GlobalVariable {
     }
 
     /**
-     * Checks if a Perl package is loaded by scanning for any methods in its namespace
+     * Checks if a Perl package has direct namespace symbols. The ISA array alone
+     * does not prove that the package loaded successfully.
      *
      * @param className The name of the package/class to check
      * @return true if any methods exist in the class namespace
@@ -3392,7 +3393,9 @@ public class GlobalVariable {
                 || globalVariables.keySet().stream()
                 .anyMatch(key -> key.startsWith(prefix) && !key.substring(prefix.length()).contains("::"))
                 || globalArrays.keySet().stream()
-                .anyMatch(key -> key.startsWith(prefix) && !key.substring(prefix.length()).contains("::"))
+                .anyMatch(key -> key.startsWith(prefix)
+                        && !key.substring(prefix.length()).contains("::")
+                        && !key.substring(prefix.length()).equals("ISA"))
                 || globalHashes.keySet().stream()
                 .anyMatch(key -> key.startsWith(prefix) && !key.substring(prefix.length()).contains("::"));
 

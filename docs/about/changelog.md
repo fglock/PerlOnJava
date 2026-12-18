@@ -6,9 +6,23 @@ priorities and future plans.
 
 ## Work in progress
 
+- Add a constrained Java SPI for external parser keyword providers.
+- Add scalar `Variable::Magic` set callbacks for XS-dependent modules.
+- Release exception payloads when `Syntax::Keyword::Try` catch variables leave
+  scope.
+- Match ordered `Syntax::Keyword::Try` typed catches with `isa` and `=~`.
+- Support `Syntax::Keyword::Try` finally-only blocks and import options.
+- Apply dynamic `Syntax::Keyword::Try` imports to the active parser in `BEGIN`.
+- Run async `finally` and `defer` cleanup when an awaited future is cancelled.
 - Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
   classes and backreferences; Joni supplements the JCodings fold tables with the
   pinned Perl fold data.
+- Encode: `find_encoding` loads `Encode::Alias` on demand, so names such as `windows 1252`
+  resolve; `chown(@list)` flattens its list and `chown` honours `CORE::GLOBAL::chown`;
+  `Template::Stash::XS` no longer shadows the `_assign` of Template::Stash 3.106 and later.
+- Regex: under `/i`, a multi-character fold such as `ss` for U+00DF no longer lets one
+  character stand for a longer run of literals or classes (`/^sss$/i` no longer
+  matches a lone U+00DF).
 - Threads: `threads->kill('KILL')` now reaches a detached thread that has a KILL
   handler, so the `t/test.pl` `watchdog()` can be cancelled and no longer ends
   `re/pat_advanced.t` and `re/pat_advanced_thr.t` mid-run.
@@ -17,11 +31,25 @@ priorities and future plans.
   and compares per-file pass counts with a committed baseline, and
   `make perl5-baseline-update` to refresh that baseline.
 - Preserve the source package across nested imports and generated evals.
+- Allow Dancer2 CPAN acceptance up to two hours when progress is ongoing.
+- Keep readline diagnostic context for repeated warnings until the handle
+  closes, while preserving implicit ARGV line context after EOF.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
-
+- Match JVM semantics for skipped lexical declarations, localized hash slices,
+  and `sprintf` format context in the bytecode interpreter.
+- Preserve interpreter source locations, dynamic CODE-slot lookup, read-only
+  lvalue returns, special-variable magic, and alias ownership across cleanup.
+- Preserve blessed glob cleanup on explicit `undef` and create a fresh
+  interpreter regex wrapper for each `qr//` evaluation.
+- Run `DESTROY` in owner order during single-threaded global shutdown for
+  aggregate reference cycles.
+- Add partial `Scope::Upper` support for `want_at` caller-context queries.
+- Add `meta::get_package`, `meta::get_this_package`, and immediate
+  subpackage enumeration for the partial metaprogramming API.
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
+- Run CPAN test scripts with PerlOnJava when resolving `#!/usr/bin/env perl`.
 - Preserve byte-key identity in constructed hashes, indirect UTF-8 imports and
   source decoding across nested `require`, and imported-sub variable diagnostics
   in string `eval`.
@@ -29,6 +57,7 @@ priorities and future plans.
 - Keep anonymous filehandles alive when stored through methods or attributes.
 - Preserve anonymous filehandles returned through nested scalar calls.
 - Skip unsupported fork calls in nested no-plan Test::More subtests.
+- Preserve valid fixed-plan TAP when unsupported `fork()` occurs before assertions.
 - Keep compile-time pragma changes inside string `eval` scoped to that eval.
 - Keep deferred owner-release metadata aligned during concurrent thread cleanup.
 - Keep literal regex compile traces stable across ithreads and cache static quote
@@ -41,15 +70,41 @@ priorities and future plans.
   and fat-comma arguments after prototype block callbacks.
 - Resolve interpreter direct calls through dynamically localized typeglobs.
 - Match bare regex endpoints against `$_` in interpreter scalar flip-flops.
+- Report native XS compiler capability as unavailable without a native probe.
 - Treat hashes marked by `Internals::SvREADONLY` as restricted to their existing
   keys.
+- Define ECHO in generated Makefiles so postamble recipes can run.
 - Preserve overload results when string concatenation fetches a tied operand.
 - Preserve strict-subs syntax errors in dynamic calls and clear stale input context after localized glob restoration.
+- Clear stale filehandle context after a readline helper returns.
+- Preserve filehandle diagnostics across eval blocks without leaking them past subroutine calls.
+- Map invalid Windows paths to Perl open errors and match Win32's no-op `chown`
+  success behavior.
+- Avoid void-context warnings for constants used as statement-modifier bodies
+  or regex callback bodies.
+- Preserve cached stat results across JAR resources and stacked file tests,
+  including explicit underscore chains, and align glob, piped open, Fcntl, and
+  POSIX behavior.
+- Match multi-character Unicode folds from regex character classes.
 - Preserve pending gzip input when inflation uses limited output buffers.
+- Preserve pure-Perl modules generated by Makefile.PL during XS fallback builds.
+- Resolve the PerlOnJava launcher directory through nested launcher symlinks and
+  allow longer-running CPAN acceptance tests to finish.
+- Use platform-specific path separators when passing prerequisite libraries to
+  CPAN test children.
 - Keep imported CVs callable through cloned direct-call sites after namespace cleanup.
 - Preserve `B::CV::START` for interpreter code bodies without line metadata.
 - Require exact Unicode character names for strict `\N{...}` lookups through the
   ICU fallback.
+- Preserve scalar-reference values through nested calls in aliased foreach
+  arguments and correct parser handling of runtime `INIT`, strict vars and eval,
+  user-defined `when` calls, statement modifiers, symbolic dereferences,
+  heredoc and `__DATA__` boundaries, syntax error locations, and useless constants.
+- Preserve package dispatch for autobox factory invocants, accept `pop our
+  @ISA`, and load the Object::Pad MOP class through its module path.
+- Provide the `Const::XS` read-only variable API over PerlOnJava's readonly
+  runtime behavior, including nested structures and cyclic references; reject
+  missing base packages when their only symbol is `@ISA`.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 

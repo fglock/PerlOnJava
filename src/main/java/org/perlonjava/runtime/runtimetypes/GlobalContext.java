@@ -365,6 +365,7 @@ public class GlobalContext {
         DynaLoader.initialize();
         Builtin.initialize();
         FunctionParameters.initialize();
+        SyntaxKeywordTry.initialize();
         Base.initialize();
         Symbol.initialize();
         ScalarUtil.initialize();

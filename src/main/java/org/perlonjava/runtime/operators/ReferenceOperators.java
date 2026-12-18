@@ -14,6 +14,7 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarType.*;
 public class ReferenceOperators {
     /** Parser-only scalar prefix that identifies a one-argument bless. */
     public static final String IMPLICIT_PACKAGE_PREFIX = "\u0000implicit-bless-package:";
+
     /**
      * "Blesses" a Perl reference into an object by associating it with a class name.
      * This method is used to convert a Perl reference into an object of a specified class.
@@ -247,6 +248,9 @@ public class ReferenceOperators {
             }
             if (referent instanceof RuntimeGlob glob) {
                 MyVarCleanupStack.retainBlessedGlobAliases(glob, referent);
+            }
+            if (referent instanceof RuntimeGlob glob) {
+                MyVarCleanupStack.retainBlessedGlobLexicals(glob, runtimeScalar);
             }
             DestroyDispatch.registerIfDestroyable(referent, newBlessId);
             // A reference stored in a shared scalar publishes its class to

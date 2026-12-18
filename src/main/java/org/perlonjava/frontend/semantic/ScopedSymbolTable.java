@@ -175,6 +175,12 @@ public class ScopedSymbolTable {
     // Exact lexical state for experimental enhanced /xx class parsing. This
     // cannot safely use the legacy 32-bit feature mask.
     private final FastStack<Boolean> enhancedXxStack = new FastStack<>();
+    // Syntax::Keyword::Try provider options are lexical and must travel with
+    // eval snapshots just like feature, warning, and keyword-plugin state.
+    private static final int TRY_PROVIDER_ENABLED = 1;
+    private static final int TRY_REQUIRE_CATCH_VARIABLE = 1 << 1;
+    private static final int TRY_FORBID_FINALLY = 1 << 2;
+    public final FastStack<Integer> syntaxKeywordTryOptionsStack = new FastStack<>();
     // Stack to manage strict options for each scope
     public final FastStack<Integer> strictOptionsStack = new FastStack<>();
     // Strict categories explicitly set by use/no strict. `use VERSION` enables
@@ -251,6 +257,7 @@ public class ScopedSymbolTable {
         featureFlagsStack.push(defaultFeatures);
         postderefQqStack.push(false);
         enhancedXxStack.push(false);
+        syntaxKeywordTryOptionsStack.push(0);
         // Initialize the strict options stack with 0 for the global scope
         strictOptionsStack.push(0);
         explicitStrictOptionsStack.push(0);
@@ -353,6 +360,7 @@ public class ScopedSymbolTable {
         featureFlagsStack.push(featureFlagsStack.peek());
         postderefQqStack.push(postderefQqStack.peek());
         enhancedXxStack.push(enhancedXxStack.peek());
+        syntaxKeywordTryOptionsStack.push(syntaxKeywordTryOptionsStack.peek());
         // Push a copy of the current strict options onto the stack
         strictOptionsStack.push(strictOptionsStack.peek());
         explicitStrictOptionsStack.push(explicitStrictOptionsStack.peek());
@@ -414,6 +422,7 @@ public class ScopedSymbolTable {
             featureFlagsStack.pop();
             postderefQqStack.pop();
             enhancedXxStack.pop();
+            syntaxKeywordTryOptionsStack.pop();
             strictOptionsStack.pop();
             explicitStrictOptionsStack.pop();
             regexModifierStack.pop();
@@ -437,6 +446,40 @@ public class ScopedSymbolTable {
 
     public void setUseVersion(String version) {
         useVersionStack.set(useVersionStack.size() - 1, version);
+    }
+
+    public void setSyntaxKeywordTryOptions(
+            boolean providerEnabled, boolean requireCatchVariable, boolean forbidFinally) {
+        int flags = providerEnabled ? TRY_PROVIDER_ENABLED : 0;
+        if (providerEnabled && requireCatchVariable) {
+            flags |= TRY_REQUIRE_CATCH_VARIABLE;
+        }
+        if (providerEnabled && forbidFinally) {
+            flags |= TRY_FORBID_FINALLY;
+        }
+        syntaxKeywordTryOptionsStack.set(syntaxKeywordTryOptionsStack.size() - 1, flags);
+    }
+
+    public int getSyntaxKeywordTryOptionsMask() {
+        return syntaxKeywordTryOptionsStack.peek();
+    }
+
+    public void setSyntaxKeywordTryOptionsMask(int flags) {
+        syntaxKeywordTryOptionsStack.set(syntaxKeywordTryOptionsStack.size() - 1, flags);
+    }
+
+    public boolean syntaxKeywordTryAllowsUnboundCatch() {
+        int flags = syntaxKeywordTryOptionsStack.peek();
+        return (flags & TRY_PROVIDER_ENABLED) != 0
+                && (flags & TRY_REQUIRE_CATCH_VARIABLE) == 0;
+    }
+
+    public boolean syntaxKeywordTryRequiresCatchVariable() {
+        return (syntaxKeywordTryOptionsStack.peek() & TRY_REQUIRE_CATCH_VARIABLE) != 0;
+    }
+
+    public boolean syntaxKeywordTryAllowsFinally() {
+        return (syntaxKeywordTryOptionsStack.peek() & TRY_FORBID_FINALLY) == 0;
     }
 
     public void registerParserKeywordPlugin(String keyword, ParserKeywordPlugin plugin) {
@@ -1218,6 +1261,7 @@ public class ScopedSymbolTable {
         st.featureFlagsStack.push(this.featureFlagsStack.peek());
         st.postderefQqStack.push(this.postderefQqStack.peek());
         st.enhancedXxStack.push(this.enhancedXxStack.peek());
+        st.syntaxKeywordTryOptionsStack.push(this.syntaxKeywordTryOptionsStack.peek());
 
         // Strict options.
         st.strictOptionsStack.push(this.strictOptionsStack.peek());
@@ -1648,6 +1692,11 @@ public class ScopedSymbolTable {
                 Math.min(sourceScopeIndex, source.enhancedXxStack.size() - 1));
         this.enhancedXxStack.pop();
         this.enhancedXxStack.push(source.enhancedXxStack.get(enhancedXxIndex));
+        int tryOptionsIndex = Math.max(0,
+                Math.min(sourceScopeIndex, source.syntaxKeywordTryOptionsStack.size() - 1));
+        this.syntaxKeywordTryOptionsStack.pop();
+        this.syntaxKeywordTryOptionsStack.push(
+                source.syntaxKeywordTryOptionsStack.get(tryOptionsIndex));
 
         // Copy strict options
         this.strictOptionsStack.pop();

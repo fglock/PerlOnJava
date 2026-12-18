@@ -2850,6 +2850,9 @@ public class Opcodes {
     /** any block LIST. Format: rd listReg closureReg ctx. */
     public static final short ANY = 666;
 
+    /** Rethrow a captured Perl exception payload without invoking __DIE__ again. Format: payloadReg. */
+    public static final short RETHROW_CAUGHT = 667;
+
     private Opcodes() {
     } // Utility class - no instantiation
 }

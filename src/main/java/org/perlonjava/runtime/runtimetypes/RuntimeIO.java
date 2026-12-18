@@ -102,6 +102,8 @@ public class RuntimeIO extends RuntimeScalar {
 
     /** Glob slot currently owning this IO object, when it has one. */
     private static final ThreadLocal<RuntimeIO> lastReadlineHandle = new ThreadLocal<>();
+    private static final ThreadLocal<Long> lastReadlineHandleCloseEpoch =
+            ThreadLocal.withInitial(() -> 0L);
     private static final ThreadLocal<RuntimeScalar> lastAccessedScalar = new ThreadLocal<>();
 
     // Platform-specific ENOTEMPTY (only errno that differs across platforms in handleIOException)
@@ -182,6 +184,9 @@ public class RuntimeIO extends RuntimeScalar {
     public static void setLastAccessedScalar(RuntimeScalar scalar) { lastAccessedScalar.set(scalar); }
     public static String getLastReadlineHandleName() { return PerlRuntime.current().ioLastReadlineHandleName; }
     public static RuntimeIO getLastReadlineHandle() { return lastReadlineHandle.get(); }
+    public static long getLastReadlineHandleCloseEpoch() {
+        return lastReadlineHandleCloseEpoch.get();
+    }
     public static void setLastReadlineHandle(RuntimeIO io) { lastReadlineHandle.set(io); }
 
     /** Clear the per-thread readline fallback before an embedded script starts. */
@@ -1115,6 +1120,11 @@ public class RuntimeIO extends RuntimeScalar {
         } catch (IOException e) {
             handleIOException(e, "open failed");
             fh = null;
+        } catch (java.nio.file.InvalidPathException e) {
+            // Windows rejects characters such as `|` while constructing a
+            // Path. Perl reports an ordinary open failure for these names.
+            handleIOError(22); // EINVAL
+            fh = null;
         }
         return fh;
     }
@@ -1979,6 +1989,7 @@ public class RuntimeIO extends RuntimeScalar {
         currentChunkNumber = 0;
         if (getLastReadlineHandle() == this) {
             setLastReadlineHandle(null);
+            lastReadlineHandleCloseEpoch.set(getLastReadlineHandleCloseEpoch() + 1);
         }
         return ret;
     }

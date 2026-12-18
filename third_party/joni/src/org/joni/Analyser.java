@@ -2326,6 +2326,13 @@ final class Analyser extends Parser {
                                                            int codePoint) {
         if (Encoding.isAscii(codePoint)) return false;
 
+        int fullFoldLength = PerlCaseFold.fullFoldLength(codePoint);
+        for (int index = 0; index < fullFoldLength; index++) {
+            if (Encoding.isAscii(PerlCaseFold.fullFoldCodePoint(codePoint, index))) {
+                return true;
+            }
+        }
+
         int firstEnd = p + enc.length(bytes, p, end);
         CaseFoldCodeItem[] items = PerlCaseFold.caseFoldCodes(enc,
                 regex.caseFoldFlag, bytes, p, end);
@@ -2367,6 +2374,31 @@ final class Analyser extends Parser {
             ListNode alternative = newAlt(folded, null);
             tail.setTail(alternative);
             tail = alternative;
+        }
+        int sourceCodePoint = enc.mbcToCode(bytes, p, end);
+        if (enc.length(bytes, p, end) == end - p) {
+            int fullLength = PerlCaseFold.fullFoldLength(sourceCodePoint);
+            if (fullLength > 1) {
+                int[] folded = new int[fullLength];
+                for (int index = 0; index < fullLength; index++) {
+                    folded[index] = PerlCaseFold.fullFoldCodePoint(
+                            sourceCodePoint, index);
+                }
+                int sourceCount = PerlCaseFold.reverseFullFoldSourceCount(
+                        folded, 0, folded.length);
+                for (int index = 0; index < sourceCount; index++) {
+                    int siblingCodePoint = PerlCaseFold.reverseFullFoldSourceAt(
+                            folded, 0, folded.length, index);
+                    if (siblingCodePoint == sourceCodePoint
+                            || Encoding.isAscii(siblingCodePoint)) continue;
+                    StringNode sibling = new StringNode();
+                    sibling.catCode(siblingCodePoint, enc);
+                    sibling.setRaw();
+                    ListNode alternative = newAlt(sibling, null);
+                    tail.setTail(alternative);
+                    tail = alternative;
+                }
+            }
         }
         return alternatives.tail == null ? exact : alternatives;
     }
@@ -2654,30 +2686,40 @@ final class Analyser extends Parser {
             sourceLength++;
             p += enc.length(source.bytes, p, source.end);
         }
-        if (!hasFullFold || sourceLength < 2 || canonicalLength <= sourceLength) {
+        if (sourceLength < 2) {
             return expanded;
         }
 
         int[] canonical = new int[canonicalLength];
+        boolean[] asciiProvenance = new boolean[canonicalLength];
         int offset = 0;
         for (int p = source.p; p < source.end;) {
             int codePoint = enc.mbcToCode(source.bytes, p, source.end);
+            boolean sourceIsAscii = Encoding.isAscii(codePoint);
             int fullLength = PerlCaseFold.fullFoldLength(codePoint);
             if (fullLength == 0) {
-                canonical[offset++] = codePoint < 0x80
-                        ? Character.toLowerCase(codePoint) : codePoint;
+                int simpleLength = PerlCaseFold.simpleFoldClassLength(codePoint);
+                int simpleFold = simpleLength == 0 ? codePoint
+                        : PerlCaseFold.simpleFoldClassCodePoint(codePoint, 0);
+                canonical[offset++] = Character.toLowerCase(simpleFold);
+                asciiProvenance[offset - 1] = sourceIsAscii;
             } else {
                 for (int index = 0; index < fullLength; index++) {
                     canonical[offset++] = PerlCaseFold.fullFoldCodePoint(
                             codePoint, index);
+                    asciiProvenance[offset - 1] = sourceIsAscii;
                 }
             }
             p += enc.length(source.bytes, p, source.end);
         }
 
+        if (!hasFullFold && !hasReverseFullFoldSequence(canonical)) {
+            return expanded;
+        }
+
         ArrayList<int[]> variants = new ArrayList<>();
         collectPerlReverseFoldPartitions(canonical, 0, new int[canonical.length],
-                0, false, variants);
+                0, false, variants, asciiProvenance, false);
         if (variants.isEmpty()) return expanded;
 
         ListNode alternatives = newAlt(expanded, null);
@@ -2693,9 +2735,21 @@ final class Analyser extends Parser {
         return alternatives;
     }
 
+    private boolean hasReverseFullFoldSequence(int[] codePoints) {
+        for (int offset = 0; offset < codePoints.length; offset++) {
+            for (int length = 2; length <= 3 && offset + length <= codePoints.length;
+                    length++) {
+                if (PerlCaseFold.reverseFullFoldSourceCount(
+                        codePoints, offset, length) > 0) return true;
+            }
+        }
+        return false;
+    }
+
     private void collectPerlReverseFoldPartitions(int[] canonical, int offset,
             int[] path, int pathLength, boolean usedReverse,
-            ArrayList<int[]> variants) {
+            ArrayList<int[]> variants, boolean[] asciiProvenance,
+            boolean asciiStrict) {
         if (variants.size() >= THRESHOLD_CASE_FOLD_ALT_FOR_EXPANSION) return;
         if (offset == canonical.length) {
             if (usedReverse) {
@@ -2706,21 +2760,35 @@ final class Analyser extends Parser {
 
         path[pathLength] = canonical[offset];
         collectPerlReverseFoldPartitions(canonical, offset + 1, path,
-                pathLength + 1, usedReverse, variants);
+                pathLength + 1, usedReverse, variants,
+                asciiProvenance, asciiStrict);
         for (int length = 2; length <= 3 && offset + length <= canonical.length;
                 length++) {
             int count = PerlCaseFold.reverseFullFoldSourceCount(
                     canonical, offset, length);
             for (int index = 0; index < count; index++) {
-                path[pathLength] = PerlCaseFold.reverseFullFoldSourceAt(
+                int source = PerlCaseFold.reverseFullFoldSourceAt(
                         canonical, offset, length, index);
+                if (asciiStrict && !reverseFoldAsciiCompatible(
+                        source, asciiProvenance, offset, length)) continue;
+                path[pathLength] = source;
                 collectPerlReverseFoldPartitions(canonical, offset + length,
-                        path, pathLength + 1, true, variants);
+                        path, pathLength + 1, true, variants,
+                        asciiProvenance, asciiStrict);
                 if (variants.size() >= THRESHOLD_CASE_FOLD_ALT_FOR_EXPANSION) {
                     return;
                 }
             }
         }
+    }
+
+    private boolean reverseFoldAsciiCompatible(int source,
+            boolean[] asciiProvenance, int offset, int length) {
+        boolean sourceIsAscii = Encoding.isAscii(source);
+        for (int index = offset; index < offset + length; index++) {
+            if (asciiProvenance[index] != sourceIsAscii) return false;
+        }
+        return true;
     }
 
     private Node expandPerlByteAsciiFoldString(StringNode source, int state) {
@@ -3222,12 +3290,25 @@ final class Analyser extends Parser {
         ListNode previous = null;
         for (ListNode start = sequence; start != null;
                 previous = start, start = start.tail) {
-            if (!isReverseFoldClassSequenceAtom(start.value)) continue;
+            if (start.value instanceof CClassNode charClass) {
+                Node expandedClass = addPerlReverseFoldClassFullFolds(charClass);
+                if (expandedClass != charClass) {
+                    start.setValue(expandedClass);
+                    perlReverseFoldClassSequenceExpanded = true;
+                    disablePerlReverseFoldClassOptimization(sequence);
+                    continue;
+                }
+            }
+            if (!isReverseFoldClassSequenceRunAtom(start.value)) continue;
+            // A literal with no case variants is carried as the prefix of the
+            // run that follows it; treating it as a run member would end the
+            // run one atom early.
+            if (start.tail != null && isReverseFoldClassPrefixAtom(start.value)) continue;
             Node[] classes = new Node[3];
             ListNode cursor = start;
             int count = 0;
             while (cursor != null && count < classes.length
-                    && isReverseFoldClassSequenceAtom(cursor.value)) {
+                    && isReverseFoldClassSequenceRunAtom(cursor.value)) {
                 classes[count] = cursor.value;
                 count++;
                 cursor = cursor.tail;
@@ -3248,37 +3329,41 @@ final class Analyser extends Parser {
             }
             ListNode alternatives = null;
             int candidateCount = 0;
+            // A fold of `length` classes may sit at any position inside the
+            // span being replaced.  Every branch must still consume the whole
+            // span, so the classes before and after the folded window are
+            // carried into the branch; a branch that dropped them would let one
+            // character stand for the full run, as when U+00DF matched /^sss$/i.
             for (int mappingIndex = 0;
-                    mappingIndex < PerlCaseFold.multiMappingCount(); mappingIndex++) {
+                    mappingIndex < PerlCaseFold.multiMappingCount()
+                    && candidateCount < 256; mappingIndex++) {
                 int source = PerlCaseFold.multiSourceAt(mappingIndex);
                 int length = PerlCaseFold.multiLengthAt(mappingIndex);
                 if (length < 2 || length > count || length > 3) continue;
-                boolean matches = true;
-                for (int index = 0; index < length; index++) {
-                    int codePoint = PerlCaseFold.fullFoldCodePoint(source, index);
-                    if (!reverseFoldClassAccepts(classes[index], codePoint)) {
-                        matches = false;
-                        break;
+                for (int position = 0; position + length <= count
+                        && candidateCount < 256; position++) {
+                    if (position > 0 && prefix >= 0) break;
+                    boolean matches = true;
+                    for (int index = 0; index < length; index++) {
+                        int codePoint = PerlCaseFold.fullFoldCodePoint(source, index);
+                        if (!reverseFoldClassAccepts(classes[position + index], codePoint)) {
+                            matches = false;
+                            break;
+                        }
                     }
-                }
-                if (!matches) continue;
-                    StringNode candidate = new StringNode();
-                    if (prefix >= 0) candidate.catCode(prefix, enc);
-                    candidate.catCode(source, enc);
-                    candidate.setRaw();
-                    Node candidateBranch = appendReverseFoldClassSuffix(
-                            candidate, classes[length - 1]);
-                    candidateBranch = prependReverseFoldClassPrefix(
-                            candidateBranch, classes[0],
+                    if (!matches) continue;
+                    Node candidateBranch = perlReverseFoldClassCandidate(classes,
+                            count, position, length, prefix, source,
                             PerlCaseFold.fullFoldCodePoint(source, 0));
+                    if (candidateBranch == null) continue;
                     if (alternatives == null) alternatives = newAlt(candidateBranch, null);
                     else {
                         ListNode tail = alternatives;
                         while (tail.tail != null) tail = tail.tail;
                         tail.setTail(newAlt(candidateBranch, null));
                     }
-                if (++candidateCount >= 256) break;
-                if (candidateCount >= 256) break;
+                    candidateCount++;
+                }
             }
             for (int sequenceIndex = 0;
                     candidateCount < 256
@@ -3287,39 +3372,40 @@ final class Analyser extends Parser {
                 int length = PerlCaseFold.reverseFullFoldSequenceLengthAt(sequenceIndex);
                 if (length < 2 || length > count || length > 3) continue;
                 int[] fold = new int[length];
-                boolean matches = true;
                 for (int index = 0; index < length; index++) {
                     fold[index] = PerlCaseFold.reverseFullFoldSequenceCodePointAt(
                             sequenceIndex, index);
-                    if (!reverseFoldClassAccepts(classes[index], fold[index])) {
-                        matches = false;
-                        break;
-                    }
                 }
-                if (!matches) continue;
                 int sourceCount = PerlCaseFold.reverseFullFoldSourceCount(
                         fold, 0, length);
-                for (int sourceIndex = 0;
-                        sourceIndex < sourceCount
-                        && candidateCount < 256;
-                        sourceIndex++) {
-                    int source = PerlCaseFold.reverseFullFoldSourceAt(
-                            fold, 0, length, sourceIndex);
-                    StringNode candidate = new StringNode();
-                    if (prefix >= 0) candidate.catCode(prefix, enc);
-                    candidate.catCode(source, enc);
-                    candidate.setRaw();
-                    Node candidateBranch = appendReverseFoldClassSuffix(
-                            candidate, classes[length - 1]);
-                    candidateBranch = prependReverseFoldClassPrefix(
-                            candidateBranch, classes[0], fold[0]);
-                    if (alternatives == null) alternatives = newAlt(candidateBranch, null);
-                    else {
-                        ListNode tail = alternatives;
-                        while (tail.tail != null) tail = tail.tail;
-                        tail.setTail(newAlt(candidateBranch, null));
+                for (int position = 0; position + length <= count
+                        && candidateCount < 256; position++) {
+                    if (position > 0 && prefix >= 0) break;
+                    boolean matches = true;
+                    for (int index = 0; index < length; index++) {
+                        if (!reverseFoldClassAccepts(classes[position + index], fold[index])) {
+                            matches = false;
+                            break;
+                        }
                     }
-                    candidateCount++;
+                    if (!matches) continue;
+                    for (int sourceIndex = 0;
+                            sourceIndex < sourceCount
+                            && candidateCount < 256;
+                            sourceIndex++) {
+                        int source = PerlCaseFold.reverseFullFoldSourceAt(
+                                fold, 0, length, sourceIndex);
+                        Node candidateBranch = perlReverseFoldClassCandidate(classes,
+                                count, position, length, prefix, source, fold[0]);
+                        if (candidateBranch == null) continue;
+                        if (alternatives == null) alternatives = newAlt(candidateBranch, null);
+                        else {
+                            ListNode tail = alternatives;
+                            while (tail.tail != null) tail = tail.tail;
+                            tail.setTail(newAlt(candidateBranch, null));
+                        }
+                        candidateCount++;
+                    }
                 }
             }
             if (alternatives == null) continue;
@@ -3353,6 +3439,144 @@ final class Analyser extends Parser {
         }
         return hasPerlReverseFoldMixedAtom(sequence)
                 ? addPerlReverseFoldMixedSequences(sequence) : sequence;
+    }
+
+    /**
+     * Builds one branch that replaces the whole run of {@code count} class
+     * atoms: copies of the atoms before the folded window, the single-character
+     * source for the window, then copies of the atoms after it.  Returns null
+     * when an atom cannot be copied, which drops the candidate instead of
+     * producing a branch that is shorter than the pattern.
+     */
+    private Node perlReverseFoldClassCandidate(Node[] classes, int count,
+            int position, int length, int prefix, int source, int firstFold) {
+        StringNode candidate = new StringNode();
+        if (prefix >= 0) candidate.catCode(prefix, enc);
+        candidate.catCode(source, enc);
+        candidate.setRaw();
+        Node branch = appendReverseFoldClassSuffix(candidate,
+                classes[position + length - 1]);
+        branch = prependReverseFoldClassPrefix(branch, classes[position], firstFold);
+        if (position == 0 && length == count) return branch;
+
+        ListNode head = null;
+        ListNode tail = null;
+        for (int index = 0; index < position; index++) {
+            Node copy = copyReverseFoldClassAtom(classes[index]);
+            if (copy == null) return null;
+            ListNode item = newList(copy, null);
+            if (head == null) head = item; else tail.setTail(item);
+            tail = item;
+        }
+        ListNode middle = newList(branch, null);
+        if (head == null) head = middle; else tail.setTail(middle);
+        tail = middle;
+        for (int index = position + length; index < count; index++) {
+            Node copy = copyReverseFoldClassAtom(classes[index]);
+            if (copy == null) return null;
+            ListNode item = newList(copy, null);
+            tail.setTail(item);
+            tail = item;
+        }
+        return head;
+    }
+
+    /** Copies the node shapes {@link #isReverseFoldClassSequenceAtom} accepts. */
+    private Node copyReverseFoldClassAtom(Node node) {
+        if (node instanceof CClassNode cc) return cc.copy();
+        if (node instanceof StringNode string) {
+            StringNode copy = new StringNode(string.bytes, string.p, string.end);
+            copy.flag |= string.flag;
+            return copy;
+        }
+        if (node instanceof QuantifierNode quantifier) {
+            if (quantifier.lower != 1 || quantifier.upper != 1) return null;
+            Node target = copyReverseFoldClassAtom(quantifier.target);
+            if (target == null) return null;
+            QuantifierNode copy = new QuantifierNode(1, 1, quantifier.isByNumber());
+            copy.greedy = quantifier.greedy;
+            copy.setTarget(target);
+            return copy;
+        }
+        if (node instanceof ListNode list) {
+            boolean alternation = node.getType() == NodeType.ALT;
+            ListNode head = null;
+            ListNode tail = null;
+            for (ListNode item = list; item != null; item = item.tail) {
+                Node copy = copyReverseFoldClassAtom(item.value);
+                if (copy == null) return null;
+                ListNode part = alternation ? newAlt(copy, null) : newList(copy, null);
+                if (head == null) head = part; else tail.setTail(part);
+                tail = part;
+            }
+            return head;
+        }
+        return null;
+    }
+
+    private Node addPerlReverseFoldClassFullFolds(CClassNode charClass) {
+        if (charClass.isNot() || charClass.isPerlExtendedClass()
+                || enc.isSingleByte()) return charClass;
+        ListNode[] alternatives = new ListNode[2];
+        Set<String> seenFolds = new HashSet<>();
+        for (int mappingIndex = 0;
+                mappingIndex < PerlCaseFold.multiMappingCount(); mappingIndex++) {
+            int source = PerlCaseFold.multiSourceAt(mappingIndex);
+            int length = PerlCaseFold.multiLengthAt(mappingIndex);
+            if (length < 2 || !reverseFoldClassAccepts(charClass, source)) continue;
+
+            int[] folded = new int[length];
+            StringBuilder foldKey = new StringBuilder();
+            for (int index = 0; index < length; index++) {
+                folded[index] = PerlCaseFold.fullFoldCodePoint(source, index);
+                foldKey.append(folded[index]).append(',');
+            }
+            if (!seenFolds.add(foldKey.toString())) continue;
+            addPerlSimpleFoldVariants(folded, 0, new int[folded.length],
+                    new HashSet<>(), alternatives,
+                    Option.isPerlAsciiStrict(regex.options));
+        }
+        return alternatives[0] == null ? charClass
+                : newAlt(charClass, alternatives[0]);
+    }
+
+    private void addPerlSimpleFoldVariants(int[] folded, int offset,
+            int[] variant, Set<String> seen, ListNode[] alternatives,
+            boolean asciiStrict) {
+        if (offset == folded.length) {
+            if (asciiStrict) {
+                for (int codePoint : variant) {
+                    if (Encoding.isAscii(codePoint)) return;
+                }
+            }
+            StringBuilder key = new StringBuilder();
+            StringNode candidate = new StringNode();
+            for (int codePoint : variant) {
+                key.append(codePoint).append(',');
+                candidate.catCode(codePoint, enc);
+            }
+            if (!seen.add(key.toString())) return;
+            candidate.setRaw();
+            ListNode alternative = newAlt(candidate, null);
+            if (alternatives[0] == null) alternatives[0] = alternative;
+            else alternatives[1].setTail(alternative);
+            alternatives[1] = alternative;
+            return;
+        }
+
+        int classLength = PerlCaseFold.simpleFoldClassLength(folded[offset]);
+        if (classLength == 0) {
+            variant[offset] = folded[offset];
+            addPerlSimpleFoldVariants(folded, offset + 1, variant,
+                    seen, alternatives, asciiStrict);
+            return;
+        }
+        for (int index = 0; index < classLength; index++) {
+            variant[offset] = PerlCaseFold.simpleFoldClassCodePoint(
+                    folded[offset], index);
+            addPerlSimpleFoldVariants(folded, offset + 1, variant,
+                    seen, alternatives, asciiStrict);
+        }
     }
 
     private boolean hasPerlReverseFoldMixedAtom(ListNode sequence) {
@@ -3458,12 +3682,24 @@ final class Analyser extends Parser {
                             }
                         }
                         if (consumed == 0) break;
+                        // A node that is only partly folded and is followed by
+                        // more folded nodes would lose its unconsumed tail.
+                        if (offset + consumed < length
+                                && !reverseFoldNodeIsFullyConsumed(cursor.value,
+                                        consumed, cursor == start ? startPrefixEnd : -1)) {
+                            break;
+                        }
                         offset += consumed;
                         last = cursor;
                         lastConsumed = consumed;
                         cursor = cursor.tail;
                     }
                     if (offset != length || last == null) continue;
+                    // The candidate carries the unconsumed tail of the last
+                    // node only when that node is a literal; for any other
+                    // shape the tail cannot be expressed, and dropping it lets
+                    // one character stand for the whole run.
+                    if (!reverseFoldMixedTailRepresentable(last.value, lastConsumed)) continue;
 
                     int[] fold = new int[length];
                     for (int index = 0; index < length; index++) {
@@ -3571,17 +3807,139 @@ final class Analyser extends Parser {
         return newList(prefix, newList(candidate, null));
     }
 
+    /** Number of code points the node always matches, or -1 when it varies. */
+    private int reverseFoldFixedWidth(Node node) {
+        if (node instanceof CClassNode cc) return cc.isNot() ? -1 : 1;
+        if (node instanceof StringNode string) return string.length(enc);
+        if (node instanceof QuantifierNode quantifier) {
+            return quantifier.lower == 1 && quantifier.upper == 1
+                    ? reverseFoldFixedWidth(quantifier.target) : -1;
+        }
+        if (node instanceof ListNode list && node.getType() == NodeType.LIST) {
+            int width = 0;
+            for (ListNode item = list; item != null; item = item.tail) {
+                int part = reverseFoldFixedWidth(item.value);
+                if (part < 0) return -1;
+                width += part;
+            }
+            return width;
+        }
+        if (node instanceof ListNode list && node.getType() == NodeType.ALT) {
+            int width = -2;
+            for (ListNode item = list; item != null; item = item.tail) {
+                int part = reverseFoldFixedWidth(item.value);
+                if (part < 0 || (width != -2 && part != width)) return -1;
+                width = part;
+            }
+            return width == -2 ? -1 : width;
+        }
+        return -1;
+    }
+
+    private boolean reverseFoldNodeIsFullyConsumed(Node node, int consumed,
+                                                   int prefixEnd) {
+        if (prefixEnd >= 0 && reverseFoldClassCore(node) instanceof StringNode string) {
+            int suffixChars = 0;
+            for (int p = prefixEnd; p < string.end; p += enc.length(string.bytes, p, string.end)) {
+                suffixChars++;
+            }
+            return suffixChars == consumed;
+        }
+        int width = reverseFoldOriginalWidth(node);
+        return width >= 0 && width == consumed;
+    }
+
+    /**
+     * Width of the node as written.  An earlier reverse-fold pass wraps the
+     * original sequence in an alternation whose first branch is the source
+     * text, so that branch decides how many code points the node covers.
+     */
+    private int reverseFoldOriginalWidth(Node node) {
+        if (node instanceof ListNode list && node.getType() == NodeType.ALT) {
+            return reverseFoldOriginalWidth(list.value);
+        }
+        return reverseFoldFixedWidth(node);
+    }
+
+    private boolean reverseFoldMixedTailRepresentable(Node last, int consumed) {
+        return reverseFoldLiteralTail(last, consumed) != null;
+    }
+
+    /**
+     * The literal text left over once {@code consumed} code points of the node
+     * as written have been folded, or null when what is left is not plain
+     * literal text.  An earlier pass keeps the source text as the first branch
+     * of an alternation, so that branch is the text being measured.
+     */
+    private java.io.ByteArrayOutputStream reverseFoldLiteralTail(Node node, int consumed) {
+        java.io.ByteArrayOutputStream tail = new java.io.ByteArrayOutputStream();
+        return reverseFoldCollectTail(node, consumed, tail) ? tail : null;
+    }
+
+    private boolean reverseFoldCollectTail(Node node, int consumed,
+                                           java.io.ByteArrayOutputStream tail) {
+        while (node instanceof QuantifierNode quantifier
+                && quantifier.lower == 1 && quantifier.upper == 1) {
+            node = quantifier.target;
+        }
+        if (node instanceof ListNode alt && node.getType() == NodeType.ALT) {
+            return reverseFoldCollectTail(alt.value, consumed, tail);
+        }
+        if (node instanceof StringNode string) {
+            int p = string.p;
+            for (int index = 0; index < consumed; index++) {
+                if (p >= string.end) return false;
+                p += enc.length(string.bytes, p, string.end);
+            }
+            tail.write(string.bytes, p, string.end - p);
+            return true;
+        }
+        if (node instanceof ListNode list && node.getType() == NodeType.LIST) {
+            int remaining = consumed;
+            for (ListNode item = list; item != null; item = item.tail) {
+                if (remaining == 0) {
+                    if (!reverseFoldCollectTail(item.value, 0, tail)
+                            || !(reverseFoldOriginalNode(item.value) instanceof StringNode)) {
+                        return false;
+                    }
+                    continue;
+                }
+                int width = reverseFoldOriginalWidth(item.value);
+                if (width < 0) return false;
+                if (width <= remaining) {
+                    remaining -= width;
+                } else {
+                    if (!reverseFoldCollectTail(item.value, remaining, tail)) return false;
+                    remaining = 0;
+                }
+            }
+            return remaining == 0;
+        }
+        int width = reverseFoldOriginalWidth(node);
+        return width >= 0 && width == consumed;
+    }
+
+    private Node reverseFoldOriginalNode(Node node) {
+        while (true) {
+            if (node instanceof QuantifierNode quantifier
+                    && quantifier.lower == 1 && quantifier.upper == 1) {
+                node = quantifier.target;
+            } else if (node instanceof ListNode alt && node.getType() == NodeType.ALT) {
+                node = alt.value;
+            } else {
+                return node;
+            }
+        }
+    }
+
     private Node appendPerlReverseFoldMixedSuffix(StringNode candidate, Node node,
                                                    int consumed) {
-        Node core = reverseFoldClassCore(node);
-        if (!(core instanceof StringNode string)) {
-            return appendReverseFoldClassSuffix(candidate, node);
+        java.io.ByteArrayOutputStream tail = reverseFoldLiteralTail(node, consumed);
+        if (tail == null || tail.size() == 0) {
+            return tail == null ? appendReverseFoldClassSuffix(candidate, node) : candidate;
         }
-        int suffix = string.p;
-        for (int index = 0; index < consumed && suffix < string.end; index++) {
-            suffix += enc.length(string.bytes, suffix, string.end);
-        }
-        if (suffix < string.end) candidate.catBytes(string.bytes, suffix, string.end);
+        byte[] bytes = tail.toByteArray();
+        candidate.catBytes(bytes, 0, bytes.length);
         return candidate;
     }
 
@@ -3617,6 +3975,27 @@ final class Analyser extends Parser {
      * a single class atom.  That distinction matters for /:[f]f[i]:/i and
      * similar three-code-point full folds.
      */
+    private boolean isReverseFoldClassPrefixAtom(Node node) {
+        if (!(node instanceof StringNode string) || !string.isAmbig()
+                || string.length(enc) != 1) {
+            return false;
+        }
+        int codePoint = enc.mbcToCode(string.bytes, string.p, string.end);
+        return PerlCaseFold.simpleFoldClassLength(codePoint) == 0
+                && !isPotentialReverseFoldComponent(codePoint);
+    }
+
+    /**
+     * A sequence atom that can also be copied into a candidate branch.  Nodes
+     * such as anchors are not part of a folded run, and must not be treated as
+     * atoms the candidate has to carry.
+     */
+    private boolean isReverseFoldClassSequenceRunAtom(Node node) {
+        return isReverseFoldClassSequenceAtom(node)
+                && (node instanceof CClassNode || node instanceof StringNode
+                    || node instanceof QuantifierNode || node instanceof ListNode);
+    }
+
     private boolean isReverseFoldClassSequenceAtom(Node node) {
         if (node instanceof ListNode alternatives && node.getType() == NodeType.ALT) {
             do {

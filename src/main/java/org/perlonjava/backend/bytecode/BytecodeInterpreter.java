@@ -1033,6 +1033,11 @@ public class BytecodeInterpreter {
                                 }
                             }
 
+                            case Opcodes.RETHROW_CAUGHT -> {
+                                int payloadReg = bytecode[pc++];
+                                throw new PerlDieException(new RuntimeScalar(registers[payloadReg].scalar()));
+                            }
+
                             // Handlers that only read frame state; see executeOpcodeGroup0.
                             case Opcodes.NOP, Opcodes.MORTAL_FLUSH, Opcodes.MORTAL_STATEMENT_FLUSH, Opcodes.UNBIND_ACTIVE_LEXICAL, Opcodes.SNAPSHOT_SCOPE_RESULT, Opcodes.PREPARE_SCOPE_RETURN, Opcodes.RETURN_SCOPE_CLEANUP, Opcodes.RETURN_SCOPE_CLEANUP_HASH, Opcodes.RETURN_SCOPE_CLEANUP_ARRAY, Opcodes.GOTO, Opcodes.GOTO_IF_FALSE, Opcodes.GOTO_IF_TRUE, Opcodes.GOTO_IF_FALSE_NO_OVERLOAD, Opcodes.GOTO_IF_TRUE_NO_OVERLOAD, Opcodes.ALIAS, Opcodes.ALIAS_PRESERVE_READONLY, Opcodes.ALIAS_LVALUE_REFERENCE, Opcodes.ALIAS_AGGREGATE_LVALUE_REFERENCE, Opcodes.ALIAS_GLOBAL_SCALAR, Opcodes.ALIAS_GLOBAL_ARRAY, Opcodes.ALIAS_GLOBAL_HASH, Opcodes.LOAD_CONST, Opcodes.REGISTER_FORMAT, Opcodes.LOAD_INT, Opcodes.LOAD_STRING, Opcodes.LOAD_BYTE_STRING, Opcodes.LOAD_VSTRING, Opcodes.GLOB_OP, Opcodes.LOAD_UNDEF, Opcodes.LOAD_UNDEF_READONLY, Opcodes.MATERIALIZE_LEXICAL_SCALAR, Opcodes.INITIALIZE_LEXICAL_SCALAR, Opcodes.FOREACH_ALIAS_RETAIN, Opcodes.FOREACH_ALIAS_RELEASE, Opcodes.UNDEFINE_SCALAR, Opcodes.UNDEFINE_SCALAR_LVALUE, Opcodes.MY_SCALAR, Opcodes.REGISTER_MY_VAR, Opcodes.APPLY_LEXICAL_ALIAS, Opcodes.BIND_ACTIVE_LEXICAL, Opcodes.LOAD_GLOBAL_SCALAR, Opcodes.STORE_GLOBAL_SCALAR, Opcodes.RESTORE_FOREACH_GLOBAL_SCALAR, Opcodes.REJECT_READONLY_CAPTURE_ASSIGNMENT, Opcodes.STORE_GLOBAL_ARRAY, Opcodes.STORE_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_ARRAY, Opcodes.LOAD_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_CODE, Opcodes.STORE_GLOBAL_CODE, Opcodes.UNDEFINE_GLOBAL_CODE, Opcodes.UNDEFINE_CODE_REF, Opcodes.SET_SCALAR, Opcodes.COPY_DO_BLOCK_RESULT, Opcodes.REGEX_CALLBACK, Opcodes.REGEX_TEMPLATE, Opcodes.ASSIGN_LEXICAL_SCALAR, Opcodes.RELEASE_CONSUMED_TEMP, Opcodes.ADD_SCALAR, Opcodes.ADD_SCALAR_WARN, Opcodes.ADD_ASSIGN_SCALAR_WARN, Opcodes.SUB_SCALAR, Opcodes.MUL_SCALAR, Opcodes.DIV_SCALAR, Opcodes.MOD_SCALAR, Opcodes.POW_SCALAR, Opcodes.NEG_SCALAR, Opcodes.INTEGER_ADD, Opcodes.INTEGER_SUBTRACT, Opcodes.INTEGER_MULTIPLY,
                                  Opcodes.INTEGER_BITWISE_AND, Opcodes.INTEGER_BITWISE_OR,
@@ -1857,6 +1862,10 @@ public class BytecodeInterpreter {
                 registers[rd] = RuntimeRegex.getQuotedRegex(
                         registers[patternReg].scalar(), flags, callsiteId,
                         namedCharacterExpansions);
+                if (quoteConstruction == 2 && callsiteId > 0) {
+                    registers[rd] = RuntimeRegex.copyQrWrapperForEvaluation(
+                            registers[rd].scalar());
+                }
                 if (quoteConstruction != 0) {
                     registers[rd] = quoteConstruction == 2
                             ? RuntimeRegex.markSyntacticQuoteConstruction(registers[rd].scalar())
@@ -2789,10 +2798,12 @@ public class BytecodeInterpreter {
                                 int register = bytecode[pc++];
                                 // This is lexical storage, not an expression
                                 // result.  Centralize the writable-cell test:
-                                // a skipped declaration may inherit a pooled
-                                // read-only literal through register reuse.
+                                // a skipped declaration may inherit an unrelated
+                                // list or scalar expression through register reuse.
+                                RuntimeScalar scalar = registers[register] instanceof RuntimeScalar value
+                                        ? value : null;
                                 registers[register] = RuntimeScalar.materializeLexicalCell(
-                                        (RuntimeScalar) registers[register]);
+                                        scalar);
                             }
 
                             case Opcodes.INITIALIZE_LEXICAL_SCALAR -> {
@@ -5478,7 +5489,7 @@ public class BytecodeInterpreter {
                                 RuntimeCode.incrementEvalDepth();
 
                                 boolean pushedCallerFrame = visibleEvalFrame
-                                        && InterpreterState.pushEvalFrameForCurrentInterpreter(pc - 6);
+                                        && InterpreterState.pushEvalFrameForCurrentInterpreter(pc - 3);
                                 evalCallerFrameStack.push(pushedCallerFrame);
                                 if (pushedCallerFrame) {
                                     frame.virtualEvalFrameDepth++;

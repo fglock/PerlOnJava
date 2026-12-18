@@ -514,7 +514,7 @@ public class Variable {
                 || varName.equals("INC") || varName.equals("+") || varName.equals("-")
                 || varName.equals("_") || varName.equals("~"))) return;
         if (sigil.equals("@") && (varName.equals("ARGV") || varName.equals("INC")
-                || varName.equals("_") || varName.equals("F"))) return;
+                || varName.equals("_") || varName.equals("F") || varName.equals("!"))) return;
 
         // Non-ASCII length-1 scalars under 'no utf8' (Latin-1 range)
         if (sigil.equals("$") && varName.length() == 1) {

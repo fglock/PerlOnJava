@@ -800,7 +800,13 @@ sub _perlonjava_missing_modules_from_test_output {
 }
 
 sub _perlonjava_capture_test_command {
-    my ($system, $run_process) = @_;
+    my ($system, $run_process, $build_dir) = @_;
+    my $parent_path = $ENV{PATH};
+    local $ENV{PATH} = $parent_path;
+    if (my $perl_bin = CPAN::Distribution::_perlonjava_test_perl_path($build_dir)) {
+        $ENV{PATH} = join $Config::Config{path_sep},
+            $perl_bin, (defined($parent_path) ? $parent_path : "");
+    }
     require PerlOnJava::Process;
     $run_process ||= sub { PerlOnJava::Process::run_process(@_) };
 
@@ -812,6 +818,21 @@ sub _perlonjava_capture_test_command {
         tee => 1,
     );
     return ($result->{exit_code} == 0, $result->{output});
+}
+
+sub _perlonjava_test_perl_path {
+    my ($build_dir) = @_;
+    return if $Config::Config{d_fork};
+    return if $^O eq 'MSWin32';
+    return unless defined $build_dir && length $build_dir;
+
+    my $bin_dir = File::Spec->catdir($build_dir, 'blib', '.perlonjava-bin');
+    File::Path::mkpath($bin_dir);
+    my $perl = File::Spec->catfile($bin_dir, 'perl');
+    unlink $perl if -e $perl || -l $perl;
+    my $perl_executable = File::Spec->rel2abs($^X);
+    return unless symlink($perl_executable, $perl);
+    return $bin_dir;
 }
 
 sub _perlonjava_missing_module_retry_available {
@@ -2499,6 +2520,14 @@ sub _try_perlonjava_fallback_pl {
     # that action are available to the metadata-driven MakeMaker fallback.
     return 0 unless $self->_perlonjava_run_build_code_action;
 
+    # Some Makefile.PL files create pure-Perl modules after checking Config
+    # for native APIs. Retry the configure script with native Config probes
+    # enabled so those generated modules exist before the metadata-only
+    # Makefile is written. The generated Makefile from this pass is replaced
+    # below; only its pure-Perl side effects are retained.
+    $self->_perlonjava_run_makefile_pl_for_generated_modules
+        if -f 'Makefile.PL';
+
     my $module_name = $args->{NAME};
     my $version = $args->{VERSION};
 
@@ -2525,6 +2554,44 @@ sub _try_perlonjava_fallback_pl {
     my $ret = system($^X, $fallback_pl);
     return 0 if $ret != 0;
     return -f "Makefile" ? 1 : 0;
+}
+
+sub _perlonjava_run_makefile_pl_for_generated_modules {
+    my ($self) = @_;
+    my $runner = '.perlonjava-fallback-configure.pl';
+    return 0 unless open my $fh, '>', $runner;
+    print {$fh} <<'RUNNER';
+use strict;
+use warnings;
+use Config ();
+
+my %config = %Config::Config;
+untie %Config::Config if tied %Config::Config;
+%Config::Config = %config;
+for my $key (keys %Config::Config) {
+    $Config::Config{$key} = 'define' if $key =~ /^d_/;
+}
+$Config::Config{useposix} = 'define';
+$Config::Config{d_sigaction} = 'define';
+
+my $script = shift @ARGV or die "missing Makefile.PL path\n";
+$0 = $script;
+my $result = do "./$script";
+die $@ if $@;
+die "$script could not be loaded: $!\n" unless defined $result;
+RUNNER
+    close $fh or do { unlink $runner; return 0; };
+
+    require PerlOnJava::Process;
+    local $ENV{PERL_MM_USE_DEFAULT} = 1;
+    local $ENV{JCPAN_RUN_BUNDLED_TESTS} = 1;
+    my $result = PerlOnJava::Process::run_process(
+        argv    => [ $^X, $runner, 'Makefile.PL' ],
+        timeout => 60,
+        tee     => 1,
+    );
+    unlink $runner;
+    return $result->{exit_code} == 0 ? 1 : 0;
 }
 
 sub _perlonjava_run_build_code_action {
@@ -4554,7 +4621,7 @@ sub test {
         # to a test prerequisite below without hiding long-running test progress.
         my $test_output;
         ($tests_ok, $test_output) =
-            CPAN::Distribution::_perlonjava_capture_test_command($system);
+            CPAN::Distribution::_perlonjava_capture_test_command($system, undef, $builddir);
 
         if (!$tests_ok && $self->_perlonjava_missing_module_retry_available) {
             my @missing =

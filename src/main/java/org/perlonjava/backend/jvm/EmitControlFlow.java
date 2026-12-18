@@ -18,6 +18,102 @@ import java.util.Set;
  * This class manages loop control operators (next, last, redo), subroutine returns, and goto statements.
  */
 public class EmitControlFlow {
+    private record FinallyGotoTarget(String name, Label label) {}
+
+    static boolean deferGotoForFinally(EmitterContext ctx, String labelName, Label target) {
+        if (ctx.javaClassInfo.finallyBlockDepth > 0) return false;
+        JavaClassInfo.TryFinallyContext tryFinally = ctx.javaClassInfo.activeTryFinallyContext;
+        if (tryFinally == null || tryFinally.internalLabels.contains(labelName)) return false;
+        deferControlTransfer(ctx, tryFinally, "goto", new FinallyGotoTarget(labelName, target));
+        return true;
+    }
+
+    private static boolean deferLoopControlForFinally(
+            EmitterContext ctx, String operator, LoopLabels target) {
+        JavaClassInfo.TryFinallyContext tryFinally = ctx.javaClassInfo.activeTryFinallyContext;
+        if (tryFinally == null || !tryFinally.loopsAtEntry.contains(target)) return false;
+        deferControlTransfer(ctx, tryFinally, operator, target);
+        return true;
+    }
+
+    static boolean deferReturnMarkerForFinally(EmitterContext ctx) {
+        JavaClassInfo.TryFinallyContext tryFinally = ctx.javaClassInfo.activeTryFinallyContext;
+        if (tryFinally == null) return false;
+        ctx.mv.visitVarInsn(Opcodes.ASTORE, tryFinally.returnValueSlot);
+        deferControlTransfer(ctx, tryFinally, "return-marker", tryFinally.returnValueSlot);
+        return true;
+    }
+
+    private static void deferControlTransfer(EmitterContext ctx,
+            JavaClassInfo.TryFinallyContext tryFinally, String kind, Object target) {
+        JavaClassInfo.TryFinallyContext.Transfer transfer =
+                tryFinally.registerTransfer(kind, target);
+        ctx.mv.visitLdcInsn(transfer.id());
+        ctx.mv.visitVarInsn(Opcodes.ISTORE, tryFinally.transferTargetSlot);
+        ctx.mv.visitJumpInsn(Opcodes.GOTO, tryFinally.finallyStart);
+    }
+
+    static void emitTryFinallyTransferDispatch(
+            EmitterVisitor emitterVisitor, JavaClassInfo.TryFinallyContext source) {
+        EmitterContext ctx = emitterVisitor.ctx;
+        for (JavaClassInfo.TryFinallyContext.Transfer transfer : source.transfers) {
+            Label skip = new Label();
+            ctx.mv.visitVarInsn(Opcodes.ILOAD, source.transferTargetSlot);
+            ctx.mv.visitLdcInsn(transfer.id());
+            ctx.mv.visitJumpInsn(Opcodes.IF_ICMPNE, skip);
+            switch (transfer.kind()) {
+                case "goto" -> emitDeferredGoto(ctx, (FinallyGotoTarget) transfer.target());
+                case "last", "next", "redo" -> emitDeferredLoopControl(
+                        ctx, transfer.kind(), (LoopLabels) transfer.target());
+                case "return-marker" -> emitDeferredReturnMarker(ctx, source);
+                default -> throw new IllegalStateException(
+                        "Unknown try/finally control transfer: " + transfer.kind());
+            }
+            ctx.mv.visitLabel(skip);
+        }
+    }
+
+    private static void emitDeferredGoto(EmitterContext ctx, FinallyGotoTarget target) {
+        if (deferGotoForFinally(ctx, target.name(), target.label())) return;
+        emitAbandonedMethodInvocantHolds(ctx);
+        ctx.mv.visitJumpInsn(Opcodes.GOTO, target.label());
+    }
+
+    private static void emitDeferredLoopControl(
+            EmitterContext ctx, String operator, LoopLabels target) {
+        if (deferLoopControlForFinally(ctx, operator, target)) return;
+        emitAbandonedMethodInvocantHolds(ctx);
+        boolean exitsLoop = operator.equals("last");
+        emitLoopControlScopeCleanup(ctx, target, exitsLoop);
+        emitMortalFlushAboveMark(ctx);
+        emitLoopRegexStateRestore(ctx, target);
+        Label destination = operator.equals("next") ? target.nextLabel
+                : operator.equals("last") ? target.lastLabel : target.redoLabel;
+        ctx.mv.visitJumpInsn(Opcodes.GOTO, destination);
+    }
+
+    private static void emitDeferredReturnMarker(
+            EmitterContext ctx, JavaClassInfo.TryFinallyContext source) {
+        JavaClassInfo.TryFinallyContext parent = ctx.javaClassInfo.activeTryFinallyContext;
+        if (parent != null) {
+            ctx.mv.visitVarInsn(Opcodes.ALOAD, source.returnValueSlot);
+            ctx.mv.visitVarInsn(Opcodes.ASTORE, parent.returnValueSlot);
+            deferControlTransfer(ctx, parent, "return-marker", parent.returnValueSlot);
+            return;
+        }
+        ctx.mv.visitVarInsn(Opcodes.ALOAD, source.returnValueSlot);
+        if (ctx.javaClassInfo.returnLabel != null) {
+            ctx.mv.visitVarInsn(Opcodes.ASTORE, ctx.javaClassInfo.returnValueSlot);
+            emitAbandonedMethodInvocantHolds(ctx);
+            emitMortalFlushAboveMark(ctx);
+            ctx.mv.visitJumpInsn(Opcodes.GOTO, ctx.javaClassInfo.returnLabel);
+        } else {
+            emitAbandonedMethodInvocantHolds(ctx);
+            emitMortalFlushAboveMark(ctx);
+            ctx.mv.visitInsn(Opcodes.ARETURN);
+        }
+    }
+
     // Feature flags for control flow implementation
     // Set to true to enable tagged return values for non-local control flow (Phase 2 - ACTIVE)
     private static final boolean ENABLE_TAGGED_RETURNS = true;
@@ -254,6 +350,7 @@ public class EmitControlFlow {
             // Return the tagged list via returnLabel so that local variable teardown
             // (popToLocalLevel) runs before the method exits. A direct ARETURN would
             // bypass the cleanup at returnLabel, leaving `local` variables un-restored.
+            if (deferReturnMarkerForFinally(ctx)) return;
             if (ctx.javaClassInfo.returnLabel != null) {
                 ctx.mv.visitVarInsn(Opcodes.ASTORE, ctx.javaClassInfo.returnValueSlot);
                 emitAbandonedMethodInvocantHolds(ctx);
@@ -320,6 +417,8 @@ public class EmitControlFlow {
                 emitLoopControlExitValue(ctx, loopLabels);
             }
         }
+
+        if (deferLoopControlForFinally(ctx, operator, loopLabels)) return;
 
         // Select the appropriate jump target based on the operator type
         Label label = operator.equals("next") ? loopLabels.nextLabel
@@ -1152,6 +1251,7 @@ public class EmitControlFlow {
                     "(Lorg/perlonjava/runtime/runtimetypes/ControlFlowType;Ljava/lang/String;Ljava/lang/String;I)V",
                     false);
 
+            if (deferReturnMarkerForFinally(ctx)) return;
             ctx.mv.visitVarInsn(Opcodes.ASTORE, ctx.javaClassInfo.returnValueSlot);
             ctx.mv.visitJumpInsn(Opcodes.GOTO, ctx.javaClassInfo.returnLabel);
             return;
@@ -1160,6 +1260,7 @@ public class EmitControlFlow {
         // Local goto: use fast GOTO (existing code)
 
         // Emit the goto instruction
+        if (deferGotoForFinally(ctx, labelName, targetLabel.gotoLabel)) return;
         emitAbandonedMethodInvocantHolds(ctx);
         ctx.mv.visitJumpInsn(Opcodes.GOTO, targetLabel.gotoLabel);
     }

@@ -22,17 +22,38 @@ public class JavaClassInfo {
 
     /** Return-unwind state for an expression-level try/catch/finally wrapper. */
     public static final class TryFinallyContext {
+        public record Transfer(int id, String kind, Object target) {}
+
         public final Label finallyStart;
         public final int returnValueSlot;
         public final int returnPendingSlot;
+        public final int transferTargetSlot;
+        public final Set<String> internalLabels;
+        public final Set<LoopLabels> loopsAtEntry;
+        public final List<Transfer> transfers;
         public final TryFinallyContext parent;
 
         public TryFinallyContext(Label finallyStart, int returnValueSlot,
-                                 int returnPendingSlot, TryFinallyContext parent) {
+                                 int returnPendingSlot, int transferTargetSlot,
+                                 Set<String> internalLabels, Set<LoopLabels> loopsAtEntry,
+                                 List<Transfer> transfers, TryFinallyContext parent) {
             this.finallyStart = finallyStart;
             this.returnValueSlot = returnValueSlot;
             this.returnPendingSlot = returnPendingSlot;
+            this.transferTargetSlot = transferTargetSlot;
+            this.internalLabels = internalLabels;
+            this.loopsAtEntry = loopsAtEntry;
+            this.transfers = transfers;
             this.parent = parent;
+        }
+
+        public Transfer registerTransfer(String kind, Object target) {
+            for (Transfer transfer : transfers) {
+                if (transfer.kind.equals(kind) && transfer.target == target) return transfer;
+            }
+            Transfer transfer = new Transfer(transfers.size() + 1, kind, target);
+            transfers.add(transfer);
+            return transfer;
         }
     }
 

@@ -237,7 +237,10 @@ public class CleanupNeededVisitor implements Visitor {
         // catch handlers often do bless/warn/die things. Be conservative.
         if (needsCleanup) return;
         if (node.tryBlock != null) node.tryBlock.accept(this);
-        if (node.catchBlock != null) node.catchBlock.accept(this);
+        for (var clause : node.catchClauses) {
+            if (clause.filterExpression != null) clause.filterExpression.accept(this);
+            if (clause.catchBlock != null) clause.catchBlock.accept(this);
+        }
         if (node.finallyBlock != null) node.finallyBlock.accept(this);
     }
 

@@ -81,6 +81,14 @@ public class FileTestOperator {
         updateLastStat(arg, ok, errno, false);
     }
 
+    private static void updateLastJarStat(
+            RuntimeScalar arg, boolean directory, long size) {
+        updateLastStat(arg, true, 0);
+        int mode = (directory ? 0040000 : 0100000) | 0444;
+        state().lastNativeStatFields = new Stat.NativeStatFields(
+                0, 0, mode, 1, 0, 0, 0, size, 0, 0, 0, 0, 0);
+    }
+
     static RuntimeScalar snapshotStatArgument(RuntimeScalar arg) {
         if (arg.type == RuntimeScalarType.GLOB || arg.type == RuntimeScalarType.GLOBREFERENCE) {
             // Perl's cached stat buffer retains the result and the displayed
@@ -187,22 +195,6 @@ public class FileTestOperator {
             return scalarUndef;
         }
 
-        // A fresh -e _ is a stat operation, not merely a query of an earlier
-        // lstat buffer.  This matters to a following -l _: Perl reports that
-        // the preceding operation was stat rather than lstat.
-        if (operator.equals("-e") && state.lastStatFileChannel == null
-                && state.lastStatArg.type != RuntimeScalarType.GLOB
-                && state.lastStatArg.type != RuntimeScalarType.GLOBREFERENCE) {
-            try {
-                Path path = resolvePath(state.lastStatArg.toString());
-                if (path != null) {
-                    statForFileTest(state.lastStatArg, path, false);
-                }
-            } catch (InvalidPathException ignored) {
-                // Preserve the existing cached failure below.
-            }
-        }
-
         if (operator.equals("-l") && !state.lastStatWasLstat) {
             throw new PerlCompilerException("The stat preceding -l _ wasn't an lstat");
         }
@@ -249,6 +241,12 @@ public class FileTestOperator {
             }
             case "-z" -> getScalarBoolean(state.lastBasicAttr.size() == 0);
             case "-l" -> getScalarBoolean(state.lastBasicAttr.isSymbolicLink());
+            case "-u" -> getScalarBoolean(state.lastNativeStatFields != null
+                    && (state.lastNativeStatFields.mode() & 04000) != 0);
+            case "-g" -> getScalarBoolean(state.lastNativeStatFields != null
+                    && (state.lastNativeStatFields.mode() & 02000) != 0);
+            case "-k" -> getScalarBoolean(state.lastNativeStatFields != null
+                    && (state.lastNativeStatFields.mode() & 01000) != 0);
             case "-T", "-B" -> {
                 // Handle -T/-B on _ without re-statting (preserves stat buffer)
                 // We need to resolve the path from the last stat argument and read file content
@@ -651,7 +649,7 @@ public class FileTestOperator {
         if (filename != null && filename.startsWith("jar:")) {
             if (Jar.isJarDirectory(filename)) {
                 // "jar:PERL5LIB" - the virtual directory
-                updateLastStat(fileHandle, true, 0);
+                updateLastJarStat(fileHandle, true, 0);
                 return switch (operator) {
                     case "-d", "-e", "-r", "-x" -> scalarTrue;  // It's a readable, executable directory
                     case "-f", "-l", "-w", "-z" -> scalarFalse;  // Not a file, link, writable, or empty
@@ -663,7 +661,7 @@ public class FileTestOperator {
             if (Jar.exists(filename)) {
                 // Check if it's a directory entry (not a file)
                 if (Jar.isResourceDirectory(filename)) {
-                    updateLastStat(fileHandle, true, 0);
+                    updateLastJarStat(fileHandle, true, 0);
                     return switch (operator) {
                         case "-d", "-e", "-r", "-x" -> scalarTrue;  // It's a readable, executable directory
                         case "-f", "-l", "-w", "-z" -> scalarFalse;  // Not a file, link, writable, or empty
@@ -672,7 +670,7 @@ public class FileTestOperator {
                     };
                 }
                 // It's a regular file
-                updateLastStat(fileHandle, true, 0);
+                updateLastJarStat(fileHandle, false, Jar.getSize(filename));
                 return switch (operator) {
                     case "-e", "-f", "-r" -> scalarTrue;  // Exists, is a file, is readable
                     case "-d", "-l", "-w", "-z" -> scalarFalse;  // Not a dir, link, writable, or empty
@@ -860,7 +858,10 @@ public class FileTestOperator {
                     yield getScalarBoolean(Files.isRegularFile(path) && filename.startsWith("/dev/"));
                 }
                 case "-u" -> {
-                    // Check if setuid bit is set using native stat mode bits
+                    // Special mode bits are available from native stat. The
+                    // Java POSIX permission view does not expose them, and
+                    // non-POSIX providers (including Windows) reject that
+                    // view entirely.
                     if (!Files.exists(path)) {
                         getGlobalVariable("main::!").set(2); // ENOENT
                         yield scalarUndef;
@@ -869,11 +870,11 @@ public class FileTestOperator {
                     if (state().lastNativeStatFields != null) {
                         yield getScalarBoolean((state().lastNativeStatFields.mode() & 04000) != 0);
                     }
-                    yield getScalarBoolean
-                            ((Files.getPosixFilePermissions(path).contains(PosixFilePermission.OWNER_EXECUTE)));
+                    yield scalarFalse;
                 }
                 case "-g" -> {
-                    // Check if setgid bit is set using native stat mode bits
+                    // POSIX attributes do not expose setgid; use native stat
+                    // when available and otherwise report no setgid bit.
                     if (!Files.exists(path)) {
                         getGlobalVariable("main::!").set(2); // ENOENT
                         yield scalarUndef;
@@ -882,11 +883,11 @@ public class FileTestOperator {
                     if (state().lastNativeStatFields != null) {
                         yield getScalarBoolean((state().lastNativeStatFields.mode() & 02000) != 0);
                     }
-                    yield getScalarBoolean
-                            ((Files.getPosixFilePermissions(path).contains(PosixFilePermission.GROUP_EXECUTE)));
+                    yield scalarFalse;
                 }
                 case "-k" -> {
-                    // Check for sticky bit using native stat mode bits
+                    // POSIX attributes do not expose the sticky bit; use
+                    // native stat when available and otherwise report false.
                     if (!Files.exists(path)) {
                         getGlobalVariable("main::!").set(2); // ENOENT
                         yield scalarUndef;
@@ -895,8 +896,7 @@ public class FileTestOperator {
                     if (state().lastNativeStatFields != null) {
                         yield getScalarBoolean((state().lastNativeStatFields.mode() & 01000) != 0);
                     }
-                    yield getScalarBoolean
-                            ((Files.getPosixFilePermissions(path).contains(PosixFilePermission.OTHERS_EXECUTE)));
+                    yield scalarFalse;
                 }
                 case "-T", "-B" -> {
                     // Check if file is text (-T) or binary (-B)

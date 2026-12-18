@@ -62,7 +62,8 @@ use constant O_WRONLY_CREAT_TRUNC => O_WRONLY | O_CREAT | O_TRUNC;
 use constant O_RDWR_CREAT => O_RDWR | O_CREAT;
 
 # File type masks (S_IF*)
-use constant S_IFMT   => 0170000;  # Type of file mask
+my $S_IFMT_MASK = 0170000;
+sub S_IFMT { @_ ? ($_[0] & $S_IFMT_MASK) : $S_IFMT_MASK }
 use constant S_IFSOCK => 0140000;  # Socket
 use constant S_IFLNK  => 0120000;  # Symbolic link
 use constant S_IFREG  => 0100000;  # Regular file
@@ -71,7 +72,7 @@ use constant S_IFDIR  => 0040000;  # Directory
 use constant S_IFCHR  => 0020000;  # Character device
 use constant S_IFIFO  => 0010000;  # FIFO (named pipe)
 use constant S_IFWHT  => 0160000;  # Whiteout (BSD)
-use constant _S_IFMT  => S_IFMT;   # Alias
+use constant _S_IFMT  => 0170000;  # Alias
 
 # Special mode bits
 use constant S_ISUID  => 04000;    # Set user ID on execution
@@ -102,14 +103,14 @@ use constant S_IXOTH  => 01;       # Other execute
 use constant S_IRWXO  => 07;       # Other read/write/execute
 
 # File type test macros (as subs that return 0/1)
-sub S_ISREG  { (($_[0] // 0) & S_IFMT) == S_IFREG  }
-sub S_ISDIR  { (($_[0] // 0) & S_IFMT) == S_IFDIR  }
-sub S_ISLNK  { (($_[0] // 0) & S_IFMT) == S_IFLNK  }
-sub S_ISSOCK { (($_[0] // 0) & S_IFMT) == S_IFSOCK }
-sub S_ISBLK  { (($_[0] // 0) & S_IFMT) == S_IFBLK  }
-sub S_ISCHR  { (($_[0] // 0) & S_IFMT) == S_IFCHR  }
-sub S_ISFIFO { (($_[0] // 0) & S_IFMT) == S_IFIFO  }
-sub S_ISWHT  { (($_[0] // 0) & S_IFMT) == S_IFWHT  }
+sub S_ISREG  { (($_[0] // 0) & $S_IFMT_MASK) == S_IFREG  }
+sub S_ISDIR  { (($_[0] // 0) & $S_IFMT_MASK) == S_IFDIR  }
+sub S_ISLNK  { (($_[0] // 0) & $S_IFMT_MASK) == S_IFLNK  }
+sub S_ISSOCK { (($_[0] // 0) & $S_IFMT_MASK) == S_IFSOCK }
+sub S_ISBLK  { (($_[0] // 0) & $S_IFMT_MASK) == S_IFBLK  }
+sub S_ISCHR  { (($_[0] // 0) & $S_IFMT_MASK) == S_IFCHR  }
+sub S_ISFIFO { (($_[0] // 0) & $S_IFMT_MASK) == S_IFIFO  }
+sub S_ISWHT  { (($_[0] // 0) & $S_IFMT_MASK) == S_IFWHT  }
 sub S_ISENFMT { (($_[0] // 0) & S_ENFMT) ? 1 : 0 }
 sub S_IMODE  { ($_[0] // 0) & 07777 }  # Permission bits only
 

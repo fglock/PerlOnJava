@@ -2604,6 +2604,7 @@ class Parser extends Lexer {
                 newSyntaxException(PERL_EXTENDED_CLASS_UNEXPECTED_OUTER_CLOSE);
             }
             inc();
+            result.markPerlExtendedClass();
             return result;
         } finally {
             env.inPerlExtendedClass = previousExtendedClass;

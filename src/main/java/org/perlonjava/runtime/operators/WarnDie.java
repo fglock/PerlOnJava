@@ -1085,12 +1085,10 @@ public class WarnDie {
      * @return String with filehandle context (including leading ", "), or null if no context
      */
     public static String getFilehandleContext() {
-        RuntimeIO handle = RuntimeIO.getLastAccessedHandle();
-        boolean usingRetainedReadlineHandle = false;
-        if (handle == null || (handle.currentLineNumber == 0 && handle.currentChunkNumber == 0)) {
-            handle = RuntimeIO.getLastReadlineHandle();
-            usingRetainedReadlineHandle = handle != null;
-        }
+        // Keep the most recent source-level readline available for repeated
+        // warnings. Closing the handle clears this context, so later warnings
+        // after a lexical handle leaves scope do not inherit it.
+        RuntimeIO handle = RuntimeIO.getLastReadlineHandle();
         if (handle != null && (handle.currentLineNumber > 0 || handle.currentChunkNumber > 0)) {
             String handleName = findFilehandleName(handle);
             if (handleName != null) {
@@ -1108,11 +1106,7 @@ public class WarnDie {
                 int recordNumber = "chunk".equals(unit)
                         ? Math.max(handle.currentChunkNumber, handle.currentLineNumber)
                         : handle.currentLineNumber;
-                String context = ", <" + handleName + "> " + unit + " " + recordNumber;
-                if (usingRetainedReadlineHandle) {
-                    RuntimeIO.setLastReadlineHandle(null);
-                }
-                return context;
+                return ", <" + handleName + "> " + unit + " " + recordNumber;
             }
         }
         return null;
