@@ -1,6 +1,8 @@
-# PerlOnJava
 
-> Perl 5 on the JVM — single jar, batteries included
+![PerlOnJava — There’s More Than One Way to Run on the JVM. Meet Ollie the Onion: wearing Duke’s hood and Perl’s stripes, waving cheerfully to welcome contributors to the classpath!](assets/branding/banner_261.png)
+
+
+> **Perl 5 on the JVM — single jar, batteries included**
 
 [![Build Status](https://github.com/fglock/PerlOnJava/actions/workflows/gradle.yml/badge.svg?branch=master)](https://github.com/fglock/PerlOnJava/actions)
 [![Latest release](https://img.shields.io/github/v/tag/fglock/PerlOnJava?label=release&sort=semver)](https://github.com/fglock/PerlOnJava/releases)
