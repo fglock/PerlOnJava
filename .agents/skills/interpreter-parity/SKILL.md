@@ -80,6 +80,14 @@ without concurrent shared-JAR writers. Keep full output; pre-TAP `0/0` is a
 setup/execution failure, not successful coverage. Compare saved parent/master
 results to distinguish regressions from existing failures.
 
+For long gates that need host-level timing, process-priority checks, or an
+unrestricted test environment, request the command runner's unsandboxed
+execution permission on the first invocation. Do not start a sandboxed run and
+repeat it only after the environment blocks or distorts the result. Keep the
+repository's `nice -n 19` priority and per-process `timeout` limits. If
+unsandboxed execution is unavailable, report the limitation and do not treat
+the affected measurement as valid evidence.
+
 ## Issue coordination and reporting
 
 Use the [triage guide](../../../docs/guides/issue-triage.md) for issue evidence,
