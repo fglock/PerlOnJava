@@ -869,8 +869,10 @@ public class StringParser {
         ListNode list = new ListNode(elements, rawStr.index);
         captureLexicalNamedCharacterTranslator(list, rawStr.index, ctx);
         parsed = elements.getFirst();
+        int lexicalDebugFlags = ctx.symbolTable == null ? 0
+                : ctx.symbolTable.getLexicalRegexDebugFlags();
         boolean literalSyntaxValidated = false;
-        if (isQuoteRegex || list.getAnnotation(
+        if (isQuoteRegex || lexicalDebugFlags != 0 || list.getAnnotation(
                 LEXICAL_NAMED_CHARACTER_TRANSLATOR) instanceof RuntimeScalar) {
             String literalSyntax = RegexLiteralAnalyzer.constantSyntaxString(parsed);
             String literalSource = RegexLiteralAnalyzer.constantSourceString(parsed);

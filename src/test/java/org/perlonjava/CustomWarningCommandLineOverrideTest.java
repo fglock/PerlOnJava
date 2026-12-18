@@ -48,12 +48,12 @@ public class CustomWarningCommandLineOverrideTest extends PerlRuntimeTestBase {
 
     @Test
     void jvmWOverridesRegisteredCustomCategorySuppression() throws Exception {
-        assertCliGate("-W", "src/test/resources/unit/custom_warning_command_line_W.t");
+        assertCliGate("src/test/resources/unit/custom_warning_command_line_W.t");
     }
 
     @Test
     void interpreterWOverridesRegisteredCustomCategorySuppression() throws Exception {
-        assertCliGate("--interpreter", "-W",
+        assertCliGate("--interpreter",
                 "src/test/resources/unit/custom_warning_command_line_W.t");
     }
 
@@ -65,10 +65,10 @@ public class CustomWarningCommandLineOverrideTest extends PerlRuntimeTestBase {
 
         String output = new String(stdout.toByteArray(), StandardCharsets.ISO_8859_1)
                 + new String(stderr.toByteArray(), StandardCharsets.ISO_8859_1);
-        assertTrue(output.contains(
-                "ok 1 - -W overrides lexical custom-category suppression"), output);
-        assertTrue(output.contains("ok 2 - -W warning retains its payload"), output);
-        assertTrue(output.contains("1..2"), output);
+        assertTrue(output.contains("ok 1 - child accepts the -W command-line switch"), output);
+        assertTrue(output.contains("ok 2 - custom warning does not write to standard output"), output);
+        assertTrue(output.contains("ok 3 - -W overrides lexical custom-category suppression"), output);
+        assertTrue(output.contains("1..3"), output);
         assertFalse(output.contains("not ok"), output);
         assertFalse(output.contains("Bail out!"), output);
     }

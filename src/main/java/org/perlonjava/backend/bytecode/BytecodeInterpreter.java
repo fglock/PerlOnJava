@@ -2554,9 +2554,14 @@ public class BytecodeInterpreter {
                                 int returnReg = bytecode[pc++];
                                 RuntimeBase slot = registers[reg];
                                 if (slot instanceof RuntimeScalar rs) {
-                                    RuntimeScalar.releaseOrTransferSocketIoOwnerOnReturn(
-                                            rs, registers[returnReg]);
-                                    MortalList.deferDecrementIfNotCaptured(rs);
+                                    if (RuntimeCode.isLvalueCode(code)) {
+                                        RuntimeScalar.scopeExitCleanupPreservingReturnedLvalue(
+                                                rs, registers[returnReg]);
+                                    } else {
+                                        RuntimeScalar.releaseOrTransferSocketIoOwnerOnReturn(
+                                                rs, registers[returnReg]);
+                                        MortalList.deferDecrementIfNotCaptured(rs);
+                                    }
                                 }
                             }
 
@@ -4730,7 +4735,11 @@ public class BytecodeInterpreter {
         // value semantics are the same as scalar context.
         if (context == RuntimeContextType.SCALAR || context == RuntimeContextType.LVALUE
                 || context == RuntimeContextType.OBJECT) {
-            RuntimeBase scalarResult = result.scalar();
+            RuntimeBase scalarResult;
+            if (context == RuntimeContextType.LVALUE && !result.isEmpty()) {
+                RuntimeBase lastResult = result.elements.getLast();
+                scalarResult = lastResult instanceof RuntimeBaseProxy ? lastResult : result.scalar();
+            } else scalarResult = result.scalar();
             registers[rd] = (context == RuntimeContextType.SCALAR
                     || context == RuntimeContextType.OBJECT) && isImmutableProxy(scalarResult)
                     ? ensureMutableScalar(scalarResult) : scalarResult;

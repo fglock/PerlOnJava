@@ -100,6 +100,7 @@ public class MortalList {
         synchronized (state) {
             boolean needed = !state.pending.isEmpty()
                     || !state.pendingTiedReleases.isEmpty()
+                    || !state.pendingReturnedTiedReleases.isEmpty()
                     || !state.pendingIoReleases.isEmpty()
                     || !state.pendingUntrackedReturnOwnerReleases.isEmpty()
                     || !state.pendingTransientListAssignmentRhsByFrame.isEmpty()
@@ -785,11 +786,19 @@ public class MortalList {
         }
     }
 
-    public static void deferTiedObjectRelease(TiedVariableBase tiedVariable) {
+    public static void deferTiedObjectRelease(TiedObjectRelease tiedVariable) {
         LifecycleRuntimeState state = state();
         if (!state.mortalActive || tiedVariable == null) return;
         markBoundaryWork(state);
         state.pendingTiedReleases.add(tiedVariable);
+    }
+
+    /** Keep aggregate magic alive through a returned lvalue's caller statement. */
+    private static void deferReturnedTiedObjectRelease(TiedObjectRelease tiedVariable) {
+        LifecycleRuntimeState state = state();
+        if (!state.mortalActive || tiedVariable == null) return;
+        markBoundaryWork(state);
+        state.pendingReturnedTiedReleases.add(tiedVariable);
     }
 
     public static void deferIoOwnerRelease(RuntimeScalar scalar) {
@@ -1319,7 +1328,11 @@ public class MortalList {
             RuntimeScalar.notifyDestroyedWatchersForAggregateSlots(hash);
         }
         if (hash.type == RuntimeHash.TIED_HASH && hash.elements instanceof TieHash tieHash) {
-            tieHash.releaseTiedObject();
+            if (returnedTiedHashProxy(returned, hash)) {
+                deferReturnedTiedObjectRelease(tieHash);
+            } else {
+                tieHash.releaseTiedObject();
+            }
         }
         // Retire the direct storage slots. A final child-container owner
         // triggers cleanup of that child's own outgoing slots.
@@ -1404,7 +1417,11 @@ public class MortalList {
             RuntimeScalar.notifyDestroyedWatchersForAggregateSlots(arr);
         }
         if (arr.type == RuntimeArray.TIED_ARRAY && arr.elements instanceof TieArray tieArray) {
-            tieArray.releaseTiedObject();
+            if (returnedTiedArrayProxy(returned, arr)) {
+                deferReturnedTiedObjectRelease(tieArray);
+            } else {
+                tieArray.releaseTiedObject();
+            }
         }
         // Alias arrays such as @_ do not own their original elements. They can
         // still receive owned inserts via unshift/push before a goto &sub; in
@@ -1432,6 +1449,22 @@ public class MortalList {
             if (preserveEscapedScalarCellValueOwner(elem)) continue;
             deferDecrementRecursive(elem);
         }
+    }
+
+    private static boolean returnedTiedHashProxy(RuntimeBase returned, RuntimeHash hash) {
+        if (returned instanceof RuntimeTiedHashProxyEntry proxy) return proxy.belongsTo(hash);
+        return returned instanceof RuntimeScalar scalar
+                && scalar.type == RuntimeScalarType.TIED_SCALAR
+                && scalar.value instanceof RuntimeTiedHashProxyEntry proxy
+                && proxy.belongsTo(hash);
+    }
+
+    private static boolean returnedTiedArrayProxy(RuntimeBase returned, RuntimeArray array) {
+        if (returned instanceof RuntimeTiedArrayProxyEntry proxy) return proxy.belongsTo(array);
+        return returned instanceof RuntimeScalar scalar
+                && scalar.type == RuntimeScalarType.TIED_SCALAR
+                && scalar.value instanceof RuntimeTiedArrayProxyEntry proxy
+                && proxy.belongsTo(array);
     }
 
     /**
@@ -2108,6 +2141,7 @@ public class MortalList {
         if (state.pending.isEmpty() && state.pendingTiedReleases.isEmpty()
                 && state.pendingIoReleases.isEmpty()
                 && state.pendingUntrackedReturnOwnerReleases.isEmpty()
+                && state.pendingReturnedTiedReleases.isEmpty()
                 && !transientQueueDue) {
             processReadyDeferredCaptures(state);
             // A non-empty queue keeps boundary work registered regardless.
@@ -2119,7 +2153,9 @@ public class MortalList {
         state.flushing = true;
         try {
             releaseTransientListAssignmentRhsAtBoundary(state);
+            releaseReturnedTiedHandlers(state);
             processDeferredEntriesFrom(0, 0, 0, 0);
+            releaseReturnedTiedHandlers(state);
             state.pending.clear();
             state.pendingOwnerReleases.clear();
             state.pendingOwnerScalars.clear();
@@ -2431,6 +2467,16 @@ public class MortalList {
         if (!state.mortalActive) return;
         state.statementBoundarySequence++;
         flushAboveMark();
+        releaseReturnedTiedHandlers(state);
+        flushAboveMark();
+    }
+
+    private static void releaseReturnedTiedHandlers(LifecycleRuntimeState state) {
+        if (state.pendingReturnedTiedReleases.isEmpty()) return;
+        java.util.List<TiedObjectRelease> releases =
+                new java.util.ArrayList<>(state.pendingReturnedTiedReleases);
+        state.pendingReturnedTiedReleases.clear();
+        for (TiedObjectRelease release : releases) release.releaseTiedObject();
     }
 
     /**

@@ -465,7 +465,6 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         // scoped to the current Perl call. A helper that reads a file must not
         // decorate a later error after returning to its caller.
         RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
-        RuntimeIO callerLastAccessedHandle = RuntimeIO.getLastAccessedHandle();
         String callerLastReadlineHandleName = RuntimeIO.getLastReadlineHandleName();
         try {
             enterCall();
@@ -473,7 +472,6 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             exitCall();
             RuntimeCode.popActiveCode(this);
             RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-            RuntimeIO.setLastAccessedHandle(callerLastAccessedHandle);
             RuntimeIO.setLastReadlineHandleName(callerLastReadlineHandleName);
             RuntimeCode.popArgs();
             throw e;
@@ -560,7 +558,6 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             exitCall();
             RuntimeCode.popActiveCode(this);
             RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-            RuntimeIO.setLastAccessedHandle(callerLastAccessedHandle);
             RuntimeIO.setLastReadlineHandleName(callerLastReadlineHandleName);
             RuntimeCode.popArgs();
         }
@@ -595,7 +592,6 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
         RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
-        RuntimeIO callerLastAccessedHandle = RuntimeIO.getLastAccessedHandle();
         String callerLastReadlineHandleName = RuntimeIO.getLastReadlineHandleName();
         try {
             enterCall();
@@ -603,7 +599,6 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             exitCall();
             RuntimeCode.popActiveCode(this);
             RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-            RuntimeIO.setLastAccessedHandle(callerLastAccessedHandle);
             RuntimeIO.setLastReadlineHandleName(callerLastReadlineHandleName);
             RuntimeCode.popArgs();
             throw e;
@@ -659,7 +654,6 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             exitCall();
             RuntimeCode.popActiveCode(this);
             RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-            RuntimeIO.setLastAccessedHandle(callerLastAccessedHandle);
             RuntimeIO.setLastReadlineHandleName(callerLastReadlineHandleName);
             RuntimeCode.popArgs();
         }

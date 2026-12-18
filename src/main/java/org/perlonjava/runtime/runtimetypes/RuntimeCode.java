@@ -3927,9 +3927,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     /** Acquire rvalue reference owners before lexical cleanup can retire their referents. */
     public static RuntimeBase prepareScopeReturn(
             RuntimeBase returned, int callContext, boolean copyScalars) {
-        if (!copyScalars || callContext == RuntimeContextType.VOID
-                || callContext == RuntimeContextType.LVALUE
-                || callContext == RuntimeContextType.LVALUE_LIST) return returned;
+        if (callContext == RuntimeContextType.LVALUE
+                || callContext == RuntimeContextType.LVALUE_LIST) {
+            retainTiedScopeResultOwners(returned);
+            return returned;
+        }
+        if (!copyScalars || callContext == RuntimeContextType.VOID) return returned;
         // A CODE object can reach this path directly from a `do` block or
         // conditional expression without first passing through a RuntimeScalar.
         // Acquire the return owner before the expression's lexical scope exits.
@@ -4075,7 +4078,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             return;
         }
         if (value instanceof RuntimeScalar scalar
-                && scalar.type == RuntimeScalarType.READONLY_SCALAR) {
+                && scalar.type == RuntimeScalarType.READONLY_SCALAR
+                && (!(scalar instanceof RuntimeBaseProxy)
+                    || scalar instanceof RuntimeScalarReadOnly)) {
             throw new PerlCompilerException("Can't return a readonly value from lvalue subroutine");
         }
         if (value instanceof RuntimeControlFlowList flow
@@ -4162,6 +4167,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             return;
         }
         if (value instanceof RuntimeList list) {
+            if (callContext == RuntimeContextType.LVALUE_LIST && list.keyValueHashSlice) {
+                // Key expressions are read-only metadata; only the alternating
+                // value cells are returned as foreach lvalues.
+                for (int index = 1; index < list.elements.size(); index += 2) {
+                    requireInterpreterLvalueReturn(code, list.elements.get(index), callContext);
+                }
+                return;
+            }
             for (RuntimeBase element : list.elements) {
                 requireInterpreterLvalueReturn(code, element, callContext);
             }
@@ -4171,6 +4184,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 && value instanceof RuntimeScalar scalar
                 && !scalar.isKeysLvalue()
                 && !(scalar instanceof RuntimeBaseProxy)
+                && !(scalar.type == RuntimeScalarType.TIED_SCALAR
+                    && scalar.value instanceof TiedVariableBase)
                 && !scalar.hasDurableLvalueStorage()) {
             throw new PerlCompilerException("Can't return a readonly value from lvalue subroutine");
         }
@@ -10098,7 +10113,26 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                                int callContext) {
         RuntimeCode code = method != null && method.type == RuntimeScalarType.CODE
                 && method.value instanceof RuntimeCode runtimeCode ? runtimeCode : null;
-        return withMethodHasArgs(code, () -> apply(method, args, callContext));
+        // Carp's destructor rethrow needs the DESTROY invocation location.
+        // Preserve it on the active CV so interpreter synthetic-eval frames
+        // do not replace the source line with the eval block's line.
+        CallerStack.CallerInfo directCallSite = code != null
+                && "DESTROY".equals(code.subName) ? CallerStack.peek(0) : null;
+        ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
+        if (directCallSite != null && directCallSite.filename() != null
+                && directCallSite.line() > 0) {
+            executionState.pendingDirectCallSites.push(directCallSite);
+        } else {
+            directCallSite = null;
+        }
+        try {
+            return withMethodHasArgs(code, () -> apply(method, args, callContext));
+        } finally {
+            if (directCallSite != null
+                    && executionState.pendingDirectCallSites.peek() == directCallSite) {
+                executionState.pendingDirectCallSites.pop();
+            }
+        }
     }
 
     private static RuntimeList withMethodHasArgs(
@@ -10784,9 +10818,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     locationLine = locationFrameInfo.get(7);
                 }
                 if (isCarpStackActive() && isDestroyActiveOnStack()
-                        && hasInterpreterEvalEntryLocation) {
-                    CallerStack.CallerInfo carpCallSite = activeCallerSiteAt(
-                            trackedActiveCodeFrame);
+                        && reportedCode != null
+                        && "Carp".equals(reportedCode.packageName)) {
+                    CallerStack.CallerInfo carpCallSite =
+                            activeCallerSiteForSubroutine("DESTROY");
                     if (carpCallSite != null && carpCallSite.filename() != null
                             && carpCallSite.line() > 0) {
                         locationFile = carpCallSite.filename();
@@ -11615,6 +11650,41 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 return site;
             }
             previous = active;
+        }
+        return null;
+    }
+
+    private static CallerStack.CallerInfo activeCallerSiteForSubroutine(String subName) {
+        ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
+        Iterator<RuntimeCode> codeIterator = executionState.activeCodeStack.iterator();
+        Iterator<CallerStack.CallerInfo> siteIterator =
+                executionState.activeCodeCallSites.iterator();
+        RuntimeCode previous = null;
+        int logicalFrame = 0;
+        String callerPackage = null;
+        while (codeIterator.hasNext() && siteIterator.hasNext()) {
+            RuntimeCode active = codeIterator.next();
+            CallerStack.CallerInfo site = siteIterator.next();
+            if (isCompilerWrapperPair(active, previous)) continue;
+            if (subName.equals(active.subName)) {
+                if (site != null && site.filename() != null && site.line() > 0) {
+                    return site;
+                }
+                callerPackage = getCallerPackageAtCallerFrame(logicalFrame);
+                break;
+            }
+            logicalFrame++;
+            previous = active;
+        }
+        if (callerPackage != null) {
+            List<CallerStack.CallerInfo> callerSites = CallerStack.getStack();
+            for (int i = callerSites.size() - 1; i >= 0; i--) {
+                CallerStack.CallerInfo site = callerSites.get(i);
+                if (callerPackage.equals(site.packageName())
+                        && site.filename() != null && site.line() > 0) {
+                    return site;
+                }
+            }
         }
         return null;
     }

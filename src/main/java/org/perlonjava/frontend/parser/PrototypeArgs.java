@@ -1074,6 +1074,7 @@ public class PrototypeArgs {
             int callbackHintHashId = HintHashRegistry.snapshotCurrentHintHash();
             CompilerFlagNode callbackDefinitionFlags =
                     StatementParser.callbackDefinitionFlags(parser, callbackHintHashId);
+            int callbackStartTokenIndex = parser.tokenIndex;
             TokenUtils.consume(parser);
             
             // Save and set subroutine body context so that shift/pop default to @_ instead of @ARGV
@@ -1085,9 +1086,9 @@ public class PrototypeArgs {
                 if (callbackDefinitionFlags != null && callbackBody instanceof BlockNode blockBody) {
                     blockBody.elements.add(0, callbackDefinitionFlags);
                 }
-                Node block = new SubroutineNode(null, null, null,
-                        callbackBody, false, parser.tokenIndex);
                 TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
+                Node block = new SubroutineNode(null, null, null,
+                        callbackBody, false, callbackStartTokenIndex, parser.tokenIndex);
                 // Code references/blocks are evaluated in SCALAR context
                 block.setAnnotation("context", "SCALAR");
                 args.elements.add(block);
