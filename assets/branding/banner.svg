@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 280" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="banner-title banner-desc">
   <title id="banner-title">PerlOnJava</title>
-  <desc id="banner-desc">PerlOnJava — There’s More Than One Way to Run on the JVM. Meet Perlix the Onion: wearing Duke’s hood and Perl’s stripes, waving cheerfully to welcome contributors to the classpath!</desc>
+  <desc id="banner-desc">PerlOnJava — There’s More Than One Way to Run on the JVM. Meet Ollie the Onion: wearing Duke’s hood and Perl’s stripes, waving cheerfully to welcome contributors to the classpath!</desc>
 
   <style>
     .mascot-rim {
@@ -108,8 +108,8 @@
   <!-- Ground shadow -->
   <ellipse cx="152" cy="256" rx="108" ry="8" fill="#c7c4e0" fill-opacity="0.75" />
 
-  <!-- Mascot Group (Perlix the Onion) -->
-  <g id="perlix-mascot">
+  <!-- Mascot Group (Ollie the Onion) -->
+  <g id="ollie-mascot">
     <!-- Layer 1: Light outer rim behind everything -->
     <path class="onion-rim" d="M 122 104 C 98 134, 62 162, 62 204 C 62 242, 96 254, 152 254 C 208 254, 242 242, 242 204 C 242 162, 206 134, 182 104 Z" />
     <use href="#left-arm-path" class="mascot-rim" />
