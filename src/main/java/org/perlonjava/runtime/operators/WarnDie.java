@@ -1085,9 +1085,9 @@ public class WarnDie {
      * @return String with filehandle context (including leading ", "), or null if no context
      */
     public static String getFilehandleContext() {
-        // The last accessed handle also backs $. and can outlive the readline
-        // call that set it. Only the dynamically scoped readline handle marks
-        // context that is still relevant to a warning or error.
+        // Keep the most recent source-level readline available for repeated
+        // warnings. Closing the handle clears this context, so later warnings
+        // after a lexical handle leaves scope do not inherit it.
         RuntimeIO handle = RuntimeIO.getLastReadlineHandle();
         if (handle == null || (handle.currentLineNumber == 0 && handle.currentChunkNumber == 0)) {
             return null;
