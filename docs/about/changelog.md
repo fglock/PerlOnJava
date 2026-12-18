@@ -46,6 +46,7 @@ priorities and future plans.
   interpreter regex wrapper for each `qr//` evaluation.
 - Run `DESTROY` in owner order during single-threaded global shutdown for
   aggregate reference cycles.
+- Preserve reverse blessing order when destroying file-scoped lexical cycles.
 - Add partial `Scope::Upper` support for `want_at` caller-context queries.
 - Add `meta::get_package`, `meta::get_this_package`, and immediate
   subpackage enumeration for the partial metaprogramming API.
