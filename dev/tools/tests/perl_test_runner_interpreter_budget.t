@@ -28,4 +28,14 @@ ok(!test_can_start($profile, 8, 1, 1),
 is(effective_weight($profile, 5), 5,
     'the weight clamps to smaller test-runner budgets');
 
+my $deep_eval_path = 'src/test/resources/unit/list_deep_nested_eval.t';
+my $deep_eval_profile = profile_for_test($deep_eval_path);
+is_deeply(
+    $deep_eval_profile,
+    { class => 'heavy', weight => 8 },
+    'deep nested eval uses the whole interpreter-gate budget',
+);
+is(duration_priority($deep_eval_path), 0,
+    'deep nested eval is admitted before shorter tests');
+
 done_testing;
