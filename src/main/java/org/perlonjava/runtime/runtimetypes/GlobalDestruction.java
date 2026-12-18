@@ -252,7 +252,10 @@ public class GlobalDestruction {
                     pending.push(owner);
                 }
             }
-            members.sort(Integer::compareTo);
+            // A strongly connected group has no acyclic owner order. Break
+            // its cycle by the most recently registered object first, which
+            // matches Perl's reverse blessing order at global shutdown.
+            members.sort(Collections.reverseOrder());
             componentMembers.add(members);
         }
 
