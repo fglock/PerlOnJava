@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- DBD::SQLite now reports the SQLite version embedded in sqlite-jdbc 3.55.0.0.
 - Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
   classes and backreferences; Joni supplements the JCodings fold tables with the
   pinned Perl fold data.
