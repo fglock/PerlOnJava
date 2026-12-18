@@ -13,7 +13,7 @@ snakeyaml-engine = "3.2"
 snappy-java = "1.1.10.12"
 sqlite-jdbc = "3.55.0.0"
 tomlj = "2.2.0"
-zstd-jni = "1.5.7-8"
+zstd-jni = "1.6.0-2"
 zxing = "3.5.4"
 
 [libraries]
@@ -45,5 +45,5 @@ zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 [plugins]
 cyclonedx = "org.cyclonedx.bom:3.6.0"
 ospackage = "com.netflix.nebula.ospackage:14.0.3"
-shadow = "com.gradleup.shadow:9.3.1"
+shadow = "com.gradleup.shadow:9.6.0"
 version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
