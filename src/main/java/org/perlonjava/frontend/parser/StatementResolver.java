@@ -1196,9 +1196,11 @@ public class StatementResolver {
                 && parser.tokens.get(followingTokenIndex).type != LexerTokenType.EOF
                 && !parser.tokens.get(followingTokenIndex).text.equals("}")
                 && !parser.tokens.get(followingTokenIndex).text.equals("sub")
+                && !parser.tokens.get(followingTokenIndex).text.equals("package")
                 && !isStatementModifier(token);
 
-        if (expression instanceof SubroutineNode anonymousSubroutine
+        if (!parser.isParsingRegexCallbackBody()
+                && expression instanceof SubroutineNode anonymousSubroutine
                 && anonymousSubroutine.name == null
                 && expressionIsDiscarded) {
             String location = parser.ctx.errorUtil == null
@@ -1208,7 +1210,8 @@ public class StatementResolver {
                     new RuntimeScalar(location),
                     "void",
                     parser.ctx.symbolTable.getWarningBitsString());
-        } else if ((expression instanceof NumberNode || expression instanceof StringNode)
+        } else if (!parser.isParsingRegexCallbackBody()
+                && (expression instanceof NumberNode || expression instanceof StringNode)
                 && expressionIsDiscarded) {
             String constant = expression instanceof NumberNode numberNode
                     ? numberNode.value

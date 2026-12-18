@@ -196,6 +196,25 @@ public class Parser {
 
     // Context for code emission.
     public final EmitterContext ctx;
+
+    // Regex callbacks have their own return semantics. Constants inside their
+    // nested statement blocks must not be diagnosed as discarded expressions.
+    private int regexCallbackBodyDepth;
+
+    public void enterRegexCallbackBody() {
+        regexCallbackBodyDepth++;
+    }
+
+    public void leaveRegexCallbackBody() {
+        if (regexCallbackBodyDepth <= 0) {
+            throw new IllegalStateException("Regex callback parser context is unbalanced");
+        }
+        regexCallbackBodyDepth--;
+    }
+
+    public boolean isParsingRegexCallbackBody() {
+        return regexCallbackBodyDepth > 0;
+    }
     // List of tokens to be parsed.
     public final List<LexerToken> tokens;
     // List to store format nodes encountered during parsing.

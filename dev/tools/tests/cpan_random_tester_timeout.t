@@ -34,6 +34,7 @@ my $source = do { local $/; <$fh> };
 close $fh or die "cannot close $tool: $!";
 
 for my $name (qw(
+    effective_timeout_limits
     run_with_timeout
     append_bounded_output
     write_log_chunk
@@ -47,6 +48,15 @@ for my $name (qw(
     eval $sub_source;
     die "cannot load $name: $@" if $@;
 }
+
+like($source, qr/'Dancer2'\s*=>\s*7200/,
+    'Dancer2 has a two-hour soft timeout');
+my ($dancer2_soft_timeout, $dancer2_hard_cap) = effective_timeout_limits(
+    'Dancer2', 2400, 600, 5400, { Dancer2 => 7200 },
+);
+is($dancer2_soft_timeout, 7200, 'Dancer2 uses its configured soft timeout');
+is($dancer2_hard_cap, 7800,
+    'Dancer2 hard cap includes its soft timeout and activity grace');
 
 # The timeout test deliberately models a child which exits after detaching a
 # grandchild.  PPID-based cleanup alone cannot find that grandchild; it keeps

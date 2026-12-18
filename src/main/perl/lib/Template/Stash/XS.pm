@@ -25,6 +25,9 @@ if (eval { $Template::Stash::VERSION < 3.106 }) {
         $default ||= 0;
 
         return undef unless $root and defined $item;
+        # A blessed key can run overloaded stringification, so use one stable
+        # spelling for the privacy check and the eventual lookup or assignment.
+        $item = "$item" if blessed $item;
         return undef if $Template::Stash::PRIVATE && $item =~ /$Template::Stash::PRIVATE/;
 
         if ($rootref eq 'HASH' || $atroot) {
@@ -36,6 +39,8 @@ if (eval { $Template::Stash::VERSION < 3.106 }) {
                 unless $default && $root->[$item];
         }
         elsif (blessed($root)) {
+            die "invalid method name: $item\n"
+                if Template::Stash::_qualified($item) || $item eq 'can';
             return $root->$item(@$args, $value)
                 unless $default && $root->$item();
         }

@@ -898,9 +898,14 @@ public class CompileOperator {
         boolean isChainedFileTest = node.operand instanceof OperatorNode nestedOp
                 && nestedOp.operator.length() == 2
                 && nestedOp.operator.charAt(0) == '-';
-        // Every stacked file test consumes the stat cache populated by its
-        // inner test, including chains whose final operand is `_`.
-        if (isUnderscoreOperand || isChainedFileTest) {
+        // `_` used explicitly inside a nested file test is a real operand.
+        // The outer test operates on the inner result (for example,
+        // `-f -d _`), rather than consuming the implicit stat cache used by
+        // path-based chains such as `-f -d $path`.
+        boolean chainedExplicitUnderscore = !op.equals("-l") && isChainedFileTest
+                && ((OperatorNode) node.operand).operand instanceof IdentifierNode nestedIdentifier
+                && nestedIdentifier.name.equals("_");
+        if (isUnderscoreOperand || (isChainedFileTest && !chainedExplicitUnderscore)) {
             if (isChainedFileTest) {
                 bc.compileNode(node.operand, -1, RuntimeContextType.SCALAR);
             }

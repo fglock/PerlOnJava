@@ -1,6 +1,7 @@
 package org.perlonjava.runtime.io;
 
 import org.perlonjava.runtime.operators.ModuleOperators;
+import org.perlonjava.runtime.perlmodule.Encode;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.PerlJavaUnimplementedException;
 import org.perlonjava.runtime.runtimetypes.PerlCompilerException;
@@ -688,7 +689,7 @@ public class LayeredIOHandle implements IOHandle {
                 || "utf8-strict".equalsIgnoreCase(charsetName)) {
             return StandardCharsets.UTF_8;
         }
-        return Charset.forName(charsetName);
+        return Encode.getCharset(charsetName);
     }
 
     private boolean isNoOpLayer(String layerSpec) {

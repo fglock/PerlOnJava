@@ -92,6 +92,9 @@ $SIG{INT} = sub { $interrupt_count++ };
 my %MODULE_TIMEOUT_SECONDS = (
     'Catalyst'           => 7200,
     'DBIx::Class'        => 9000,
+    # Dancer2 was still producing passing test output when the 5400s hard cap
+    # stopped the 2026-12-17 CPAN acceptance run.
+    'Dancer2'            => 7200,
     # Template-Toolkit has a large test suite; the 300s run cap stopped it
     # while tests were still passing (at t/leak.t in the 2026-10-27 run).
     'Template::Toolkit'  => 1200,
