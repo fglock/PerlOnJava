@@ -1,5 +1,5 @@
 
-![PerlOnJava — There’s More Than One Way to Run on the JVM. Meet Perlix the Onion: wearing Duke’s hood and Perl’s stripes, waving cheerfully to welcome contributors to the classpath!](assets/branding/banner.svg)
+![PerlOnJava — There’s More Than One Way to Run on the JVM. Meet Perlix the Onion: wearing Duke’s hood and Perl’s stripes, waving cheerfully to welcome contributors to the classpath!](assets/branding/banner.png)
 
 
 > **Perl 5 on the JVM — single jar, batteries included**
