@@ -2537,8 +2537,12 @@ sub failure_marker_from_log_line {
     my ($line, $current_module) = @_;
 
     return ('XS unsupported', $1) if $line =~ /XS MODULE:\s*(\S+)/;
-    return ('XS unsupported', $1)
-        if $line =~ /Can't load loadable object for module\s+(\S+?)(?::|\s|$)/i;
+    # The named loadable object can be a dependency. Attribute the failure to
+    # the distribution currently being configured or tested, which is the
+    # result row that must be categorized (the dependency may have no row).
+    return ('XS unsupported', $current_module)
+        if $current_module
+            && $line =~ /Can't load loadable object for module\s+\S+?(?::|\s|$)/i;
     return ('XS unsupported', $current_module)
         if $current_module
             && $line =~ /This module contains XS\/C code\. PerlOnJava cannot compile native code\./i;
