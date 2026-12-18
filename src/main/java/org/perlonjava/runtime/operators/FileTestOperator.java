@@ -195,22 +195,6 @@ public class FileTestOperator {
             return scalarUndef;
         }
 
-        // A fresh -e _ is a stat operation, not merely a query of an earlier
-        // lstat buffer.  This matters to a following -l _: Perl reports that
-        // the preceding operation was stat rather than lstat.
-        if (operator.equals("-e") && state.lastStatFileChannel == null
-                && state.lastStatArg.type != RuntimeScalarType.GLOB
-                && state.lastStatArg.type != RuntimeScalarType.GLOBREFERENCE) {
-            try {
-                Path path = resolvePath(state.lastStatArg.toString());
-                if (path != null) {
-                    statForFileTest(state.lastStatArg, path, false);
-                }
-            } catch (InvalidPathException ignored) {
-                // Preserve the existing cached failure below.
-            }
-        }
-
         if (operator.equals("-l") && !state.lastStatWasLstat) {
             throw new PerlCompilerException("The stat preceding -l _ wasn't an lstat");
         }

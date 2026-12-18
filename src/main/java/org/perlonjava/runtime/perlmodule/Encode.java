@@ -77,6 +77,15 @@ public class Encode extends PerlModuleBase {
         CHARSET_ALIASES.put("iso-8859-1", StandardCharsets.ISO_8859_1);
         CHARSET_ALIASES.put("ISO-8859-1", StandardCharsets.ISO_8859_1);
 
+        // Encode accepts the whitespace spelling used by Template Toolkit's
+        // Datafile plugin; the JDK provider requires the hyphenated name.
+        try {
+            Charset windows1252 = Charset.forName("windows-1252");
+            CHARSET_ALIASES.put("windows 1252", windows1252);
+        } catch (Exception ignored) {
+            // Windows-1252 is optional on nonstandard JVM providers.
+        }
+
         CHARSET_ALIASES.put("ascii", StandardCharsets.US_ASCII);
         CHARSET_ALIASES.put("ASCII", StandardCharsets.US_ASCII);
         CHARSET_ALIASES.put("us-ascii", StandardCharsets.US_ASCII);
@@ -1488,7 +1497,7 @@ public class Encode extends PerlModuleBase {
      * Helper method to get a Charset from an encoding name.
      * Handles common aliases and Perl-style encoding names.
      */
-    private static Charset getCharset(String encodingName) {
+    public static Charset getCharset(String encodingName) {
         encodingName = resolveDynamicEncodingName(encodingName);
 
         // Check aliases first

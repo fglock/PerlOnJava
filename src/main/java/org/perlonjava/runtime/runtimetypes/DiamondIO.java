@@ -214,8 +214,13 @@ public class DiamondIO {
                 // when a new empty-@ARGV diamond loop begins.
                 state.accumulatedLineNumber = state.currentReader.currentLineNumber;
                 state.lastDiamondReader = state.currentReader;
-                state.currentReader.close();
+                RuntimeIO exhaustedReader = state.currentReader;
+                exhaustedReader.close();
                 state.lastDiamondReader.currentLineNumber = state.accumulatedLineNumber;
+                // Keep the exhausted implicit-ARGV handle as the diagnostic
+                // source while the next argument is opened. An open failure
+                // still reports the line reached in the preceding file.
+                RuntimeIO.setLastReadlineHandle(exhaustedReader);
                 state.currentReader = null;
             }
         }

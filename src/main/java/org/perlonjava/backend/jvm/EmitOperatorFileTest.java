@@ -45,6 +45,26 @@ public class EmitOperatorFileTest {
         }
 
         if (operators.size() > 1) {
+            boolean explicitImmediateUnderscore = operators.size() == 2
+                    && !node.operator.equals("-l")
+                    && node.operand instanceof OperatorNode nested
+                    && nested.operand instanceof IdentifierNode identifier
+                    && identifier.name.equals("_");
+            if (explicitImmediateUnderscore) {
+                node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                int operandSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+                emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ASTORE, operandSlot);
+                emitterVisitor.ctx.mv.visitLdcInsn(node.operator);
+                emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ALOAD, operandSlot);
+                emitterVisitor.ctx.mv.visitMethodInsn(
+                        Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/operators/FileTestOperator",
+                        "fileTest",
+                        "(Ljava/lang/String;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                        false);
+                EmitOperator.handleVoidContext(emitterVisitor);
+                return;
+            }
             // Handle chained operators
 
             // Create String array at runtime
