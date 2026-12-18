@@ -711,29 +711,24 @@ bound above 1.0, with no measured regression. The work covers
 PR #2375 is closed. The cherry completeness check accounts for all 87
 original commits: 78 exact patch matches and nine mapped to equivalent
 successor changes. PR #2418 remains open on `perf/proven-2375`, at remote head
-`c5245b0f3`; the verified source commit `c7a9d6952` is local and not yet
-published.
+`118839593c1a755bddbe969c6ac52eb113f4073c`, based on `master`.
 
-At source commit `c7a9d6952`, `nice -n 19 make` passed. The three focused tied
-lvalue regression files pass on standard Perl and both PerlOnJava backends.
-Commit `bd85875b2` schedules
-`regex/anyof_complete_simple_fold_contract.t` with the full interpreter-gate
-resource budget while retaining its 60-second timeout. The new scheduler
-contract test and existing scheduler suite pass 33/33. `nice -n 19 make` passed
-on `bd85875b2` in 14m22s.
+At PR head `118839593`, `nice -n 19 make` passed in 11m13s and
+`nice -n 19 timeout 14400 make test-interpreter` passed all 3,067 files and
+28,872 assertions, with zero failures, setup errors, or timeouts. The run log
+is `/tmp/poj2418-interpreter-gate-final-fixed.log`.
 
-The full `make test-interpreter` run on `bd85875b2` exited 2: 3,063/3,067 files
-passed. The only remaining non-passes are the exact-base failures:
-`carp_moo_demolish_location.t` (one assertion), setup errors in
-`large_generated_source_readline.t` and `module_build_nested_pm_staged.t`, and
-the `list_deep_nested_eval.t` timeout. The scheduled simple-fold contract
-passed all 33 assertions in 22.54 seconds. Do not report the full gate as
-green; it still has those four base failures. The generated report is
-`test_interpreter_results.json` in the candidate worktree, and the full log is
-`/tmp/poj2418-final-test-interpreter-after-scheduler.log`.
+The gate fixes pass permanent regression coverage: the Carp destructor test
+passes on both backends; project-owned unit tests receive absolute script paths
+so nested invocations survive `chdir`; and `list_deep_nested_eval.t` runs with
+the full interpreter-gate scheduling budget without changing its timeout. The
+simple-fold contract retains its full-budget schedule and original timeout.
+The four formerly failing gate cases now pass.
 
-Updating the rebased PR head requires a force-push and is waiting for explicit
-maintainer approval. UAT can begin after the update is authorized and visible.
+The requested root checkout is on PR head `118839593`; its `nice -n 19 make`
+passed and built `build/libs/perlonjava-5.44.2.jar` with that source SHA. The
+PR remains open for user acceptance testing. The next step is UAT on the root
+checkout, followed by any issues found there.
 
 Every change in the successor has a changelog entry under `## Work in
 progress` in `docs/about/changelog.md`; that list is the authoritative summary
