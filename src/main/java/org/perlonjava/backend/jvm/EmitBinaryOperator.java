@@ -57,6 +57,10 @@ public class EmitBinaryOperator {
             return;
         }
 
+        if (EmitIntegerExpression.tryEmitValue(emitterVisitor, node)) {
+            return;
+        }
+
         // Optimization
         if ((node.operator.equals("+")
                 || node.operator.equals("-")
@@ -351,7 +355,7 @@ public class EmitBinaryOperator {
         // These now have proper overload support via MathOperators.*Assign() methods
         
         // Operators that SHOULD warn for uninitialized: * / ** << >> x &
-        // Operators that should NOT warn: + - . | ^ && ||
+        // Operators whose undefined target does not warn: + - . | ^ && || (the right operand still warns at runtime)
         boolean shouldUseWarnVariant = switch (node.operator) {
             case "*=", "/=", "%=", "**=", "<<=", ">>=", "x=", "&=" -> true;
             default -> false;

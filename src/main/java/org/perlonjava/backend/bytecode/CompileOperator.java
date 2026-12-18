@@ -1411,11 +1411,10 @@ public class CompileOperator {
                         }
                     }
                 }
-                // Cache the compiled literal per call site. The interpreter
-                // creates a fresh visible wrapper for each qr// evaluation
-                // while sharing the call site's immutable compiled program.
-                boolean needsCallsiteCache = RegexLiteralAnalyzer.constantString(
-                        operand.elements.get(0)) != null;
+                // A qr// expression creates a Perl-visible wrapper each time
+                // it is evaluated, even when its pattern is a literal. Cache
+                // wrappers only for modifiers whose semantics require reuse.
+                boolean needsCallsiteCache = false;
                 Node flagsNode = operand.elements.get(1);
                 if (flagsNode instanceof StringNode) {
                     String flags = ((StringNode) flagsNode).value;
@@ -1830,7 +1829,9 @@ public class CompileOperator {
                 boolean useInteger = integerAnnotation instanceof Boolean value
                         ? value : bytecodeCompiler.isIntegerEnabled();
                 bytecodeCompiler.emit(useInteger ? Opcodes.INTEGER_NEGATE
-                        : bytecodeCompiler.isNoOverloadingEnabled() ? Opcodes.NEG_NO_OVERLOAD : Opcodes.NEG_SCALAR);
+                        : bytecodeCompiler.isNoOverloadingEnabled() ? Opcodes.NEG_NO_OVERLOAD
+                        : (bytecodeCompiler.isUninitializedWarningsEnabled()
+                            ? Opcodes.NEG_SCALAR_WARN : Opcodes.NEG_SCALAR));
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(operandReg);
                 bytecodeCompiler.lastResultReg = rd;
@@ -2449,7 +2450,11 @@ public class CompileOperator {
             if (staticTarget.pc != null) {
                 bc.patchIntOffset(patchPc, staticTarget.pc);
             } else {
-                bc.pendingGotos.add(new Object[] { patchPc, staticTarget });
+                // The label may lie past lexical declarations that this
+                // jump skips; record the source's scope chain so the label
+                // can reset exactly those registers.
+                bc.pendingGotos.add(new Object[] { patchPc, staticTarget,
+                        bc.symbolTable.getAllScopedEntries() });
             }
             bc.lastResultReg = -1;
             return;

@@ -813,7 +813,7 @@ public class EvalStringHandler {
                     ? callerArgs
                     : new RuntimeArray();
             RuntimeList result;
-            RuntimeCode.incrementEvalDepth();
+            RuntimeCode.incrementEvalDepthForCode(evalCode);
             RuntimeCode.pushActiveEvalSource(evalFileName, perlCode);
             try {
                 result = RuntimeCode.resolveTailCalls(evalCode.apply(args, callContext), callContext);
@@ -1029,7 +1029,7 @@ public class EvalStringHandler {
             InterpreterState.currentPackage.get().set(savedPkg);
             RuntimeArray args = new RuntimeArray();
             RuntimeList result;
-            RuntimeCode.incrementEvalDepth();
+            RuntimeCode.incrementEvalDepthForCode(evalCode);
             try {
                 result = RuntimeCode.resolveTailCalls(
                         evalCode.apply(args, RuntimeContextType.SCALAR), RuntimeContextType.SCALAR);

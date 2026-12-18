@@ -2850,8 +2850,29 @@ public class Opcodes {
     /** any block LIST. Format: rd listReg closureReg ctx. */
     public static final short ANY = 666;
 
+    // Arithmetic with lexical uninitialized-value warning checks. The compiler
+    // selects these only when the "uninitialized" category is enabled, so the
+    // plain opcodes stay on the warning-free fast path.
+    /** Subtraction with uninitialized-value warnings. Format: rd rs1 rs2. */
+    public static final short SUB_SCALAR_WARN = 667;
+    /** Multiplication with uninitialized-value warnings. Format: rd rs1 rs2. */
+    public static final short MUL_SCALAR_WARN = 668;
+    /** Division with uninitialized-value warnings. Format: rd rs1 rs2. */
+    public static final short DIV_SCALAR_WARN = 669;
+    /** Modulus with uninitialized-value warnings. Format: rd rs1 rs2. */
+    public static final short MOD_SCALAR_WARN = 670;
+    /** Exponentiation with uninitialized-value warnings. Format: rd rs1 rs2. */
+    public static final short POW_SCALAR_WARN = 671;
+    /** Negation with uninitialized-value warnings. Format: rd rs. */
+    public static final short NEG_SCALAR_WARN = 672;
+    /** use integer addition with uninitialized-value warnings. Format: rd rs1 rs2. */
+    public static final short INTEGER_ADD_WARN = 673;
+    /** use integer subtraction with uninitialized-value warnings. Format: rd rs1 rs2. */
+    public static final short INTEGER_SUBTRACT_WARN = 674;
+    /** use integer multiplication with uninitialized-value warnings. Format: rd rs1 rs2. */
+    public static final short INTEGER_MULTIPLY_WARN = 675;
     /** Rethrow a captured Perl exception payload without invoking __DIE__ again. Format: payloadReg. */
-    public static final short RETHROW_CAUGHT = 667;
+    public static final short RETHROW_CAUGHT = 676;
 
     private Opcodes() {
     } // Utility class - no instantiation

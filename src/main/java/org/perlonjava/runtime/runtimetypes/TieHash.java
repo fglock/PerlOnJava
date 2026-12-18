@@ -25,7 +25,7 @@ import java.util.HashMap;
  *
  * @see RuntimeHash
  */
-public class TieHash extends HashMap<String, RuntimeScalar> {
+public class TieHash extends HashMap<String, RuntimeScalar> implements TiedObjectRelease {
 
     /**
      * The tied object (handler) that implements the tie interface methods.

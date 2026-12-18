@@ -1341,8 +1341,36 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
             case PLAIN_ARRAY -> {
                 int sizeBefore = runtimeArray.elements.size();
                 boolean wasAliased = runtimeArray.elementsAliased;
-                RuntimeArray staged = new RuntimeArray();
-                value.addToArray(staged);
+                List<RuntimeScalar> plainCopies = runtimeArray.threadShared
+                        ? null : plainValueCopies(value);
+                RuntimeArray staged = null;
+                if (plainCopies == null) {
+                    staged = new RuntimeArray();
+                    value.addToArray(staged);
+                }
+                List<RuntimeScalar> stagedElements =
+                        plainCopies != null ? plainCopies : staged.elements;
+                if (plainCopies != null) {
+                    runtimeArray.activateBlessedAggregateTrackingFor(plainCopies);
+                    runtimeArray.elements.addAll(plainCopies);
+                    runtimeArray.markPackageRootedValues(sizeBefore);
+                    for (int index = sizeBefore;
+                            index < runtimeArray.elements.size(); index++) {
+                        if (wasAliased) {
+                            runtimeArray.markOwnedAliasElement(
+                                    runtimeArray.elements.get(index));
+                        }
+                    }
+                    plainCopies.clear();
+                    if (wasAliased) {
+                        runtimeArray.elementsAliased = true;
+                    } else {
+                        runtimeArray.elementsOwned = true;
+                        runtimeArray.elementsAliased = false;
+                        runtimeArray.ownedAliasElements = null;
+                    }
+                    yield getScalarInt(runtimeArray.elements.size());
+                }
                 PerlOwnerSlot.Kind ownerKind = wasAliased
                         ? PerlOwnerSlot.Kind.SCALAR_CELL
                         : PerlOwnerSlot.Kind.ARRAY_ELEMENT;
@@ -1378,15 +1406,15 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                     }
                     staged.elements.clear();
                 } else {
-                    for (RuntimeScalar elem : staged.elements) {
+                    for (RuntimeScalar elem : stagedElements) {
                         if (!wasAliased && runtimeArray.hasDurableElementLifetime()) {
                             RuntimeScalar.retainUnstashedIoForDurableSlot(elem);
                         }
                     }
                     RuntimeScalar.transitionContainerSlots(
-                            List.of(), staged.elements, ownerKind, runtimeArray,
+                            List.of(), stagedElements, ownerKind, runtimeArray,
                             () -> {
-                                runtimeArray.elements.addAll(staged.elements);
+                                runtimeArray.elements.addAll(stagedElements);
                                 runtimeArray.markPackageRootedValues(sizeBefore);
                                 for (int index = sizeBefore;
                                         index < runtimeArray.elements.size(); index++) {
@@ -1395,7 +1423,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                                                 runtimeArray.elements.get(index));
                                     }
                                 }
-                                staged.elements.clear();
+                                stagedElements.clear();
                                 if (wasAliased) {
                                     runtimeArray.elementsAliased = true;
                                 } else {
@@ -2320,6 +2348,81 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     }
 
     /**
+     * Copies of the list's values when every value is a plain non-reference
+     * scalar, or null. Such copies own no referent and no IO, so they can be
+     * staged in an ordinary list instead of a tracked array whose owner edges
+     * would be added and removed again before publication.
+     */
+    private static List<RuntimeScalar> plainValueCopies(RuntimeBase source) {
+        if (source instanceof RuntimeScalar single) {
+            if (!isPlainValueScalar(single)) return null;
+            List<RuntimeScalar> copies = new ArrayList<>(1);
+            copies.add(new RuntimeScalar(single));
+            return copies;
+        }
+        if (source == null || source.getClass() != RuntimeList.class) return null;
+        List<RuntimeBase> values = ((RuntimeList) source).elements;
+        int size = values.size();
+        for (int i = 0; i < size; i++) {
+            if (!(values.get(i) instanceof RuntimeScalar scalar) || !isPlainValueScalar(scalar)) {
+                return null;
+            }
+        }
+        List<RuntimeScalar> copies = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            copies.add(new RuntimeScalar((RuntimeScalar) values.get(i)));
+        }
+        return copies;
+    }
+
+    private static boolean isPlainValueScalar(RuntimeScalar scalar) {
+        return (scalar.getClass() == RuntimeScalar.class
+                    || scalar.getClass() == RuntimeScalarReadOnly.class)
+                && (scalar.type & RuntimeScalarType.REFERENCE_BIT) == 0
+                && scalar.type != RuntimeScalarType.TIED_SCALAR
+                && scalar.type != RuntimeScalarType.READONLY_SCALAR
+                && !(scalar.value instanceof RuntimeBase);
+    }
+
+    /** Publish fresh plain-value copies as this unshared array's elements. */
+    private RuntimeArray setFromPlainValueCopies(List<RuntimeScalar> copies) {
+        if (elements.isEmpty() && !elementsAliased) {
+            activateBlessedAggregateTrackingFor(copies);
+            elements.addAll(copies);
+            markPackageRootedValues(0);
+            elementsOwned = true;
+            return plainValueAssignmentResult();
+        }
+        if (hasDurableElementLifetime()) {
+            for (RuntimeScalar copy : copies) {
+                RuntimeScalar.retainUnstashedIoForDurableSlot(copy);
+            }
+        }
+        List<RuntimeScalar> displaced = ownedElementReleaseSnapshot();
+        RuntimeScalar.transitionContainerSlots(
+                displaced, copies, PerlOwnerSlot.Kind.ARRAY_ELEMENT, this,
+                () -> {
+                    this.elements.clear();
+                    releaseReferenceListAliasCellOwners();
+                    this.elements.addAll(copies);
+                    this.markPackageRootedValues(0);
+                    this.elementsOwned = true;
+                    this.elementsAliased = false;
+                    this.ownedAliasElements = null;
+                },
+                MortalList::deferDestroyForContainerClear);
+        return plainValueAssignmentResult();
+    }
+
+    private RuntimeArray plainValueAssignmentResult() {
+        RuntimeArray result = new RuntimeArray();
+        result.addBorrowedListResultValues(this.elements);
+        result.scalarContextSize = this.elements.size();
+        MortalList.flushAboveMark();
+        return result;
+    }
+
+    /**
      * Replaces the whole array with the elements of a list.
      *
      * @param list The list to set.
@@ -2362,6 +2465,12 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                 // replacing the current elements. This keeps the replacement
                 // alive throughout publication and gives each copied scalar an
                 // owner identity for this array slot.
+                if (!threadShared) {
+                    List<RuntimeScalar> plainCopies = plainValueCopies(source);
+                    if (plainCopies != null) {
+                        yield setFromPlainValueCopies(plainCopies);
+                    }
+                }
                 RuntimeArray staged = new RuntimeArray();
                 source.addToArray(staged);
                 if (threadShared) {
@@ -2654,14 +2763,21 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
      * @return A scalar representing the array reference.
      */
     public RuntimeScalar createReferenceWithTrackedElements() {
-        // Birth-track anonymous arrays so setLarge() can
-        // accurately count strong references. Anonymous arrays are only
-        // reachable through references (no lexical variable slot), so
-        // refCount is complete and reaching 0 means truly no strong refs.
-        if (this.isRefCountUntracked()) {
+        // Count reference elements because owner counts may be observed by
+        // destructors and runtime-managed resources. Plain values need no
+        // per-element owner refresh or anonymous-array tracking.
+        boolean trackElements = false;
+        for (RuntimeScalar elem : this.elements) {
+            if (elem != null && RuntimeScalarType.isReference(elem)) {
+                trackElements = true;
+                break;
+            }
+        }
+        if (trackElements && this.isRefCountUntracked()) {
             this.startRefCountTracking();
         }
-        for (RuntimeScalar elem : this.elements) {
+        for (RuntimeScalar elem : trackElements ? this.elements : Collections.<RuntimeScalar>emptyList()) {
+            if (elem == null || !RuntimeScalarType.isReference(elem)) continue;
             RuntimeScalar.retainUnstashedIoForDurableSlot(elem);
             RuntimeScalar.incrementRefCountForContainerStore(
                     elem, PerlOwnerSlot.Kind.ARRAY_ELEMENT);
@@ -3152,7 +3268,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         String ref = "ARRAY(0x" + referenceAddressHex() + ")";
         return (blessId == 0
                 ? ref
-                : NameNormalizer.getBlessStr(blessId) + "=" + ref);
+                : NameNormalizer.getBlessDisplayStr(blessId) + "=" + ref);
     }
 
     /**

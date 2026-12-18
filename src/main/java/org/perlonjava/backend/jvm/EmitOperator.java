@@ -787,12 +787,14 @@ public class EmitOperator {
             // Push outer @_ so sort blocks can access $_[0], $_[1], etc.
             // (real Perl's sort BLOCK shares the surrounding sub's @_).
             mv.visitVarInsn(Opcodes.ALOAD, 1);
+            EmitVariable.materializeArguments(mv);
             emitterVisitor.pushCurrentPackage();
             emitterVisitor.pushCallContext();
         } else {
             // For map, grep, all, any: push the outer @_ so blocks can access $_[0], $_[1] etc.
             // @_ is at local variable slot 1 in subroutines
             mv.visitVarInsn(Opcodes.ALOAD, 1);
+            EmitVariable.materializeArguments(mv);
             emitterVisitor.pushCallContext();
         }
         emitOperator(node, emitterVisitor);
@@ -1763,7 +1765,13 @@ public class EmitOperator {
         if (operator.equals("not") || operator.equals("!")) {
             BooleanCallContext.markDirectCall(node.operand);
         }
-        node.operand.accept(emitterVisitor.with(operandContext));
+        Node operand = node.operand;
+        if (operandContext == RuntimeContextType.LVALUE
+                && operand instanceof ListNode parenthesized && parenthesized.elements.size() == 1) {
+            // `++($h->{k})`: the parentheses do not change which scalar is modified.
+            operand = parenthesized.elements.getFirst();
+        }
+        operand.accept(emitterVisitor.with(operandContext));
         OperatorHandler operatorHandler = OperatorHandler.get(operator);
         if (operatorHandler != null) {
             emitOperatorWithKey(operator, node, emitterVisitor);

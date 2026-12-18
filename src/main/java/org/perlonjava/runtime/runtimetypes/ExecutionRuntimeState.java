@@ -48,6 +48,8 @@ public final class ExecutionRuntimeState {
     final Stack<RuntimeScalar> scalarDynamicStates = new Stack<>();
     final Stack<RuntimeArray> arrayDynamicStates = new Stack<>();
     RuntimeArray recycledMethodCallArguments;
+    /** Internal staging only; each call still receives a fresh observable @_ array. */
+    RuntimeCode.CallArguments recycledEmptyCallArguments;
     final Stack<RuntimeHash> hashDynamicStates = new Stack<>();
     final Stack<RuntimeStash> stashDynamicStates = new Stack<>();
     final Stack<Object> globSlotStates = new Stack<>();
@@ -89,7 +91,7 @@ public final class ExecutionRuntimeState {
     /** Source strings of eval STRING invocations currently executing on this runtime. */
     public final Deque<RuntimeCode.EvalSourceFrame> activeEvalSources = new ArrayDeque<>();
     public final ArrayDeque<ArrayList<String>> syntheticCallerFrames = new ArrayDeque<>();
-    public final Deque<RuntimeArray> argsStack = new ArrayDeque<>();
+    public final ArgumentFrameStack argsStack = new ArgumentFrameStack();
     /** Whether each call frame inherited its caller's argument frame without pushing a duplicate. */
     final Deque<Boolean> inheritedArgumentFrames = new ArrayDeque<>();
     final Deque<List<RuntimeScalar.ArgumentAliasOwner>> argumentAliasOwnerFrames =
@@ -151,6 +153,8 @@ public final class ExecutionRuntimeState {
     /** Call-site packages pending association with the CV entered for each call context. */
     public final Deque<String> pendingCallerPackages = new ArrayDeque<>();
     public int evalDepth;
+    /** Bit mask of observed eval backends, or -1 when observation is disabled. */
+    int observedEvalBackends = -1;
     /** Compact stash entries materialized by an eval-held CODE assignment. */
     public final ArrayList<LinkedHashMap<String, RuntimeScalar>> evalPseudoConstantScopes =
             new ArrayList<>();
@@ -161,8 +165,14 @@ public final class ExecutionRuntimeState {
     public boolean taintMode;
     public boolean taintWarnings;
     public boolean joinTaint;
-    public final IdentityHashMap<Throwable, Boolean> unhandledDieHandlerSeen =
-            new IdentityHashMap<>();
+    /**
+     * Errors whose $SIG{__DIE__} dispatch was already decided at the innermost
+     * subroutine boundary. Weak keys: an error swallowed by Java code without
+     * reaching catchEval must not stay reachable. Throwable keeps Object
+     * identity equality, so this behaves as an identity map.
+     */
+    public final java.util.WeakHashMap<Throwable, Boolean> unhandledDieHandlerSeen =
+            new java.util.WeakHashMap<>();
     public boolean insideUnhandledDieHandler;
     /** True while a Perl $SIG{__DIE__} callback is executing. */
     public boolean insideDieHandler;

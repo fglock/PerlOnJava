@@ -561,7 +561,8 @@ public class GlobalVariable {
             // argument frame. Preserve the saved package slot for restoration,
             // and do not turn the temporary alias into a package owner.
             boolean temporaryScalarAlias = value instanceof RuntimeScalar scalar
-                    && temporaryGlobalAliases().get(key) == scalar;
+                    && (temporaryGlobalAliases().get(key) == scalar
+                    || foreachGlobalAliases().get(key) == scalar);
             if (!temporaryScalarAlias) markPackageGlobalRoot(value);
             T previous = delegate().put(key, value);
             if (!temporaryScalarAlias) {
@@ -1041,6 +1042,24 @@ public class GlobalVariable {
         return false;
     }
 
+    /** Whether a global aggregate directly stores the referent, including legacy raw slots. */
+    static boolean hasDirectPackageRootReference(RuntimeBase referent) {
+        if (referent == null || PerlRuntime.currentOrNull() == null) return false;
+        for (RuntimeArray array : globalArrays.values()) {
+            for (RuntimeScalar scalar : array.elements) {
+                if (scalar != null && scalar.value == referent
+                        && !WeakRefRegistry.isweak(scalar)) return true;
+            }
+        }
+        for (RuntimeHash hash : globalHashes.values()) {
+            for (RuntimeScalar scalar : hash.elements.values()) {
+                if (scalar != null && scalar.value == referent
+                        && !WeakRefRegistry.isweak(scalar)) return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Materializes the stash hashes implied by a package declaration.
      *
@@ -1067,16 +1086,56 @@ public class GlobalVariable {
             return;
         }
 
-        StringBuilder stashName = new StringBuilder();
-        for (String part : normalized.split("::")) {
-            if (part.isEmpty()) {
-                continue;
+        // The stash keys of a package name never change, so compute them once;
+        // existing stashes then cost one lookup each instead of rebuilding the
+        // prefix strings on every bless.
+        PackageStashKeys stashKeys = PACKAGE_STASH_KEYS.computeIfAbsent(normalized,
+                GlobalVariable::packageStashKeys);
+        for (int i = 0; i < stashKeys.stashNames().length; i++) {
+            String stashKey = stashKeys.stashNames()[i];
+            if (!globalHashes.containsKey(stashKey)) {
+                getGlobalHash(stashKey);
             }
-            stashName.append(part).append("::");
-            getGlobalHash(stashName.toString());
-            packageExistsCache.put(stashName.substring(0, stashName.length() - 2), true);
+            String stashPackage = stashKeys.packageNames()[i];
+            if (!Boolean.TRUE.equals(packageExistsCache.get(stashPackage))) {
+                packageExistsCache.put(stashPackage, true);
+            }
         }
-        packageExistsCache.put(packageName, true);
+        if (!Boolean.TRUE.equals(packageExistsCache.get(packageName))) {
+            packageExistsCache.put(packageName, true);
+        }
+    }
+
+    private record PackageStashKeys(String[] stashNames, String[] packageNames) {}
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, PackageStashKeys> PACKAGE_STASH_KEYS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The "::"-terminated stash names of every non-empty prefix of a package
+     * name. Empty segments add nothing to the stash name, matching the former
+     * split-based walk.
+     */
+    private static PackageStashKeys packageStashKeys(String normalized) {
+        List<String> keys = new ArrayList<>();
+        StringBuilder stashName = new StringBuilder(normalized.length() + 2);
+        int start = 0;
+        int length = normalized.length();
+        while (start <= length) {
+            int end = normalized.indexOf("::", start);
+            if (end < 0) end = length;
+            if (end > start) {
+                stashName.append(normalized, start, end).append("::");
+                keys.add(stashName.toString());
+            }
+            start = end + 2;
+        }
+        String[] stashNames = keys.toArray(new String[0]);
+        String[] packageNames = new String[stashNames.length];
+        for (int i = 0; i < stashNames.length; i++) {
+            packageNames[i] = stashNames[i].substring(0, stashNames[i].length() - 2);
+        }
+        return new PackageStashKeys(stashNames, packageNames);
     }
 
     /**
@@ -1540,11 +1599,12 @@ public class GlobalVariable {
 
     static boolean isSymbolGensymName(String key) {
         if (key == null) return false;
-        String name = key.startsWith("main::") ? key.substring("main::".length()) : key;
+        int start = key.startsWith("main::") ? "main::".length() : 0;
         String prefix = "Symbol::GEN";
-        if (!name.startsWith(prefix) || name.length() == prefix.length()) return false;
-        for (int i = prefix.length(); i < name.length(); i++) {
-            if (!Character.isDigit(name.charAt(i))) return false;
+        int digits = start + prefix.length();
+        if (!key.startsWith(prefix, start) || key.length() == digits) return false;
+        for (int i = digits; i < key.length(); i++) {
+            if (!Character.isDigit(key.charAt(i))) return false;
         }
         return true;
     }
@@ -1569,7 +1629,8 @@ public class GlobalVariable {
                 runtime.showStandardIOGlob(key);
                 invalidateStashEnumerationCache();
             }
-            if (hiddenIORefsAfterStashDelete().remove(key)) {
+            Set<String> hidden = hiddenIORefsAfterStashDelete();
+            if (!hidden.isEmpty() && hidden.remove(key)) {
                 refreshPackageIoGlobOwner(key);
                 invalidateStashEnumerationCache();
             }
@@ -3125,7 +3186,14 @@ public class GlobalVariable {
         }
     }
 
+    /**
+     * Set once any runtime localizes a CODE slot. Until then direct calls skip the
+     * per-runtime localization lookups, which otherwise cost two state lookups per call.
+     */
+    private static volatile boolean codeRefLocalizationUsed;
+
     static void enterLocalizedCodeRef(String key, RuntimeScalar displacedCodeRef) {
+        codeRefLocalizationUsed = true;
         localizedCodeRefDepth().merge(key, 1, Integer::sum);
         if (displacedCodeRef != null) {
             displacedCodeRef.retainCodeSlotBinding();
@@ -3160,6 +3228,7 @@ public class GlobalVariable {
     }
 
     public static RuntimeScalar getLocalizedCodeRefForDirectCall(String key, RuntimeScalar fallback) {
+        if (!codeRefLocalizationUsed) return fallback;
         if ((key == null || key.isEmpty()) && fallback != null) {
             ArrayList<String> bindings = displacedLocalizedCodeRefs().get(fallback);
             if (bindings != null && !bindings.isEmpty()) key = bindings.getLast();
@@ -3381,8 +3450,11 @@ public class GlobalVariable {
             return cached;
         }
 
-        // Ensure we have the :: suffix for the prefix check
-        final String prefix = className.endsWith("::") ? className : className + "::";
+        // The class string "Foo::" names its own package, whose symbols are
+        // "Foo::::name"; only the root-namespace spellings are already a
+        // symbol prefix.
+        final String prefix = className.equals("::") || className.equals("main::::")
+                ? className : className + "::";
 
         // Check if any code references exist directly in this class (not in sub-packages).
         // A key like "Foo::Bar::baz" belongs to package "Foo::Bar", not "Foo".

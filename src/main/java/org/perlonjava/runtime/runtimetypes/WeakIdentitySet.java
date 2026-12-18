@@ -3,12 +3,12 @@ package org.perlonjava.runtime.runtimetypes;
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** A synchronized weak set whose keys retain object identity semantics. */
 final class WeakIdentitySet<T> {
-    private final Map<IdentityReference<T>, Boolean> entries = new HashMap<>();
+    private final Map<IdentityReference<T>, Boolean> entries = new LinkedHashMap<>();
     private final ReferenceQueue<T> cleared = new ReferenceQueue<>();
     private int registrations;
 

@@ -55,6 +55,12 @@ import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_VARS;
  * </ul>
  */
 public class EmitVariable {
+    static void materializeArguments(MethodVisitor mv) {
+        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/RuntimeCode", "materializeJvmArguments",
+                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;)Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;",
+                false);
+    }
 
     private static boolean isBuiltinSpecialLengthOneVar(String sigil, String name) {
         if (!"$".equals(sigil) || name == null || name.length() != 1) {
@@ -401,9 +407,27 @@ public class EmitVariable {
      * @param emitterVisitor the visitor containing the emitter context and method visitor
      * @param node           the OperatorNode representing the variable operation
      */
+    /** Whether this unit proved that the scalar's declaration ran before this read. */
+    private static boolean declarationDominatesRead(
+            EmitterContext ctx, String sigil, SymbolTable.SymbolEntry symbolEntry) {
+        Node root = ctx.javaClassInfo.lexicalDominanceRoot;
+        return root != null
+                && sigil.equals("$")
+                && "my".equals(symbolEntry.decl())
+                && symbolEntry.ast() != null
+                && symbolEntry.ast().getAnnotation(
+                        org.perlonjava.frontend.analysis.LexicalDeclarationDominanceAnalysis.ANNOTATION)
+                    == root;
+    }
+
     private static void emitLexicalVariableCell(
-            MethodVisitor mv, String sigil, SymbolTable.SymbolEntry symbolEntry) {
+            MethodVisitor mv, String sigil, SymbolTable.SymbolEntry symbolEntry,
+            boolean declarationDominates) {
         mv.visitVarInsn(Opcodes.ALOAD, symbolEntry.index());
+        if (declarationDominates) {
+            // The declaring statement already installed a live writable cell.
+            return;
+        }
         if (sigil.equals("$") && !"our".equals(symbolEntry.decl())) {
             // Control flow can bypass a lexical declaration, leaving its JVM
             // local slot null. Materialize the ordinary writable Perl cell.
@@ -605,6 +629,8 @@ public class EmitVariable {
                         && !emitterVisitor.ctx.javaClassInfo.emittingReadOnlyArgumentFallback) {
                     borrowedSlot = emitterVisitor.ctx.javaClassInfo.readOnlyArgumentSlots.get("$" + name);
                 }
+                boolean declarationDominates = declarationDominatesRead(
+                        emitterVisitor.ctx, sigil, symbolEntry);
                 if (borrowedSlot != null) {
                     Label useLexical = new Label();
                     Label variableDone = new Label();
@@ -614,10 +640,13 @@ public class EmitVariable {
                     mv.visitVarInsn(Opcodes.ALOAD, borrowedSlot);
                     mv.visitJumpInsn(Opcodes.GOTO, variableDone);
                     mv.visitLabel(useLexical);
-                    emitLexicalVariableCell(mv, sigil, symbolEntry);
+                    emitLexicalVariableCell(mv, sigil, symbolEntry, declarationDominates);
                     mv.visitLabel(variableDone);
                 } else {
-                    emitLexicalVariableCell(mv, sigil, symbolEntry);
+                    emitLexicalVariableCell(mv, sigil, symbolEntry, declarationDominates);
+                }
+                if (symbolEntry.name().equals("@_")) {
+                    materializeArguments(mv);
                 }
             }
 
@@ -671,7 +700,9 @@ public class EmitVariable {
                             false);
                 } else if (emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(HINT_STRICT_REFS)) {
                     node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
-                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar", "hashDeref", "()Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;", false);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                            node.getBooleanAnnotation("explicitStrictHashDereference") ? "hashDerefExplicitStrict" : "hashDeref",
+                            "()Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;", false);
                 } else {
                     // no strict refs - allow symbolic references
                     node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
@@ -780,6 +811,8 @@ public class EmitVariable {
                 if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("EmitVariable: about to call RuntimeCode.apply for &$var");
 
                 mv.visitVarInsn(Opcodes.ALOAD, 1);  // push @_ to stack
+
+                EmitVariable.materializeArguments(mv);
                 emitterVisitor.pushCallContext();   // push call context to stack
                 mv.visitMethodInsn(
                         Opcodes.INVOKESTATIC,
@@ -950,6 +983,21 @@ public class EmitVariable {
                 && identifier.name.equals("!");
     }
 
+    /**
+     * An assignment source `%$ref` is an rvalue dereference: under strict refs an
+     * undefined `$ref` dies instead of autovivifying, as in the interpreter backend.
+     */
+    private static void markExplicitStrictHashDereference(Node source) {
+        while (source instanceof ListNode list && list.elements.size() == 1) {
+            source = list.elements.getFirst();
+        }
+        if (source instanceof OperatorNode dereference
+                && dereference.operator.equals("%")
+                && !(dereference.operand instanceof IdentifierNode)) {
+            dereference.setAnnotation("explicitStrictHashDereference", true);
+        }
+    }
+
     static void handleAssignOperator(EmitterVisitor emitterVisitor, BinaryOperatorNode node) {
         BinaryOperatorNode normalized = normalizeLocalizedDeclaredReferenceSlice(node);
         if (normalized != node) {
@@ -957,6 +1005,7 @@ public class EmitVariable {
             return;
         }
         Dereference.markStoreTargetDereferences(node.left);
+        markExplicitStrictHashDereference(node.right);
         EmitterContext ctx = emitterVisitor.ctx;
 
         var readOnlyCandidate = ctx.javaClassInfo.readOnlyArgumentCandidate;
@@ -997,6 +1046,7 @@ public class EmitVariable {
 
                 genericGuard = new Label();
                 guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+                EmitVariable.materializeArguments(guardedMv);
                 guardedMv.visitLdcInsn(readOnlyCandidate.hashArgumentIndex());
                 guardedMv.visitLdcInsn(readOnlyCandidate.integerArgumentIndex());
                 guardedMv.visitLdcInsn(readOnlyCandidate.hashKeys().getFirst());
@@ -1014,6 +1064,7 @@ public class EmitVariable {
                 for (Map.Entry<String, Integer> entry
                         : readOnlyCandidate.argumentIndices().entrySet()) {
                     guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+                    EmitVariable.materializeArguments(guardedMv);
                     guardedMv.visitLdcInsn(entry.getValue());
                     guardedMv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
                             "org/perlonjava/runtime/runtimetypes/RuntimeArray",
@@ -1024,6 +1075,7 @@ public class EmitVariable {
                 }
                 for (String key : readOnlyCandidate.hashKeys()) {
                     guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+                    EmitVariable.materializeArguments(guardedMv);
                     guardedMv.visitVarInsn(Opcodes.ALOAD, hashArgumentSlot);
                     guardedMv.visitLdcInsn(key);
                     guardedMv.visitMethodInsn(Opcodes.INVOKESTATIC,
@@ -1039,6 +1091,7 @@ public class EmitVariable {
                 guardedMv.visitLabel(genericGuard);
             }
             guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+            EmitVariable.materializeArguments(guardedMv);
             boolean arrayBackedCandidate = !readOnlyCandidate.arrayIndices().isEmpty();
             if (arrayBackedCandidate) {
                 guardedMv.visitLdcInsn(readOnlyCandidate.hashArgumentIndex());
@@ -1074,6 +1127,7 @@ public class EmitVariable {
             guardedMv.visitJumpInsn(Opcodes.IFEQ, fallback);
             for (Map.Entry<String, Integer> entry : readOnlyCandidate.argumentIndices().entrySet()) {
                 guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+                EmitVariable.materializeArguments(guardedMv);
                 guardedMv.visitLdcInsn(entry.getValue());
                 guardedMv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
                         "org/perlonjava/runtime/runtimetypes/RuntimeArray",
@@ -1087,6 +1141,7 @@ public class EmitVariable {
                 guardedMv.visitVarInsn(Opcodes.ISTORE, flagSlot);
                 for (String key : readOnlyCandidate.hashKeys()) {
                     guardedMv.visitVarInsn(Opcodes.ALOAD, 1);
+                    EmitVariable.materializeArguments(guardedMv);
                     guardedMv.visitVarInsn(Opcodes.ALOAD, hashArgumentSlot);
                     guardedMv.visitLdcInsn(key);
                     guardedMv.visitMethodInsn(Opcodes.INVOKESTATIC,
@@ -1270,6 +1325,22 @@ public class EmitVariable {
                     boolean falseIsListAssign = isListAssignBranch(ternary.falseExpr);
                     if (trueIsListAssign || falseIsListAssign) {
                         emitTernaryWithAssignBranches(emitterVisitor, node, ternary, trueIsListAssign, falseIsListAssign);
+                        break;
+                    }
+                }
+
+                // A small integer expression assigned to a lexical scalar is
+                // computed natively and stored into the cell when its operands
+                // are plain integers; see EmitIntegerExpression.
+                if (node.left instanceof OperatorNode lexical
+                        && lexical.operator.equals("$")
+                        && lexical.operand instanceof IdentifierNode identifier) {
+                    SymbolTable.SymbolEntry lexicalEntry =
+                            ctx.symbolTable.getSymbolEntry("$" + identifier.name);
+                    if (lexicalEntry != null
+                            && (lexicalEntry.decl().equals("my") || lexicalEntry.decl().equals("state"))
+                            && EmitIntegerExpression.tryEmitLexicalAssignment(
+                                    emitterVisitor, node.left, node.right)) {
                         break;
                     }
                 }
@@ -3301,7 +3372,8 @@ public class EmitVariable {
                         // This also prevents code generation from allocating
                         // fresh local slots after the emitter has reserved the
                         // complete lexical pad.
-                        emitterVisitor.ctx.symbolTable.addVariableWithIndex(var, sourceOrderSlot, operator);
+                        emitterVisitor.ctx.symbolTable.addVariableWithIndex(var, sourceOrderSlot, operator,
+                                emitterVisitor.ctx.symbolTable.getCurrentPackage(), sigilNode);
                         varIndex = sourceOrderSlot;
                     } else {
                         varIndex = emitterVisitor.ctx.symbolTable.addVariable(var, operator, sigilNode);
@@ -3316,13 +3388,35 @@ public class EmitVariable {
 
                     // Determine the class name based on the sigil
                     String className = EmitterMethodCreator.getVariableClassName(sigil);
+                    boolean combinedMyScalarSetup = false;
 
                     if (operator.equals("my")) {
                         Integer beginId = RuntimeCode.evalBeginIds().get(sigilNode);
-                        if (beginId == null && sigil.equals("$")) {
+                        if (beginId == null && sigil.equals("$")
+                                && !isDeclaredReference
+                                && (node.annotations == null
+                                    || !node.annotations.containsKey("attributes"))) {
                             // A forward goto can have reached refgen before
                             // this declaration. Keep that aliased pad cell;
                             // otherwise initialize the lexical as undef.
+                            ctx.mv.visitVarInsn(Opcodes.ALOAD, varIndex);
+                            ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                                    "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                                    "initializeLexicalCell",
+                                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                                    false);
+                            Node codeRef = new OperatorNode("__SUB__", null, node.tokenIndex);
+                            codeRef.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                            ctx.mv.visitLdcInsn(var);
+                            ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                                    "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                                    "finishMyScalarInitialization",
+                                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                                    false);
+                            combinedMyScalarSetup = true;
+                        } else if (beginId == null && sigil.equals("$")) {
+                            // Keep the full initialization sequence for scalar
+                            // declarations with references or attributes.
                             ctx.mv.visitVarInsn(Opcodes.ALOAD, varIndex);
                             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                                     "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
@@ -3371,16 +3465,18 @@ public class EmitVariable {
                         // Devel::LexAlias can replace this CV's lexical cell
                         // before invocation. Bare `my` must retain the aliased
                         // value rather than resetting it to undef/empty.
-                        Node codeRef = new OperatorNode("__SUB__", null, node.tokenIndex);
-                        codeRef.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
-                        ctx.mv.visitLdcInsn(var);
-                        ctx.mv.visitMethodInsn(
-                                Opcodes.INVOKESTATIC,
-                                "org/perlonjava/runtime/runtimetypes/RuntimeCode",
-                                "resolveLexicalAlias",
-                                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
-                                false);
-                        ctx.mv.visitTypeInsn(Opcodes.CHECKCAST, className);
+                        if (!combinedMyScalarSetup) {
+                            Node codeRef = new OperatorNode("__SUB__", null, node.tokenIndex);
+                            codeRef.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                            ctx.mv.visitLdcInsn(var);
+                            ctx.mv.visitMethodInsn(
+                                    Opcodes.INVOKESTATIC,
+                                    "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                                    "resolveLexicalAlias",
+                                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                                    false);
+                            ctx.mv.visitTypeInsn(Opcodes.CHECKCAST, className);
+                        }
                     } else if (operator.equals("state")) {
                         // "state":
                         // Determine the method to call and its descriptor based on the sigil
@@ -3419,7 +3515,8 @@ public class EmitVariable {
                         // Create and fetch a global variable
                         fetchGlobalVariable(emitterVisitor.ctx, true, sigil, name, node.getIndex());
                     }
-                    if (sigil.equals("$") && !operator.equals("our")) {
+                    if (sigil.equals("$") && !operator.equals("our")
+                            && !combinedMyScalarSetup) {
                         ctx.mv.visitLdcInsn(var);
                         ctx.mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
                                 "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
@@ -3430,7 +3527,8 @@ public class EmitVariable {
                     // Store the variable in a JVM local variable
                     emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ASTORE, varIndex);
 
-                    if (operator.equals("my") && sigil.equals("$")) {
+                    if (operator.equals("my") && sigil.equals("$")
+                            && !combinedMyScalarSetup) {
                         // Deferred formats evaluate their argument source while
                         // the declaring CV is active. Keep scalar pad cells
                         // visible to that evaluation, including a write that

@@ -44,6 +44,10 @@ public class RuntimeTiedHashProxyEntry extends TiedVariableBase {
         this.key = key;
     }
 
+    boolean belongsTo(RuntimeHash hash) {
+        return parent == hash;
+    }
+
     @Override
     RuntimeBase argumentAliasContainer() {
         return parent;

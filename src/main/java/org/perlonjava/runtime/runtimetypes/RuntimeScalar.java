@@ -41,6 +41,15 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarType.*;
  */
 public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference, DynamicState {
     /** Mutable IV payload used by repeatedly updated scalar cells. */
+    /**
+     * True when an INTEGER scalar's payload is a signed IV, as opposed to an
+     * unsigned word or a big integer that also extend {@link Number}.
+     */
+    public static boolean isSignedIntegerPayload(Object value) {
+        return value instanceof Integer || value instanceof Long
+                || value instanceof MutableIntegerValue;
+    }
+
     private static final class MutableIntegerValue extends Number {
         private static final long serialVersionUID = 1L;
         private volatile long value;
@@ -1389,7 +1398,6 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     private boolean hasStrongValueSlot(
             boolean requireLiveContainer, boolean requirePersistentContainer) {
         PerlRuntime runtime = PerlRuntime.currentOrNull();
-        boolean registeredLexical = runtime != null && MyVarCleanupStack.isRegistered(this);
         boolean liveOwningContainer;
         RuntimeBase currentOwner = containerOwner;
         if (currentOwner != null && isStoredInContainer(currentOwner)) {
@@ -1405,7 +1413,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 || localBindingExists
                 || hasCodeSlotBinding()
                 || hasClosureCaptureOwner()
-                || registeredLexical
+                || (runtime != null && MyVarCleanupStack.isRegistered(this))
                 || mortalReturnValueOwner
                 || tiedHandlerValueOwner
                 || stagedValueOwner
@@ -3263,14 +3271,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         // Check for UNDEF and emit warning if warnings are enabled
         if (type == UNDEF) {
-            String lexicalName = RuntimeCode.findActiveLexicalName(this);
-            if (lexicalName == null) {
-                lexicalName = GlobalVariable.findGlobalScalarName(this);
-            }
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value"
-                    + (lexicalName == null ? "" : " " + lexicalName)
-                    + " in " + operation),
-                    scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(this, operation);
             return scalarZero;
         }
         // For tied scalars, fetch first then check the fetched value
@@ -4115,6 +4116,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             RuntimeBase aggregateOwner,
             Runnable publish,
             Consumer<Collection<RuntimeScalar>> releaseDisplaced) {
+        if (aggregateOwner != null && aggregateOwner.blessId != 0
+                && aggregateOwner.isRefCountUntracked()
+                && (ownerKind == PerlOwnerSlot.Kind.ARRAY_ELEMENT
+                    || ownerKind == PerlOwnerSlot.Kind.HASH_ELEMENT)) {
+            aggregateOwner.activateBlessedAggregateTrackingFor(replacements);
+        }
         Set<RuntimeScalar> retained = IdentityTokenMap.newSet();
         // Keep storage order for the association pass: array membership lookups
         // are cheap for neighbouring elements and linear for scattered ones.
@@ -4817,13 +4824,17 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // cleanup responsibility to the destination lexical instead of creating
         // an ownerless extra holder.  The detached source is only an expression
         // temporary and does not receive normal lexical scope cleanup.
-        boolean durableIoDestination = hasIoOwner()
+        // Only glob references carry an IO owner, so the destination and source
+        // classification below is irrelevant for every other value.
+        boolean globValue = value.type == GLOBREFERENCE;
+        boolean durableIoDestination = globValue && (hasIoOwner()
                 || containerOwner != null
                 || isPackageGlobalRoot
-                || MyVarCleanupStack.isRegistered(this);
-        boolean assignedFromArgumentAlias = RuntimeCode.isCurrentArgumentAlias(value)
+                || MyVarCleanupStack.isRegistered(this));
+        boolean assignedFromArgumentAlias = globValue
+                && (RuntimeCode.isCurrentArgumentAlias(value)
                 || (!value.hasIoOwner()
-                    && RuntimeCode.isArgumentFrameActive(value.copiedFromArgumentFrame));
+                    && RuntimeCode.isArgumentFrameActive(value.copiedFromArgumentFrame)));
         boolean assignedFromAcceptedSocketArgument = assignedFromArgumentAlias
                 && isAcceptedSocket(value);
         boolean preserveCurrentIoOwner = this == value && hasIoOwner()
@@ -5305,14 +5316,16 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // Entries below the current MortalList mark belong to the caller, and
         // must survive through nested calls such as chained AUTOLOAD dispatch.
         // Cost when MortalList.active is false: one boolean check (trivially predicted).
-        MortalList.pushTemporaryRoot(this);
-        MortalList.pushTemporaryRoot(value);
-        try {
-            if (explicitUndef) MortalList.flush();
-            else MortalList.flushAboveMark();
-        } finally {
-            MortalList.popTemporaryRoot(value);
-            MortalList.popTemporaryRoot(this);
+        if (explicitUndef || MortalList.flushAboveMarkHasWork()) {
+            MortalList.pushTemporaryRoot(this);
+            MortalList.pushTemporaryRoot(value);
+            try {
+                if (explicitUndef) MortalList.flush();
+                else MortalList.flushAboveMark();
+            } finally {
+                MortalList.popTemporaryRoot(value);
+                MortalList.popTemporaryRoot(this);
+            }
         }
         if (isPackageGlobalRoot && globalCodeRefFqn != null) {
             boolean invalidate = preAssignType != this.type || preAssignValue != this.value;
@@ -5593,7 +5606,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     if (!regex.isScalarized()) yield value.toString();
                     int regexBlessId = blessId != 0 ? blessId : regex.blessId;
                     String className = regexBlessId == 0
-                            ? "Regexp" : NameNormalizer.getBlessStr(regexBlessId);
+                            ? "Regexp" : NameNormalizer.getBlessDisplayStr(regexBlessId);
                     yield className + "=" + regex.toStringRef();
                 }
                 // Overload.stringify calls the ("" method. If it returns THIS
@@ -5749,7 +5762,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 int regexBlessId = blessId != 0 ? blessId : regex.blessId;
                 yield regex.isScalarized()
                         ? (regexBlessId == 0 ? "Regexp="
-                                : NameNormalizer.getBlessStr(regexBlessId) + "=")
+                                : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=")
                                 + regex.toStringRef()
                         : "Regexp=" + regex.toStringRef();
             }
@@ -5764,7 +5777,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     int regexBlessId = valueBlessId != 0 ? valueBlessId
                             : blessId != 0 ? blessId : regex.blessId;
                     yield regexBlessId == 0 ? refStr
-                            : NameNormalizer.getBlessStr(regexBlessId) + "=" + refStr;
+                            : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=" + refStr;
                 }
                 if (value instanceof RuntimeScalar scalar) {
                     RuntimeScalar regexScalar = scalar;
@@ -5779,7 +5792,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                     : blessId != 0 ? blessId : regex.blessId;
                             String regexRef = "SCALAR(0x" + regex.referenceAddressHex() + ")";
                             yield regexBlessId == 0 ? regexRef
-                                    : NameNormalizer.getBlessStr(regexBlessId) + "=" + regexRef;
+                                    : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=" + regexRef;
                         }
                         if (regexScalar.type != REFERENCE
                                 || !(regexScalar.value instanceof RuntimeScalar next)) break;
@@ -5791,18 +5804,18 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                 : blessId != 0 ? blessId : regex.blessId;
                         String regexRef = "SCALAR(0x" + regex.referenceAddressHex() + ")";
                         yield regexBlessId == 0 ? regexRef
-                                : NameNormalizer.getBlessStr(regexBlessId) + "=" + regexRef;
+                                : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=" + regexRef;
                     }
                     if (scalar.firstClassRegexScalar) {
                         String regexRef = scalar.toString();
                         yield valueBlessId == 0 ? regexRef
-                                : NameNormalizer.getBlessStr(valueBlessId) + "=" + regexRef;
+                                : NameNormalizer.getBlessDisplayStr(valueBlessId) + "=" + regexRef;
                     }
                     if (scalar.isLvalueScalar()) {
                         String lvalueRef = "LVALUE(0x" + ((RuntimeBase) value).referenceAddressHex() + ")";
                         yield valueBlessId == 0
                                 ? lvalueRef
-                                : NameNormalizer.getBlessStr(valueBlessId) + "=" + lvalueRef;
+                                : NameNormalizer.getBlessDisplayStr(valueBlessId) + "=" + lvalueRef;
                     }
                     typeName = switch (scalar.type) {
                         case VSTRING -> "VSTRING";
@@ -5816,7 +5829,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // reference itself. We handle it here; the outer blessId check is skipped
                 // for REFERENCE type to avoid double-prepending the class name for circular
                 // self-references like: $x = bless \$x, 'Foo'
-                yield (valueBlessId == 0 ? refStr : NameNormalizer.getBlessStr(valueBlessId) + "=" + refStr);
+                yield (valueBlessId == 0 ? refStr : NameNormalizer.getBlessDisplayStr(valueBlessId) + "=" + refStr);
             }
             case READONLY_SCALAR -> ((RuntimeScalar) this.value).toStringRef();
             default -> "SCALAR(0x" + Integer.toHexString(value.hashCode()) + ")";
@@ -5826,10 +5839,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (type == REFERENCE) {
             int effectiveBlessId = RuntimeScalarType.blessedId(this);
             if (effectiveBlessId == 0) return ref;
-            String className = NameNormalizer.getBlessStr(effectiveBlessId);
+            String className = NameNormalizer.getBlessDisplayStr(effectiveBlessId);
             return ref.startsWith(className + "=") ? ref : className + "=" + ref;
         }
-        return (blessId == 0 ? ref : NameNormalizer.getBlessStr(blessId) + "=" + ref);
+        return (blessId == 0 ? ref : NameNormalizer.getBlessDisplayStr(blessId) + "=" + ref);
     }
 
     public int getIntRef() {
@@ -6429,6 +6442,13 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
      * @throws PerlCompilerException if the scalar contains a string (when strict refs
      *                               is in use) or any other non-hash-reference value
      */
+    public RuntimeHash hashDerefExplicitStrict() {
+        if (type == UNDEF) {
+            throw new PerlCompilerException("Can't use an undefined value as a HASH reference");
+        }
+        return hashDeref();
+    }
+
     public RuntimeHash hashDeref() {
         // Check if object is eligible for overloading (blessed objects)
         int blessId = blessedId(this);

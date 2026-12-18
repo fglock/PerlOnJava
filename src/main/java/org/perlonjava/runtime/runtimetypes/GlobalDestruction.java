@@ -5,6 +5,7 @@ import org.perlonjava.runtime.mro.InheritanceResolver;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -106,22 +107,31 @@ public class GlobalDestruction {
             }
         }
 
-        // Perl's refcount cycles remain alive until process shutdown. Visit
-        // live entries from the weak registry after ordinary global roots so
-        // their methods and captured code are still available. A thread runtime
-        // has cloned roots that may still be owned by its parent; shared objects
-        // use their separate cross-thread lifetime accounting.
+        // The weak registry retains no objects and also lists lexical cycles
+        // that are no longer reachable from a package stash. Package-rooted
+        // objects have already been visited above; dispatch only objects still
+        // participating in an owner cycle, in reverse blessing order.
+        ArrayList<RuntimeBase> destroyables = DestroyDispatch.snapshotGlobalDestroyables();
         PerlRuntime runtime = PerlRuntime.current();
         if (runtime.perlThreadId() == 0
                 && runtime.threadRegistry().size() == 0
                 && !runtime.threadRegistry().hasThreadHistory()) {
-            ArrayList<RuntimeBase> candidates = DestroyDispatch.snapshotGlobalDestroyables();
-            for (RuntimeBase base : orderByContainerOwnership(candidates)) {
-                // Shared values have their own cross-thread lifetime accounting.
+            // Order enclosing aggregates before their children. Shared values
+            // use their separate cross-thread lifetime accounting.
+            for (RuntimeBase base : orderByContainerOwnership(destroyables)) {
                 if (!base.threadShared && hasOnlyContainerReferenceOwners(base)) {
                     destroyBaseIfTracked(base, visited, deferredCodeCleanup);
                 }
             }
+        }
+        // A lexical cycle may not have a package-stash root. Preserve reverse
+        // blessing order for those cycles and leave shared values with live Perl
+        // owners in another thread for that runtime's teardown.
+        for (int i = destroyables.size() - 1; i >= 0; i--) {
+            RuntimeBase referent = destroyables.get(i);
+            if (!participatesInOwnerCycle(referent)) continue;
+            if (referent.threadShared && referent.hasPerlStrongOwner()) continue;
+            destroyBaseIfTracked(referent, visited, deferredCodeCleanup);
         }
 
         // Perl treats its standard output handle as an IO::Handle object at
@@ -482,6 +492,27 @@ public class GlobalDestruction {
                 destroyIfTracked(elem, visited, deferredCodeCleanup);
             }
         }
+    }
+
+    private static boolean participatesInOwnerCycle(RuntimeBase start) {
+        if (start == null) return false;
+        Set<RuntimeBase> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        Deque<RuntimeBase> pending = new ArrayDeque<>();
+        visited.add(start);
+        pending.addLast(start);
+        while (!pending.isEmpty()) {
+            RuntimeBase current = pending.removeLast();
+            for (PerlOwnerSlot slot : current.ownerSlotSnapshot()) {
+                if (!slot.isActive() || slot.referent() != current) continue;
+                RuntimeScalar owner = slot.countedScalarOwner();
+                if (owner == null) owner = slot.untrackedScalarOwner();
+                if (owner == null || owner.value != current) continue;
+                RuntimeBase container = owner.containerOwner;
+                if (container == start) return true;
+                if (container != null && visited.add(container)) pending.addLast(container);
+            }
+        }
+        return false;
     }
 
 }

@@ -1687,6 +1687,7 @@ public class SlowOpcodeHandler {
                 codeRef = GlobalVariable.getGlobalCodeRefForNamedReference(name);
             }
         }
+        codeRef = RuntimeCode.materializeCoreWrapper(name, codeRef);
         if (codeRef.type == RuntimeScalarType.CODE
                 && codeRef.value instanceof RuntimeCode referencedCode) {
             if (!referencedCode.defined()) {

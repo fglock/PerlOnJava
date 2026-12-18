@@ -85,7 +85,10 @@ fi
 # benefits from C2 on the large frontend methods
 # CompileAssignment.compileAssignmentOperator, CompileOperator.visitOperator
 # and StatementResolver.parseStatement.
-JVM_OPTS="-Xss16m --enable-native-access=ALL-UNNAMED -XX:-DontCompileHugeMethods"
+# Limit C1 inlining so large generated Perl subs can compile before C2. The
+# bit-packed Life kernel otherwise exhausts C1's register allocator and spends
+# most of its default run interpreted.
+JVM_OPTS="-Xss16m --enable-native-access=ALL-UNNAMED -XX:-DontCompileHugeMethods -XX:C1MaxInlineSize=20"
 
 # Note on JVM heap settings: do NOT set -XX:SoftMaxHeapSize below -Xmx.
 # That combination triggers an aggressive G1 GC cadence that interacts
