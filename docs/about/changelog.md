@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Package all service provider entries in the standalone JAR.
 - Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
   classes and backreferences; Joni supplements the JCodings fold tables with the
   pinned Perl fold data.
