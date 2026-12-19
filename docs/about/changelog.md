@@ -82,6 +82,8 @@ priorities and future plans.
 - Fix `caller()` hint, warning and `%^H` information inside methods reached through the
   JVM method call cache, and fix statements after a nested block in a `foreach` body
   seeing the inner block's lexical pragmas on the JVM backend.
+- Restore package scalar, array and hash slots after a JVM `foreach` refalias loop.
+- Refresh the JVM active lexical binding after a `foreach` loop restores its topic.
 - Fix `warnings::enabled` and `warnings::fatal_enabled` ignoring a block-level
   `no warnings` at the call site on the JVM backend.
 - Fix interpreter temporaries sharing a register with a lexical, which let exception unwinding
