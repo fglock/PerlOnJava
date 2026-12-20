@@ -189,6 +189,27 @@ public class RuntimeIO extends RuntimeScalar {
     }
     public static void setLastReadlineHandle(RuntimeIO io) { lastReadlineHandle.set(io); }
 
+    /** Snapshot of delayed readline diagnostic state for a Perl call frame. */
+    public record ReadlineDiagnosticContext(
+            RuntimeIO handle, String handleName, long closeEpoch) {
+        /** Restore the saved context without considering handle closes. */
+        public void restore() {
+            setLastReadlineHandle(handle);
+            setLastReadlineHandleName(handleName);
+        }
+
+        /** Restore the saved context unless a newer handle was closed. */
+        public void restoreUnlessClosed() {
+            if (getLastReadlineHandleCloseEpoch() == closeEpoch) restore();
+        }
+    }
+
+    public static ReadlineDiagnosticContext captureReadlineDiagnosticContext() {
+        return new ReadlineDiagnosticContext(
+                getLastReadlineHandle(), getLastReadlineHandleName(),
+                getLastReadlineHandleCloseEpoch());
+    }
+
     /** Clear the per-thread readline fallback before an embedded script starts. */
     public static void resetLastReadlineHandle() { lastReadlineHandle.remove(); }
 

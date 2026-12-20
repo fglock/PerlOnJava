@@ -464,15 +464,14 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         // Like JVM-created sub calls, readline's delayed diagnostic context is
         // scoped to the current Perl call. A helper that reads a file must not
         // decorate a later error after returning to its caller.
-        RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
-        String callerLastReadlineHandleName = RuntimeIO.getLastReadlineHandleName();
+        RuntimeIO.ReadlineDiagnosticContext callerReadlineContext =
+                RuntimeIO.captureReadlineDiagnosticContext();
         try {
             enterCall();
         } catch (RuntimeException e) {
             exitCall();
             RuntimeCode.popActiveCode(this);
-            RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-            RuntimeIO.setLastReadlineHandleName(callerLastReadlineHandleName);
+            callerReadlineContext.restore();
             RuntimeCode.popArgs();
             throw e;
         }
@@ -557,8 +556,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             }
             exitCall();
             RuntimeCode.popActiveCode(this);
-            RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-            RuntimeIO.setLastReadlineHandleName(callerLastReadlineHandleName);
+            callerReadlineContext.restore();
             RuntimeCode.popArgs();
         }
     }
@@ -591,15 +589,14 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         else RuntimeCode.pushArgs(args);
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
-        RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
-        String callerLastReadlineHandleName = RuntimeIO.getLastReadlineHandleName();
+        RuntimeIO.ReadlineDiagnosticContext callerReadlineContext =
+                RuntimeIO.captureReadlineDiagnosticContext();
         try {
             enterCall();
         } catch (RuntimeException e) {
             exitCall();
             RuntimeCode.popActiveCode(this);
-            RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-            RuntimeIO.setLastReadlineHandleName(callerLastReadlineHandleName);
+            callerReadlineContext.restore();
             RuntimeCode.popArgs();
             throw e;
         }
@@ -653,8 +650,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             }
             exitCall();
             RuntimeCode.popActiveCode(this);
-            RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-            RuntimeIO.setLastReadlineHandleName(callerLastReadlineHandleName);
+            callerReadlineContext.restore();
             RuntimeCode.popArgs();
         }
     }

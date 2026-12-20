@@ -14699,8 +14699,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     runtime.compilationState;
             // Perl's delayed <$fh> diagnostic context belongs to the active
             // subroutine; a read in a helper must not leak after it returns.
-            RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
-            long callerReadlineCloseEpoch = RuntimeIO.getLastReadlineHandleCloseEpoch();
+            RuntimeIO.ReadlineDiagnosticContext callerReadlineContext =
+                    RuntimeIO.captureReadlineDiagnosticContext();
             // Always push args for getCurrentArgs() support (used by List::Util::any/all/etc.)
             if (staged == null) {
                 pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock, executionState);
@@ -14804,10 +14804,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 // Eval blocks share their caller's diagnostic readline scope.
                 // A normal subroutine restores it unless a newer input handle
                 // was closed, which explicitly invalidates the old context.
-                if (!isEvalBlock && RuntimeIO.getLastReadlineHandleCloseEpoch()
-                        == callerReadlineCloseEpoch) {
-                    RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-                }
+                if (!isEvalBlock) callerReadlineContext.restoreUnlessClosed();
                 popArgs(executionState); // also pops hasArgsStack — see popArgs() implementation
                 finishActiveCodeOwnerRelease();
                 if (DebugState.isDebugMode()) {
@@ -14928,8 +14925,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
             pushCallContext(callContext);
             // Keep delayed readline diagnostics scoped to this call frame.
-            RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
-            long callerReadlineCloseEpoch = RuntimeIO.getLastReadlineHandleCloseEpoch();
+            RuntimeIO.ReadlineDiagnosticContext callerReadlineContext =
+                    RuntimeIO.captureReadlineDiagnosticContext();
             pushActiveCode(this);
 
             // hasArgs tracking for caller()[4]:
@@ -15018,10 +15015,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 // Eval blocks share their caller's diagnostic readline scope.
                 // A normal subroutine restores it unless a newer input handle
                 // was closed, which explicitly invalidates the old context.
-                if (!isEvalBlock && RuntimeIO.getLastReadlineHandleCloseEpoch()
-                        == callerReadlineCloseEpoch) {
-                    RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-                }
+                if (!isEvalBlock) callerReadlineContext.restoreUnlessClosed();
                 popArgs(); // also pops hasArgsStack — see popArgs() implementation
                 finishActiveCodeOwnerRelease();
                 if (DebugState.isDebugMode()) {
