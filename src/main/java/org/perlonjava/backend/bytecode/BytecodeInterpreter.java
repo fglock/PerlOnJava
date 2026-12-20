@@ -4780,11 +4780,7 @@ public class BytecodeInterpreter {
         // scalar-context expression can retain its one-element
         // RuntimeList wrapper (notably during Moose's role
         // composition). Normalize it at the call boundary.
-        RuntimeBase rawInvocant = registers[invocantReg];
-        RuntimeScalar invocant = rawInvocant.scalar();
-        // A literal class name used as a method invocant becomes $_[0]. Keep
-        // its immutability through the shared method-argument preparation.
-        invocant = RuntimeCode.prepareMethodInvocantArgument(invocant);
+        RuntimeScalar invocant = registers[invocantReg].scalar();
         RuntimeScalar method = registers[methodReg].scalar();
         RuntimeScalar currentSub = registers[currentSubReg].scalar();
         RuntimeBase argsBase = registers[argsReg];
