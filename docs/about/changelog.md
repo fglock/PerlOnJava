@@ -37,8 +37,8 @@ priorities and future plans.
 - Preserve the source package across nested imports and generated evals.
 - Add partial `Scope::Upper` support for `want_at` caller-context queries.
 - Allow Dancer2 CPAN acceptance up to two hours when progress is ongoing.
-- Keep readline diagnostic context for repeated warnings until the handle
-  closes, while preserving implicit ARGV line context after EOF.
+- Preserve readline diagnostic scope across both backends without restoring a
+  handle that a nested subroutine closed.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
 - Match JVM semantics for skipped lexical declarations, localized hash slices,

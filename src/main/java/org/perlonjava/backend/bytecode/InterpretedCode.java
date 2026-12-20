@@ -556,7 +556,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             }
             exitCall();
             RuntimeCode.popActiveCode(this);
-            callerReadlineContext.restore();
+            callerReadlineContext.restoreUnlessClosed();
             RuntimeCode.popArgs();
         }
     }
@@ -650,7 +650,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             }
             exitCall();
             RuntimeCode.popActiveCode(this);
-            callerReadlineContext.restore();
+            callerReadlineContext.restoreUnlessClosed();
             RuntimeCode.popArgs();
         }
     }
