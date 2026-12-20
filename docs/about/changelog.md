@@ -45,6 +45,7 @@ priorities and future plans.
   and `sprintf` format context in the bytecode interpreter.
 - Preserve interpreter source locations, dynamic CODE-slot lookup, read-only
   lvalue returns, special-variable magic, and alias ownership across cleanup.
+- Preserve literal method-invocant immutability through shared runtime argument preparation.
 - Preserve blessed glob cleanup on explicit `undef` and create a fresh
   interpreter regex wrapper for each `qr//` evaluation.
 - Run `DESTROY` in owner order during single-threaded global shutdown for
