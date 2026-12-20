@@ -474,15 +474,12 @@ public class Attributes extends PerlModuleBase {
             }
             transferCompileTimeBuiltinAttributes(
                     compiled, compileTimeAttributes, deferredConst);
-            // Compile-time attribute handlers may have kept a separate scalar
-            // referring to the placeholder CV. Redirect those references to
-            // the materialized CV for identity and invocation while keeping
-            // the ordinary callable scalar on the materialized CV directly.
-            placeholder.setDefinitionAlias(compiled);
-            compiled.__SUB__ = compileTimeRef;
-            compileTimeRef.value = compiled;
+            // Each CREATE_CLOSURE result has a distinct captured pad. Keep the
+            // compile-time CV as a non-callable prototype instead of aliasing
+            // it to the most recently materialized closure.
+            placeholder.isClosurePrototype = true;
             finalizeCompileTimeAttributes(compiled);
-            return compileTimeRef;
+            return compiledRef;
         }
         if (compiled.capturedScalars != null || compiled.capturedAggregates != null) {
             // A closure expression can execute more than once. Each execution

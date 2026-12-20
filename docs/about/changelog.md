@@ -39,6 +39,8 @@ priorities and future plans.
 - Allow Dancer2 CPAN acceptance up to two hours when progress is ongoing.
 - Preserve readline diagnostic scope across both backends without restoring a
   handle that a nested subroutine closed.
+- Preserve captured object lifetimes when the interpreter materializes
+  attributed closure instances.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
 - Match JVM semantics for skipped lexical declarations, localized hash slices,
