@@ -1393,9 +1393,10 @@ public class EmitSubroutine {
         Label argumentsEnd = stagedArguments ? new Label() : null;
         Label argumentsFailure = stagedArguments ? new Label() : null;
         Label argumentsReady = stagedArguments ? new Label() : null;
+        // Keep this exception handler out of the inline control-flow dispatcher
+        // identity. Method calls emitted while arguments are staged must share
+        // the enclosing lexical loop/goto dispatcher state.
         if (stagedArguments) mv.visitLabel(argumentsStart);
-        final int stagedRangeOuter = stagedArguments
-                ? emitterVisitor.ctx.javaClassInfo.enterProtectedRange() : 0;
         try {
             for (int index = 0; index < argCount; index++) {
                 int argSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
@@ -1453,7 +1454,6 @@ public class EmitSubroutine {
                     savedArgumentCallerLineOverride;
         }
         if (stagedArguments) {
-            emitterVisitor.ctx.javaClassInfo.exitProtectedRange(stagedRangeOuter);
             mv.visitLabel(argumentsEnd);
             mv.visitJumpInsn(Opcodes.GOTO, argumentsReady);
             mv.visitLabel(argumentsFailure);
