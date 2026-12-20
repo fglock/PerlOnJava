@@ -9493,7 +9493,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeScalar.ArgumentAliasOwner alias = hold == null
                     ? acquireUntrackedMethodInvocantAlias(invocant, null) : null;
             try {
-                args.prependMethodInvocant(methodInvocantArgument(invocant));
+                args.prependMethodInvocant(prepareMethodInvocantArgument(invocant));
                 MortalList.pushMark(runtime.lifecycleState);
                 try {
                     return applyCachedMethod(code, null, callContext, runtime, args);
@@ -9818,7 +9818,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 && !DebugState.isDebugMode()
                 && args.enableStableMethodArgumentRecycle();
         try {
-            args.prependMethodCallInvocant(methodInvocantArgument(runtimeScalar));
+            args.prependMethodCallInvocant(prepareMethodInvocantArgument(runtimeScalar));
 
             String autoloadVariableName = code.autoloadVariableName;
             if (autoloadVariableName != null) {
@@ -9963,7 +9963,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     }
 
                     RuntimeArray args = methodArgs;
-                    args.prependMethodCallInvocant(methodInvocantArgument(runtimeScalar));
+                    args.prependMethodCallInvocant(prepareMethodInvocantArgument(runtimeScalar));
                     String autoloadVariableName = code.autoloadVariableName;
                     if (autoloadVariableName != null && !methodName.equals("AUTOLOAD")) {
                         String fullMethodName = qualifyAutoloadMethodName(methodName, perlClassName);
@@ -9981,7 +9981,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
         // This frame already holds the invocant, so preserve the direct fallback path.
         RuntimeArray fallbackArgs = methodArgs;
-        fallbackArgs.prependMethodCallInvocant(methodInvocantArgument(runtimeScalar));
+        fallbackArgs.prependMethodCallInvocant(prepareMethodInvocantArgument(runtimeScalar));
         return dispatchPerlMethodAfterSelfInjected(
                 runtimeScalar, method, currentSub, fallbackArgs, callContext, autoboxClass);
     }
@@ -10102,7 +10102,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     /** Preserve literal immutability when a constant becomes a method's $_[0]. */
-    private static RuntimeScalar methodInvocantArgument(RuntimeScalar invocant) {
+    public static RuntimeScalar prepareMethodInvocantArgument(RuntimeScalar invocant) {
         if (invocant instanceof RuntimeScalarReadOnly && !(invocant instanceof ReadOnlyAlias)) {
             return new ReadOnlyAlias(invocant);
         }

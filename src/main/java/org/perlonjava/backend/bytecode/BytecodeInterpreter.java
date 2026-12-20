@@ -4782,14 +4782,9 @@ public class BytecodeInterpreter {
         // composition). Normalize it at the call boundary.
         RuntimeBase rawInvocant = registers[invocantReg];
         RuntimeScalar invocant = rawInvocant.scalar();
-        // A literal class name used as a method invocant
-        // becomes $_[0].  Preserve its immutability instead
-        // of normalizing it into a writable scalar before
-        // RuntimeCode injects the argument.
-        if (rawInvocant instanceof RuntimeScalarReadOnly
-                && !(rawInvocant instanceof ReadOnlyAlias)) {
-            invocant = new ReadOnlyAlias(invocant);
-        }
+        // A literal class name used as a method invocant becomes $_[0]. Keep
+        // its immutability through the shared method-argument preparation.
+        invocant = RuntimeCode.prepareMethodInvocantArgument(invocant);
         RuntimeScalar method = registers[methodReg].scalar();
         RuntimeScalar currentSub = registers[currentSubReg].scalar();
         RuntimeBase argsBase = registers[argsReg];
