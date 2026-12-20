@@ -700,10 +700,11 @@ public class EmitControlFlow {
             // sequence as ordinary scope exit.
             for (int idx : hashIndices) {
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+                ctx.javaClassInfo.loadSpillRef(ctx.mv, spillRef);
                 ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/MortalList",
                         "scopeExitCleanupHash",
-                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;)V",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
                         false);
             }
             // Captured scalar slots belong to the enclosing closure frame.
