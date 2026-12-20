@@ -41,6 +41,7 @@ priorities and future plans.
   handle that a nested subroutine closed.
 - Preserve captured object lifetimes when the interpreter materializes
   attributed closure instances.
+- Apply interpreter file-test chains ending in `_` to the cached stat data.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
 - Match JVM semantics for skipped lexical declarations, localized hash slices,
