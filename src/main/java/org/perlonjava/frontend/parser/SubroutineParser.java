@@ -1787,7 +1787,8 @@ public class SubroutineParser {
                 glob.setAnnotation("explicitGlobDereference", true);
                 return new BinaryOperatorNode("=", glob, runtimeCode, currentIndex);
             } else {
-                return handleNamedSub(parser, subName, prototype, attributes, block, declaration);
+                return handleNamedSub(
+                        parser, subName, prototype, attributes, block, declaration, currentIndex);
             }
         } finally {
             // Exit the signature scope if we entered one
@@ -2023,8 +2024,12 @@ public class SubroutineParser {
         return prototype;
     }
 
-    public static ListNode handleNamedSub(Parser parser, String subName, String prototype, List<String> attributes, BlockNode block, String declaration) {
-        return handleNamedSubWithFilter(parser, subName, prototype, attributes, block, false, declaration);
+    public static ListNode handleNamedSub(
+            Parser parser, String subName, String prototype, List<String> attributes,
+            BlockNode block, String declaration, int declarationTokenIndex) {
+        return handleNamedSubWithFilter(
+                parser, subName, prototype, attributes, block, false, declaration,
+                declarationTokenIndex);
     }
 
     static boolean isConstantCvBody(String prototype, Node block) {
@@ -2098,7 +2103,18 @@ public class SubroutineParser {
         return false;
     }
 
-    public static ListNode handleNamedSubWithFilter(Parser parser, String subName, String prototype, List<String> attributes, BlockNode block, boolean filterLexicalMethods, String declaration) {
+    public static ListNode handleNamedSubWithFilter(
+            Parser parser, String subName, String prototype, List<String> attributes,
+            BlockNode block, boolean filterLexicalMethods, String declaration) {
+        return handleNamedSubWithFilter(
+                parser, subName, prototype, attributes, block, filterLexicalMethods,
+                declaration, parser.tokenIndex);
+    }
+
+    private static ListNode handleNamedSubWithFilter(
+            Parser parser, String subName, String prototype, List<String> attributes,
+            BlockNode block, boolean filterLexicalMethods, String declaration,
+            int declarationTokenIndex) {
         // `sub BEGIN { ... }` / `sub END { ... }` / etc.: phaser-named subs
         // are treated like the corresponding `BEGIN { ... }` block — the body
         // runs at compile time. This is what real perl does and what idioms
@@ -2500,7 +2516,8 @@ public class SubroutineParser {
             String attrPackage = (placeholder.packageName != null && !placeholder.packageName.isEmpty())
                     ? placeholder.packageName
                     : packageToUse;
-            callModifyCodeAttributes(attrPackage, definitionCodeRef, attributes, parser, currentIndex);
+            callModifyCodeAttributes(
+                    attrPackage, definitionCodeRef, attributes, parser, declarationTokenIndex);
         }
 
         // B::CV->START line must be available before lazy compilation instantiates
