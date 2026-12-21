@@ -3311,7 +3311,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // For string types, pass operation context so "isn't numeric" warnings include it
         if (type == STRING || type == BYTE_STRING || type == VSTRING) {
             markNumericContextSeen();
-            return NumberParser.parseNumber(this, operation);
+            RuntimeScalar number = NumberParser.parseNumber(this, operation);
+            if (number.type == INTEGER) integerContextSeen = true;
+            return number;
         }
         // Perl permits a bare glob in warning-enabled arithmetic (with the
         // usual numeric warning).  The non-warning path remains stricter for
