@@ -10763,6 +10763,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         pkg = callSitePackage;
                     }
                 }
+                // Caller metadata belongs to the lexical package at the call site.
+                // A source-mapped frame can instead report a generated wrapper's package.
+                String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
+                if (callSitePackage != null && !callSitePackage.isEmpty()) {
+                    pkg = callSitePackage;
+                }
                 res.add(new RuntimeScalar(normalizeCallerPackage(pkg)));
             } else {
                 int trackedArgsFrame = Math.max(0, argsFrame - syntheticOwnSubFramesBefore);
@@ -10772,6 +10778,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 if (isAnonymousCallerCode(reportedCode)
                         && pkg.equals(reportedCode.packageName)
                         && callSitePackage != null && !callSitePackage.isEmpty()) {
+                    pkg = callSitePackage;
+                }
+                if (callSitePackage != null && !callSitePackage.isEmpty()) {
                     pkg = callSitePackage;
                 }
                 if (isEvalClosureSandboxPackage(pkg)) {
