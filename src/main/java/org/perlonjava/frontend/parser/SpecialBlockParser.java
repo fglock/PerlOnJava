@@ -34,6 +34,24 @@ import static org.perlonjava.runtime.runtimetypes.SpecialBlock.*;
  */
 public class SpecialBlockParser {
 
+    private static final ThreadLocal<Integer> activeBeginBlockDepth =
+            ThreadLocal.withInitial(() -> 0);
+
+    /** Whether a user BEGIN phaser is executing, rather than a use/no import. */
+    public static boolean isExecutingBeginBlock() {
+        return activeBeginBlockDepth.get() > 0;
+    }
+
+    private static void enterBeginBlock() {
+        activeBeginBlockDepth.set(activeBeginBlockDepth.get() + 1);
+    }
+
+    private static void exitBeginBlock() {
+        int depth = activeBeginBlockDepth.get() - 1;
+        if (depth <= 0) activeBeginBlockDepth.remove();
+        else activeBeginBlockDepth.set(depth);
+    }
+
     private static ScopedSymbolTable symbolTable = new ScopedSymbolTable();
 
     /**
@@ -686,11 +704,16 @@ public class SpecialBlockParser {
                 try {
                     ParserExtensionRegistry.pushActiveParser(parser);
                     try {
-                    result = PerlLanguageProvider.executePerlAST(
-                            new BlockNode(nodes, tokenIndex),
-                            parser.tokens,
-                            parsedArgs,
-                            executionContext);
+                        if (blockPhase.equals("BEGIN")) enterBeginBlock();
+                        try {
+                            result = PerlLanguageProvider.executePerlAST(
+                                    new BlockNode(nodes, tokenIndex),
+                                    parser.tokens,
+                                    parsedArgs,
+                                    executionContext);
+                        } finally {
+                            if (blockPhase.equals("BEGIN")) exitBeginBlock();
+                        }
                     } finally {
                         ParserExtensionRegistry.popActiveParser(parser);
                     }

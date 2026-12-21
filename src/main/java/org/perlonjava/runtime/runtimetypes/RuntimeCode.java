@@ -10788,6 +10788,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         pkg = callSitePackage;
                     }
                 }
+                if (requestedFrame == 0 && SpecialBlockParser.isExecutingBeginBlock()) {
+                    String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
+                    if (callSitePackage != null && !callSitePackage.isEmpty()) {
+                        pkg = callSitePackage;
+                    }
+                }
                 res.add(new RuntimeScalar(normalizeCallerPackage(pkg)));
             } else {
                 int trackedArgsFrame = Math.max(0, argsFrame - syntheticOwnSubFramesBefore);
@@ -10796,6 +10802,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 RuntimeCode reportedCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
                 if (isAnonymousCallerCode(reportedCode)
                         && pkg.equals(reportedCode.packageName)
+                        && callSitePackage != null && !callSitePackage.isEmpty()) {
+                    pkg = callSitePackage;
+                }
+                if (requestedFrame == 0 && SpecialBlockParser.isExecutingBeginBlock()
                         && callSitePackage != null && !callSitePackage.isEmpty()) {
                     pkg = callSitePackage;
                 }

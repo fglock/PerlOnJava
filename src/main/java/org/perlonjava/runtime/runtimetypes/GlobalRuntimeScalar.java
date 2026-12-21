@@ -1,6 +1,8 @@
 package org.perlonjava.runtime.runtimetypes;
 
 import java.util.Stack;
+import org.perlonjava.frontend.parser.SpecialBlockParser;
+import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.runtime.WarningBitsRegistry;
 
 /**
@@ -60,6 +62,13 @@ public class GlobalRuntimeScalar extends RuntimeScalar {
                 && (sv.variableId == ScalarSpecialVariable.Id.INPUT_LINE_NUMBER
                         || sv.variableId == ScalarSpecialVariable.Id.REMOVED_ENCODING)) {
             DynamicVariableManager.pushLocalVariable(original);
+            return original;
+        }
+        if (original instanceof ScalarSpecialVariable sv
+                && (sv.variableId == ScalarSpecialVariable.Id.HINTS
+                        || sv.variableId == ScalarSpecialVariable.Id.WARNING_BITS)) {
+            DynamicVariableManager.pushLocalVariable(
+                    (DynamicState) new LocalizedPragmaState(sv.variableId));
             return original;
         }
         if (original instanceof OutputAutoFlushVariable) {
@@ -384,5 +393,65 @@ public class GlobalRuntimeScalar extends RuntimeScalar {
             RuntimeScalar savedTiedValue,
             RuntimeScalar localizedVariable,
             String savedRuntimeWarningBits) {
+    }
+
+    private static final class LocalizedPragmaState implements DynamicState {
+        private final ScalarSpecialVariable.Id variableId;
+        private boolean compileTime;
+        private ScopedSymbolTable compileScope;
+        private int savedHints;
+        private String savedWarningBits;
+        private String savedRuntimeWarningBits;
+
+        private LocalizedPragmaState(ScalarSpecialVariable.Id variableId) {
+            this.variableId = variableId;
+        }
+
+        @Override
+        public void dynamicSaveState() {
+            compileTime = SpecialBlockParser.isCompileTimeCodeRunning();
+            if (compileTime) {
+                compileScope = variableId == ScalarSpecialVariable.Id.HINTS
+                        ? SpecialBlockParser.getCompileTimePragmaMutationScope()
+                        : SpecialBlockParser.getCurrentScope();
+            }
+            if (variableId == ScalarSpecialVariable.Id.HINTS) {
+                if (compileTime && compileScope != null) {
+                    savedHints = compileScope.getStrictOptions();
+                    compileScope.setStrictOptions(0);
+                } else {
+                    savedHints = WarningBitsRegistry.getCallSiteHints();
+                    WarningBitsRegistry.setCallSiteHints(0);
+                }
+                return;
+            }
+            if (compileTime && compileScope != null) {
+                savedWarningBits = compileScope.getWarningBitsString();
+                WarningFlags.setWarningBitsFromString(compileScope, "");
+            } else {
+                savedWarningBits = WarningBitsRegistry.getCallSiteBits();
+                savedRuntimeWarningBits = WarningBitsRegistry.getRuntimeWarningBits();
+                WarningBitsRegistry.setCallSiteBits("");
+                WarningBitsRegistry.setRuntimeWarningBits("");
+            }
+        }
+
+        @Override
+        public void dynamicRestoreState() {
+            if (variableId == ScalarSpecialVariable.Id.HINTS) {
+                if (compileTime && compileScope != null) {
+                    compileScope.setStrictOptions(savedHints);
+                } else {
+                    WarningBitsRegistry.setCallSiteHints(savedHints);
+                }
+                return;
+            }
+            if (compileTime && compileScope != null) {
+                WarningFlags.setWarningBitsFromString(compileScope, savedWarningBits);
+            } else {
+                WarningBitsRegistry.setCallSiteBits(savedWarningBits);
+                WarningBitsRegistry.setRuntimeWarningBits(savedRuntimeWarningBits);
+            }
+        }
     }
 }
