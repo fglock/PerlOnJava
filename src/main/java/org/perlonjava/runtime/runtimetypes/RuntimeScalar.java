@@ -3352,6 +3352,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             case INTEGER -> ((Number) value).intValue();
             case DOUBLE -> (int) ((double) value);
             case STRING, BYTE_STRING -> {
+                integerContextSeen = true;
                 markNumericContextSeen();
                 // Avoid recursion when NumberParser.parseNumber() returns a cached scalar
                 // that is also STRING. Add fast-path for plain integer strings.
