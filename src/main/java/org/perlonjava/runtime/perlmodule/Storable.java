@@ -181,6 +181,8 @@ public class Storable extends PerlModuleBase {
             Files.write(new File(filename).toPath(), bytes);
 
             return scalarTrue.getList();
+        } catch (org.perlonjava.runtime.perlmodule.storable.StorableFormatException e) {
+            return WarnDie.die(new RuntimeScalar(e.getMessage()), new RuntimeScalar("\n")).getList();
         } catch (Exception e) {
             return WarnDie.die(new RuntimeScalar("store failed: " + e.getMessage()), new RuntimeScalar("\n")).getList();
         }

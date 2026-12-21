@@ -3815,6 +3815,27 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return null;
     }
 
+    /** Propagate a runtime pragma mutation through compiler wrappers for its caller. */
+    public static void setImportingCallerHints(int hints) {
+        int physicalFrames = importingCallerPhysicalFrameCount();
+        WarningBitsRegistry.setImportingCallerHints(hints, physicalFrames);
+    }
+
+    public static void setImportingCallerWarningBits(String bits) {
+        int physicalFrames = importingCallerPhysicalFrameCount();
+        WarningBitsRegistry.setImportingCallerBits(bits, physicalFrames);
+    }
+
+    private static int importingCallerPhysicalFrameCount() {
+        java.util.List<RuntimeCode> codes = new java.util.ArrayList<>(activeCodeStack());
+        int physicalFrames = 1;
+        for (int i = 0; i + 1 < codes.size()
+                && isCompilerWrapperPair(codes.get(i), codes.get(i + 1)); i++) {
+            physicalFrames++;
+        }
+        return physicalFrames;
+    }
+
     private static RuntimeScalar callerWantarrayScalar(Integer callContext) {
         if (callContext == null) {
             return RuntimeScalarCache.scalarUndef;
@@ -10047,8 +10068,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     }
                     return code.apply(args, callContext);
                 } finally {
-                    WarningBitsRegistry.setCallSiteHints(compilationState, callerCallSiteHints);
-                    WarningBitsRegistry.setCallSiteBits(callerCallSiteWarningBits);
+                    int restoredCallerHints = WarningBitsRegistry.getCallerHintsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteHints(compilationState,
+                            restoredCallerHints >= 0 ? restoredCallerHints : callerCallSiteHints);
+                    String restoredCallerBits = WarningBitsRegistry.getCallerBitsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteBits(restoredCallerBits != null
+                            ? restoredCallerBits : callerCallSiteWarningBits);
                     HintHashRegistry.popCallerHintHash(compilationState);
                     org.perlonjava.runtime.FeatureFlagsRegistry.popCallerFeatureFlags(compilationState);
                     WarningBitsRegistry.popCallerHints(compilationState);
@@ -10763,6 +10788,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         pkg = callSitePackage;
                     }
                 }
+                if (requestedFrame == 0 && locationFrameInfo.size() > 2
+                        && SpecialBlockParser.isExecutingBeginCallSite(
+                                locationFrameInfo.get(1), locationFrameInfo.get(2))) {
+                    String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
+                    if (callSitePackage != null && !callSitePackage.isEmpty()) {
+                        pkg = callSitePackage;
+                    }
+                }
                 res.add(new RuntimeScalar(normalizeCallerPackage(pkg)));
             } else {
                 int trackedArgsFrame = Math.max(0, argsFrame - syntheticOwnSubFramesBefore);
@@ -10771,6 +10804,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 RuntimeCode reportedCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
                 if (isAnonymousCallerCode(reportedCode)
                         && pkg.equals(reportedCode.packageName)
+                        && callSitePackage != null && !callSitePackage.isEmpty()) {
+                    pkg = callSitePackage;
+                }
+                if (requestedFrame == 0 && locationFrameInfo.size() > 2
+                        && SpecialBlockParser.isExecutingBeginCallSite(
+                                locationFrameInfo.get(1), locationFrameInfo.get(2))
                         && callSitePackage != null && !callSitePackage.isEmpty()) {
                     pkg = callSitePackage;
                 }
@@ -12634,8 +12673,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     MyVarCleanupStack.popMark(cleanupMark);
                 }
                 MortalList.restoreForeachSourceOwnerDepth(foreachSourceOwnerDepth);
-                WarningBitsRegistry.setCallSiteHints(compilationState, callerCallSiteHints);
-                WarningBitsRegistry.setCallSiteBits(callerCallSiteWarningBits);
+                int restoredCallerHints = WarningBitsRegistry.getCallerHintsAtFrame(0);
+                WarningBitsRegistry.setCallSiteHints(compilationState,
+                        restoredCallerHints >= 0 ? restoredCallerHints : callerCallSiteHints);
+                String restoredCallerBits = WarningBitsRegistry.getCallerBitsAtFrame(0);
+                WarningBitsRegistry.setCallSiteBits(restoredCallerBits != null
+                        ? restoredCallerBits : callerCallSiteWarningBits);
                 HintHashRegistry.popCallerHintHash(compilationState);
                 org.perlonjava.runtime.FeatureFlagsRegistry.popCallerFeatureFlags(compilationState);
                 WarningBitsRegistry.popCallerHints(compilationState);
@@ -13435,8 +13478,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         MortalList.popMark();
                         MyVarCleanupStack.popMark(cleanupMark);
                     }
-                    WarningBitsRegistry.setCallSiteHints(compilationState, callerCallSiteHints);
-                    WarningBitsRegistry.setCallSiteBits(callerCallSiteWarningBits);
+                    int restoredCallerHints = WarningBitsRegistry.getCallerHintsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteHints(compilationState,
+                            restoredCallerHints >= 0 ? restoredCallerHints : callerCallSiteHints);
+                    String restoredCallerBits = WarningBitsRegistry.getCallerBitsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteBits(restoredCallerBits != null
+                            ? restoredCallerBits : callerCallSiteWarningBits);
                     HintHashRegistry.popCallerHintHash(compilationState);
                     org.perlonjava.runtime.FeatureFlagsRegistry.popCallerFeatureFlags(compilationState);
                     WarningBitsRegistry.popCallerHints(compilationState);
@@ -13866,8 +13913,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     }
                     MortalList.popMark();
                     MyVarCleanupStack.popMark(cleanupMark);
-                    WarningBitsRegistry.setCallSiteHints(compilationState, callerCallSiteHints);
-                    WarningBitsRegistry.setCallSiteBits(callerCallSiteWarningBits);
+                    int restoredCallerHints = WarningBitsRegistry.getCallerHintsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteHints(compilationState,
+                            restoredCallerHints >= 0 ? restoredCallerHints : callerCallSiteHints);
+                    String restoredCallerBits = WarningBitsRegistry.getCallerBitsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteBits(restoredCallerBits != null
+                            ? restoredCallerBits : callerCallSiteWarningBits);
                     HintHashRegistry.popCallerHintHash(compilationState);
                     org.perlonjava.runtime.FeatureFlagsRegistry.popCallerFeatureFlags(compilationState);
                     WarningBitsRegistry.popCallerHints(compilationState);
@@ -14603,7 +14654,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     private RuntimeList apply(RuntimeArray a, int callContext, PerlRuntime cachedRuntime,
             CallArguments staged) {
         if (definitionAlias != null && definitionAlias != this) {
-            return definitionAlias.apply(a, callContext);
+            return definitionAlias.apply(a, callContext, cachedRuntime, staged);
         }
         if (boundRuntime != null && cachedRuntime != boundRuntime
                 && PerlRuntime.currentOrNull() != boundRuntime) {
@@ -14699,8 +14750,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     runtime.compilationState;
             // Perl's delayed <$fh> diagnostic context belongs to the active
             // subroutine; a read in a helper must not leak after it returns.
-            RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
-            long callerReadlineCloseEpoch = RuntimeIO.getLastReadlineHandleCloseEpoch();
+            RuntimeIO.ReadlineDiagnosticContext callerReadlineContext =
+                    RuntimeIO.captureReadlineDiagnosticContext();
             // Always push args for getCurrentArgs() support (used by List::Util::any/all/etc.)
             if (staged == null) {
                 pushArgs(a, pristineArgsSnapshotRequired, isMapGrepBlock, executionState);
@@ -14804,10 +14855,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 // Eval blocks share their caller's diagnostic readline scope.
                 // A normal subroutine restores it unless a newer input handle
                 // was closed, which explicitly invalidates the old context.
-                if (!isEvalBlock && RuntimeIO.getLastReadlineHandleCloseEpoch()
-                        == callerReadlineCloseEpoch) {
-                    RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-                }
+                if (!isEvalBlock) callerReadlineContext.restoreUnlessClosed();
                 popArgs(executionState); // also pops hasArgsStack — see popArgs() implementation
                 finishActiveCodeOwnerRelease();
                 if (DebugState.isDebugMode()) {
@@ -14928,8 +14976,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
             pushCallContext(callContext);
             // Keep delayed readline diagnostics scoped to this call frame.
-            RuntimeIO callerLastReadlineHandle = RuntimeIO.getLastReadlineHandle();
-            long callerReadlineCloseEpoch = RuntimeIO.getLastReadlineHandleCloseEpoch();
+            RuntimeIO.ReadlineDiagnosticContext callerReadlineContext =
+                    RuntimeIO.captureReadlineDiagnosticContext();
             pushActiveCode(this);
 
             // hasArgs tracking for caller()[4]:
@@ -15018,10 +15066,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 // Eval blocks share their caller's diagnostic readline scope.
                 // A normal subroutine restores it unless a newer input handle
                 // was closed, which explicitly invalidates the old context.
-                if (!isEvalBlock && RuntimeIO.getLastReadlineHandleCloseEpoch()
-                        == callerReadlineCloseEpoch) {
-                    RuntimeIO.setLastReadlineHandle(callerLastReadlineHandle);
-                }
+                if (!isEvalBlock) callerReadlineContext.restoreUnlessClosed();
                 popArgs(); // also pops hasArgsStack — see popArgs() implementation
                 finishActiveCodeOwnerRelease();
                 if (DebugState.isDebugMode()) {

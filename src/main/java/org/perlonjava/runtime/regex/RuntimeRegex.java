@@ -412,6 +412,11 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
         return patternByteBacked;
     }
 
+    /** Whether the compiled source contains syntax that promotes matching to Unicode. */
+    public boolean hasUnicodePromotingPatternSyntax() {
+        return unicodePromotingPatternSyntax;
+    }
+
     String userPropertyPackage() {
         return userPropertyPackage;
     }
@@ -4087,7 +4092,6 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                         // match until this bumped search actually succeeds.
                         // In particular, /gc must preserve the old pos when
                         // an anchored retry fails.
-                        RuntimePosLvalue.recordNonZeroLengthMatch(string);
                         isPosDefined = true;
                         bumpedAfterEmptyRetry = true;
                     }

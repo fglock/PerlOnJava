@@ -43,14 +43,32 @@ retained source maps and troubleshooting tips:
   system/splice operands, shared dereference element lists and annotation checks.
 
 Compare JVM disassembly and runtime method calls first, then interpreter
-lowering; reuse shared runtime operations where correct. System Perl resolves
+lowering; route both backends through shared runtime operations. System Perl resolves
 semantic disagreements. At a crash, decode the marked opcode (`>>>...<<<`) and
 nearby operands using Opcodes.java; temporarily print register types if needed.
 
+## Choose where the fix goes
+
+A backend decides how operands are evaluated and where the result is stored.
+What an operation means belongs in a runtime routine that both backends call.
+
+When a case fails on one backend only:
+
+- Find the routine the passing backend uses, and route the failing backend
+  through it.
+- If that logic is inlined in an emitter or opcode handler, extract it into the
+  runtime in a separate refactor commit, then make the behavior fix.
+- Do not copy the other backend's logic. A comment that says "mirrors the JVM
+  path" marks a shared routine that has not been extracted yet.
+
+Backend-local concerns stay in the backend: register allocation, JVM verifier
+and local-slot handling, opcode encoding and operand advancement. Confirm the
+fix is one of these before keeping it local.
+
 ## Complete the fix
 
-Batch the related metadata/context/emitter/handler changes and focused permanent
-regression coverage. Validate new Perl tests on system Perl first, retain the
+Batch the related metadata/context changes, the shared runtime routine and the
+emitter/handler calls to it, and focused permanent regression coverage. Validate new Perl tests on system Perl first, retain the
 unfixed-parent failure and require both backends. Test loaded modules, BEGIN,
 closure copies, eval and fallback when those paths are affected. Do not mutate
 the shared AST permanently; prefer local copies or try/finally restoration.

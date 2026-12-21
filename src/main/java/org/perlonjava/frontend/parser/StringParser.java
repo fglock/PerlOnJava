@@ -1004,7 +1004,7 @@ public class StringParser {
                 operand.elements.set(0, new StringNode(
                         string.value + identity, string.isVString,
                         string.forceByteString, string.forceUnicodeString,
-                        string.tokenIndex));
+                        string.vstringLiteralText, string.tokenIndex));
             } else {
                 operand.elements.set(0, new BinaryOperatorNode(".", pattern,
                         new StringNode(identity, sourceTokenIndex), sourceTokenIndex));
@@ -1768,6 +1768,8 @@ public class StringParser {
     }
 
     static StringNode parseVstring(Parser parser, String vStringPart, int currentIndex) {
+        StringBuilder vstringLiteral = new StringBuilder(
+                vStringPart.startsWith("v") ? vStringPart : "v" + vStringPart);
         // Start constructing the v-string
         StringBuilder vStringBuilder = new StringBuilder();
 
@@ -1797,7 +1799,9 @@ public class StringParser {
                     // Consume the dot
                     TokenUtils.consume(parser);
                     // Consume the number, convert it to a character, and append it
-                    String num = TokenUtils.consume(parser).text.replace("_", "");
+                    String sourcePart = TokenUtils.consume(parser).text;
+                    vstringLiteral.append('.').append(sourcePart);
+                    String num = sourcePart.replace("_", "");
                     int charCode = Integer.parseInt(num);
                     vStringBuilder.appendCodePoint(charCode);
                 } else {
@@ -1811,7 +1815,8 @@ public class StringParser {
         if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("v-string: " + printable(vStringBuilder.toString()) + " next:" + TokenUtils.peek(parser));
 
         // Create a StringNode with the constructed v-string
-        return new StringNode(vStringBuilder.toString(), true, currentIndex);
+        return new StringNode(vStringBuilder.toString(), true,
+                vstringLiteral.toString(), currentIndex);
     }
 
     public static void assertNoWideCharacters(String toWrite, String message) {

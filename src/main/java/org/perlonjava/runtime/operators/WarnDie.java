@@ -1154,27 +1154,28 @@ public class WarnDie {
         // warnings. Closing the handle clears this context, so later warnings
         // after a lexical handle leaves scope do not inherit it.
         RuntimeIO handle = RuntimeIO.getLastReadlineHandle();
-        if (handle != null && (handle.currentLineNumber > 0 || handle.currentChunkNumber > 0)) {
-            String handleName = findFilehandleName(handle);
-            if (handleName != null) {
-                // Perl 5 uses "line" only when $/ is exactly "\n".
-                // Everything else (undef, "", custom separator, ref) uses "chunk".
-                String unit = "chunk";
-                try {
-                    RuntimeScalar rs = GlobalVariable.getGlobalVariable("main::/");
-                    if (rs.type != RuntimeScalarType.UNDEF && "\n".equals(rs.toString())) {
-                        unit = "line";
-                    }
-                } catch (Exception ignored) {
-                    // Default to "chunk" if we can't read $/
-                }
-                int recordNumber = "chunk".equals(unit)
-                        ? Math.max(handle.currentChunkNumber, handle.currentLineNumber)
-                        : handle.currentLineNumber;
-                return ", <" + handleName + "> " + unit + " " + recordNumber;
-            }
+        if (handle == null || (handle.currentLineNumber == 0 && handle.currentChunkNumber == 0)) {
+            return null;
         }
-        return null;
+        String handleName = findFilehandleName(handle);
+        if (handleName == null) {
+            return null;
+        }
+        // Perl 5 uses "line" only when $/ is exactly "\n".
+        // Everything else (undef, "", custom separator, ref) uses "chunk".
+        String unit = "chunk";
+        try {
+            RuntimeScalar rs = GlobalVariable.getGlobalVariable("main::/");
+            if (rs.type != RuntimeScalarType.UNDEF && "\n".equals(rs.toString())) {
+                unit = "line";
+            }
+        } catch (Exception ignored) {
+            // Default to "chunk" if we can't read $/
+        }
+        int recordNumber = "chunk".equals(unit)
+                ? Math.max(handle.currentChunkNumber, handle.currentLineNumber)
+                : handle.currentLineNumber;
+        return ", <" + handleName + "> " + unit + " " + recordNumber;
     }
 
     /**

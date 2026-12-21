@@ -22,6 +22,7 @@ use PerlTestRunner::Scheduler qw(
     duration_priority
 );
 use PerlTestRunner::Timeouts qw(timeout_for_runner_test);
+use PerlTestRunner::Paths qw(module_distribution_root);
 
 # PerlOnJava Test Runner
 # Runs standard Perl tests against PerlOnJava and analyzes results
@@ -510,20 +511,26 @@ sub run_single_test {
         $local_test_dir = 'perl5_t/t';
     }
     elsif ($test_file =~ m{^perl5_t/}) {
-        # For module tests in perl5_t subdirectories
-        # e.g., perl5_t/Pod/podlators/t/man/snippets.t -> perl5_t/Pod/podlators
-        if ($test_file =~ m{^(.*)/t/[^/]+/[^/]+$}) {
-            $local_test_dir = $1;
-        }
-        # For simple module tests like perl5_t/Text-Tabs/t/undef.t -> perl5_t/Text-Tabs
-        # (tests with require './t/lib/ok.pl' expect to run from module directory)
-        elsif ($test_file =~ m{^(perl5_t/[^/]+)/t/[^/]+$}) {
-            $local_test_dir = $1;
+        my $distribution_root = module_distribution_root($test_file, $old_dir);
+        if ($distribution_root) {
+            $local_test_dir = $distribution_root;
         }
         else {
-            # Otherwise, extract directory from test file path
-            $local_test_dir = $test_file;
-            $local_test_dir =~ s{/[^/]+$}{};
+            # For module tests in perl5_t subdirectories
+            # e.g., perl5_t/Pod/podlators/t/man/snippets.t -> perl5_t/Pod/podlators
+            if ($test_file =~ m{^(.*)/t/[^/]+/[^/]+$}) {
+                $local_test_dir = $1;
+            }
+            # For simple module tests like perl5_t/Text-Tabs/t/undef.t -> perl5_t/Text-Tabs
+            # (tests with require './t/lib/ok.pl' expect to run from module directory)
+            elsif ($test_file =~ m{^(perl5_t/[^/]+)/t/[^/]+$}) {
+                $local_test_dir = $1;
+            }
+            else {
+                # Otherwise, extract directory from test file path
+                $local_test_dir = $test_file;
+                $local_test_dir =~ s{/[^/]+$}{};
+            }
         }
     }
     # For tests in t/ directory (t/op/, t/base/, etc.), change to t/

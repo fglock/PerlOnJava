@@ -72,7 +72,7 @@ public class PrototypeArgs {
                 String qualified = FileHandle.normalizeBarewordHandle(parser, handleName);
                 return new StringNode(prefix + qualified, stringNode.isVString,
                         stringNode.forceByteString, stringNode.forceUnicodeString,
-                        stringNode.getIndex());
+                        stringNode.vstringLiteralText, stringNode.getIndex());
             }
             break;
         }

@@ -409,7 +409,9 @@ public final class IntegerOnlyLexicalAnalysis {
             if (parent instanceof BinaryOperatorNode binary) {
                 if ("(".equals(binary.operator)) return true;
                 if ("->".equals(binary.operator)) {
-                    if (binary.right instanceof ListNode || binary.right instanceof StringNode) return true;
+                    if (binary.left == child
+                            || binary.right instanceof ListNode
+                            || binary.right instanceof StringNode) return true;
                     continue;
                 }
                 if (!"=".equals(binary.operator) && !SAFE_READ_OPERATORS.contains(binary.operator)) {

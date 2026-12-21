@@ -590,7 +590,7 @@ test-modules:
 		MODULE_DIRS=$$(find perl5_t -maxdepth 1 -type d ! -name perl5_t ! -name t -name '[A-Z]*' 2>/dev/null | sort); \
 		if [ -n "$$MODULE_DIRS" ]; then \
 			echo "Found module test directories: $$MODULE_DIRS"; \
-			perl dev/tools/perl_test_runner.pl --jobs 8 --timeout 60 --output test_modules_results.json $$MODULE_DIRS; \
+			perl dev/tools/perl_test_runner.pl --strict-exit --jobs 8 --timeout 60 --output test_modules_results.json $$MODULE_DIRS; \
 		else \
 			echo "Warning: No module test directories found in perl5_t/. Run 'perl dev/import-perl5/sync.pl' first."; \
 		fi \

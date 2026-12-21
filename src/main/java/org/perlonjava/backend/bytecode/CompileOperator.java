@@ -889,7 +889,56 @@ public class CompileOperator {
         bc.lastResultReg = rd;
     }
 
+    private static Node unwrapSingleFileTestOperand(Node operand) {
+        while (operand instanceof ListNode list && list.elements.size() == 1) {
+            operand = list.elements.getFirst();
+        }
+        return operand;
+    }
+
+    private static boolean isFileTestOperatorNode(Node node) {
+        return node instanceof OperatorNode operator
+                && operator.operator.length() == 2
+                && operator.operator.charAt(0) == '-';
+    }
+
+    private static Node collectStackedFileTests(
+            OperatorNode node, List<String> operators) {
+        Node operand = unwrapSingleFileTestOperand(node.operand);
+        if (isFileTestOperatorNode(operand)) {
+            operand = collectStackedFileTests((OperatorNode) operand, operators);
+        }
+        operators.add(node.operator);
+        return operand;
+    }
+
+    private static void emitStackedFileTestsOnLastHandle(
+            BytecodeCompiler bc, OperatorNode node) {
+        List<String> operators = new ArrayList<>();
+        collectStackedFileTests(node, operators);
+        for (String operator : operators) {
+            int rd = bc.allocateOutputRegister();
+            int operatorStrIndex = bc.addToStringPool(operator);
+            bc.emit(Opcodes.FILETEST_LASTHANDLE);
+            bc.emitReg(rd);
+            bc.emit(operatorStrIndex);
+            bc.lastResultReg = rd;
+        }
+    }
+
+    private static boolean isStackedFileTestOnLastHandle(OperatorNode node) {
+        List<String> operators = new ArrayList<>();
+        Node operand = collectStackedFileTests(node, operators);
+        return operators.size() > 2
+                && operand instanceof IdentifierNode identifier
+                && identifier.name.equals("_");
+    }
+
     private static void visitFileTestOp(BytecodeCompiler bc, OperatorNode node, String op) {
+        if (isStackedFileTestOnLastHandle(node)) {
+            emitStackedFileTestsOnLastHandle(bc, node);
+            return;
+        }
         boolean isUnderscoreOperand = (node.operand instanceof IdentifierNode)
                 && ((IdentifierNode) node.operand).name.equals("_");
         // In a chained file test (for example `-f -e $path`), the inner test
@@ -898,10 +947,9 @@ public class CompileOperator {
         boolean isChainedFileTest = node.operand instanceof OperatorNode nestedOp
                 && nestedOp.operator.length() == 2
                 && nestedOp.operator.charAt(0) == '-';
-        // `_` used explicitly inside a nested file test is a real operand.
-        // The outer test operates on the inner result (for example,
-        // `-f -d _`), rather than consuming the implicit stat cache used by
-        // path-based chains such as `-f -d $path`.
+        // `_` used explicitly by a two-operator chain is a real operand. The
+        // outer test operates on the inner result (for example, `-f -d _`).
+        // Longer chains ending in `_` were lowered above to cached-stat tests.
         boolean chainedExplicitUnderscore = !op.equals("-l") && isChainedFileTest
                 && ((OperatorNode) node.operand).operand instanceof IdentifierNode nestedIdentifier
                 && nestedIdentifier.name.equals("_");

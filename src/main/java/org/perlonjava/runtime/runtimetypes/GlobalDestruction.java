@@ -5,8 +5,8 @@ import org.perlonjava.runtime.mro.InheritanceResolver;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Deque;
 import java.util.HashSet;
+import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.PriorityQueue;
@@ -107,10 +107,11 @@ public class GlobalDestruction {
             }
         }
 
-        // The weak registry retains no objects and also lists lexical cycles
-        // that are no longer reachable from a package stash. Package-rooted
-        // objects have already been visited above; dispatch only objects still
-        // participating in an owner cycle, in reverse blessing order.
+        // Perl's refcount cycles remain alive until process shutdown. Visit
+        // live entries from the weak registry after ordinary global roots so
+        // their methods and captured code are still available. A thread runtime
+        // has cloned roots that may still be owned by its parent; shared objects
+        // use their separate cross-thread lifetime accounting.
         ArrayList<RuntimeBase> destroyables = DestroyDispatch.snapshotGlobalDestroyables();
         PerlRuntime runtime = PerlRuntime.current();
         boolean singleThreaded = runtime.perlThreadId() == 0

@@ -1011,6 +1011,8 @@ sub parse_all_module_results_from_file {
 
     # Pass 3: catch modules that never reached the test phase.
     my %pending_skip;
+    my %xs_unsupported;
+    my %dependency_failures;
     $last_mod = undef;
     if (open my $fh, '<', $path) {
         while (my $line = <$fh>) {
@@ -1024,6 +1026,21 @@ sub parse_all_module_results_from_file {
                 $last_mod = ($canonical_modules && $canonical_modules->{$1})
                     || $dist_to_mod{$1}
                     if $dist_to_mod{$1} || ($canonical_modules && $canonical_modules->{$1});
+            }
+            if ($line =~ m{Running (?:make|Build) test for \S+/(\S+)\.(?:tar\.gz|tgz)}) {
+                $last_mod = ($canonical_modules && $canonical_modules->{$1})
+                    || $dist_to_mod{$1}
+                    if $dist_to_mod{$1} || ($canonical_modules && $canonical_modules->{$1});
+            }
+
+            my ($marker, $marked_module, $dependency)
+                = failure_marker_from_log_line($line, $last_mod);
+            if ($marker && $marked_module) {
+                if ($marker eq 'XS unsupported') {
+                    $xs_unsupported{$marked_module} = 1;
+                } elsif ($marker eq 'Dependency fail') {
+                    $dependency_failures{$marked_module} = $dependency;
+                }
             }
 
             if ($last_mod && !$seen{$last_mod}
@@ -1080,6 +1097,8 @@ sub parse_all_module_results_from_file {
         );
         push @results, \%r;
     }
+
+    apply_failure_markers_to_results(\@results, \%xs_unsupported, \%dependency_failures);
 
     return @results;
 }
@@ -2360,6 +2379,7 @@ sub generate_report {
     my $total_sampled = $total_pass + $total_fail + $total_skip + $total_perl_fail;
     my $total_tested = $total_pass + $total_fail;
     my $pass_pct = pass_percentage($total_pass, $total_fail);
+    my %fail_by_category = failure_category_counts(\%fail_modules);
 
     write_file_atomic($report_md, sub {
         my ($fh) = @_;
@@ -2381,6 +2401,11 @@ sub generate_report {
 | **Modules Tested** | $total_tested |
 | **Pass** | $total_pass ($pass_pct%) |
 | **Fail** | $total_fail |
+| &nbsp;&nbsp;Some tests fail | $fail_by_category{'Some tests fail'} |
+| &nbsp;&nbsp;Time out | $fail_by_category{'Time out'} |
+| &nbsp;&nbsp;XS unsupported | $fail_by_category{'XS unsupported'} |
+| &nbsp;&nbsp;Dependency fail | $fail_by_category{'Dependency fail'} |
+| &nbsp;&nbsp;Other failures | $fail_by_category{'Fail'} |
 HEADER
 
         print $fh <<SKIPPED_SUMMARY;
@@ -2505,9 +2530,49 @@ sub categorize_error {
 
     return 'Time out'         if $err =~ /TIMEOUT/i;
     return 'XS unsupported'   if $err =~ /XS unsupported|XS module not supported on PerlOnJava|Can't load loadable object for module/i;
+    return 'Dependency fail'  if $err =~ /one dependency not OK|Dependency fail/i;
     return 'Some tests fail'  if $err =~ /subtests failed|test programs failed/i
                               || (defined $r->{tests} && $r->{tests} > 0);
     return 'Fail';
+}
+
+sub failure_marker_from_log_line {
+    my ($line, $current_module) = @_;
+
+    return ('XS unsupported', $1) if $line =~ /XS MODULE:\s*(\S+)/;
+    # The named loadable object can be a dependency. Attribute the failure to
+    # the distribution currently being configured or tested, which is the
+    # result row that must be categorized (the dependency may have no row).
+    return ('XS unsupported', $current_module)
+        if $current_module
+            && $line =~ /Can't load loadable object for module\s+\S+?(?::|\s|$)/i;
+    return ('XS unsupported', $current_module)
+        if $current_module
+            && $line =~ /This module contains XS\/C code\. PerlOnJava cannot compile native code\./i;
+    return ('Dependency fail', $current_module, $1)
+        if $current_module && $line =~ /one dependency not OK\s*\(([^)]+)\)/i;
+    return;
+}
+
+sub apply_failure_markers_to_results {
+    my ($results, $xs_unsupported, $dependency_failures) = @_;
+    for my $r (@$results) {
+        next unless ($r->{status} // '') eq 'FAIL';
+        my $module = $r->{module} // '';
+        if (exists $dependency_failures->{$module}) {
+            $r->{error} = 'Dependency fail: ' . $dependency_failures->{$module};
+        } elsif ($xs_unsupported->{$module}) {
+            $r->{error} = 'XS unsupported';
+        }
+    }
+}
+
+sub failure_category_counts {
+    my ($failures) = @_;
+    my %counts = map { $_ => 0 }
+        ('Some tests fail', 'Time out', 'XS unsupported', 'Dependency fail', 'Fail');
+    $counts{categorize_error($_)}++ for values %$failures;
+    return %counts;
 }
 
 sub pass_percentage {

@@ -30,6 +30,9 @@ public class StringNode extends AbstractNode {
     /** Force Perl's UTF-8 flag even when the literal's code points fit in a byte. */
     public final boolean forceUnicodeString;
 
+    /** Original source spelling for a v-string literal, when available. */
+    public final String vstringLiteralText;
+
     /**
      * Constructs a new StringNode with the specified string value.
      *
@@ -41,6 +44,7 @@ public class StringNode extends AbstractNode {
         this.isVString = false;
         this.forceByteString = false;
         this.forceUnicodeString = false;
+        this.vstringLiteralText = null;
     }
 
     /**
@@ -56,6 +60,23 @@ public class StringNode extends AbstractNode {
         this.isVString = isVString;
         this.forceByteString = false;
         this.forceUnicodeString = false;
+        this.vstringLiteralText = null;
+    }
+
+    public StringNode(String value, boolean isVString, String vstringLiteralText,
+                      int tokenIndex) {
+        this(value, isVString, false, false, vstringLiteralText, tokenIndex);
+    }
+
+    public StringNode(String value, boolean isVString, boolean forceByteString,
+                      boolean forceUnicodeString, String vstringLiteralText,
+                      int tokenIndex) {
+        this.value = value;
+        this.tokenIndex = tokenIndex;
+        this.isVString = isVString;
+        this.forceByteString = forceByteString;
+        this.forceUnicodeString = forceUnicodeString;
+        this.vstringLiteralText = vstringLiteralText;
     }
 
     public StringNode(String value, boolean isVString, boolean forceByteString, int tokenIndex) {
@@ -69,6 +90,7 @@ public class StringNode extends AbstractNode {
         this.isVString = isVString;
         this.forceByteString = forceByteString;
         this.forceUnicodeString = forceUnicodeString;
+        this.vstringLiteralText = null;
     }
 
     /**

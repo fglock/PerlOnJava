@@ -118,6 +118,32 @@ public class WarningBitsRegistry {
     public static void setCallSiteBits(String bits) {
         state().callSiteWarningBits = bits;
     }
+
+    /** Update the invoking Perl frame's warning bits from a runtime pragma import. */
+    public static void setImportingCallerBits(String bits) {
+        setImportingCallerBits(bits, 1);
+    }
+
+    public static void setImportingCallerBits(String bits, int physicalFrames) {
+        CompilationRuntimeState state = state();
+        int framesToUpdate = Math.min(Math.max(physicalFrames, 0),
+                state.callerWarningBitsStack.size());
+        if (framesToUpdate == 0) {
+            state.callSiteWarningBits = bits;
+        } else {
+            for (int i = 0; i < framesToUpdate; i++) state.callerWarningBitsStack.pop();
+            for (int i = 0; i < framesToUpdate; i++) {
+                state.callerWarningBitsStack.push(bits != null ? bits : "");
+            }
+        }
+    }
+
+    public static String getImportingCallerBits() {
+        CompilationRuntimeState state = state();
+        return state.callerWarningBitsStack.isEmpty()
+                ? state.callSiteWarningBits
+                : emptyToNull(state.callerWarningBitsStack.peek());
+    }
     
     /**
      * Gets the warning bits for the current call site.
@@ -321,6 +347,32 @@ public class WarningBitsRegistry {
             index++;
         }
         return -1;
+    }
+
+    /** Update the invoking Perl frame's hints from a runtime pragma import. */
+    public static void setImportingCallerHints(int hints) {
+        setImportingCallerHints(hints, 1);
+    }
+
+    public static void setImportingCallerHints(int hints, int physicalFrames) {
+        CompilationRuntimeState state = state();
+        int framesToUpdate = Math.min(Math.max(physicalFrames, 0), state.callerHintsStack.size());
+        if (framesToUpdate == 0) {
+            state.callSiteHints = hints;
+        } else {
+            for (int i = 0; i < framesToUpdate; i++) state.callerHintsStack.pop();
+            for (int i = 0; i < framesToUpdate; i++) state.callerHintsStack.push(hints);
+        }
+    }
+
+    public static int getImportingCallerHints() {
+        CompilationRuntimeState state = state();
+        return state.callerHintsStack.isEmpty()
+                ? state.callSiteHints : state.callerHintsStack.peek();
+    }
+
+    private static String emptyToNull(String bits) {
+        return bits == null || bits.isEmpty() ? null : bits;
     }
     
     // ===== %^H (hints hash) support for caller()[10] =====

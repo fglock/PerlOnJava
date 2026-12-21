@@ -14,6 +14,17 @@ priorities and future plans.
 - Support `Syntax::Keyword::Try` finally-only blocks and import options.
 - Apply dynamic `Syntax::Keyword::Try` imports to the active parser in `BEGIN`.
 - Run async `finally` and `defer` cleanup when an awaited future is cancelled.
+- Unicode::Normalize implements `checkFCD`, allowing the bundled `FCD` helper to run.
+- PerlIO: `get_layers(..., details => 1)` reports the UTF-8 layer flag used by Pod::Text.
+- Preserve compiled `CORE::GLOBAL::close` overrides after their global slot is removed.
+- B CV introspection exposes anonymous subroutine start and end statement lines.
+- Storable reports unsupported stored reference types without adding a non-Perl error prefix.
+- Runtime `strict` and `warnings` imports update and restore caller-local hints.
+- `caller` reports the logical call-site package through wrapped calls.
+- Data::Dumper preserves scalar integer context, implicit Unicode regex flags, v-string spelling, and Unicode glob escapes.
+- Imported module tests run from their distribution roots and return failure status when tests fail.
+- Regex: preserve zero-width retry state after failed `/gc` matches that keep `pos`.
+- DBD::SQLite now reports the SQLite version embedded in sqlite-jdbc 3.55.0.0.
 - Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
   classes and backreferences; Joni supplements the JCodings fold tables with the
   pinned Perl fold data.
@@ -32,10 +43,16 @@ priorities and future plans.
 - Tooling: added `make test-perl5-acceptance`, which runs the perl5 core suite
   and compares per-file pass counts with a committed baseline, and
   `make perl5-baseline-update` to refresh that baseline.
+- Add a scalar private-data subset of `Variable::Magic` for XS-dependent modules.
 - Preserve the source package across nested imports and generated evals.
+- Add partial `Scope::Upper` support for `want_at` caller-context queries.
 - Allow Dancer2 CPAN acceptance up to two hours when progress is ongoing.
-- Keep readline diagnostic context for repeated warnings until the handle
-  closes, while preserving implicit ARGV line context after EOF.
+- Preserve readline diagnostic context across both backends and keep repeated
+  warning context until the handle closes, while preserving implicit ARGV line
+  context after EOF.
+- Preserve captured object lifetimes when the interpreter materializes
+  attributed closure instances.
+- Apply interpreter file-test chains ending in `_` to the cached stat data.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
 - Match JVM semantics for skipped lexical declarations, localized hash slices,
@@ -44,6 +61,7 @@ priorities and future plans.
   lvalue returns, special-variable magic, and alias ownership across cleanup.
 - Preserve literal method-invocant immutability through shared runtime argument preparation.
 - Preserve returned values while JVM scopes release their local hash owners.
+- Release autovivified relation hashes when explicit-return locals leave scope.
 - Preserve DBIx::Class result-source attachment across JVM method calls in staged arguments.
 - Preserve blessed glob cleanup on explicit `undef` and create a fresh
   interpreter regex wrapper for each `qr//` evaluation.
@@ -53,7 +71,6 @@ priorities and future plans.
 - Add partial `Scope::Upper` support for `want_at` caller-context queries.
 - Add `meta::get_package`, `meta::get_this_package`, and immediate
   subpackage enumeration for the partial metaprogramming API.
-
 - Reduce generated cleanup and declaration calls for subs with many scalar lexicals.
 - Limit HotSpot C1 inlining so large generated subs compile during short runs.
 - Fix "Use of uninitialized value" warnings: name array and hash elements (`$a[0]`,
@@ -194,6 +211,8 @@ priorities and future plans.
   heredoc and `__DATA__` boundaries, syntax error locations, and useless constants.
 - Preserve package dispatch for autobox factory invocants, accept `pop our
   @ISA`, and load the Object::Pad MOP class through its module path.
+- Preserve package dispatch for autobox factory invocants, accept `pop our @ISA`,
+  and load the Object::Pad MOP class through its module path.
 - Provide the `Const::XS` read-only variable API over PerlOnJava's readonly
   runtime behavior, including nested structures and cyclic references; reject
   missing base packages when their only symbol is `@ISA`.

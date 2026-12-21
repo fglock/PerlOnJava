@@ -541,12 +541,15 @@ sub _dump {
       }
       else {
         local $s->{useqq} = IS_PRE_516_PERL && ($s->{useqq} || $name =~ /[^\x00-\x7f]/) ? 1 : $s->{useqq};
-        $sname = $s->_dump(
-          $name eq 'main::'
-            ? ''
-            : $name,
-          "",
-        );
+        {
+          local $s->{glob_name_quote} = 1;
+          $sname = $s->_dump(
+            $name eq 'main::'
+              ? ''
+              : $name,
+            "",
+          );
+        }
         $sname = '{' . $sname . '}';
       }
       if ($s->{purity}) {
@@ -594,7 +597,10 @@ sub _dump {
     # implementations of Data::Dumper (kind of sort of) but we only test two.
     elsif (!defined &_vstring
        and ref $ref eq 'VSTRING' || eval{Scalar::Util::isvstring($val)}) {
-      $out .= sprintf "v%vd", $val;
+      my $literal = defined &Data::Dumper::_perlonjava_vstring_literal
+        ? Data::Dumper::_perlonjava_vstring_literal($val)
+        : undef;
+      $out .= defined($literal) ? $literal : sprintf("v%vd", $val);
     }
     # \d here would treat "1\x{660}" as a safe decimal number
     # Test::Differences explicitly selects Data::Dumper's pure-Perl renderer.
@@ -611,6 +617,14 @@ sub _dump {
       if ($s->{useqq} or $val =~ tr/\0-\377//c) {
         # Fall back to qq if there's Unicode
         $out .= qquote($val, $s->{useqq});
+        if ($s->{glob_name_quote}) {
+          # Perl's symbol table stores Latin-1 glob-name bytes.  Keep the
+          # byte spelling when the runtime represents those names as Unicode.
+          $out =~ s{\\x\{([0-9a-f]+)\}}{
+            my $code = hex($1);
+            $code <= 0xff ? sprintf('\\%03o', $code) : sprintf('\\x{%x}', $code)
+          }ge;
+        }
       }
       else {
         $out .= _quote($val);

@@ -1,10 +1,13 @@
 package org.perlonjava.runtime.perlmodule;
 
 import org.perlonjava.frontend.semantic.ScopedSymbolTable;
+import org.perlonjava.frontend.parser.SpecialBlockParser;
+import org.perlonjava.runtime.WarningBitsRegistry;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeArray;
 import org.perlonjava.runtime.runtimetypes.RuntimeList;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
+import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 
 import static org.perlonjava.frontend.parser.SpecialBlockParser.getCompileTimePragmaMutationScope;
 
@@ -23,6 +26,20 @@ public class Strict extends PerlModuleBase {
                 else mutationScope.disableStrictOption(HINT_UTF8);
             }
         }
+    }
+
+    private static void updateImportingCallerHints(ScopedSymbolTable scope) {
+        if (scope != null && !SpecialBlockParser.isCompileTimeCodeRunning()) {
+            RuntimeCode.setImportingCallerHints(scope.getStrictOptions());
+        }
+    }
+
+    private static ScopedSymbolTable pragmaMutationScope() {
+        ScopedSymbolTable scope = getCompileTimePragmaMutationScope();
+        if (SpecialBlockParser.isCompileTimeCodeRunning()) return scope;
+        ScopedSymbolTable runtimeScope = scope != null ? scope.snapShot() : new ScopedSymbolTable();
+        runtimeScope.setStrictOptions(WarningBitsRegistry.getImportingCallerHints());
+        return runtimeScope;
     }
 
     // Bitmask for use integer, bytes
@@ -94,7 +111,8 @@ public class Strict extends PerlModuleBase {
      * @return A RuntimeList.
      */
     public static RuntimeList useStrict(RuntimeArray args, int ctx) {
-        ScopedSymbolTable symbolTable = getCompileTimePragmaMutationScope();
+        boolean compileTime = SpecialBlockParser.isCompileTimeCodeRunning();
+        ScopedSymbolTable symbolTable = pragmaMutationScope();
         if (args.size() == 1) {
             // Enable all strict options if no specific category is provided
             int options = HINT_STRICT_REFS | HINT_STRICT_SUBS | HINT_STRICT_VARS;
@@ -121,7 +139,8 @@ public class Strict extends PerlModuleBase {
                 }
             }
         }
-        propagatePragmaFlags(symbolTable);
+        if (compileTime) propagatePragmaFlags(symbolTable);
+        updateImportingCallerHints(symbolTable);
         return new RuntimeScalar().getList();
     }
 
@@ -133,7 +152,8 @@ public class Strict extends PerlModuleBase {
      * @return A RuntimeList.
      */
     public static RuntimeList noStrict(RuntimeArray args, int ctx) {
-        ScopedSymbolTable symbolTable = getCompileTimePragmaMutationScope();
+        boolean compileTime = SpecialBlockParser.isCompileTimeCodeRunning();
+        ScopedSymbolTable symbolTable = pragmaMutationScope();
         if (args.size() == 1) {
             // Disable all strict options if no specific category is provided
             int options = HINT_STRICT_REFS | HINT_STRICT_SUBS | HINT_STRICT_VARS;
@@ -160,7 +180,8 @@ public class Strict extends PerlModuleBase {
                 }
             }
         }
-        propagatePragmaFlags(symbolTable);
+        if (compileTime) propagatePragmaFlags(symbolTable);
+        updateImportingCallerHints(symbolTable);
         return new RuntimeScalar().getList();
     }
 

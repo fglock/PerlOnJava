@@ -2850,6 +2850,8 @@ public class Opcodes {
     /** any block LIST. Format: rd listReg closureReg ctx. */
     public static final short ANY = 666;
 
+    /** Rethrow a captured Perl exception payload without invoking __DIE__ again. Format: payloadReg. */
+    public static final short RETHROW_CAUGHT = 676;
     // Arithmetic with lexical uninitialized-value warning checks. The compiler
     // selects these only when the "uninitialized" category is enabled, so the
     // plain opcodes stay on the warning-free fast path.
@@ -2871,8 +2873,6 @@ public class Opcodes {
     public static final short INTEGER_SUBTRACT_WARN = 674;
     /** use integer multiplication with uninitialized-value warnings. Format: rd rs1 rs2. */
     public static final short INTEGER_MULTIPLY_WARN = 675;
-    /** Rethrow a captured Perl exception payload without invoking __DIE__ again. Format: payloadReg. */
-    public static final short RETHROW_CAUGHT = 676;
 
     private Opcodes() {
     } // Utility class - no instantiation

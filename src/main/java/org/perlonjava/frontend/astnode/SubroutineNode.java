@@ -59,6 +59,23 @@ public class SubroutineNode extends AbstractNode {
         this.sourceEndTokenIndex = sourceEndTokenIndex;
     }
 
+    /** Token used by B::CV->START for the first statement in the CV body. */
+    public int cvStartLocationTokenIndex() {
+        return block instanceof BlockNode body && body.elements != null && !body.elements.isEmpty()
+                ? body.elements.get(0).getIndex() : getIndex();
+    }
+
+    /** Token used by B::CV end metadata for the last statement in the CV body. */
+    public int cvEndLocationTokenIndex() {
+        if (sourceEndTokenIndex > 2) {
+            // The parser records the token after `}`. The preceding token is
+            // either the final statement token or its terminating semicolon.
+            return sourceEndTokenIndex - 2;
+        }
+        return block instanceof BlockNode body && body.elements != null && !body.elements.isEmpty()
+                ? body.elements.get(body.elements.size() - 1).getIndex() : -1;
+    }
+
     /**
      * Accepts a visitor that performs some operation on this node.
      * This method is part of the Visitor design pattern, which allows

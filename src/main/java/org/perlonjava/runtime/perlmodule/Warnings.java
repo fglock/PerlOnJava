@@ -22,6 +22,21 @@ public class Warnings extends PerlModuleBase {
 
     public static final WarningFlags warningManager = new WarningFlags();
 
+    private static void updateImportingCallerBits(ScopedSymbolTable scope) {
+        if (scope != null && !SpecialBlockParser.isCompileTimeCodeRunning()) {
+            RuntimeCode.setImportingCallerWarningBits(scope.getWarningBitsString());
+        }
+    }
+
+    private static ScopedSymbolTable pragmaMutationScope() {
+        ScopedSymbolTable scope = getCurrentScope();
+        if (SpecialBlockParser.isCompileTimeCodeRunning()) return scope;
+        ScopedSymbolTable runtimeScope = scope != null ? scope.snapShot() : new ScopedSymbolTable();
+        String bits = WarningBitsRegistry.getImportingCallerBits();
+        if (bits != null) WarningFlags.setWarningBitsFromString(runtimeScope, bits);
+        return runtimeScope;
+    }
+
     private static void propagatePragmaFlags(ScopedSymbolTable source) {
         ScopedSymbolTable mutationScope = getCompileTimeMutationScope();
         if (source != null && mutationScope != null && mutationScope != source) {
@@ -412,13 +427,15 @@ public class Warnings extends PerlModuleBase {
      * @return A RuntimeList.
      */
     public static RuntimeList useWarnings(RuntimeArray args, int ctx) {
-        ScopedSymbolTable symbolTable = getCurrentScope();
+        boolean compileTime = SpecialBlockParser.isCompileTimeCodeRunning();
+        ScopedSymbolTable symbolTable = pragmaMutationScope();
 
         // If no arguments, enable all warnings (use warnings;)
         if (args.size() == 1) {
             warningManager.initializeEnabledWarnings();
             WarningFlags.registerScopeWarnings(symbolTable.getDisabledWarningCategories());
-            propagatePragmaFlags(symbolTable);
+            if (compileTime) propagatePragmaFlags(symbolTable);
+            updateImportingCallerBits(symbolTable);
             return new RuntimeScalar().getList();
         }
 
@@ -470,7 +487,8 @@ public class Warnings extends PerlModuleBase {
         }
 
         WarningFlags.registerScopeWarnings(symbolTable.getDisabledWarningCategories());
-        propagatePragmaFlags(symbolTable);
+        if (compileTime) propagatePragmaFlags(symbolTable);
+        updateImportingCallerBits(symbolTable);
         return new RuntimeScalar().getList();
     }
 
@@ -518,6 +536,8 @@ public class Warnings extends PerlModuleBase {
      * @return A RuntimeList.
      */
     public static RuntimeList noWarnings(RuntimeArray args, int ctx) {
+        boolean compileTime = SpecialBlockParser.isCompileTimeCodeRunning();
+        ScopedSymbolTable symbolTable = pragmaMutationScope();
         Set<String> categories = new HashSet<>();
         
         if (args.size() <= 1) {
@@ -537,10 +557,10 @@ public class Warnings extends PerlModuleBase {
         
         // Register the full current disabled set so consecutive warning pragmas
         // replace the runtime suppression scope instead of losing earlier changes.
-        ScopedSymbolTable symbolTable = getCurrentScope();
         WarningFlags.registerScopeWarnings(
                 symbolTable != null ? symbolTable.getDisabledWarningCategories() : categories);
-        propagatePragmaFlags(symbolTable);
+        if (compileTime) propagatePragmaFlags(symbolTable);
+        updateImportingCallerBits(symbolTable);
         
         return new RuntimeScalar().getList();
     }

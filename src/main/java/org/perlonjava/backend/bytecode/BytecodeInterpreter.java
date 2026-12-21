@@ -2784,8 +2784,29 @@ public class BytecodeInterpreter {
                             case Opcodes.LOAD_VSTRING -> {
                                 int rd = bytecode[pc++];
                                 int strIndex = bytecode[pc++];
-                                RuntimeScalar vs = new RuntimeScalar(code.stringPool[strIndex]);
+                                String poolValue = code.stringPool[strIndex];
+                                String vstringLiteralText = null;
+                                String vstringValue = poolValue;
+                                String marker = "\u0000PERLONJAVA_VSTRING:";
+                                if (poolValue.startsWith(marker)) {
+                                    int separator = poolValue.indexOf(':', marker.length());
+                                    try {
+                                        int sourceLength = Integer.parseInt(poolValue.substring(
+                                                marker.length(), separator));
+                                        int sourceStart = separator + 1;
+                                        int sourceEnd = sourceStart + sourceLength;
+                                        if (sourceEnd <= poolValue.length()) {
+                                            vstringLiteralText = poolValue.substring(
+                                                    sourceStart, sourceEnd);
+                                            vstringValue = poolValue.substring(sourceEnd);
+                                        }
+                                    } catch (NumberFormatException | StringIndexOutOfBoundsException ignored) {
+                                        // Legacy string-pool entry contains only the value.
+                                    }
+                                }
+                                RuntimeScalar vs = new RuntimeScalar(vstringValue);
                                 vs.type = RuntimeScalarType.VSTRING;
+                                vs.vstringLiteralText = vstringLiteralText;
                                 registers[rd] = vs;
                             }
 
