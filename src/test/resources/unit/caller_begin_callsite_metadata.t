@@ -6,8 +6,12 @@ package CallerBeginCallsiteMetadata::Helper;
 sub location { [caller(0)] }
 sub imported_location { $main::IMPORTED_PACKAGE = scalar caller(0) }
 
+package Test2::Tools::Defer;
+sub def { $main::DEFERRED_PACKAGE = scalar caller(0) }
+
 package main;
 our $IMPORTED_PACKAGE;
+our $DEFERRED_PACKAGE;
 our @CALLER;
 my $expected_line = __LINE__ + 1;
 BEGIN { @CALLER = @{CallerBeginCallsiteMetadata::Helper::location()} }
@@ -23,6 +27,13 @@ BEGIN {
 }
 is($IMPORTED_PACKAGE, 'main',
     'caller in BEGIN reports the package calling an imported sub');
+
+BEGIN {
+    *main::def = \&Test2::Tools::Defer::def;
+    def();
+}
+is($DEFERRED_PACKAGE, 'main',
+    'Test2::Tools::Defer-style def records the BEGIN caller package');
 
 BEGIN {
     require File::Temp;
