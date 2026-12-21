@@ -129,6 +129,7 @@ Proposals and plans for work that is being considered or is in progress.
 | [runtime-pooling-reset-contract.md](runtime-pooling-reset-contract.md) | Runtime Pooling Reset Contract | — |
 | [sbom.md](sbom.md) | SBOM (Software Bill of Materials) for PerlOnJava | Implemented |
 | [scriptingapi.md](scriptingapi.md) | — | — |
+| [shared-backend-call-path.md](shared-backend-call-path.md) | Shared subroutine call path for the JVM and interpreter backends | Proposal, 2026-12-19 |
 | [shared_ast_transformer.md](shared_ast_transformer.md) | Shared AST Transformer for Backend Parity | — |
 | [source_filters.md](source_filters.md) | Source Filters Implementation Design | — |
 | [strict_hints_refactor.md](strict_hints_refactor.md) | Strict/$^H Refactoring Design | Analysis complete, implementation deferred |
