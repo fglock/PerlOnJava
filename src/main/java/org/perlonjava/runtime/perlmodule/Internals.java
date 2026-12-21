@@ -61,6 +61,7 @@ public class Internals extends PerlModuleBase {
             // such as Pod::Coverage can skip imported helpers.
             internals.registerMethod("jperl_is_imported_sub", "jperl_is_imported_sub", "$");
             internals.registerMethod("jperl_cv_start_location", "jperlCvStartLocation", "$");
+            internals.registerMethod("jperl_cv_end_location", "jperlCvEndLocation", "$");
             internals.registerMethod("jperl_cv_backend", "jperlCvBackend", "$");
             internals.registerMethod("jperl_main_backend", "jperlMainBackend", "");
             internals.registerMethod("jperl_eval_backend_start", "jperlEvalBackendStart", "");
@@ -1291,6 +1292,22 @@ public class Internals extends PerlModuleBase {
             file = defFile;
         }
         return new RuntimeList(new RuntimeScalar(file), new RuntimeScalar(line));
+    }
+
+    /** Return the source location of the last statement in a coderef body. */
+    public static RuntimeList jperlCvEndLocation(RuntimeArray args, int ctx) {
+        String file = "-e";
+        if (args.isEmpty() || args.get(0) == null) {
+            return new RuntimeList(new RuntimeScalar(file), new RuntimeScalar(0));
+        }
+        RuntimeScalar scalar = args.get(0).scalar();
+        if (scalar.type != RuntimeScalarType.CODE || !(scalar.value instanceof RuntimeCode code)) {
+            return new RuntimeList(new RuntimeScalar(file), new RuntimeScalar(0));
+        }
+        file = code.cvEndFile != null && !code.cvEndFile.isEmpty()
+                ? code.cvEndFile : code.cvStartFile;
+        if (file == null || file.isEmpty()) file = "-e";
+        return new RuntimeList(new RuntimeScalar(file), new RuntimeScalar(code.cvEndLine));
     }
 
     /** Return the implementation backend of a Perl code reference when known. */

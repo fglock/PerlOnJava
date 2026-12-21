@@ -357,7 +357,20 @@ public class ParsePrimary {
                     parser.tokens.add(insertPos + 1, new LexerToken(LexerTokenType.OPERATOR, "::"));
                     parser.tokens.add(insertPos + 2, new LexerToken(LexerTokenType.IDENTIFIER, "GLOBAL"));
                     parser.tokens.add(insertPos + 3, new LexerToken(LexerTokenType.OPERATOR, "::"));
-                    return SubroutineParser.parseSubroutineCall(parser, false);
+                    Node overrideCall = SubroutineParser.parseSubroutineCall(parser, false);
+                    if (overrideCall instanceof BinaryOperatorNode call
+                            && call.left instanceof OperatorNode codeRef
+                            && codeRef.operator.equals("&")) {
+                        RuntimeScalar overrideRef = GlobalVariable.getGlobalCodeRef(coreGlobalName);
+                        codeRef.setAnnotation("parseTimeCodeRef", overrideRef);
+                        if (overrideRef.value instanceof RuntimeCode runtimeCode
+                                && runtimeCode.defined()) {
+                            codeRef.setAnnotation("retainTargetIfDeletedBeforeCallsiteInstall", true);
+                            codeRef.setAnnotation("deferredDirectCallTarget",
+                                    GlobalVariable.snapshotDeferredDirectCallTarget(overrideRef));
+                        }
+                    }
+                    return overrideCall;
                 }
             }
         }

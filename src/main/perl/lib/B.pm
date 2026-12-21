@@ -240,7 +240,14 @@ package B::CV {
                 return B::NULL->new()
                     if defined($forward_pkg) && length($forward_pkg);
                 $self->_introspect;
-                return B::COP->new($file, $line, $self->{_pkg_name});
+                my $start = B::COP->new($file, $line, $self->{_pkg_name});
+                my @end_loc = Internals->can('jperl_cv_end_location')
+                    ? Internals::jperl_cv_end_location($ref) : ();
+                if (@end_loc >= 2 && $end_loc[1] > $line) {
+                    $start->set_next(B::COP->new(
+                        $end_loc[0] || $file, $end_loc[1], $self->{_pkg_name}));
+                }
+                return $start;
             }
         }
         return B::NULL->new();
@@ -454,7 +461,7 @@ package B::STASH {
 package B::OP {
     sub new {
         my $class = shift;
-        return bless { line => 1 }, $class;
+        return bless { line => 1, next => undef }, $class;
     }
     
     sub line {
@@ -463,9 +470,14 @@ package B::OP {
     }
     
     sub next {
-        # Return B::NULL to terminate traversal (matches real Perl behavior).
-        # Code that walks the optree checks ref($op) eq "B::NULL" to stop.
-        return B::NULL->new();
+        my $self = shift;
+        return $self->{next} || B::NULL->new();
+    }
+
+    sub set_next {
+        my ($self, $next) = @_;
+        $self->{next} = $next;
+        return $self;
     }
 }
 
@@ -493,6 +505,7 @@ package B::COP {
             file => $file // "-e",
             line => $line // 0,
             stash => $stash // 'main',
+            next => undef,
         }, $class;
     }
 
