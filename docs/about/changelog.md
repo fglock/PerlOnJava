@@ -17,6 +17,7 @@ priorities and future plans.
 - Unicode::Normalize implements `checkFCD`, allowing the bundled `FCD` helper to run.
 - PerlIO: `get_layers(..., details => 1)` reports the UTF-8 layer flag used by Pod::Text.
 - Preserve compiled `CORE::GLOBAL::close` overrides after their global slot is removed.
+- Restore the caller's `%^H` localization bit when deferred `CHECK` blocks run.
 - B CV introspection exposes anonymous subroutine start and end statement lines.
 - Storable reports unsupported stored reference types without adding a non-Perl error prefix.
 - Runtime `strict` and `warnings` imports update and restore caller-local hints.

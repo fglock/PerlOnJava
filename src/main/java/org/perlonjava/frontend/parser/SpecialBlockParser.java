@@ -33,6 +33,8 @@ import static org.perlonjava.runtime.runtimetypes.SpecialBlock.*;
  * in Perl scripts, such as BEGIN, END, INIT, CHECK, and UNITCHECK blocks.
  */
 public class SpecialBlockParser {
+    private static final int HINT_LOCALIZE_HH = 0x00020000;
+
 
     private static final ThreadLocal<Deque<ActiveBeginSource>> activeBeginSources =
             ThreadLocal.withInitial(ArrayDeque::new);
@@ -280,6 +282,18 @@ public class SpecialBlockParser {
         // object in %^H from BEGIN and rely on its DESTROY method when the
         // special block ends.
         HintHashRegistry.enterScope();
+        int deferredHintScopeIndex = -1;
+        if ("CHECK".equals(blockName)) {
+            // CHECK is compiled while its containing lexical block is still
+            // active, but runs after that block has ended. Keep the parent
+            // hints while compiling it, but take the %^H localization bit
+            // from the compilation unit's outer scope.
+            deferredHintScopeIndex = parser.ctx.symbolTable.enterScope();
+            int activeHints = parser.ctx.symbolTable.getStrictOptions();
+            int outerHints = parser.ctx.symbolTable.strictOptionsStack.get(0);
+            parser.ctx.symbolTable.setStrictOptions((activeHints & ~HINT_LOCALIZE_HH)
+                    | (outerHints & HINT_LOCALIZE_HH));
+        }
         BlockNode block;
         try {
             // Parse the block content
@@ -432,6 +446,9 @@ public class SpecialBlockParser {
         }
         } finally {
             HintHashRegistry.exitSpecialBlockScope();
+            if (deferredHintScopeIndex >= 0) {
+                parser.ctx.symbolTable.exitScope(deferredHintScopeIndex);
+            }
         }
 
         // After a BEGIN block runs, propagate any compile-time state changes the
