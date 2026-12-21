@@ -671,10 +671,10 @@ public class Attributes extends PerlModuleBase {
                                     + (resultArray.size() > 1 ? "s" : "") + ": " + sb);
                 }
             } finally {
-                // This temporary argument array owns the reference wrapper for
-                // the lexical. Release it before returning so it cannot keep
-                // the lexical's referent alive past the attribute dispatch.
-                callArgs.elements.clear();
+                // This temporary argument array owns a counted element slot for
+                // the reference wrapper. Undefine it so the slot is retired
+                // before lexical cleanup can mistake it for an escaped ref.
+                callArgs.undefine();
                 if (variable instanceof RuntimeScalar scalar
                         && !wasReferencedByScalarReference && scalar.refCount == 0) {
                     // Attribute dispatch passes a temporary reference to the
