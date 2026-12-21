@@ -10,6 +10,7 @@ priorities and future plans.
 - PerlIO: `get_layers(..., details => 1)` reports the UTF-8 layer flag used by Pod::Text.
 - Preserve compiled `CORE::GLOBAL::close` overrides after their global slot is removed.
 - B CV introspection exposes anonymous subroutine start and end statement lines.
+- Storable reports unsupported stored reference types without adding a non-Perl error prefix.
 - Regex: preserve zero-width retry state after failed `/gc` matches that keep `pos`.
 - DBD::SQLite now reports the SQLite version embedded in sqlite-jdbc 3.55.0.0.
 - Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,

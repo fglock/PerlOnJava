@@ -8,12 +8,12 @@ my $callback = sub {
     my $value = 1;
     $value++;
 };
-my $last_statement_line = __LINE__ - 1;
+my $last_statement_line = __LINE__ - 2;
 
 my @lines;
 my $op = B::svref_2object($callback)->START;
 while (ref($op) ne 'B::NULL') {
-    push @lines, $op->line;
+    push @lines, $op->line if $op->can('line');
     $op = $op->next;
 }
 
