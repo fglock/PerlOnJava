@@ -50,6 +50,7 @@ priorities and future plans.
   lvalue returns, special-variable magic, and alias ownership across cleanup.
 - Preserve literal method-invocant immutability through shared runtime argument preparation.
 - Preserve returned values while JVM scopes release their local hash owners.
+- Release autovivified relation hashes when explicit-return locals leave scope.
 - Preserve DBIx::Class result-source attachment across JVM method calls in staged arguments.
 - Preserve blessed glob cleanup on explicit `undef` and create a fresh
   interpreter regex wrapper for each `qr//` evaluation.
