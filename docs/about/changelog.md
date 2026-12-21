@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Unicode::Normalize implements `checkFCD`, allowing the bundled `FCD` helper to run.
 - Regex: preserve zero-width retry state after failed `/gc` matches that keep `pos`.
 - DBD::SQLite now reports the SQLite version embedded in sqlite-jdbc 3.55.0.0.
 - Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
