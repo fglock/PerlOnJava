@@ -525,7 +525,8 @@ package B::COP {
     }
 
     sub next {
-        return B::NULL->new();
+        my $self = shift;
+        return $self->{next} || B::NULL->new();
     }
 }
 
