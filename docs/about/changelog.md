@@ -21,6 +21,7 @@ priorities and future plans.
 - Preserve the source package across nested imports and generated evals.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
+- Resolve bundled module `%INC` paths without treating virtual JAR paths as filesystem paths on Windows.
 
 - Reduce generated cleanup and declaration calls for subs with many scalar lexicals.
 - Limit HotSpot C1 inlining so large generated subs compile during short runs.

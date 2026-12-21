@@ -548,11 +548,13 @@ public class ModuleOperators {
 
             // Check if the filename is an absolute path or starts with ./ or ../
             // and if it exists on the filesystem
+            boolean jarVirtualPath = Jar.isJarPath(searchFileName);
             Path filePath = fullName;
-            if (filePath == null) {
+            if (filePath == null && !jarVirtualPath) {
                 filePath = Paths.get(searchFileName);
             }
-            boolean tryDirectPath = filePath.isAbsolute() || searchFileName.startsWith("./") || searchFileName.startsWith("../");
+            boolean tryDirectPath = !jarVirtualPath && filePath != null
+                    && (filePath.isAbsolute() || searchFileName.startsWith("./") || searchFileName.startsWith("../"));
 
             if (tryDirectPath) {
                 // For absolute or explicit relative paths, resolve using RuntimeIO.getPath
