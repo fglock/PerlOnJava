@@ -1654,6 +1654,7 @@ public class SubroutineParser {
             HintHashRegistry.enterScope();
             BlockNode block;
             int sourceEndTokenIndex;
+            int sourceFinalBodyTokenIndex;
             try {
                 // Parse the block of the subroutine, which contains the actual code.
                 block = ParseBlock.parseBlock(parser);
@@ -1666,6 +1667,8 @@ public class SubroutineParser {
                 }
                 TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
                 sourceEndTokenIndex = parser.tokenIndex;
+                sourceFinalBodyTokenIndex = lastBodyTokenIndex(
+                        parser.tokens, block, sourceEndTokenIndex - 1);
             } finally {
                 HintHashRegistry.exitScope();
             }
@@ -1749,7 +1752,7 @@ public class SubroutineParser {
 
             if (subName == null) {
                 Node result = handleAnonSub(parser, subName, prototype, attributes, block, currentIndex,
-                        sourceEndTokenIndex);
+                        sourceEndTokenIndex, sourceFinalBodyTokenIndex);
                 if (futureAsyncAwaitSub && result instanceof AbstractNode abstractNode) {
                     abstractNode.setAnnotation("futureAsyncAwaitSub", true);
                 }
@@ -1761,7 +1764,8 @@ public class SubroutineParser {
                 String fullName = NameNormalizer.normalizeVariableName(
                         subName, parser.ctx.symbolTable.getCurrentPackage());
                 SubroutineNode runtimeCode = handleAnonSub(
-                        parser, null, prototype, attributes, block, currentIndex, sourceEndTokenIndex);
+                        parser, null, prototype, attributes, block, currentIndex,
+                        sourceEndTokenIndex, sourceFinalBodyTokenIndex);
                 runtimeCode.setAnnotation("functionParametersRuntimeName", fullName);
                 if (parser.functionParametersInstallSub != null) {
                     Node installer = new OperatorNode("&",
@@ -3374,8 +3378,28 @@ public class SubroutineParser {
         throw new PerlCompilerException(parser.tokenIndex, attrMsg, parser.ctx.errorUtil);
     }
 
+    private static int lastBodyTokenIndex(
+            List<LexerToken> tokens, BlockNode block, int closingBraceIndex) {
+        if (block.elements == null || block.elements.isEmpty()) return -1;
+        for (int i = closingBraceIndex - 1; i >= 0; i--) {
+            LexerToken token = tokens.get(i);
+            if (token.type == LexerTokenType.WHITESPACE
+                    || token.type == LexerTokenType.NEWLINE
+                    || ";".equals(token.text)) {
+                continue;
+            }
+            if ("#".equals(token.text)) {
+                while (i >= 0 && tokens.get(i).type != LexerTokenType.NEWLINE) i--;
+                continue;
+            }
+            return i;
+        }
+        return -1;
+    }
+
     private static SubroutineNode handleAnonSub(Parser parser, String subName, String prototype,
-            List<String> attributes, BlockNode block, int currentIndex, int sourceEndTokenIndex) {
+            List<String> attributes, BlockNode block, int currentIndex, int sourceEndTokenIndex,
+            int sourceFinalBodyTokenIndex) {
         // Now we check if the next token is one of the illegal characters that cannot follow a subroutine.
         // These are '(', '{', and '['. If any of these follow, we throw a syntax error.
         LexerToken token = peek(parser);
@@ -3389,7 +3413,7 @@ public class SubroutineParser {
         // compiler attaches the executable body to it later.
         SubroutineNode node =
                 new SubroutineNode(subName, prototype, attributes, block, false, currentIndex,
-                        sourceEndTokenIndex);
+                        sourceEndTokenIndex, sourceFinalBodyTokenIndex);
         Set<String> capturedNames = new HashSet<>();
         Set<String> declared = new HashSet<>();
         block.accept(new VariableCollectorVisitor(capturedNames, declared));

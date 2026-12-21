@@ -32,6 +32,9 @@ public class SubroutineNode extends AbstractNode {
     /** Token immediately after the closing brace, when parsed from source. */
     public int sourceEndTokenIndex = -1;
 
+    /** Last source token in the body, excluding the closing brace. */
+    public int sourceFinalBodyTokenIndex = -1;
+
     /**
      * Constructs a new SubroutineNode with the specified parts.
      *
@@ -59,6 +62,13 @@ public class SubroutineNode extends AbstractNode {
         this.sourceEndTokenIndex = sourceEndTokenIndex;
     }
 
+    public SubroutineNode(String name, String prototype, List<String> attributes, Node block,
+                          boolean useTryCatch, int tokenIndex, int sourceEndTokenIndex,
+                          int sourceFinalBodyTokenIndex) {
+        this(name, prototype, attributes, block, useTryCatch, tokenIndex, sourceEndTokenIndex);
+        this.sourceFinalBodyTokenIndex = sourceFinalBodyTokenIndex;
+    }
+
     /** Token used by B::CV->START for the first statement in the CV body. */
     public int cvStartLocationTokenIndex() {
         return block instanceof BlockNode body && body.elements != null && !body.elements.isEmpty()
@@ -67,9 +77,8 @@ public class SubroutineNode extends AbstractNode {
 
     /** Token used by B::CV end metadata for the last statement in the CV body. */
     public int cvEndLocationTokenIndex() {
+        if (sourceFinalBodyTokenIndex >= 0) return sourceFinalBodyTokenIndex;
         if (sourceEndTokenIndex > 2) {
-            // The parser records the token after `}`. The preceding token is
-            // either the final statement token or its terminating semicolon.
             return sourceEndTokenIndex - 2;
         }
         return block instanceof BlockNode body && body.elements != null && !body.elements.isEmpty()
