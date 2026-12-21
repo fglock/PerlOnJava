@@ -3305,6 +3305,8 @@ public class SubroutineParser {
             int lineNum = sourceLocation.lineNumber();
             CallerStack.push(packageName, fileName, lineNum);
             CallerStack.push("attributes", fileName, lineNum);
+            RuntimeCode.pushSyntheticCallerFrame(packageName, fileName, lineNum,
+                    "(attribute declaration)");
             try {
                 RuntimeList result = RuntimeCode.apply(method, callArgs, RuntimeContextType.LIST);
 
@@ -3314,6 +3316,7 @@ public class SubroutineParser {
                     throwInvalidAttributeError("CODE", resultArray, parser);
                 }
             } finally {
+                RuntimeCode.popSyntheticCallerFrame();
                 CallerStack.pop();
                 CallerStack.pop();
             }

@@ -10,7 +10,8 @@ sub SourceLocation :ATTR(CODE,RAWDATA) {
     push @locations, [$file, $line];
 }
 
-my $named_line = __LINE__ + 1;
+my $named_line = 14;
+#line 14 "attribute_handlers_callback_source_location.t"
 sub named_with_attribute :SourceLocation { }
 
 is($locations[0][0], __FILE__, 'named code attribute reports its source file');
