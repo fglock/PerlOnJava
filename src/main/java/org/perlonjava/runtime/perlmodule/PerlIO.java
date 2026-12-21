@@ -1,5 +1,6 @@
 package org.perlonjava.runtime.perlmodule;
 
+import org.perlonjava.runtime.io.EncodingLayer;
 import org.perlonjava.runtime.io.IOLayer;
 import org.perlonjava.runtime.io.LayeredIOHandle;
 import org.perlonjava.runtime.io.ScalarBackedIO;
@@ -27,6 +28,7 @@ public class PerlIO extends PerlModuleBase {
         try {
             perlio.registerMethod("PerlIO::Layer::find", "find", "$");
             perlio.registerMethod("get_layers", "*;@");
+            perlio.registerMethod("F_UTF8", "F_UTF8", "");
             perlio.registerMethod("import", "importPerlIO", null);
         } catch (NoSuchMethodException e) {
             System.err.println("Warning: Missing PerlIO method: " + e.getMessage());
@@ -54,9 +56,14 @@ public class PerlIO extends PerlModuleBase {
         return new RuntimeList();
     }
 
-    // PerlIO::get_layers($fh, @options) implementation
-    // Return the currently applied layers as a string
-    // Optional arguments like 'output', 'details' are accepted but currently ignored
+    private static final int PERLIO_F_UTF8 = 0x00000800;
+
+    /** PerlIO layer flag used to report UTF-8 encoded data. */
+    public static RuntimeList F_UTF8(RuntimeArray args, int ctx) {
+        return new RuntimeScalar(PERLIO_F_UTF8).getList();
+    }
+
+    // PerlIO::get_layers($fh, @options) implementation.
     public static RuntimeList get_layers(RuntimeArray args, int ctx) {
         RuntimeIO fh = args.get(0).getRuntimeIO();
         if (fh == null) {
@@ -68,17 +75,31 @@ public class PerlIO extends PerlModuleBase {
             return new RuntimeArray().getList();
         }
 
-        // Parse optional arguments (output => 1, details => 1, etc.)
-        // For now, we ignore these options and just return layer names
+        boolean details = false;
+        for (int i = 1; i + 1 < args.size(); i += 2) {
+            if ("details".equals(args.get(i).toString())) {
+                details = args.get(i + 1).getBoolean();
+            }
+        }
 
         RuntimeArray layers = new RuntimeArray();
-        RuntimeArray.push(layers, new RuntimeScalar(isScalarBacked(fh) ? "scalar" : "unix"));
+        addLayerResult(layers, isScalarBacked(fh) ? "scalar" : "unix", 0, details);
         if (fh.ioHandle instanceof LayeredIOHandle layeredIOHandle) {
             for (IOLayer layer : layeredIOHandle.activeLayers) {
-                RuntimeArray.push(layers, new RuntimeScalar(layer.getLayerName()));
+                int flags = layer instanceof EncodingLayer ? PERLIO_F_UTF8 : 0;
+                addLayerResult(layers, layer.getLayerName(), flags, details);
             }
         }
         return layers.getList();
+    }
+
+    private static void addLayerResult(RuntimeArray layers, String name, int flags,
+                                       boolean details) {
+        RuntimeArray.push(layers, new RuntimeScalar(name));
+        if (details) {
+            RuntimeArray.push(layers, new RuntimeScalar(""));
+            RuntimeArray.push(layers, new RuntimeScalar(flags));
+        }
     }
 
     private static boolean isScalarBacked(RuntimeIO fh) {
