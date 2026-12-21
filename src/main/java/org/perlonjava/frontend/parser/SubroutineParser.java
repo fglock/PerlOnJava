@@ -3298,9 +3298,11 @@ public class SubroutineParser {
             // Push caller frames so that Attribute::Handlers can find the source file/line
             // via `caller 2`. Frame 0 = the MODIFY handler, frame 1 = attributes dispatch,
             // frame 2 = the original source location where the attribute was declared.
-            String fileName = parser.ctx.compilerOptions.fileName;
-            int lineNum = parser.ctx.errorUtil != null
-                    ? parser.ctx.errorUtil.getLineNumber(declTokenIndex) : 0;
+            ErrorMessageUtil.SourceLocation sourceLocation = parser.ctx.errorUtil != null
+                    ? parser.ctx.errorUtil.getSourceLocationAccurate(declTokenIndex)
+                    : new ErrorMessageUtil.SourceLocation(parser.ctx.compilerOptions.fileName, 0);
+            String fileName = sourceLocation.fileName();
+            int lineNum = sourceLocation.lineNumber();
             CallerStack.push(packageName, fileName, lineNum);
             CallerStack.push("attributes", fileName, lineNum);
             try {
