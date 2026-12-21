@@ -23,6 +23,13 @@ public class Strict extends PerlModuleBase {
         return hasHintHash ? hints | HINT_LOCALIZE_HH : hints;
     }
 
+    /** Evalbytes inherits lexical hints without localizing the caller's runtime %^H. */
+    public static int forStringEval(int hints, boolean hasHintHash, boolean isEvalbytes) {
+        return isEvalbytes
+                ? hints & ~HINT_LOCALIZE_HH
+                : withHintHashLocalization(hints, hasHintHash);
+    }
+
 
     private static void propagatePragmaFlags(ScopedSymbolTable source) {
         ScopedSymbolTable mutationScope = getCompileTimePragmaMutationScope();

@@ -4418,7 +4418,7 @@ public class BytecodeInterpreter {
                                 int warningScopeId = bytecode[pc++];
                                 int featureFlags = bytecode[pc++];
                                 WarningBitsRegistry.setCallSiteBits(code.stringPool[warningBitsIdx]);
-                                WarningBitsRegistry.setCallSiteHints(hints);
+                                WarningBitsRegistry.setCompiledCallSiteHints(hints);
                                 HintHashRegistry.setCallSiteHintHashId(hintHashId);
                                 org.perlonjava.runtime.FeatureFlagsRegistry
                                         .setCallSiteFeatureFlags(featureFlags);
@@ -4433,7 +4433,7 @@ public class BytecodeInterpreter {
                                 WarningBitsRegistry.setRuntimeWarningBits(code.stringPool[warningBitsIdx]);
                             }
 
-                            case Opcodes.SET_CALL_SITE_HINTS -> WarningBitsRegistry.setCallSiteHints(bytecode[pc++]);
+                            case Opcodes.SET_CALL_SITE_HINTS -> WarningBitsRegistry.setCompiledCallSiteHints(bytecode[pc++]);
 
                             case Opcodes.SET_CALL_SITE_HINT_HASH -> HintHashRegistry.setCallSiteHintHashId(bytecode[pc++]);
 

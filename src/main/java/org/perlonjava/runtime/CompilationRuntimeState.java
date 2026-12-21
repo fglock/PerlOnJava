@@ -34,7 +34,11 @@ public final class CompilationRuntimeState {
     public final Deque<String> callerWarningBitsStack = new ArrayDeque<>();
     public final Deque<Set<String>> callerDisabledWarningCategoriesStack = new ArrayDeque<>();
     public int callSiteHints;
+    /** Compile-time hints at the current source location, isolated from runtime imports. */
+    public int lexicalCallSiteHints;
     public final Deque<Integer> callerHintsStack = new ArrayDeque<>();
+    /** Compile-time caller hints retained separately from runtime pragma imports. */
+    public final Deque<Integer> callerLexicalHintsStack = new ArrayDeque<>();
     public int callSiteFeatureFlags;
     public final Deque<Integer> callerFeatureFlagsStack = new ArrayDeque<>();
     public Map<String, RuntimeScalar> callSiteHintHash = new HashMap<>();
@@ -89,7 +93,9 @@ public final class CompilationRuntimeState {
         callerWarningBitsStack.clear();
         callerDisabledWarningCategoriesStack.clear();
         callSiteHints = 0;
+        lexicalCallSiteHints = 0;
         callerHintsStack.clear();
+        callerLexicalHintsStack.clear();
         callSiteFeatureFlags = 0;
         callerFeatureFlagsStack.clear();
         callSiteHintHash.clear();

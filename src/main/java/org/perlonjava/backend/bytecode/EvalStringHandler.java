@@ -396,8 +396,8 @@ public class EvalStringHandler {
             int inheritedStrictOptions = siteStrictOptions >= 0
                     ? siteStrictOptions
                     : currentCode != null ? currentCode.strictOptions : 0;
-            inheritedStrictOptions = Strict.withHintHashLocalization(
-                    inheritedStrictOptions, !activeHintHash.elements.isEmpty());
+            inheritedStrictOptions = Strict.forStringEval(
+                    inheritedStrictOptions, !activeHintHash.elements.isEmpty(), isEvalbytes);
             int inheritedFeatureFlags = siteFeatureFlags >= 0
                     ? siteFeatureFlags
                     : currentCode != null ? currentCode.featureFlags : 0;
@@ -815,6 +815,10 @@ public class EvalStringHandler {
                     ? callerArgs
                     : new RuntimeArray();
             RuntimeList result;
+            // evalbytes compiles with the call site's lexical hints, but its
+            // runtime body must observe the caller's dynamic %^H value.
+            HintHashRegistry.restoreEvalbytesRuntimeHintHash(
+                    isEvalbytes, activeHintHash, savedHintHash);
             RuntimeCode.incrementEvalDepthForCode(evalCode);
             RuntimeCode.pushActiveEvalSource(evalFileName, perlCode);
             try {

@@ -1084,7 +1084,7 @@ public class EmitBlock {
             mv.visitLdcInsn(blockNode.postBlockStrictOptions);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/WarningBitsRegistry",
-                    "setCallSiteHints",
+                    "setCompiledCallSiteHints",
                     "(I)V", false);
         }
         if (blockNode.postBlockFeatureFlags != null) {

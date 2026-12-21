@@ -285,6 +285,16 @@ public class WarningBitsRegistry {
     public static void setCallSiteHints(CompilationRuntimeState state, int hints) {
         state.callSiteHints = hints;
     }
+
+    /** Set hints emitted from a compiled source location, separate from runtime imports. */
+    public static void setCompiledCallSiteHints(int hints) {
+        setCompiledCallSiteHints(state(), hints);
+    }
+
+    public static void setCompiledCallSiteHints(CompilationRuntimeState state, int hints) {
+        state.callSiteHints = hints;
+        state.lexicalCallSiteHints = hints;
+    }
     
     /**
      * Gets the $^H value for the current call site.
@@ -309,6 +319,7 @@ public class WarningBitsRegistry {
 
     public static void pushCallerHints(CompilationRuntimeState state) {
         state.callerHintsStack.push(state.callSiteHints);
+        state.callerLexicalHintsStack.push(state.lexicalCallSiteHints);
     }
     
     /**
@@ -323,6 +334,9 @@ public class WarningBitsRegistry {
         Deque<Integer> stack = state.callerHintsStack;
         if (!stack.isEmpty()) {
             stack.pop();
+        }
+        if (!state.callerLexicalHintsStack.isEmpty()) {
+            state.lexicalCallSiteHints = state.callerLexicalHintsStack.pop();
         }
     }
     
@@ -345,6 +359,16 @@ public class WarningBitsRegistry {
                 return hints;
             }
             index++;
+        }
+        return -1;
+    }
+
+    /** Gets a caller's lexical hints before any runtime pragma import changed them. */
+    public static int getCallerLexicalHintsAtFrame(int frame) {
+        if (frame < 0) return -1;
+        int index = 0;
+        for (int hints : state().callerLexicalHintsStack) {
+            if (index++ == frame) return hints;
         }
         return -1;
     }

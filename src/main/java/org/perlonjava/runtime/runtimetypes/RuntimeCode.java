@@ -7918,8 +7918,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // IMPORTANT: The parseSymbolTable starts with the captured flags so that
             // the eval code is parsed with the correct feature/strict/warning context
             ScopedSymbolTable parseSymbolTable = capturedSymbolTable.snapShot();
-            parseSymbolTable.setStrictOptions(Strict.withHintHashLocalization(
-                    parseSymbolTable.getStrictOptions(), !capturedHintHash.elements.isEmpty()));
+            parseSymbolTable.setStrictOptions(Strict.forStringEval(
+                    parseSymbolTable.getStrictOptions(), !capturedHintHash.elements.isEmpty(),
+                    ctx.isEvalbytes));
             seedEvalOurAliases(parseSymbolTable, capturedSymbolTable);
             parseSymbolTable.setCurrentPackage(currentPackage, ClassRegistry.isClass(currentPackage));
             // BEGIN blocks execute while eval STRING is parsed. Point the
@@ -8592,8 +8593,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         ctx.evalCachedParseSymbolTable != null
                                 ? ctx.evalCachedParseSymbolTable
                                 : capturedSymbolTable.snapShot();
-                parseSymbolTable.setStrictOptions(Strict.withHintHashLocalization(
-                        parseSymbolTable.getStrictOptions(), !activeHintHash.elements.isEmpty()));
+                parseSymbolTable.setStrictOptions(Strict.forStringEval(
+                        parseSymbolTable.getStrictOptions(), !activeHintHash.elements.isEmpty(),
+                        ctx.isEvalbytes));
                 WarningBitsRegistry.setCallSiteHints(parseSymbolTable.getStrictOptions());
                 seedEvalOurAliases(parseSymbolTable, capturedSymbolTable);
                 parseSymbolTable.setCurrentPackage(
@@ -8996,6 +8998,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             compilationLock.close();
 
             // Execute the interpreted code
+            // evalbytes compiles with the call site's lexical hints, while its
+            // runtime body observes the caller's dynamic %^H value.
+            HintHashRegistry.restoreEvalbytesRuntimeHintHash(
+                    ctx.isEvalbytes, activeHintHash, savedHintHash);
             // Track eval depth for $^S support
             incrementEvalDepthForCode(interpretedCode);
             pushActiveEvalSource(evalFilename, evalString);
@@ -10066,7 +10072,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 WarningBitsRegistry.pushCallerHints(compilationState);
                 HintHashRegistry.pushCallerHintHash(compilationState);
                 org.perlonjava.runtime.FeatureFlagsRegistry.pushCallerFeatureFlags(compilationState);
-                WarningBitsRegistry.setCallSiteHints(compilationState, code.lexicalHints);
+                WarningBitsRegistry.setCompiledCallSiteHints(compilationState, code.lexicalHints);
                 try {
                     if (cachedRuntime != null && code.compilerSupplier == null
                             && (code.boundRuntime == null || code.boundRuntime == cachedRuntime)
@@ -12442,7 +12448,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 HintHashRegistry.setCallSiteHintHashId(callerHintHashId);
             }
             org.perlonjava.runtime.FeatureFlagsRegistry.pushCallerFeatureFlags(compilationState);
-            WarningBitsRegistry.setCallSiteHints(compilationState, code.lexicalHints);
+            WarningBitsRegistry.setCompiledCallSiteHints(compilationState, code.lexicalHints);
             int cleanupMark = MyVarCleanupStack.pushMark();
             // Establish a function-scoped mortal boundary so that
             // statement-boundary flushAboveMark() inside this function
@@ -12924,8 +12930,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             evalScope.setCurrentPackage(caller.packageName, false);
         }
         if (!evalScope.strictOptionsStack.isEmpty()) {
+            int lexicalHints = WarningBitsRegistry.getCallerLexicalHintsAtFrame(0);
+            if (lexicalHints < 0) {
+                lexicalHints = WarningBitsRegistry.getCallerHintsAtFrame(0);
+            }
             evalScope.strictOptionsStack.set(evalScope.strictOptionsStack.size() - 1,
-                    WarningBitsRegistry.getCallerHintsAtFrame(0));
+                    lexicalHints);
         }
         if (!evalScope.featureFlagsStack.isEmpty()) {
             evalScope.featureFlagsStack.set(evalScope.featureFlagsStack.size() - 1,
@@ -13409,7 +13419,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 // Save caller's call-site hint hash so caller()[10] can retrieve them
                 HintHashRegistry.pushCallerHintHash(compilationState);
                 org.perlonjava.runtime.FeatureFlagsRegistry.pushCallerFeatureFlags(compilationState);
-                WarningBitsRegistry.setCallSiteHints(compilationState, code.lexicalHints);
+                WarningBitsRegistry.setCompiledCallSiteHints(compilationState, code.lexicalHints);
                 int cleanupMark = MyVarCleanupStack.pushMark();
                 MortalList.pushMark();
                 boolean returnedTailCall = false;
@@ -13858,7 +13868,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 // Save caller's call-site hint hash so caller()[10] can retrieve them
                 HintHashRegistry.pushCallerHintHash(compilationState);
                 org.perlonjava.runtime.FeatureFlagsRegistry.pushCallerFeatureFlags(compilationState);
-                WarningBitsRegistry.setCallSiteHints(compilationState, code.lexicalHints);
+                WarningBitsRegistry.setCompiledCallSiteHints(compilationState, code.lexicalHints);
                 int cleanupMark = MyVarCleanupStack.pushMark();
                 MortalList.pushMark();
                 boolean returnedTailCall = false;
