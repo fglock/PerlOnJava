@@ -298,8 +298,6 @@ public class ParsePrimary {
                     OperatorNode codeRef = new OperatorNode("&",
                             new IdentifierNode(coreGlobalName, startIndex), startIndex);
                     codeRef.setAnnotation("directNamedCall", true);
-                    codeRef.setAnnotation("parseTimeCodeRef",
-                            GlobalVariable.getGlobalCodeRef(coreGlobalName));
                     return new BinaryOperatorNode("(", codeRef,
                             new ListNode(startIndex), startIndex);
                 }
@@ -361,13 +359,15 @@ public class ParsePrimary {
                     if (overrideCall instanceof BinaryOperatorNode call
                             && call.left instanceof OperatorNode codeRef
                             && codeRef.operator.equals("&")) {
-                        RuntimeScalar overrideRef = GlobalVariable.getGlobalCodeRef(coreGlobalName);
-                        codeRef.setAnnotation("parseTimeCodeRef", overrideRef);
-                        if (overrideRef.value instanceof RuntimeCode runtimeCode
-                                && runtimeCode.defined()) {
-                            codeRef.setAnnotation("retainTargetIfDeletedBeforeCallsiteInstall", true);
-                            codeRef.setAnnotation("deferredDirectCallTarget",
-                                    GlobalVariable.snapshotDeferredDirectCallTarget(overrideRef));
+                        if (!operator.equals("caller")) {
+                            RuntimeScalar overrideRef = GlobalVariable.getGlobalCodeRef(coreGlobalName);
+                            codeRef.setAnnotation("parseTimeCodeRef", overrideRef);
+                            if (overrideRef.value instanceof RuntimeCode runtimeCode
+                                    && runtimeCode.defined()) {
+                                codeRef.setAnnotation("retainTargetIfDeletedBeforeCallsiteInstall", true);
+                                codeRef.setAnnotation("deferredDirectCallTarget",
+                                        GlobalVariable.snapshotDeferredDirectCallTarget(overrideRef));
+                            }
                         }
                     }
                     return overrideCall;
