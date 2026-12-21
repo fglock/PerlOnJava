@@ -412,6 +412,11 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
         return patternByteBacked;
     }
 
+    /** Whether the compiled source contains syntax that promotes matching to Unicode. */
+    public boolean hasUnicodePromotingPatternSyntax() {
+        return unicodePromotingPatternSyntax;
+    }
+
     String userPropertyPackage() {
         return userPropertyPackage;
     }
