@@ -3082,7 +3082,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         if (scalar.type != INTEGER
                 && !(scalar.type == DOUBLE && scalar.integerContextSeen)
-                && (!scalar.numericContextSeen || !(scalar.type == STRING || scalar.type == BYTE_STRING))) {
+                && !(scalar.integerContextSeen
+                        && (scalar.type == STRING || scalar.type == BYTE_STRING))) {
             return false;
         }
         String s = scalar.toString();
@@ -3556,6 +3557,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     public long getLong() {
+        if (type == DOUBLE) integerContextSeen = true;
+        if (type == STRING || type == BYTE_STRING) integerContextSeen = true;
         // Cases 0-8 are listed in order from RuntimeScalarType, and compile to fast tableswitch
         return switch (type) {
             case INTEGER -> ((Number) value).longValue();
