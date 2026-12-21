@@ -10788,7 +10788,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         pkg = callSitePackage;
                     }
                 }
-                if (requestedFrame == 0 && SpecialBlockParser.isExecutingBeginBlock()) {
+                if (requestedFrame == 0 && locationFrameInfo.size() > 2
+                        && SpecialBlockParser.isExecutingBeginCallSite(
+                                locationFrameInfo.get(1), locationFrameInfo.get(2))) {
                     String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
                     if (callSitePackage != null && !callSitePackage.isEmpty()) {
                         pkg = callSitePackage;
@@ -10805,7 +10807,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         && callSitePackage != null && !callSitePackage.isEmpty()) {
                     pkg = callSitePackage;
                 }
-                if (requestedFrame == 0 && SpecialBlockParser.isExecutingBeginBlock()
+                if (requestedFrame == 0 && locationFrameInfo.size() > 2
+                        && SpecialBlockParser.isExecutingBeginCallSite(
+                                locationFrameInfo.get(1), locationFrameInfo.get(2))
                         && callSitePackage != null && !callSitePackage.isEmpty()) {
                     pkg = callSitePackage;
                 }

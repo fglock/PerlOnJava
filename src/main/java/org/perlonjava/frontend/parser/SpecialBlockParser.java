@@ -34,22 +34,41 @@ import static org.perlonjava.runtime.runtimetypes.SpecialBlock.*;
  */
 public class SpecialBlockParser {
 
-    private static final ThreadLocal<Integer> activeBeginBlockDepth =
-            ThreadLocal.withInitial(() -> 0);
+    private static final ThreadLocal<Deque<ActiveBeginSource>> activeBeginSources =
+            ThreadLocal.withInitial(ArrayDeque::new);
 
-    /** Whether a user BEGIN phaser is executing, rather than a use/no import. */
-    public static boolean isExecutingBeginBlock() {
-        return activeBeginBlockDepth.get() > 0;
+    /** Whether the reported caller location belongs to an active user BEGIN body. */
+    public static boolean isExecutingBeginCallSite(String fileName, String lineText) {
+        if (fileName == null || lineText == null) return false;
+        int line;
+        try {
+            line = Integer.parseInt(lineText);
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+        Deque<ActiveBeginSource> sources = activeBeginSources.get();
+        if (sources.isEmpty()) return false;
+        ActiveBeginSource source = sources.peek();
+        return source.fileName() != null && source.fileName().equals(fileName)
+                && line >= source.firstLine() && line <= source.lastLine();
     }
 
-    private static void enterBeginBlock() {
-        activeBeginBlockDepth.set(activeBeginBlockDepth.get() + 1);
+    private static void enterBeginBlock(Parser parser, Node block,
+                                        LineDirectiveLocation callerLocation, int endTokenIndex) {
+        ErrorMessageUtil.SourceLocation start =
+                parser.ctx.errorUtil.getSourceLocationAccurate(block.getIndex());
+        ErrorMessageUtil.SourceLocation end =
+                parser.ctx.errorUtil.getSourceLocationAccurate(endTokenIndex);
+        String fileName = callerLocation != null ? callerLocation.fileName() : start.fileName();
+        int firstLine = callerLocation != null ? callerLocation.lineNumber() : start.lineNumber();
+        int lastLine = callerLocation != null ? callerLocation.lineNumber() : end.lineNumber();
+        activeBeginSources.get().push(new ActiveBeginSource(fileName, firstLine, lastLine));
     }
 
     private static void exitBeginBlock() {
-        int depth = activeBeginBlockDepth.get() - 1;
-        if (depth <= 0) activeBeginBlockDepth.remove();
-        else activeBeginBlockDepth.set(depth);
+        Deque<ActiveBeginSource> sources = activeBeginSources.get();
+        if (!sources.isEmpty()) sources.pop();
+        if (sources.isEmpty()) activeBeginSources.remove();
     }
 
     private static ScopedSymbolTable symbolTable = new ScopedSymbolTable();
@@ -704,7 +723,9 @@ public class SpecialBlockParser {
                 try {
                     ParserExtensionRegistry.pushActiveParser(parser);
                     try {
-                        if (blockPhase.equals("BEGIN")) enterBeginBlock();
+                        if (blockPhase.equals("BEGIN")) {
+                            enterBeginBlock(parser, block, callerLocation, tokenIndex);
+                        }
                         try {
                             result = PerlLanguageProvider.executePerlAST(
                                     new BlockNode(nodes, tokenIndex),
@@ -911,5 +932,8 @@ public class SpecialBlockParser {
     }
 
     private record LineDirectiveLocation(String fileName, int lineNumber, int tokenIndex) {
+    }
+
+    private record ActiveBeginSource(String fileName, int firstLine, int lastLine) {
     }
 }
