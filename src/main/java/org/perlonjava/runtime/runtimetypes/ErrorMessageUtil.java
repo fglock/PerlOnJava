@@ -20,6 +20,7 @@ public class ErrorMessageUtil {
     private String rawSourceText;
     private int lastLineNumber;
     private volatile int[] physicalLineNumbers;
+    private volatile int physicalLineNumbersTokenCount = -1;
     private volatile SourceDirectiveIndex sourceDirectiveIndex;
     // Round 25: lazy – allocated only when a literal quote range is actually added.
     // Most eval strings contain no heredocs or qw/qq constructs, so the list is
@@ -121,6 +122,7 @@ public class ErrorMessageUtil {
     public void updateTokens(List<LexerToken> newTokens) {
         this.tokens = newTokens;
         this.physicalLineNumbers = null;
+        this.physicalLineNumbersTokenCount = -1;
         this.sourceDirectiveIndex = null;
     }
 
@@ -678,13 +680,17 @@ public class ErrorMessageUtil {
         if (index < 0 || tokens == null || tokens.isEmpty()) {
             return 1;
         }
+        int tokenCount = tokens.size();
         int[] lineNumbers = physicalLineNumbers;
-        if (lineNumbers == null) {
+        if (lineNumbers == null || physicalLineNumbersTokenCount != tokenCount) {
             synchronized (this) {
                 lineNumbers = physicalLineNumbers;
-                if (lineNumbers == null) {
+                tokenCount = tokens.size();
+                if (lineNumbers == null || physicalLineNumbersTokenCount != tokenCount) {
                     lineNumbers = buildPhysicalLineNumbers();
                     physicalLineNumbers = lineNumbers;
+                    physicalLineNumbersTokenCount = tokens.size();
+                    sourceDirectiveIndex = null;
                 }
             }
         }
@@ -694,6 +700,7 @@ public class ErrorMessageUtil {
     /** Round 35: inject pre-computed array to skip buildPhysicalLineNumbers() on warm eval path. */
     public void injectPhysicalLineNumbers(int[] arr) {
         this.physicalLineNumbers = arr;
+        this.physicalLineNumbersTokenCount = arr == null ? -1 : arr.length;
     }
 
     /** Round 35: return the cached array (null if not yet computed). */
