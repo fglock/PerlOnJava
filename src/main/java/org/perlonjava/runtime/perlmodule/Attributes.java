@@ -670,7 +670,7 @@ public class Attributes extends PerlModuleBase {
                 // This temporary argument array owns the reference wrapper for
                 // the lexical. Release it before returning so it cannot keep
                 // the lexical's referent alive past the attribute dispatch.
-                callArgs.clear();
+                callArgs.elements.clear();
                 CallerStack.pop();
                 CallerStack.pop();
             }

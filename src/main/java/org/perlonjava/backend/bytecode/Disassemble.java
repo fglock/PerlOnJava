@@ -216,20 +216,20 @@ public class Disassemble {
                         strIdx = interpretedCode.bytecode[pc++];
                         sb.append("LOAD_VSTRING r").append(rd).append(" = v\"");
                         if (interpretedCode.stringPool != null && strIdx < interpretedCode.stringPool.length) {
-                            String value = interpretedCode.stringPool[strIdx];
+                            String encoded = interpretedCode.stringPool[strIdx];
                             String marker = "\u0000PERLONJAVA_VSTRING:";
-                            if (value.startsWith(marker)) {
+                            if (encoded.startsWith(marker)) {
                                 try {
-                                    int separator = value.indexOf(':', marker.length());
-                                    int sourceLength = Integer.parseInt(value.substring(
+                                    int separator = encoded.indexOf(':', marker.length());
+                                    int sourceLength = Integer.parseInt(encoded.substring(
                                             marker.length(), separator));
                                     int valueStart = separator + 1 + sourceLength;
-                                    if (valueStart <= value.length()) value = value.substring(valueStart);
+                                    if (valueStart <= encoded.length()) encoded = encoded.substring(valueStart);
                                 } catch (NumberFormatException | StringIndexOutOfBoundsException ignored) {
                                     // Legacy string-pool entry contains only the value.
                                 }
                             }
-                            sb.append(value);
+                            sb.append(encoded);
                         }
                         sb.append("\"\n");
                         break;

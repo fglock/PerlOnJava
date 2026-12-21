@@ -103,7 +103,8 @@ public class UnicodeNormalize extends PerlModuleBase {
     /** Return true when the input is in Fast C or D normalization form. */
     public static RuntimeList checkFCD(RuntimeArray args, int ctx) {
         String input = args.get(0).toString();
-        return new RuntimeScalar(Normalizer2.getFCDInstance().isNormalized(input) ? 1 : "").getList();
+        Normalizer2 fcd = Normalizer2.getInstance(null, "nfc", Normalizer2.Mode.FCD);
+        return new RuntimeScalar(fcd.isNormalized(input) ? 1 : "").getList();
     }
 
     /**
