@@ -3815,6 +3815,27 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return null;
     }
 
+    /** Propagate a runtime pragma mutation through compiler wrappers for its caller. */
+    public static void setImportingCallerHints(int hints) {
+        int physicalFrames = importingCallerPhysicalFrameCount();
+        WarningBitsRegistry.setImportingCallerHints(hints, physicalFrames);
+    }
+
+    public static void setImportingCallerWarningBits(String bits) {
+        int physicalFrames = importingCallerPhysicalFrameCount();
+        WarningBitsRegistry.setImportingCallerBits(bits, physicalFrames);
+    }
+
+    private static int importingCallerPhysicalFrameCount() {
+        java.util.List<RuntimeCode> codes = new java.util.ArrayList<>(activeCodeStack());
+        int physicalFrames = 1;
+        for (int i = 0; i + 1 < codes.size()
+                && isCompilerWrapperPair(codes.get(i), codes.get(i + 1)); i++) {
+            physicalFrames++;
+        }
+        return physicalFrames;
+    }
+
     private static RuntimeScalar callerWantarrayScalar(Integer callContext) {
         if (callContext == null) {
             return RuntimeScalarCache.scalarUndef;

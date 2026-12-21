@@ -24,7 +24,7 @@ public class Warnings extends PerlModuleBase {
 
     private static void updateImportingCallerBits(ScopedSymbolTable scope) {
         if (scope != null && !SpecialBlockParser.isCompileTimeCodeRunning()) {
-            WarningBitsRegistry.setImportingCallerBits(scope.getWarningBitsString());
+            RuntimeCode.setImportingCallerWarningBits(scope.getWarningBitsString());
         }
     }
 

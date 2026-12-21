@@ -121,12 +121,20 @@ public class WarningBitsRegistry {
 
     /** Update the invoking Perl frame's warning bits from a runtime pragma import. */
     public static void setImportingCallerBits(String bits) {
+        setImportingCallerBits(bits, 1);
+    }
+
+    public static void setImportingCallerBits(String bits, int physicalFrames) {
         CompilationRuntimeState state = state();
-        if (state.callerWarningBitsStack.isEmpty()) {
+        int framesToUpdate = Math.min(Math.max(physicalFrames, 0),
+                state.callerWarningBitsStack.size());
+        if (framesToUpdate == 0) {
             state.callSiteWarningBits = bits;
         } else {
-            state.callerWarningBitsStack.pop();
-            state.callerWarningBitsStack.push(bits != null ? bits : "");
+            for (int i = 0; i < framesToUpdate; i++) state.callerWarningBitsStack.pop();
+            for (int i = 0; i < framesToUpdate; i++) {
+                state.callerWarningBitsStack.push(bits != null ? bits : "");
+            }
         }
     }
 
@@ -343,12 +351,17 @@ public class WarningBitsRegistry {
 
     /** Update the invoking Perl frame's hints from a runtime pragma import. */
     public static void setImportingCallerHints(int hints) {
+        setImportingCallerHints(hints, 1);
+    }
+
+    public static void setImportingCallerHints(int hints, int physicalFrames) {
         CompilationRuntimeState state = state();
-        if (state.callerHintsStack.isEmpty()) {
+        int framesToUpdate = Math.min(Math.max(physicalFrames, 0), state.callerHintsStack.size());
+        if (framesToUpdate == 0) {
             state.callSiteHints = hints;
         } else {
-            state.callerHintsStack.pop();
-            state.callerHintsStack.push(hints);
+            for (int i = 0; i < framesToUpdate; i++) state.callerHintsStack.pop();
+            for (int i = 0; i < framesToUpdate; i++) state.callerHintsStack.push(hints);
         }
     }
 

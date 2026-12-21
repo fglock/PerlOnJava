@@ -8423,18 +8423,12 @@ public class BytecodeCompiler implements Visitor {
         if (errorUtil == null) {
             return;
         }
-        // The SubroutineNode owns the declaration token location. Its block
-        // index is a child token and can point at the wrong line for adjacent
-        // anonymous subs, so use the node location for the CV start metadata.
-        var loc = errorUtil.getSourceLocationAccurate(node.getIndex());
+        var loc = errorUtil.getSourceLocationAccurate(node.cvStartLocationTokenIndex());
         code.cvStartLine = loc.lineNumber();
         if (loc.fileName() != null && !loc.fileName().isEmpty()) {
             code.cvStartFile = loc.fileName();
         }
-        int endLocationToken = node.block instanceof BlockNode block
-                && block.elements != null && !block.elements.isEmpty()
-                ? block.elements.get(block.elements.size() - 1).getIndex()
-                : node.sourceEndTokenIndex > 2 ? node.sourceEndTokenIndex - 3 : -1;
+        int endLocationToken = node.cvEndLocationTokenIndex();
         if (endLocationToken >= 0) {
             var endLoc = errorUtil.getSourceLocationAccurate(endLocationToken);
             code.cvEndFile = endLoc.fileName();

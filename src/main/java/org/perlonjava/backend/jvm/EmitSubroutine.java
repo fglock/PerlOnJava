@@ -547,10 +547,7 @@ public class EmitSubroutine {
                     "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;IIII)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
                     false);
             emitFunctionParametersMetadata(mv, node.block);
-            int endLocationToken = node.block instanceof BlockNode block
-                    && block.elements != null && !block.elements.isEmpty()
-                    ? block.elements.get(block.elements.size() - 1).getIndex()
-                    : node.sourceEndTokenIndex > 2 ? node.sourceEndTokenIndex - 3 : -1;
+            int endLocationToken = node.cvEndLocationTokenIndex();
             if (ctx.errorUtil != null && endLocationToken >= 0) {
                 var endLocation = ctx.errorUtil.getSourceLocationAccurate(endLocationToken);
                 if (endLocation.fileName() != null && endLocation.lineNumber() > 0) {

@@ -2,11 +2,12 @@ package org.perlonjava.runtime.perlmodule;
 
 import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.frontend.parser.SpecialBlockParser;
+import org.perlonjava.runtime.WarningBitsRegistry;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeArray;
 import org.perlonjava.runtime.runtimetypes.RuntimeList;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
-import org.perlonjava.runtime.WarningBitsRegistry;
+import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 
 import static org.perlonjava.frontend.parser.SpecialBlockParser.getCompileTimePragmaMutationScope;
 
@@ -29,7 +30,7 @@ public class Strict extends PerlModuleBase {
 
     private static void updateImportingCallerHints(ScopedSymbolTable scope) {
         if (scope != null && !SpecialBlockParser.isCompileTimeCodeRunning()) {
-            WarningBitsRegistry.setImportingCallerHints(scope.getStrictOptions());
+            RuntimeCode.setImportingCallerHints(scope.getStrictOptions());
         }
     }
 
