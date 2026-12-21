@@ -118,6 +118,24 @@ public class WarningBitsRegistry {
     public static void setCallSiteBits(String bits) {
         state().callSiteWarningBits = bits;
     }
+
+    /** Update the invoking Perl frame's warning bits from a runtime pragma import. */
+    public static void setImportingCallerBits(String bits) {
+        CompilationRuntimeState state = state();
+        if (state.callerWarningBitsStack.isEmpty()) {
+            state.callSiteWarningBits = bits;
+        } else {
+            state.callerWarningBitsStack.pop();
+            state.callerWarningBitsStack.push(bits != null ? bits : "");
+        }
+    }
+
+    public static String getImportingCallerBits() {
+        CompilationRuntimeState state = state();
+        return state.callerWarningBitsStack.isEmpty()
+                ? state.callSiteWarningBits
+                : emptyToNull(state.callerWarningBitsStack.peek());
+    }
     
     /**
      * Gets the warning bits for the current call site.
@@ -321,6 +339,27 @@ public class WarningBitsRegistry {
             index++;
         }
         return -1;
+    }
+
+    /** Update the invoking Perl frame's hints from a runtime pragma import. */
+    public static void setImportingCallerHints(int hints) {
+        CompilationRuntimeState state = state();
+        if (state.callerHintsStack.isEmpty()) {
+            state.callSiteHints = hints;
+        } else {
+            state.callerHintsStack.pop();
+            state.callerHintsStack.push(hints);
+        }
+    }
+
+    public static int getImportingCallerHints() {
+        CompilationRuntimeState state = state();
+        return state.callerHintsStack.isEmpty()
+                ? state.callSiteHints : state.callerHintsStack.peek();
+    }
+
+    private static String emptyToNull(String bits) {
+        return bits == null || bits.isEmpty() ? null : bits;
     }
     
     // ===== %^H (hints hash) support for caller()[10] =====

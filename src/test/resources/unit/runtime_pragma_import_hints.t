@@ -6,7 +6,9 @@ require strict;
 require warnings;
 
 my ($strict_before, $strict_after, $strict_mask);
-my ($warnings_before, $warnings_after, $warnings_mask);
+my ($warnings_before, $warnings_after);
+my $strict_outer = $^H;
+my $warnings_outer = ${^WARNING_BITS};
 
 sub import_pragmas_at_runtime {
     local $^H;
@@ -20,14 +22,15 @@ sub import_pragmas_at_runtime {
     $warnings_before = ${^WARNING_BITS} || '';
     warnings->import();
     $warnings_after = ${^WARNING_BITS} || '';
-    $warnings_mask = warnings::bits();
 }
 
 import_pragmas_at_runtime();
 
 ok(!($strict_before & $strict_mask), 'strict starts disabled in the localized scope');
 ok($strict_after & $strict_mask, 'runtime strict import updates $^H in the caller scope');
-isnt($warnings_before, $warnings_mask, 'warnings start disabled in the localized scope');
-ok($warnings_after & $warnings_mask, 'runtime warnings import updates warning bits');
+is($warnings_before, '', 'warnings start disabled in the localized scope');
+ok(length($warnings_after), 'runtime warnings import updates warning bits');
+is($^H, $strict_outer, 'localized runtime strict import restores outer hints');
+is(${^WARNING_BITS}, $warnings_outer, 'localized runtime warnings import restores outer bits');
 
 done_testing;

@@ -10047,8 +10047,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     }
                     return code.apply(args, callContext);
                 } finally {
-                    WarningBitsRegistry.setCallSiteHints(compilationState, callerCallSiteHints);
-                    WarningBitsRegistry.setCallSiteBits(callerCallSiteWarningBits);
+                    int restoredCallerHints = WarningBitsRegistry.getCallerHintsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteHints(compilationState,
+                            restoredCallerHints >= 0 ? restoredCallerHints : callerCallSiteHints);
+                    String restoredCallerBits = WarningBitsRegistry.getCallerBitsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteBits(restoredCallerBits != null
+                            ? restoredCallerBits : callerCallSiteWarningBits);
                     HintHashRegistry.popCallerHintHash(compilationState);
                     org.perlonjava.runtime.FeatureFlagsRegistry.popCallerFeatureFlags(compilationState);
                     WarningBitsRegistry.popCallerHints(compilationState);
@@ -12643,8 +12647,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     MyVarCleanupStack.popMark(cleanupMark);
                 }
                 MortalList.restoreForeachSourceOwnerDepth(foreachSourceOwnerDepth);
-                WarningBitsRegistry.setCallSiteHints(compilationState, callerCallSiteHints);
-                WarningBitsRegistry.setCallSiteBits(callerCallSiteWarningBits);
+                int restoredCallerHints = WarningBitsRegistry.getCallerHintsAtFrame(0);
+                WarningBitsRegistry.setCallSiteHints(compilationState,
+                        restoredCallerHints >= 0 ? restoredCallerHints : callerCallSiteHints);
+                String restoredCallerBits = WarningBitsRegistry.getCallerBitsAtFrame(0);
+                WarningBitsRegistry.setCallSiteBits(restoredCallerBits != null
+                        ? restoredCallerBits : callerCallSiteWarningBits);
                 HintHashRegistry.popCallerHintHash(compilationState);
                 org.perlonjava.runtime.FeatureFlagsRegistry.popCallerFeatureFlags(compilationState);
                 WarningBitsRegistry.popCallerHints(compilationState);
@@ -13444,8 +13452,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         MortalList.popMark();
                         MyVarCleanupStack.popMark(cleanupMark);
                     }
-                    WarningBitsRegistry.setCallSiteHints(compilationState, callerCallSiteHints);
-                    WarningBitsRegistry.setCallSiteBits(callerCallSiteWarningBits);
+                    int restoredCallerHints = WarningBitsRegistry.getCallerHintsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteHints(compilationState,
+                            restoredCallerHints >= 0 ? restoredCallerHints : callerCallSiteHints);
+                    String restoredCallerBits = WarningBitsRegistry.getCallerBitsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteBits(restoredCallerBits != null
+                            ? restoredCallerBits : callerCallSiteWarningBits);
                     HintHashRegistry.popCallerHintHash(compilationState);
                     org.perlonjava.runtime.FeatureFlagsRegistry.popCallerFeatureFlags(compilationState);
                     WarningBitsRegistry.popCallerHints(compilationState);
@@ -13875,8 +13887,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     }
                     MortalList.popMark();
                     MyVarCleanupStack.popMark(cleanupMark);
-                    WarningBitsRegistry.setCallSiteHints(compilationState, callerCallSiteHints);
-                    WarningBitsRegistry.setCallSiteBits(callerCallSiteWarningBits);
+                    int restoredCallerHints = WarningBitsRegistry.getCallerHintsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteHints(compilationState,
+                            restoredCallerHints >= 0 ? restoredCallerHints : callerCallSiteHints);
+                    String restoredCallerBits = WarningBitsRegistry.getCallerBitsAtFrame(0);
+                    WarningBitsRegistry.setCallSiteBits(restoredCallerBits != null
+                            ? restoredCallerBits : callerCallSiteWarningBits);
                     HintHashRegistry.popCallerHintHash(compilationState);
                     org.perlonjava.runtime.FeatureFlagsRegistry.popCallerFeatureFlags(compilationState);
                     WarningBitsRegistry.popCallerHints(compilationState);
