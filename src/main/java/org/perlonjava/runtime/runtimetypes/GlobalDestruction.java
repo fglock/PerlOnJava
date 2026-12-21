@@ -112,6 +112,7 @@ public class GlobalDestruction {
         // their methods and captured code are still available. A thread runtime
         // has cloned roots that may still be owned by its parent; shared objects
         // use their separate cross-thread lifetime accounting.
+        ArrayList<RuntimeBase> destroyables = DestroyDispatch.snapshotGlobalDestroyables();
         PerlRuntime runtime = PerlRuntime.current();
         boolean singleThreaded = runtime.perlThreadId() == 0
                 && runtime.threadRegistry().size() == 0
