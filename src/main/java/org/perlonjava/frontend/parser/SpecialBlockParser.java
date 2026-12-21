@@ -12,6 +12,7 @@ import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.frontend.semantic.SymbolTable;
 import org.perlonjava.runtime.HintHashRegistry;
 import org.perlonjava.runtime.perlmodule.FilterUtilCall;
+import org.perlonjava.runtime.perlmodule.Strict;
 import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.*;
 
@@ -33,9 +34,6 @@ import static org.perlonjava.runtime.runtimetypes.SpecialBlock.*;
  * in Perl scripts, such as BEGIN, END, INIT, CHECK, and UNITCHECK blocks.
  */
 public class SpecialBlockParser {
-    private static final int HINT_LOCALIZE_HH = 0x00020000;
-
-
     private static final ThreadLocal<Deque<ActiveBeginSource>> activeBeginSources =
             ThreadLocal.withInitial(ArrayDeque::new);
 
@@ -120,6 +118,15 @@ public class SpecialBlockParser {
 
     public static ScopedSymbolTable getCurrentScope() {
         return symbolTable;
+    }
+
+    /** Return runtime hint flags, preserving eval's active caller hint context. */
+    public static int runtimeStrictOptions(ScopedSymbolTable scope, boolean parsingEvalString) {
+        int activeHints = scope.getStrictOptions();
+        if (parsingEvalString) return activeHints;
+        int outerHints = scope.strictOptionsStack.get(0);
+        return (activeHints & ~Strict.HINT_LOCALIZE_HH)
+                | (outerHints & Strict.HINT_LOCALIZE_HH);
     }
 
     public static ScopedSymbolTable getCompileTimeMutationScope() {
@@ -289,10 +296,8 @@ public class SpecialBlockParser {
             // hints while compiling it, but take the %^H localization bit
             // from the compilation unit's outer scope.
             deferredHintScopeIndex = parser.ctx.symbolTable.enterScope();
-            int activeHints = parser.ctx.symbolTable.getStrictOptions();
-            int outerHints = parser.ctx.symbolTable.strictOptionsStack.get(0);
-            parser.ctx.symbolTable.setStrictOptions((activeHints & ~HINT_LOCALIZE_HH)
-                    | (outerHints & HINT_LOCALIZE_HH));
+            parser.ctx.symbolTable.setStrictOptions(
+                    runtimeStrictOptions(parser.ctx.symbolTable, parser.parsingEvalString));
         }
         BlockNode block;
         try {
@@ -479,7 +484,7 @@ public class SpecialBlockParser {
                     fatalFlags,
                     disabledFlags,
                     parser.ctx.symbolTable.featureFlagsStack.peek(),
-                    parser.ctx.symbolTable.strictOptionsStack.peek(),
+                    runtimeStrictOptions(parser.ctx.symbolTable, parser.parsingEvalString),
                     warningScopeId,
                     hintHashSnapshotId,
                     parser.tokenIndex);

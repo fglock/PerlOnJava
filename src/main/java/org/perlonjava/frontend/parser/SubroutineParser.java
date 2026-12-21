@@ -1645,7 +1645,8 @@ public class SubroutineParser {
                 new java.util.LinkedHashSet<>(
                         parser.ctx.symbolTable.getDisabledWarningCategories());
         int definitionFeatureFlags = parser.ctx.symbolTable.featureFlagsStack.peek();
-        int definitionStrictOptions = parser.ctx.symbolTable.strictOptionsStack.peek();
+        int definitionStrictOptions = SpecialBlockParser.runtimeStrictOptions(
+                parser.ctx.symbolTable, parser.parsingEvalString);
 
         try {
             // A subroutine body is a lexical pragma scope. ParseBlock manages
@@ -2836,7 +2837,8 @@ public class SubroutineParser {
         int definitionStrictOptions =
                 block.getAnnotation("definitionStrictOptions") instanceof Integer value
                         ? value
-                        : parser.ctx.symbolTable.strictOptionsStack.peek();
+                        : SpecialBlockParser.runtimeStrictOptions(
+                                parser.ctx.symbolTable, parser.parsingEvalString);
         placeholder.lexicalHints = definitionStrictOptions;
         Object definitionDisabledCategories =
                 block.getAnnotation("definitionDisabledWarningCategories");

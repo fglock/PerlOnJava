@@ -7918,6 +7918,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // IMPORTANT: The parseSymbolTable starts with the captured flags so that
             // the eval code is parsed with the correct feature/strict/warning context
             ScopedSymbolTable parseSymbolTable = capturedSymbolTable.snapShot();
+            parseSymbolTable.setStrictOptions(Strict.withHintHashLocalization(
+                    parseSymbolTable.getStrictOptions(), !capturedHintHash.elements.isEmpty()));
             seedEvalOurAliases(parseSymbolTable, capturedSymbolTable);
             parseSymbolTable.setCurrentPackage(currentPackage, ClassRegistry.isClass(currentPackage));
             // BEGIN blocks execute while eval STRING is parsed. Point the
@@ -8433,6 +8435,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
         }
         int savedCallSiteHintHashId = HintHashRegistry.getCallSiteHintHashId();
+        int savedCallSiteHints = WarningBitsRegistry.getCallSiteHints();
         Map<String, RuntimeScalar> lexicalHintHash =
                 HintHashRegistry.getCurrentCallSiteScalarHintHash();
         if (lexicalHintHash != null) {
@@ -8589,6 +8592,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         ctx.evalCachedParseSymbolTable != null
                                 ? ctx.evalCachedParseSymbolTable
                                 : capturedSymbolTable.snapShot();
+                parseSymbolTable.setStrictOptions(Strict.withHintHashLocalization(
+                        parseSymbolTable.getStrictOptions(), !activeHintHash.elements.isEmpty()));
+                WarningBitsRegistry.setCallSiteHints(parseSymbolTable.getStrictOptions());
                 seedEvalOurAliases(parseSymbolTable, capturedSymbolTable);
                 parseSymbolTable.setCurrentPackage(
                         evalCurrentPackage, ClassRegistry.isClass(evalCurrentPackage));
@@ -9076,6 +9082,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             setCurrentScope(savedCurrentScope);
             HintHashRegistry.restoreHintHash(activeHintHash, savedHintHash);
             HintHashRegistry.setCallSiteHintHashId(savedCallSiteHintHashId);
+            WarningBitsRegistry.setCallSiteHints(savedCallSiteHints);
 
             // Store source lines in debugger symbol table if $^P flags are set
             // Do this on both success and failure paths when flags require retention

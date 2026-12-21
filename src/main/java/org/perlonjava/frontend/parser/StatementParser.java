@@ -1775,7 +1775,8 @@ public class StatementParser {
                 fatalFlags,
                 disabledFlags,
                 ctx.symbolTable.featureFlagsStack.peek(),
-                ctx.symbolTable.strictOptionsStack.peek(),
+                SpecialBlockParser.runtimeStrictOptions(
+                        ctx.symbolTable, parser.parsingEvalString),
                 warningScopeId,
                 hintHashSnapshotId,
                 parser.tokenIndex);
@@ -1829,7 +1830,7 @@ public class StatementParser {
                 fatalFlags,
                 disabledFlags,
                 symbols.featureFlagsStack.peek(),
-                symbols.strictOptionsStack.peek(),
+                SpecialBlockParser.runtimeStrictOptions(symbols, parser.parsingEvalString),
                 0,
                 hintHashSnapshotId,
                 parser.tokenIndex);

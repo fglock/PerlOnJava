@@ -8110,7 +8110,9 @@ public class BytecodeCompiler implements Visitor {
 
         // Inherit pragma flags so BEGIN { $^H = ... } changes propagate into sub body
         inheritPragmaFlags(subCompiler);
-        int definitionLexicalHints = subCompiler.symbolTable.getStrictOptions();
+        int definitionLexicalHints = node.block.getAnnotation("definitionStrictOptions")
+                instanceof Integer capturedStrictOptions
+                        ? capturedStrictOptions : subCompiler.symbolTable.getStrictOptions();
 
         // Subroutine bodies should use RUNTIME context so the calling context
         // (VOID/SCALAR/LIST) propagates correctly at runtime via register 2 (wantarray).

@@ -15,6 +15,14 @@ import static org.perlonjava.frontend.parser.SpecialBlockParser.getCompileTimePr
  * The Strict class provides functionalities similar to the Perl strict module.
  */
 public class Strict extends PerlModuleBase {
+    /** Internal $^H bit indicating that compile-time %^H must be localized. */
+    public static final int HINT_LOCALIZE_HH = 0x00020000;
+
+    /** Add Perl's %^H localization bit when a compile-time hint hash is active. */
+    public static int withHintHashLocalization(int hints, boolean hasHintHash) {
+        return hasHintHash ? hints | HINT_LOCALIZE_HH : hints;
+    }
+
 
     private static void propagatePragmaFlags(ScopedSymbolTable source) {
         ScopedSymbolTable mutationScope = getCompileTimePragmaMutationScope();

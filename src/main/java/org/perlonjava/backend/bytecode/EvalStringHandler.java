@@ -396,6 +396,8 @@ public class EvalStringHandler {
             int inheritedStrictOptions = siteStrictOptions >= 0
                     ? siteStrictOptions
                     : currentCode != null ? currentCode.strictOptions : 0;
+            inheritedStrictOptions = Strict.withHintHashLocalization(
+                    inheritedStrictOptions, !activeHintHash.elements.isEmpty());
             int inheritedFeatureFlags = siteFeatureFlags >= 0
                     ? siteFeatureFlags
                     : currentCode != null ? currentCode.featureFlags : 0;
@@ -635,7 +637,7 @@ public class EvalStringHandler {
 
             // Inherit lexical pragma flags from parent if available
             if (currentCode != null) {
-                int strictOpts = (siteStrictOptions >= 0) ? siteStrictOptions : currentCode.strictOptions;
+                int strictOpts = inheritedStrictOptions;
                 int featFlags = (siteFeatureFlags >= 0) ? siteFeatureFlags : currentCode.featureFlags;
                 symbolTable.strictOptionsStack.pop();
                 symbolTable.strictOptionsStack.push(strictOpts);
