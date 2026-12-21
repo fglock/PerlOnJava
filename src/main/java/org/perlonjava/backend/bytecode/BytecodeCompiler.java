@@ -2796,7 +2796,12 @@ public class BytecodeCompiler implements Visitor {
     @Override
     public void visit(StringNode node) {
         int rd = allocateOutputRegister();
-        int strIndex = addToStringPool(node.value);
+        String poolValue = node.value;
+        if (node.isVString && node.vstringLiteralText != null) {
+            poolValue = "\u0000PERLONJAVA_VSTRING:" + node.vstringLiteralText.length() + ":"
+                    + node.vstringLiteralText + node.value;
+        }
+        int strIndex = addToStringPool(poolValue);
 
         short opcode;
         if (node.isVString) {

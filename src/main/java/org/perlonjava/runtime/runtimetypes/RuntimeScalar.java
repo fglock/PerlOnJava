@@ -391,6 +391,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     /** True when a scalar has also been requested in an integer context. */
     public boolean integerContextSeen;
 
+    /** Original v-string spelling, retained for source-preserving serializers. */
+    public String vstringLiteralText;
+
     /**
      * True when a bare typeglob was stored as a scalar value.  Such a value
      * retains its glob slots for filehandle operations, but numifies through
@@ -485,6 +488,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
     }
@@ -2705,6 +2709,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = false;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         setIntegerValue(value);
     }
 
@@ -2713,6 +2718,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = false;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         setIntegerValue(value);
         this.numericLiteralText = numericLiteralText;
     }
@@ -2803,6 +2809,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = scalar.numericLiteralText;
         this.numericContextSeen = scalar.numericContextSeen;
         this.integerContextSeen = scalar.integerContextSeen;
+        this.vstringLiteralText = scalar.vstringLiteralText;
         this.firstClassRegexScalar = scalar.firstClassRegexScalar;
         this.firstClassRegexReferent = scalar.firstClassRegexReferent;
         this.firstClassRegexValue = scalar.firstClassRegexValue;
@@ -2913,6 +2920,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 this.numericLiteralText = scalar.numericLiteralText;
                 this.numericContextSeen = scalar.numericContextSeen;
                 this.integerContextSeen = scalar.integerContextSeen;
+                this.vstringLiteralText = scalar.vstringLiteralText;
                 this.scalarStoredGlob = scalar.scalarStoredGlob;
                 this.firstClassRegexScalar = scalar.firstClassRegexScalar;
                 this.firstClassRegexReferent = scalar.firstClassRegexReferent;
@@ -3096,6 +3104,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = false;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         setIntegerValue(value);
@@ -3135,6 +3144,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (type < INTEGER || type > BOOLEAN) return null;
         return new RegexMutationState(type, value, utf8UncheckedOctets, tainted,
                 numericLiteralText, numericContextSeen, integerContextSeen,
+                vstringLiteralText,
                 firstClassRegexScalar,
                 firstClassRegexValue, formatPictureTainted, firstClassRegexReferent);
     }
@@ -3149,6 +3159,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         restored.numericLiteralText = state.numericLiteralText;
         restored.numericContextSeen = state.numericContextSeen;
         restored.integerContextSeen = state.integerContextSeen;
+        restored.vstringLiteralText = state.vstringLiteralText;
         restored.firstClassRegexScalar = state.firstClassRegexScalar;
         restored.firstClassRegexReferent = state.firstClassRegexReferent;
         restored.firstClassRegexValue = state.firstClassRegexValue;
@@ -3160,6 +3171,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                       boolean utf8UncheckedOctets, boolean tainted,
                                       String numericLiteralText, boolean numericContextSeen,
                                       boolean integerContextSeen,
+                                      String vstringLiteralText,
                                       boolean firstClassRegexScalar,
                                       RuntimeRegex firstClassRegexValue,
                                       boolean formatPictureTainted,
@@ -4395,6 +4407,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         numericLiteralText = value.numericLiteralText;
         numericContextSeen = value.numericContextSeen;
         integerContextSeen = value.integerContextSeen;
+        vstringLiteralText = value.vstringLiteralText;
         scalarStoredGlob = value.scalarStoredGlob
                 || (value.type == GLOB && value.value instanceof RuntimeGlob);
         firstClassRegexScalar = value.firstClassRegexScalar;
@@ -4446,6 +4459,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         numericLiteralText = null;
         numericContextSeen = false;
         integerContextSeen = false;
+        vstringLiteralText = null;
         scalarStoredGlob = false;
         firstClassRegexScalar = false;
         firstClassRegexReferent = null;
@@ -4527,6 +4541,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 this.numericLiteralText = value.numericLiteralText;
                 this.numericContextSeen = value.numericContextSeen;
                 this.integerContextSeen = value.integerContextSeen;
+                this.vstringLiteralText = value.vstringLiteralText;
                 this.scalarStoredGlob = value.scalarStoredGlob
                         || (value.type == GLOB && value.value instanceof RuntimeGlob);
                 this.firstClassRegexScalar = value.firstClassRegexScalar;
@@ -4546,6 +4561,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 this.numericLiteralText = value.numericLiteralText;
                 this.numericContextSeen = value.numericContextSeen;
                 this.integerContextSeen = value.integerContextSeen;
+                this.vstringLiteralText = value.vstringLiteralText;
                 this.scalarStoredGlob = value.scalarStoredGlob
                         || (value.type == GLOB && value.value instanceof RuntimeGlob);
                 this.firstClassRegexScalar = value.firstClassRegexScalar;
@@ -4715,6 +4731,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = value.numericLiteralText;
         this.numericContextSeen = value.numericContextSeen;
         this.integerContextSeen = value.integerContextSeen;
+        this.vstringLiteralText = value.vstringLiteralText;
         this.scalarStoredGlob = value.scalarStoredGlob
                 || (value.type == GLOB && value.value instanceof RuntimeGlob);
         this.firstClassRegexScalar = value.firstClassRegexScalar;
@@ -4789,6 +4806,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     this.numericLiteralText = value.numericLiteralText;
                     this.numericContextSeen = value.numericContextSeen;
                     this.integerContextSeen = value.integerContextSeen;
+                    this.vstringLiteralText = value.vstringLiteralText;
                     updateUntrackedReferenceOwner(this.value instanceof RuntimeBase referent
                             && (this.type & RuntimeScalarType.REFERENCE_BIT) != 0
                             ? referent : null);
@@ -5091,6 +5109,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             this.numericLiteralText = value.numericLiteralText;
             this.numericContextSeen = value.numericContextSeen;
             this.integerContextSeen = value.integerContextSeen;
+            this.vstringLiteralText = value.vstringLiteralText;
             this.firstClassRegexScalar = value.firstClassRegexScalar;
             this.firstClassRegexReferent = value.firstClassRegexReferent;
             this.firstClassRegexValue = value.firstClassRegexValue;
@@ -5413,6 +5432,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5433,6 +5453,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5478,6 +5499,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5499,6 +5521,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5531,6 +5554,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5552,6 +5576,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         numericLiteralText = null;
         numericContextSeen = false;
         integerContextSeen = false;
+        vstringLiteralText = null;
         firstClassRegexScalar = false;
         formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5720,6 +5745,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         result.numericLiteralText = null;
         result.numericContextSeen = false;
         result.integerContextSeen = false;
+        result.vstringLiteralText = null;
         result.firstClassRegexScalar = false;
         result.formatPictureTainted = formatPictureTainted || right.formatPictureTainted;
         if (result.formatPictureTainted) result.tainted = true;
@@ -6602,6 +6628,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 this.numericLiteralText = null;
                 this.numericContextSeen = false;
                 this.integerContextSeen = false;
+                this.vstringLiteralText = null;
                 this.firstClassRegexScalar = false;
                 this.formatPictureTainted = false;
                 yield newScalar;
@@ -7437,6 +7464,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             this.numericLiteralText = null;
             this.numericContextSeen = false;
             this.integerContextSeen = false;
+            this.vstringLiteralText = null;
             this.firstClassRegexScalar = false;
             this.formatPictureTainted = false;
             refreshCodeSlotOwner();
@@ -7960,6 +7988,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         if (blessedId(this) == 0
@@ -8224,6 +8253,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         setIntegerValue(getLong() + delta);
@@ -8263,6 +8293,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
 
@@ -8419,6 +8450,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         if (this.type != RuntimeScalarType.TIED_SCALAR) {
@@ -8576,6 +8608,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         if (this.type != RuntimeScalarType.TIED_SCALAR) {
@@ -8817,6 +8850,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         currentState.numericLiteralText = this.numericLiteralText;
         currentState.numericContextSeen = this.numericContextSeen;
         currentState.integerContextSeen = this.integerContextSeen;
+        currentState.vstringLiteralText = this.vstringLiteralText;
         currentState.firstClassRegexScalar = this.firstClassRegexScalar;
         currentState.firstClassRegexReferent = this.firstClassRegexReferent;
         currentState.firstClassRegexValue = this.firstClassRegexValue;
@@ -8846,6 +8880,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.numericLiteralText = null;
         this.numericContextSeen = false;
         this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
        this.firstClassRegexReferent = null;
        this.firstClassRegexValue = null;
@@ -8939,6 +8974,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 this.numericLiteralText = previousState.numericLiteralText;
                 this.numericContextSeen = previousState.numericContextSeen;
                 this.integerContextSeen = previousState.integerContextSeen;
+                this.vstringLiteralText = previousState.vstringLiteralText;
                 this.firstClassRegexScalar = previousState.firstClassRegexScalar;
                 this.firstClassRegexReferent = previousState.firstClassRegexReferent;
                 this.firstClassRegexValue = previousState.firstClassRegexValue;
@@ -9022,6 +9058,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             this.numericLiteralText = activeState.numericLiteralText;
             this.numericContextSeen = activeState.numericContextSeen;
             this.integerContextSeen = activeState.integerContextSeen;
+            this.vstringLiteralText = activeState.vstringLiteralText;
             refreshArgumentAliasOwnerSlots();
             refreshUntrackedReferenceOwner();
         }
