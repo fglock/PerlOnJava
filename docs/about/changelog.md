@@ -52,6 +52,7 @@ priorities and future plans.
   context after EOF.
 - Preserve captured object lifetimes when the interpreter materializes
   attributed closure instances.
+- Release temporary reference owners after runtime attribute handlers return.
 - Apply interpreter file-test chains ending in `_` to the cached stat data.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
