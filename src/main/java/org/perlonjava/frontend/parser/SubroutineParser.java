@@ -2500,7 +2500,7 @@ public class SubroutineParser {
             String attrPackage = (placeholder.packageName != null && !placeholder.packageName.isEmpty())
                     ? placeholder.packageName
                     : packageToUse;
-            callModifyCodeAttributes(attrPackage, definitionCodeRef, attributes, parser, block.tokenIndex);
+            callModifyCodeAttributes(attrPackage, definitionCodeRef, attributes, parser, currentIndex);
         }
 
         // B::CV->START line must be available before lazy compilation instantiates

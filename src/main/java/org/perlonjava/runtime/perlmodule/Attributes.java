@@ -640,6 +640,8 @@ public class Attributes extends PerlModuleBase {
             // Create reference to the actual variable
             boolean wasReferencedByScalarReference = variable instanceof RuntimeScalar scalar
                     && scalar.referencedByScalarReference;
+            boolean wasLocalBinding = variable instanceof RuntimeScalar scalar
+                    && scalar.localBindingExists;
             RuntimeScalar varRef = variable.createReference();
 
             RuntimeScalar method = codeList.getFirst();
@@ -677,8 +679,10 @@ public class Attributes extends PerlModuleBase {
                         && !wasReferencedByScalarReference && scalar.refCount == 0) {
                     // Attribute dispatch passes a temporary reference to the
                     // lexical cell. Do not treat that temporary as an escaped
-                    // scalar reference after its argument owner has been released.
+                    // scalar reference or live lexical binding after its argument
+                    // owner has been released.
                     scalar.referencedByScalarReference = false;
+                    scalar.localBindingExists = wasLocalBinding;
                 }
                 CallerStack.pop();
                 CallerStack.pop();
