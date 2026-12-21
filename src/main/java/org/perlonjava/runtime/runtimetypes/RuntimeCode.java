@@ -10788,9 +10788,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         pkg = callSitePackage;
                     }
                 }
-                if (requestedFrame == 0 && locationFrameInfo.size() > 2
-                        && SpecialBlockParser.isExecutingBeginCallSite(
-                                locationFrameInfo.get(1), locationFrameInfo.get(2))) {
+                if (requestedFrame == 0 && isExecutingBeginCallSite(trackedActiveCodeFrame)) {
                     String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
                     if (callSitePackage != null && !callSitePackage.isEmpty()) {
                         pkg = callSitePackage;
@@ -10807,9 +10805,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         && callSitePackage != null && !callSitePackage.isEmpty()) {
                     pkg = callSitePackage;
                 }
-                if (requestedFrame == 0 && locationFrameInfo.size() > 2
-                        && SpecialBlockParser.isExecutingBeginCallSite(
-                                locationFrameInfo.get(1), locationFrameInfo.get(2))
+                if (requestedFrame == 0 && isExecutingBeginCallSite(trackedActiveCodeFrame)
                         && callSitePackage != null && !callSitePackage.isEmpty()) {
                     pkg = callSitePackage;
                 }
@@ -11696,6 +11692,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             previous = active;
         }
         return null;
+    }
+
+    private static boolean isExecutingBeginCallSite(int logicalFrame) {
+        CallerStack.CallerInfo site = activeCallerSiteAt(logicalFrame);
+        return site != null && SpecialBlockParser.isExecutingBeginCallSite(
+                site.filename(), Integer.toString(site.line()));
     }
 
     private static CallerStack.CallerInfo activeCallerSiteForSubroutine(String subName) {

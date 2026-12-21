@@ -4,8 +4,10 @@ use Test::More;
 
 package CallerBeginCallsiteMetadata::Helper;
 sub location { [caller(0)] }
+sub imported_location { $main::IMPORTED_PACKAGE = scalar caller(0) }
 
 package main;
+our $IMPORTED_PACKAGE;
 our @CALLER;
 my $expected_line = __LINE__ + 1;
 BEGIN { @CALLER = @{CallerBeginCallsiteMetadata::Helper::location()} }
@@ -14,6 +16,13 @@ is($CALLER[0], 'main', 'caller in BEGIN reports the call-site package');
 is($CALLER[2], $expected_line, 'caller in BEGIN reports the call-site line');
 like($CALLER[1], qr/caller_begin_callsite_metadata\.t\z/,
     'caller in BEGIN reports the call-site file');
+
+BEGIN {
+    *main::imported_location = \&CallerBeginCallsiteMetadata::Helper::imported_location;
+    imported_location();
+}
+is($IMPORTED_PACKAGE, 'main',
+    'caller in BEGIN reports the package calling an imported sub');
 
 BEGIN {
     require File::Temp;
