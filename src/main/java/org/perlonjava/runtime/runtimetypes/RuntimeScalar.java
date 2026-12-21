@@ -3198,7 +3198,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // For string types, pass operation context so warnings include "in <operation>"
         if (type == STRING || type == BYTE_STRING || type == VSTRING) {
             markNumericContextSeen();
-            return NumberParser.parseNumber(this, operation);
+            RuntimeScalar number = NumberParser.parseNumber(this, operation);
+            if (number.type == INTEGER) integerContextSeen = true;
+            return number;
         }
         if (type == GLOB) {
             return NumberParser.parseNumber(this, operation);
@@ -3213,7 +3215,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             case INTEGER, DOUBLE -> this;
             case STRING, BYTE_STRING -> {
                 markNumericContextSeen();
-                yield NumberParser.parseNumber(this);
+                RuntimeScalar number = NumberParser.parseNumber(this);
+                if (number.type == INTEGER) integerContextSeen = true;
+                yield number;
             }
             case UNDEF -> scalarZero;
             case VSTRING -> {
