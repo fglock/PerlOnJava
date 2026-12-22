@@ -603,6 +603,9 @@ public class ListParser {
                     // must begin a list expression rather than be read as a
                     // modulus operator followed by a bare percent token.
                     || nextToken.text.equals("%")
+                    // `%!` is the punctuation-named errno hash, not a
+                    // leading modulus followed by unary negation.
+                    || nextToken.text.equals("!")
                     // %+ and %- are Perl's named-capture hash variables. They
                     // are tokenized as a '%' sigil followed by '+'/'-', so
                     // keep them as a variable instead of treating '%' as
