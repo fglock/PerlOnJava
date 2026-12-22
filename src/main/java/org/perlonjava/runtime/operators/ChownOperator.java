@@ -56,22 +56,33 @@ public class ChownOperator {
 
         // If both are -1, nothing to do
         if (uid == -1 && gid == -1 && !SystemUtils.osIsWindows()) {
+            int successCount = 0;
             // Perl still performs its taint-security check on path arguments
             // before taking this no-op fast path.
             for (int i = 2; i < args.length; i++) {
                 for (RuntimeScalar fileArg : args[i]) {
                     RuntimeScalar pathArg = RuntimeScalar.dereferenceAndFetchOnce(fileArg);
                     RuntimeScalar.checkTaint(pathArg, "chown");
-                    if (pathArg.type != RuntimeScalarType.GLOB
-                            && pathArg.type != RuntimeScalarType.GLOBREFERENCE) {
+                    if (pathArg.type == RuntimeScalarType.GLOB
+                            || pathArg.type == RuntimeScalarType.GLOBREFERENCE) {
+                        RuntimeIO fileHandle = RuntimeIO.getRuntimeIO(pathArg);
+                        if (fileHandle == null
+                                || fileHandle.ioHandle instanceof org.perlonjava.runtime.io.ClosedIOHandle) {
+                            GlobalVariable.getGlobalVariable("main::!").set("Bad file descriptor");
+                            continue;
+                        }
+                        successCount++;
+                    } else {
                         Path path = RuntimeIO.resolvePath(pathArg.toString(), "chown");
                         if (path == null || !Files.exists(path)) {
                             GlobalVariable.getGlobalVariable("main::!").set(2); // ENOENT
+                        } else {
+                            successCount++;
                         }
                     }
                 }
             }
-            return new RuntimeScalar(0);
+            return new RuntimeScalar(successCount);
         }
 
         int successCount = 0;
@@ -276,11 +287,15 @@ public class ChownOperator {
             }
             Path filePath = channel.getFilePath();
             if (filePath != null) {
+                if (SystemUtils.osIsWindows()) {
+                    // Windows chown is a no-op for names, but this runtime's
+                    // open-handle contract only reports success when the
+                    // requested ownership already matches the opened file.
+                    return false;
+                }
                 // FileChannel exposes no native descriptor here, so ownership
                 // changes are limited to the path still naming the open file.
-                return SystemUtils.osIsWindows()
-                        ? changeOwnershipWindows(filePath.toString(), uid, gid)
-                        : changeOwnershipUnix(filePath.toString(), uid, gid);
+                return changeOwnershipUnix(filePath.toString(), uid, gid);
             }
         }
         return false;
