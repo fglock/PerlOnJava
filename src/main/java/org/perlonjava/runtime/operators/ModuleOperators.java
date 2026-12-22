@@ -589,10 +589,13 @@ public class ModuleOperators {
             // Check if the filename is an absolute path or starts with ./ or ../
             // and if it exists on the filesystem
             Path filePath = fullName;
-            if (filePath == null) {
+            // A jar: label is a virtual runtime path, even when its resource
+            // is missing. Do not pass it to the host filesystem provider.
+            if (filePath == null && !Jar.isJarPath(searchFileName)) {
                 filePath = Paths.get(searchFileName);
             }
-            boolean tryDirectPath = filePath.isAbsolute() || searchFileName.startsWith("./") || searchFileName.startsWith("../");
+            boolean tryDirectPath = filePath != null && (filePath.isAbsolute()
+                    || searchFileName.startsWith("./") || searchFileName.startsWith("../"));
 
             if (tryDirectPath) {
                 // For absolute or explicit relative paths, resolve using RuntimeIO.getPath

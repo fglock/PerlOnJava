@@ -21,7 +21,7 @@ priorities and future plans.
 - B CV introspection exposes anonymous subroutine start and end statement lines.
 - Storable reports unsupported stored reference types without adding a non-Perl error prefix.
 - Runtime `strict` and `warnings` imports update and restore caller-local hints.
-- Compile-time `require` of bundled pragmas no longer treats virtual JAR source names as Windows paths.
+- `require` no longer treats virtual JAR module names as Windows filesystem paths.
 - Keep evalbytes compile-time hints isolated from runtime pragma imports and preserve the caller's runtime `%^H`.
 - `caller` reports the logical call-site package through wrapped calls.
 - Data::Dumper preserves scalar integer context, implicit Unicode regex flags, v-string spelling, and Unicode glob escapes.

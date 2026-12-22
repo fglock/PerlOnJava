@@ -27,4 +27,22 @@ class ModuleOperatorsBundledSourcePathTest {
                             + "(interpreter=" + interpreter + ")");
         }
     }
+
+    @Test
+    void missingBundledVirtualModuleUsesRequireErrorOnBothBackends() throws Exception {
+        for (boolean interpreter : new boolean[]{false, true}) {
+            PerlLanguageProvider.resetAll();
+            CompilerOptions options = new CompilerOptions();
+            options.fileName = "<missing-bundled-module-source-path-test>";
+            options.code = "my $ok = eval { require 'jar:PERL5LIB/NoSuchModuleForTest.pm'; 1 }; "
+                    + "$@ =~ /Can't locate/ ? 42 : 0";
+            options.useInterpreter = interpreter;
+
+            RuntimeList result = PerlLanguageProvider.executePerlCode(options, false);
+
+            assertEquals(42, result.scalar().getInt(),
+                    "a missing virtual module must report a Perl require error, not a host path error "
+                            + "(interpreter=" + interpreter + ")");
+        }
+    }
 }
