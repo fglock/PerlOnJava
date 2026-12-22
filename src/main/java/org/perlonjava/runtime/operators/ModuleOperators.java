@@ -847,9 +847,19 @@ public class ModuleOperators {
                 // jar:PERL5LIB/strict.pm. Resolve a filesystem path only when
                 // source bytes still need to be read; Windows rejects the
                 // colon in that virtual label as a path character.
-                // Use the absolute fullName for file I/O (parsedArgs.fileName may be relative)
-                Path readPath = (fullName != null) ? fullName : Paths.get(parsedArgs.fileName);
-                code = FileUtils.readFileWithEncodingDetection(readPath, parsedArgs);
+                if (Jar.isJarPath(parsedArgs.fileName)) {
+                    URL resource = Jar.getResource(parsedArgs.fileName);
+                    if (resource == null) {
+                        throw new IOException("No bundled resource for " + parsedArgs.fileName);
+                    }
+                    try (InputStream is = resource.openStream()) {
+                        code = FileUtils.decodePerlSourceBytes(is.readAllBytes(), parsedArgs);
+                    }
+                } else {
+                    // Use the absolute fullName for file I/O (parsedArgs.fileName may be relative).
+                    Path readPath = (fullName != null) ? fullName : Paths.get(parsedArgs.fileName);
+                    code = FileUtils.readFileWithEncodingDetection(readPath, parsedArgs);
+                }
             } catch (IOException e) {
                 GlobalVariable.setGlobalVariable("main::!", "Unable to read file " + parsedArgs.fileName);
                 return new RuntimeScalar(); // return undef
