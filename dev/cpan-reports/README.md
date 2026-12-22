@@ -19,6 +19,8 @@ PerlOnJava (`jcpan`). The data is used to:
 | `cpan-compatibility-pass.dat` | Modules whose test suites pass |
 | `cpan-compatibility-fail.dat` | Modules whose test suites fail |
 | `cpan-compatibility-skip.dat` | Modules skipped (e.g. require XS, fork, threads) |
+| `cpan-compatibility-perl-fail.dat` | PerlOnJava failures reproduced by standard Perl |
+| `cpan-compatibility-perl-timeout.dat` | PerlOnJava failures whose standard-Perl oracle timed out |
 | `Memoize.md` | Detailed notes for the Memoize module |
 | `Scalar-Util.md` | Detailed notes for Scalar::Util |
 

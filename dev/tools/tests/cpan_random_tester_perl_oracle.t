@@ -72,6 +72,16 @@ $CPAN::Config = $saved_cpan_config;
     is($unresolved_target->[0]{perl_oracle_log}, 'oracle.log',
         'standard CPAN oracle log is attached to the result');
 
+    local *main::run_standard_perl_oracle = sub { return ('TIMEOUT', 'oracle-timeout.log') };
+    my $timed_out_target = [{ module => 'RCU', status => 'FAIL' }];
+    apply_standard_perl_oracle($timed_out_target, 90);
+    is($timed_out_target->[0]{status}, 'PERL_TIMEOUT',
+        'a standard Perl oracle timeout is distinct from a standard-Perl failure');
+    is($timed_out_target->[0]{reason}, 'Standard Perl timed out',
+        'the timeout result explains why there is no standard-Perl verdict');
+    is($timed_out_target->[0]{perl_oracle_log}, 'oracle-timeout.log',
+        'the standard Perl timeout log is attached to the result');
+
     local *main::run_standard_perl_oracle = sub { return ('UNAVAILABLE', 'oracle.log') };
     my $download_failure = [{ module => 'XML::Parser::Style::RDF', status => 'FAIL' }];
     apply_standard_perl_oracle($download_failure, 90);
