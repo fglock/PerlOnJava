@@ -1305,7 +1305,7 @@ public class HTMLParser extends PerlModuleBase {
                         // boolean attribute unless empty_element_tags is set.
                         boolean xmlMode = pstate.get("xml_mode").getBoolean();
                         boolean emptyElementTags = pstate.get("empty_element_tags").getBoolean();
-                        if (!xmlMode && !emptyElementTags) {
+                        if (!xmlMode && !emptyElementTags && !attrs.elements.isEmpty()) {
                             attrs.put("/", new RuntimeScalar("/"));
                             RuntimeArray.push(attrSeq, new RuntimeScalar("/"));
                         }
@@ -1322,6 +1322,8 @@ public class HTMLParser extends PerlModuleBase {
                     }
 
                     String origText = html.substring(tagStart, i);
+                    String callbackTagName = selfClosing && attrs.elements.isEmpty()
+                            ? tagName + "/" : tagName;
 
                     boolean ignoreElement = !selfClosing && isIgnoredElement(pstate, tagName);
                     if (ignoreElement) {
@@ -1331,7 +1333,7 @@ public class HTMLParser extends PerlModuleBase {
 
                     if (!ignoreElement) {
                         fireEvent(self, selfHash, pstate, "start",
-                                new RuntimeScalar(tagName),
+                                new RuntimeScalar(callbackTagName),
                                 attrs.createAnonymousReference(),
                                 attrSeq.createAnonymousReference(),
                                 new RuntimeScalar(origText));
