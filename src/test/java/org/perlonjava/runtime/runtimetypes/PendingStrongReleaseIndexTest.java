@@ -15,25 +15,27 @@ class PendingStrongReleaseIndexTest {
     void indexedLookupTracksRepeatedReferentsAcrossQueueGrowthAndDrain() {
         PerlRuntime runtime = new PerlRuntime();
         try (PerlRuntime.Binding ignored = runtime.bind()) {
-            MortalList.setActive(true);
-            MortalList.pushMark();
-            List<RuntimeHash> referents = new ArrayList<>();
-            for (int i = 0; i < 512; i++) {
-                RuntimeHash referent = new RuntimeHash();
-                referents.add(referent);
-                MortalList.deferBlessTemporary(referent, false);
-                if ((i & 31) == 0) MortalList.deferBlessTemporary(referent, false);
-            }
+            try {
+                MortalList.setActive(true);
+                MortalList.pushMark();
+                List<RuntimeHash> referents = new ArrayList<>();
+                for (int i = 0; i < 512; i++) {
+                    RuntimeHash referent = new RuntimeHash();
+                    referents.add(referent);
+                    MortalList.deferBlessTemporary(referent, false);
+                    if ((i & 31) == 0) MortalList.deferBlessTemporary(referent, false);
+                }
 
-            for (RuntimeHash referent : referents) {
-                assertTrue(MortalList.hasPendingStrongReleaseFor(referent));
+                for (RuntimeHash referent : referents) {
+                    assertTrue(MortalList.hasPendingStrongReleaseFor(referent));
+                }
+                MortalList.flushAboveMark();
+                for (RuntimeHash referent : referents) {
+                    assertFalse(MortalList.hasPendingStrongReleaseFor(referent));
+                }
+            } finally {
+                MortalList.clearCurrentRuntimeState();
             }
-            MortalList.flushAboveMark();
-            for (RuntimeHash referent : referents) {
-                assertFalse(MortalList.hasPendingStrongReleaseFor(referent));
-            }
-        } finally {
-            MortalList.clearCurrentRuntimeState();
         }
     }
 }
