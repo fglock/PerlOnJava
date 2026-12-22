@@ -839,6 +839,11 @@ public class ModuleOperators {
         }
         if (code == null) {
             try {
+                // Bundled and @INC-hook sources can already have their bytes
+                // while carrying a virtual source label such as
+                // jar:PERL5LIB/strict.pm. Resolve a filesystem path only when
+                // source bytes still need to be read; Windows rejects the
+                // colon in that virtual label as a path character.
                 // Use the absolute fullName for file I/O (parsedArgs.fileName may be relative)
                 Path readPath = (fullName != null) ? fullName : Paths.get(parsedArgs.fileName);
                 code = FileUtils.readFileWithEncodingDetection(readPath, parsedArgs);
