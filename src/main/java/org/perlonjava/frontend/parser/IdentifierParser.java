@@ -706,6 +706,16 @@ public class IdentifierParser {
                     parser.throwCleanError("Identifier too long");
                 }
 
+                if (nextToken.type == LexerTokenType.IDENTIFIER) {
+                    // A numeric-leading package component is tokenized as a
+                    // NUMBER followed by an IDENTIFIER (for example 100000f).
+                    // Keep the suffix in the same qualified variable name.
+                    parser.tokenIndex++;
+                    token = parser.tokens.get(parser.tokenIndex);
+                    nextToken = parser.tokens.get(parser.tokenIndex + 1);
+                    continue;
+                }
+
                 if (!nextToken.text.equals("::") && !nextToken.text.equals("'")) {
                     parser.tokenIndex++;
                     return variableName.toString();
