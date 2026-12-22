@@ -191,7 +191,7 @@ class ByteCodeMachine extends StackMachine implements MatchView {
                 if (s1 >= end1) break;
                 ascii1 = Encoding.isAscii(enc.mbcToCode(bytes, s1, end1));
                 value = s1;
-                len1 = PerlCaseFold.mbcCaseFold(enc, caseFoldFlag, bytes, this, end1, buf1);
+                len1 = perlMbcCaseFold(caseFoldFlag, s1, end1, buf1);
                 s1 = value;
                 p1 = 0;
             }
@@ -200,18 +200,49 @@ class ByteCodeMachine extends StackMachine implements MatchView {
                 if (s2 >= range) return false;
                 ascii2 = Encoding.isAscii(enc.mbcToCode(bytes, s2, range));
                 value = s2;
-                len2 = PerlCaseFold.mbcCaseFold(enc, caseFoldFlag, bytes, this, range, buf2);
+                len2 = perlMbcCaseFold(caseFoldFlag, s2, range, buf2);
                 s2 = value;
                 p2 = 0;
             }
 
-            if (buf1[p1++] != buf2[p2++]
+            int folded1 = enc.mbcToCode(buf1, p1, len1);
+            int folded2 = enc.mbcToCode(buf2, p2, len2);
+            if (perlCanonicalFoldCodePoint(folded1)
+                    != perlCanonicalFoldCodePoint(folded2)
                     || (asciiStrict && ascii1 != ascii2)) return false;
+            p1 += enc.length(buf1, p1, len1);
+            p2 += enc.length(buf2, p2, len2);
         }
 
         if (p2 < len2) return false;
         ps2.value = s2;
         return true;
+    }
+
+    private int perlCanonicalFoldCodePoint(int codePoint) {
+        int classLength = PerlCaseFold.simpleFoldClassLength(codePoint);
+        if (classLength == 0) return codePoint;
+        return Character.toLowerCase(
+                PerlCaseFold.simpleFoldClassCodePoint(codePoint, 0));
+    }
+
+    private int perlMbcCaseFold(int caseFoldFlag, int start, int end, byte[] folded) {
+        int codePoint = enc.mbcToCode(bytes, start, end);
+        int sourceLength = enc.length(bytes, start, end);
+        int fullFoldLength = PerlCaseFold.fullFoldLength(codePoint);
+        if (fullFoldLength == 0) {
+            value = start;
+            return enc.mbcCaseFold(caseFoldFlag, bytes, this, end, folded);
+        }
+
+        int outputLength = 0;
+        for (int index = 0; index < fullFoldLength; index++) {
+            outputLength += enc.codeToMbc(
+                    PerlCaseFold.fullFoldCodePoint(codePoint, index),
+                    folded, outputLength);
+        }
+        value = start + sourceLength;
+        return outputLength;
     }
 
     private boolean stringCmpICPerlBytePattern(int s1, IntHolder ps2, int mbLen) {

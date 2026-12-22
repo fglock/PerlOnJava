@@ -306,6 +306,7 @@ public class SlowOpcodeHandler {
         String siteWarningBits = null;
         int siteRegexDebugFlags = -1;
         boolean siteEnhancedXx = false;
+        int siteTryOptions = 0;
         if (evalSiteIndex >= 0 && code.evalSitePragmaFlags != null
                 && evalSiteIndex < code.evalSitePragmaFlags.size()) {
             int[] pragmaFlags = code.evalSitePragmaFlags.get(evalSiteIndex);
@@ -320,6 +321,9 @@ public class SlowOpcodeHandler {
                 siteRegexDebugFlags = pragmaFlags[4];
             }
             siteEnhancedXx = pragmaFlags.length > 5 && pragmaFlags[5] != 0;
+            if (pragmaFlags.length > 6) {
+                siteTryOptions = pragmaFlags[6];
+            }
         }
 
         RuntimeBase codeValue = registers[stringReg];
@@ -368,7 +372,8 @@ public class SlowOpcodeHandler {
                     siteRegexDebugFlags,
                     siteEnhancedXx,
                     siteLexicalSubroutineBindings,
-                    siteParserKeywordPlugins
+                    siteParserKeywordPlugins,
+                    siteTryOptions
             );
             registers[rd] = result;
             evalTrace("EVAL_STRING opcode exit LIST stored=" + (registers[rd] != null ? registers[rd].getClass().getSimpleName() : "null") +
@@ -389,7 +394,8 @@ public class SlowOpcodeHandler {
                     siteRegexDebugFlags,
                     siteEnhancedXx,
                     siteLexicalSubroutineBindings,
-                    siteParserKeywordPlugins
+                    siteParserKeywordPlugins,
+                    siteTryOptions
             );
             // Preserve control-flow markers so the enclosing interpreter frame
             // can resolve a valid target outside eval STRING (for example,
@@ -1681,6 +1687,7 @@ public class SlowOpcodeHandler {
                 codeRef = GlobalVariable.getGlobalCodeRefForNamedReference(name);
             }
         }
+        codeRef = RuntimeCode.materializeCoreWrapper(name, codeRef);
         if (codeRef.type == RuntimeScalarType.CODE
                 && codeRef.value instanceof RuntimeCode referencedCode) {
             if (!referencedCode.defined()) {

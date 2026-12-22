@@ -28,6 +28,10 @@ if ($kind eq 'numeric') {
 
 while (my $line = <STDIN>) {
     my $request = decode_json($line);
+    my $observe_eval = $kind eq 'eval-string' && $ENV{JPERL_REPORT_EVAL_BACKEND}
+        && defined(&Internals::jperl_eval_backend_start)
+        && defined(&Internals::jperl_eval_backend_stop);
+    Internals::jperl_eval_backend_start() if $observe_eval;
     my $started = clock_gettime(CLOCK_MONOTONIC);
     my $deadline = $started + $request->{seconds};
     my $operations = 0;
@@ -79,9 +83,26 @@ while (my $line = <STDIN>) {
         }
     }
 
+    my $elapsed = clock_gettime(CLOCK_MONOTONIC) - $started;
+    # Inspect code after timing: backend probes must not enter the measured loop.
+    my %unit_backends = (
+        main_program => defined(&Internals::jperl_main_backend)
+            ? Internals::jperl_main_backend() : 'unavailable',
+    );
+    if ($kind eq 'closure' || $kind eq 'method') {
+        my $callee = $kind eq 'closure' ? $closure : \&ThreeEngineBenchObject::tick;
+        $unit_backends{callee} = defined(&Internals::jperl_cv_backend)
+            ? Internals::jperl_cv_backend($callee) : 'unavailable';
+    }
+    if ($kind eq 'eval-string') {
+        $unit_backends{eval_code} = $observe_eval
+            ? Internals::jperl_eval_backend_stop() : 'unavailable';
+    }
+
     print encode_json({
         operations => $operations,
         checksum => "$sink",
-        elapsed => clock_gettime(CLOCK_MONOTONIC) - $started,
+        elapsed => $elapsed,
+        unit_backends => \%unit_backends,
     }), "\n";
 }

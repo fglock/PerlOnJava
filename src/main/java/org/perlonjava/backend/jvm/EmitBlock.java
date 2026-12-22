@@ -9,6 +9,7 @@ import org.perlonjava.backend.jvm.astrefactor.LargeBlockRefactorer;
 import org.perlonjava.frontend.analysis.EmitterVisitor;
 import org.perlonjava.frontend.analysis.RegexUsageDetector;
 import org.perlonjava.frontend.analysis.DoBlockResultAnalysis;
+import org.perlonjava.frontend.analysis.LocalScopeOrder;
 import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.runtime.perlmodule.Warnings;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
@@ -93,7 +94,7 @@ public class EmitBlock {
         }
     }
 
-    private static void collectStatementLabelNamesRecursive(Node node, List<String> out) {
+    static void collectStatementLabelNamesRecursive(Node node, List<String> out) {
         if (node == null) return;
         if (node instanceof LabelNode labelNode) {
             out.add(labelNode.label);
@@ -535,6 +536,35 @@ public class EmitBlock {
         }
     }
 
+    /**
+     * Marks the {@code count} most recently pushed goto labels as not yet enterable;
+     * see {@link GotoLabels#pendingEntry}.
+     */
+    static List<GotoLabels> markPendingEntry(JavaClassInfo javaClassInfo, int count) {
+        List<GotoLabels> marked = new ArrayList<>();
+        if (javaClassInfo.gotoLabelStack == null) return marked;
+        for (GotoLabels label : javaClassInfo.gotoLabelStack) {
+            if (marked.size() >= count) break;
+            label.pendingEntry = true;
+            marked.add(label);
+        }
+        return marked;
+    }
+
+    /** Makes the labels declared inside {@code branch} enterable once its code is emitted. */
+    static void releasePendingEntry(List<GotoLabels> marked, Node branch) {
+        if (branch == null || marked.isEmpty()) return;
+        List<String> names = new ArrayList<>();
+        if (branch instanceof IfNode chain) {
+            collectIfChainLabels(chain, names);
+        } else {
+            collectStatementLabelNamesRecursive(branch, names);
+        }
+        for (GotoLabels label : marked) {
+            if (names.contains(label.labelName)) label.pendingEntry = false;
+        }
+    }
+
     static int pushNewGotoLabels(JavaClassInfo javaClassInfo, List<String> labelNames) {
         int pushed = 0;
         for (String labelName : labelNames) {
@@ -863,17 +893,7 @@ public class EmitBlock {
 
                 // After a block/control flow node exits, restore the parent's hint hash
                 // so subsequent statements have the correct compile-time %^H for caller()[10].
-                if (element instanceof AbstractNode an) {
-                    Object hintIdObj = an.getAnnotation("postBlockHintHashId");
-                    if (hintIdObj instanceof Integer hintId) {
-                        mv.visitLdcInsn(hintId);
-                        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                                "org/perlonjava/runtime/HintHashRegistry",
-                                "setCallSiteHintHashId",
-                                "(I)V", false);
-                    }
-                    emitPostBlockStrictOptions(mv, an);
-                }
+                emitPostStatementLexicalRestore(mv, element);
 
                 if (i < lastNonNullIndex) {
                     mv.visitMethodInsn(Opcodes.INVOKESTATIC,
@@ -938,8 +958,16 @@ public class EmitBlock {
             }
         }
 
-        Local.localTeardown(localRecord, mv,
-                emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
+        // Perl unwinds its save stack in reverse order: when every `local` is
+        // established before the first lexical declaration, the lexicals are
+        // released (and may run DESTROY) while the localized values are still
+        // in effect.
+        boolean releaseLexicalsBeforeLocals = localRecord.needsCleanup()
+                && LocalScopeOrder.releaseLexicalsBeforeLocals(node);
+        if (!releaseLexicalsBeforeLocals) {
+            Local.localTeardown(localRecord, mv,
+                    emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
+        }
 
         if (regexStateLocal >= 0) {
             mv.visitVarInsn(Opcodes.ALOAD, regexStateLocal);
@@ -1008,9 +1036,33 @@ public class EmitBlock {
             }
             mv.visitVarInsn(Opcodes.ALOAD, returnedLvalueSlot);
         }
+        if (releaseLexicalsBeforeLocals) {
+            Local.localTeardown(localRecord, mv,
+                    emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
+        }
         emitterVisitor.ctx.symbolTable.exitScope(scopeIndex);
         emitPostBlockStrictOptions(mv, node);
         if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("generateCodeBlock end");
+    }
+
+    /**
+     * Restore the enclosing scope's compile-time %^H snapshot, hints, warning
+     * bits and features after a statement that is a nested block or a control
+     * structure. Every emitter that expands a block's statements inline needs
+     * this, or caller() and warnings in later statements see the inner scope.
+     */
+    static void emitPostStatementLexicalRestore(MethodVisitor mv, Node element) {
+        if (element instanceof AbstractNode an) {
+            Object hintIdObj = an.getAnnotation("postBlockHintHashId");
+            if (hintIdObj instanceof Integer hintId) {
+                mv.visitLdcInsn(hintId);
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/HintHashRegistry",
+                        "setCallSiteHintHashId",
+                        "(I)V", false);
+            }
+            emitPostBlockStrictOptions(mv, an);
+        }
     }
 
     private static void emitPostBlockStrictOptions(MethodVisitor mv, AbstractNode node) {
@@ -1032,7 +1084,7 @@ public class EmitBlock {
             mv.visitLdcInsn(blockNode.postBlockStrictOptions);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/WarningBitsRegistry",
-                    "setCallSiteHints",
+                    "setCompiledCallSiteHints",
                     "(I)V", false);
         }
         if (blockNode.postBlockFeatureFlags != null) {

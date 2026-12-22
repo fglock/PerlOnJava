@@ -794,8 +794,11 @@ public class PerlLanguageProvider {
                 result = runtimeCode.apply(new RuntimeArray(), executionContext);
             } catch (Throwable t) {
                 if (runtimeCode instanceof CompiledCode && needsInterpreterFallback(t)) {
+                    if (interpreterFallbackDisabled()) {
+                        rethrow(t);
+                    }
                     if (System.getenv("JPERL_SHOW_FALLBACK") != null) {
-                        System.err.println("Note: Using interpreter fallback (verify error at first call).");
+                        System.err.println(fallbackDiagnostic(ctx, ast, t, "main program"));
                     }
                     if (CompilerOptions.DEBUG_ENABLED) {
                         ctx.logDebug("Falling back to bytecode interpreter after runtime verify error: " + t);
@@ -1016,7 +1019,8 @@ public class PerlLanguageProvider {
                 // Use the pre-compiled interpreter code directly.
                 boolean showFallback = System.getenv("JPERL_SHOW_FALLBACK") != null;
                 if (showFallback) {
-                    System.err.println("Note: Using interpreter fallback (ASM frame compute crash).");
+                    System.err.println(fallbackDiagnostic(ctx, ast,
+                            fallback.getCause() != null ? fallback.getCause() : fallback, "main program"));
                 }
                 EmitterMethodCreator.discardUninstalledDirectCallDescriptors(ctx);
                 return fallback.interpretedCode;
@@ -1025,9 +1029,12 @@ public class PerlLanguageProvider {
                 // Catch Throwable (not just RuntimeException) because ClassFormatError
                 // ("Too many arguments in method signature") extends Error, not Exception
                 if (needsInterpreterFallback(e)) {
+                    if (interpreterFallbackDisabled()) {
+                        rethrow(e);
+                    }
                     boolean showFallback = System.getenv("JPERL_SHOW_FALLBACK") != null;
                     if (showFallback) {
-                        System.err.println("Note: Method too large, using interpreter backend.");
+                        System.err.println(fallbackDiagnostic(ctx, ast, e, "main program"));
                     }
 
                     if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("Falling back to bytecode interpreter due to method size");
@@ -1117,6 +1124,37 @@ public class PerlLanguageProvider {
             }
         }
         return false;
+    }
+
+    private static boolean interpreterFallbackDisabled() {
+        return System.getenv("JPERL_DISABLE_INTERPRETER_FALLBACK") != null;
+    }
+
+    private static void rethrow(Throwable failure) throws Exception {
+        if (failure instanceof Error error) throw error;
+        if (failure instanceof Exception exception) throw exception;
+        throw new RuntimeException(failure);
+    }
+
+    private static String fallbackDiagnostic(
+            EmitterContext ctx, Node ast, Throwable failure, String unitName) {
+        String file = ctx != null && ctx.compilerOptions != null
+                && ctx.compilerOptions.fileName != null
+                ? ctx.compilerOptions.fileName : "<unknown>";
+        int line = -1;
+        if (ctx != null && ctx.errorUtil != null && ast != null) {
+            try {
+                line = ctx.errorUtil.getSourceLocationAccurate(ast.getIndex()).lineNumber();
+            } catch (RuntimeException ignored) {
+                // Keep fallback reporting available when source metadata is incomplete.
+            }
+        }
+        String cause = failure.getClass().getSimpleName();
+        if (failure.getMessage() != null && !failure.getMessage().isBlank()) {
+            cause += ": " + failure.getMessage().split("\\R", 2)[0];
+        }
+        return "Note: Interpreter fallback for " + unitName + " at " + file + ":" + line
+                + " due to " + cause;
     }
 
     /**

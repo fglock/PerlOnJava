@@ -41,6 +41,15 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarType.*;
  */
 public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference, DynamicState {
     /** Mutable IV payload used by repeatedly updated scalar cells. */
+    /**
+     * True when an INTEGER scalar's payload is a signed IV, as opposed to an
+     * unsigned word or a big integer that also extend {@link Number}.
+     */
+    public static boolean isSignedIntegerPayload(Object value) {
+        return value instanceof Integer || value instanceof Long
+                || value instanceof MutableIntegerValue;
+    }
+
     private static final class MutableIntegerValue extends Number {
         private static final long serialVersionUID = 1L;
         private volatile long value;
@@ -128,6 +137,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         /** Perl magic-style callbacks installed by Scalar::Watcher. */
         Map<Long, RuntimeScalar> modifiedWatchers;
         Map<Long, RuntimeScalar> destroyedWatchers;
+        /** Private data attached by Variable::Magic wizards. */
+        Map<Object, RuntimeScalar> variableMagicData;
     }
 
     transient ExtendedState extendedState;
@@ -162,13 +173,60 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 || (state.destroyedWatchers != null && !state.destroyedWatchers.isEmpty()));
     }
 
-    private void notifyModifiedWatchers() {
-        if (watcherMutationDepth > 0) return;
+    /** Attach private data for one magic wizard, returning false if already attached. */
+    public boolean attachVariableMagic(Object wizard, RuntimeScalar data) {
+        ExtendedState state = extendedState();
+        if (state.variableMagicData == null) {
+            state.variableMagicData = new IdentityHashMap<>();
+        }
+        if (state.variableMagicData.containsKey(wizard)) return false;
+        state.variableMagicData.put(wizard, data);
+        return true;
+    }
+
+    /** Whether private data for the exact wizard identity is attached. */
+    public boolean hasVariableMagic(Object wizard) {
         ExtendedState state = extendedState;
-        if (state == null || state.modifiedWatchers == null || state.modifiedWatchers.isEmpty()) return;
-        RuntimeArray args = new RuntimeArray(this);
-        for (RuntimeScalar callback : new ArrayList<>(state.modifiedWatchers.values())) {
-            RuntimeCode.apply(callback, args, RuntimeContextType.VOID);
+        return state != null && state.variableMagicData != null
+                && state.variableMagicData.containsKey(wizard);
+    }
+
+    /** Return attached data, or null when the wizard has no data constructor. */
+    public RuntimeScalar getVariableMagicData(Object wizard) {
+        ExtendedState state = extendedState;
+        return state == null || state.variableMagicData == null
+                ? null : state.variableMagicData.get(wizard);
+    }
+
+    /** Remove private data for the exact wizard identity. */
+    public boolean detachVariableMagic(Object wizard) {
+        ExtendedState state = extendedState;
+        if (state == null || state.variableMagicData == null
+                || !state.variableMagicData.containsKey(wizard)) return false;
+        state.variableMagicData.remove(wizard);
+        return true;
+    }
+
+    private void notifyModifiedWatchers() {
+        ExtendedState state = extendedState;
+        if (state == null || watcherMutationDepth > 0) return;
+        if (state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty()) {
+            RuntimeArray args = new RuntimeArray(this);
+            for (RuntimeScalar callback : new ArrayList<>(state.modifiedWatchers.values())) {
+                RuntimeCode.apply(callback, args, RuntimeContextType.VOID);
+            }
+        }
+        if (state.variableMagicData != null && !state.variableMagicData.isEmpty()) {
+            for (Object wizardIdentity : new ArrayList<>(state.variableMagicData.keySet())) {
+                if (!hasVariableMagic(wizardIdentity)) continue;
+                RuntimeHash wizard = (RuntimeHash) wizardIdentity;
+                RuntimeScalar callback = wizard.get("set");
+                if (callback == null) continue;
+                RuntimeArray args = new RuntimeArray(this.createReference());
+                RuntimeScalar data = state.variableMagicData.get(wizardIdentity);
+                args.add(data == null ? new RuntimeScalar() : data);
+                RuntimeCode.apply(callback, args, RuntimeContextType.SCALAR);
+            }
         }
     }
 
@@ -330,6 +388,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
      */
     public boolean numericContextSeen;
 
+    /** True when a scalar has also been requested in an integer context. */
+    public boolean integerContextSeen;
+
+    /** Original v-string spelling, retained for source-preserving serializers. */
+    public String vstringLiteralText;
+
     /**
      * True when a bare typeglob was stored as a scalar value.  Such a value
      * retains its glob slots for filehandle operations, but numifies through
@@ -423,6 +487,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = false;
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
     }
@@ -1340,7 +1406,6 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     private boolean hasStrongValueSlot(
             boolean requireLiveContainer, boolean requirePersistentContainer) {
         PerlRuntime runtime = PerlRuntime.currentOrNull();
-        boolean registeredLexical = runtime != null && MyVarCleanupStack.isRegistered(this);
         boolean liveOwningContainer;
         RuntimeBase currentOwner = containerOwner;
         if (currentOwner != null && isStoredInContainer(currentOwner)) {
@@ -1356,7 +1421,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 || localBindingExists
                 || hasCodeSlotBinding()
                 || hasClosureCaptureOwner()
-                || registeredLexical
+                || (runtime != null && MyVarCleanupStack.isRegistered(this))
                 || mortalReturnValueOwner
                 || tiedHandlerValueOwner
                 || stagedValueOwner
@@ -2643,6 +2708,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     public RuntimeScalar(BigInteger value) {
         this.tainted = false;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         setIntegerValue(value);
     }
 
@@ -2650,6 +2717,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     public RuntimeScalar(BigInteger value, String numericLiteralText) {
         this.tainted = false;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         setIntegerValue(value);
         this.numericLiteralText = numericLiteralText;
     }
@@ -2739,6 +2808,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = scalar.tainted;
         this.numericLiteralText = scalar.numericLiteralText;
         this.numericContextSeen = scalar.numericContextSeen;
+        this.integerContextSeen = scalar.integerContextSeen;
+        this.vstringLiteralText = scalar.vstringLiteralText;
         this.firstClassRegexScalar = scalar.firstClassRegexScalar;
         this.firstClassRegexReferent = scalar.firstClassRegexReferent;
         this.firstClassRegexValue = scalar.firstClassRegexValue;
@@ -2848,6 +2919,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 this.tainted = scalar.tainted;
                 this.numericLiteralText = scalar.numericLiteralText;
                 this.numericContextSeen = scalar.numericContextSeen;
+                this.integerContextSeen = scalar.integerContextSeen;
+                this.vstringLiteralText = scalar.vstringLiteralText;
                 this.scalarStoredGlob = scalar.scalarStoredGlob;
                 this.firstClassRegexScalar = scalar.firstClassRegexScalar;
                 this.firstClassRegexReferent = scalar.firstClassRegexReferent;
@@ -3007,8 +3080,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             }
             scalar = dual.numericValue();
         }
-        if (scalar.type != INTEGER && scalar.type != DOUBLE
-                && (!scalar.numericContextSeen || !(scalar.type == STRING || scalar.type == BYTE_STRING))) {
+        if (scalar.type != INTEGER
+                && !(scalar.type == DOUBLE && scalar.integerContextSeen)
+                && !(scalar.integerContextSeen
+                        && (scalar.type == STRING || scalar.type == BYTE_STRING))) {
             return false;
         }
         String s = scalar.toString();
@@ -3029,6 +3104,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     private void initializeWithLong(Long value) {
         this.tainted = false;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         setIntegerValue(value);
@@ -3067,7 +3144,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     Object snapshotRegexMutationState() {
         if (type < INTEGER || type > BOOLEAN) return null;
         return new RegexMutationState(type, value, utf8UncheckedOctets, tainted,
-                numericLiteralText, numericContextSeen, firstClassRegexScalar,
+                numericLiteralText, numericContextSeen, integerContextSeen,
+                vstringLiteralText,
+                firstClassRegexScalar,
                 firstClassRegexValue, formatPictureTainted, firstClassRegexReferent);
     }
 
@@ -3080,6 +3159,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         restored.tainted = state.tainted;
         restored.numericLiteralText = state.numericLiteralText;
         restored.numericContextSeen = state.numericContextSeen;
+        restored.integerContextSeen = state.integerContextSeen;
+        restored.vstringLiteralText = state.vstringLiteralText;
         restored.firstClassRegexScalar = state.firstClassRegexScalar;
         restored.firstClassRegexReferent = state.firstClassRegexReferent;
         restored.firstClassRegexValue = state.firstClassRegexValue;
@@ -3090,6 +3171,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     private record RegexMutationState(int type, Object value,
                                       boolean utf8UncheckedOctets, boolean tainted,
                                       String numericLiteralText, boolean numericContextSeen,
+                                      boolean integerContextSeen,
+                                      String vstringLiteralText,
                                       boolean firstClassRegexScalar,
                                       RuntimeRegex firstClassRegexValue,
                                       boolean formatPictureTainted,
@@ -3115,7 +3198,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // For string types, pass operation context so warnings include "in <operation>"
         if (type == STRING || type == BYTE_STRING || type == VSTRING) {
             markNumericContextSeen();
-            return NumberParser.parseNumber(this, operation);
+            RuntimeScalar number = NumberParser.parseNumber(this, operation);
+            if (number.type == INTEGER) integerContextSeen = true;
+            return number;
         }
         if (type == GLOB) {
             return NumberParser.parseNumber(this, operation);
@@ -3130,7 +3215,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             case INTEGER, DOUBLE -> this;
             case STRING, BYTE_STRING -> {
                 markNumericContextSeen();
-                yield NumberParser.parseNumber(this);
+                RuntimeScalar number = NumberParser.parseNumber(this);
+                if (number.type == INTEGER) integerContextSeen = true;
+                yield number;
             }
             case UNDEF -> scalarZero;
             case VSTRING -> {
@@ -3190,6 +3277,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // For references (blessed or not), return the identity hash code
                 // of the referent, matching Scalar::Util::refaddr semantics.
                 if (value != null) {
+                    if (value instanceof RuntimeCode code) {
+                        yield new RuntimeScalar(code.canonicalReferenceTarget().getDoubleRef());
+                    }
                     yield new RuntimeScalar(System.identityHashCode(value));
                 }
                 yield scalarZero;
@@ -3211,14 +3301,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         // Check for UNDEF and emit warning if warnings are enabled
         if (type == UNDEF) {
-            String lexicalName = RuntimeCode.findActiveLexicalName(this);
-            if (lexicalName == null) {
-                lexicalName = GlobalVariable.findGlobalScalarName(this);
-            }
-            WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value"
-                    + (lexicalName == null ? "" : " " + lexicalName)
-                    + " in " + operation),
-                    scalarEmptyString, "uninitialized");
+            WarnDie.warnUninitialized(this, operation);
             return scalarZero;
         }
         // For tied scalars, fetch first then check the fetched value
@@ -3228,7 +3311,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // For string types, pass operation context so "isn't numeric" warnings include it
         if (type == STRING || type == BYTE_STRING || type == VSTRING) {
             markNumericContextSeen();
-            return NumberParser.parseNumber(this, operation);
+            RuntimeScalar number = NumberParser.parseNumber(this, operation);
+            if (number.type == INTEGER) integerContextSeen = true;
+            return number;
         }
         // Perl permits a bare glob in warning-enabled arithmetic (with the
         // usual numeric warning).  The non-warning path remains stricter for
@@ -3262,6 +3347,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (type == INTEGER) {
             return ((Number) this.value).intValue();
         }
+        if (type == DOUBLE) integerContextSeen = true;
         return getIntLarge();
     }
 
@@ -3272,6 +3358,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             case INTEGER -> ((Number) value).intValue();
             case DOUBLE -> (int) ((double) value);
             case STRING, BYTE_STRING -> {
+                integerContextSeen = true;
                 markNumericContextSeen();
                 // Avoid recursion when NumberParser.parseNumber() returns a cached scalar
                 // that is also STRING. Add fast-path for plain integer strings.
@@ -3477,6 +3564,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     public long getLong() {
+        if (type == DOUBLE) integerContextSeen = true;
+        if (type == STRING || type == BYTE_STRING) integerContextSeen = true;
         // Cases 0-8 are listed in order from RuntimeScalarType, and compile to fast tableswitch
         return switch (type) {
             case INTEGER -> ((Number) value).longValue();
@@ -4063,6 +4152,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             RuntimeBase aggregateOwner,
             Runnable publish,
             Consumer<Collection<RuntimeScalar>> releaseDisplaced) {
+        if (aggregateOwner != null && aggregateOwner.blessId != 0
+                && aggregateOwner.isRefCountUntracked()
+                && (ownerKind == PerlOwnerSlot.Kind.ARRAY_ELEMENT
+                    || ownerKind == PerlOwnerSlot.Kind.HASH_ELEMENT)) {
+            aggregateOwner.activateBlessedAggregateTrackingFor(replacements);
+        }
         Set<RuntimeScalar> retained = IdentityTokenMap.newSet();
         // Keep storage order for the association pass: array membership lookups
         // are cheap for neighbouring elements and linear for scattered ones.
@@ -4321,6 +4416,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         tainted = value.tainted;
         numericLiteralText = value.numericLiteralText;
         numericContextSeen = value.numericContextSeen;
+        integerContextSeen = value.integerContextSeen;
+        vstringLiteralText = value.vstringLiteralText;
         scalarStoredGlob = value.scalarStoredGlob
                 || (value.type == GLOB && value.value instanceof RuntimeGlob);
         firstClassRegexScalar = value.firstClassRegexScalar;
@@ -4331,7 +4428,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (posCacheEntryCreated) RuntimePosLvalue.invalidatePos(this);
         ExtendedState state = extendedState;
         if (state != null && state.substrLvalueObservers != null) refreshSubstrLvalues();
-        if (state != null && state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty()) {
+        if (state != null && ((state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty())
+                || (state.variableMagicData != null && !state.variableMagicData.isEmpty()))) {
             notifyModifiedWatchers();
         }
         return this;
@@ -4370,6 +4468,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         tainted = resultTainted;
         numericLiteralText = null;
         numericContextSeen = false;
+        integerContextSeen = false;
+        vstringLiteralText = null;
         scalarStoredGlob = false;
         firstClassRegexScalar = false;
         firstClassRegexReferent = null;
@@ -4379,7 +4479,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (posCacheEntryCreated) RuntimePosLvalue.invalidatePos(this);
         ExtendedState state = extendedState;
         if (state != null && state.substrLvalueObservers != null) refreshSubstrLvalues();
-        if (state != null && state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty()) {
+        if (state != null && ((state.modifiedWatchers != null && !state.modifiedWatchers.isEmpty())
+                || (state.variableMagicData != null && !state.variableMagicData.isEmpty()))) {
             notifyModifiedWatchers();
         }
         return this;
@@ -4449,6 +4550,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 this.tainted = value.tainted;
                 this.numericLiteralText = value.numericLiteralText;
                 this.numericContextSeen = value.numericContextSeen;
+                this.integerContextSeen = value.integerContextSeen;
+                this.vstringLiteralText = value.vstringLiteralText;
                 this.scalarStoredGlob = value.scalarStoredGlob
                         || (value.type == GLOB && value.value instanceof RuntimeGlob);
                 this.firstClassRegexScalar = value.firstClassRegexScalar;
@@ -4467,6 +4570,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 this.tainted = value.tainted;
                 this.numericLiteralText = value.numericLiteralText;
                 this.numericContextSeen = value.numericContextSeen;
+                this.integerContextSeen = value.integerContextSeen;
+                this.vstringLiteralText = value.vstringLiteralText;
                 this.scalarStoredGlob = value.scalarStoredGlob
                         || (value.type == GLOB && value.value instanceof RuntimeGlob);
                 this.firstClassRegexScalar = value.firstClassRegexScalar;
@@ -4516,6 +4621,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         if (this instanceof RuntimeArrayProxyEntry arrayEntry) {
             return arrayEntry.aliasToAggregateReference(reference);
+        }
+        if (hasDurableLvalueStorage()) {
+            // A class aggregate field is represented by a scalar cell on the
+            // instance object rather than an aggregate-element proxy. Rebind
+            // that cell to the supplied aggregate reference.
+            return setLarge(reference);
         }
         throw new PerlCompilerException("Assignment to unsupported ref aliasing target");
     }
@@ -4629,6 +4740,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = value.tainted;
         this.numericLiteralText = value.numericLiteralText;
         this.numericContextSeen = value.numericContextSeen;
+        this.integerContextSeen = value.integerContextSeen;
+        this.vstringLiteralText = value.vstringLiteralText;
         this.scalarStoredGlob = value.scalarStoredGlob
                 || (value.type == GLOB && value.value instanceof RuntimeGlob);
         this.firstClassRegexScalar = value.firstClassRegexScalar;
@@ -4702,6 +4815,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     this.tainted = value.tainted;
                     this.numericLiteralText = value.numericLiteralText;
                     this.numericContextSeen = value.numericContextSeen;
+                    this.integerContextSeen = value.integerContextSeen;
+                    this.vstringLiteralText = value.vstringLiteralText;
                     updateUntrackedReferenceOwner(this.value instanceof RuntimeBase referent
                             && (this.type & RuntimeScalarType.REFERENCE_BIT) != 0
                             ? referent : null);
@@ -4757,13 +4872,17 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // cleanup responsibility to the destination lexical instead of creating
         // an ownerless extra holder.  The detached source is only an expression
         // temporary and does not receive normal lexical scope cleanup.
-        boolean durableIoDestination = hasIoOwner()
+        // Only glob references carry an IO owner, so the destination and source
+        // classification below is irrelevant for every other value.
+        boolean globValue = value.type == GLOBREFERENCE;
+        boolean durableIoDestination = globValue && (hasIoOwner()
                 || containerOwner != null
                 || isPackageGlobalRoot
-                || MyVarCleanupStack.isRegistered(this);
-        boolean assignedFromArgumentAlias = RuntimeCode.isCurrentArgumentAlias(value)
+                || MyVarCleanupStack.isRegistered(this));
+        boolean assignedFromArgumentAlias = globValue
+                && (RuntimeCode.isCurrentArgumentAlias(value)
                 || (!value.hasIoOwner()
-                    && RuntimeCode.isArgumentFrameActive(value.copiedFromArgumentFrame));
+                    && RuntimeCode.isArgumentFrameActive(value.copiedFromArgumentFrame)));
         boolean assignedFromAcceptedSocketArgument = assignedFromArgumentAlias
                 && isAcceptedSocket(value);
         boolean preserveCurrentIoOwner = this == value && hasIoOwner()
@@ -4814,7 +4933,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // Save old referent BEFORE the assignment (for correct DESTROY ordering —
         // Perl 5 semantics: DESTROY sees the new state of the variable, not the old)
         RuntimeBase oldBase = null;
-        if ((this.type & RuntimeScalarType.REFERENCE_BIT) != 0 && this.value != null) {
+        if (((this.type & RuntimeScalarType.REFERENCE_BIT) != 0
+                || this.type == GLOB) && this.value != null) {
             oldBase = (RuntimeBase) this.value;
         }
         boolean oldRefCountOwned = this.refCountOwned;
@@ -4998,6 +5118,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             this.tainted = value.tainted;
             this.numericLiteralText = value.numericLiteralText;
             this.numericContextSeen = value.numericContextSeen;
+            this.integerContextSeen = value.integerContextSeen;
+            this.vstringLiteralText = value.vstringLiteralText;
             this.firstClassRegexScalar = value.firstClassRegexScalar;
             this.firstClassRegexReferent = value.firstClassRegexReferent;
             this.firstClassRegexValue = value.firstClassRegexValue;
@@ -5244,14 +5366,16 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // Entries below the current MortalList mark belong to the caller, and
         // must survive through nested calls such as chained AUTOLOAD dispatch.
         // Cost when MortalList.active is false: one boolean check (trivially predicted).
-        MortalList.pushTemporaryRoot(this);
-        MortalList.pushTemporaryRoot(value);
-        try {
-            if (explicitUndef) MortalList.flush();
-            else MortalList.flushAboveMark();
-        } finally {
-            MortalList.popTemporaryRoot(value);
-            MortalList.popTemporaryRoot(this);
+        if (explicitUndef || MortalList.flushAboveMarkHasWork()) {
+            MortalList.pushTemporaryRoot(this);
+            MortalList.pushTemporaryRoot(value);
+            try {
+                if (explicitUndef) MortalList.flush();
+                else MortalList.flushAboveMark();
+            } finally {
+                MortalList.popTemporaryRoot(value);
+                MortalList.popTemporaryRoot(this);
+            }
         }
         if (isPackageGlobalRoot && globalCodeRefFqn != null) {
             boolean invalidate = preAssignType != this.type || preAssignValue != this.value;
@@ -5317,6 +5441,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = false;
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5336,6 +5462,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = false;
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5380,6 +5508,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = false;
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5400,6 +5530,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = false;
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5431,6 +5563,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = false;
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5451,6 +5585,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         tainted = false;
         numericLiteralText = null;
         numericContextSeen = false;
+        integerContextSeen = false;
+        vstringLiteralText = null;
         firstClassRegexScalar = false;
         formatPictureTainted = false;
         notifyModifiedWatchers();
@@ -5532,7 +5668,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     if (!regex.isScalarized()) yield value.toString();
                     int regexBlessId = blessId != 0 ? blessId : regex.blessId;
                     String className = regexBlessId == 0
-                            ? "Regexp" : NameNormalizer.getBlessStr(regexBlessId);
+                            ? "Regexp" : NameNormalizer.getBlessDisplayStr(regexBlessId);
                     yield className + "=" + regex.toStringRef();
                 }
                 // Overload.stringify calls the ("" method. If it returns THIS
@@ -5618,6 +5754,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         result.tainted = tainted || right.isTainted();
         result.numericLiteralText = null;
         result.numericContextSeen = false;
+        result.integerContextSeen = false;
+        result.vstringLiteralText = null;
         result.firstClassRegexScalar = false;
         result.formatPictureTainted = formatPictureTainted || right.formatPictureTainted;
         if (result.formatPictureTainted) result.tainted = true;
@@ -5688,7 +5826,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 int regexBlessId = blessId != 0 ? blessId : regex.blessId;
                 yield regex.isScalarized()
                         ? (regexBlessId == 0 ? "Regexp="
-                                : NameNormalizer.getBlessStr(regexBlessId) + "=")
+                                : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=")
                                 + regex.toStringRef()
                         : "Regexp=" + regex.toStringRef();
             }
@@ -5703,7 +5841,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     int regexBlessId = valueBlessId != 0 ? valueBlessId
                             : blessId != 0 ? blessId : regex.blessId;
                     yield regexBlessId == 0 ? refStr
-                            : NameNormalizer.getBlessStr(regexBlessId) + "=" + refStr;
+                            : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=" + refStr;
                 }
                 if (value instanceof RuntimeScalar scalar) {
                     RuntimeScalar regexScalar = scalar;
@@ -5718,7 +5856,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                     : blessId != 0 ? blessId : regex.blessId;
                             String regexRef = "SCALAR(0x" + regex.referenceAddressHex() + ")";
                             yield regexBlessId == 0 ? regexRef
-                                    : NameNormalizer.getBlessStr(regexBlessId) + "=" + regexRef;
+                                    : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=" + regexRef;
                         }
                         if (regexScalar.type != REFERENCE
                                 || !(regexScalar.value instanceof RuntimeScalar next)) break;
@@ -5730,18 +5868,18 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                 : blessId != 0 ? blessId : regex.blessId;
                         String regexRef = "SCALAR(0x" + regex.referenceAddressHex() + ")";
                         yield regexBlessId == 0 ? regexRef
-                                : NameNormalizer.getBlessStr(regexBlessId) + "=" + regexRef;
+                                : NameNormalizer.getBlessDisplayStr(regexBlessId) + "=" + regexRef;
                     }
                     if (scalar.firstClassRegexScalar) {
                         String regexRef = scalar.toString();
                         yield valueBlessId == 0 ? regexRef
-                                : NameNormalizer.getBlessStr(valueBlessId) + "=" + regexRef;
+                                : NameNormalizer.getBlessDisplayStr(valueBlessId) + "=" + regexRef;
                     }
                     if (scalar.isLvalueScalar()) {
                         String lvalueRef = "LVALUE(0x" + ((RuntimeBase) value).referenceAddressHex() + ")";
                         yield valueBlessId == 0
                                 ? lvalueRef
-                                : NameNormalizer.getBlessStr(valueBlessId) + "=" + lvalueRef;
+                                : NameNormalizer.getBlessDisplayStr(valueBlessId) + "=" + lvalueRef;
                     }
                     typeName = switch (scalar.type) {
                         case VSTRING -> "VSTRING";
@@ -5755,7 +5893,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // reference itself. We handle it here; the outer blessId check is skipped
                 // for REFERENCE type to avoid double-prepending the class name for circular
                 // self-references like: $x = bless \$x, 'Foo'
-                yield (valueBlessId == 0 ? refStr : NameNormalizer.getBlessStr(valueBlessId) + "=" + refStr);
+                yield (valueBlessId == 0 ? refStr : NameNormalizer.getBlessDisplayStr(valueBlessId) + "=" + refStr);
             }
             case READONLY_SCALAR -> ((RuntimeScalar) this.value).toStringRef();
             default -> "SCALAR(0x" + Integer.toHexString(value.hashCode()) + ")";
@@ -5765,10 +5903,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (type == REFERENCE) {
             int effectiveBlessId = RuntimeScalarType.blessedId(this);
             if (effectiveBlessId == 0) return ref;
-            String className = NameNormalizer.getBlessStr(effectiveBlessId);
+            String className = NameNormalizer.getBlessDisplayStr(effectiveBlessId);
             return ref.startsWith(className + "=") ? ref : className + "=" + ref;
         }
-        return (blessId == 0 ? ref : NameNormalizer.getBlessStr(blessId) + "=" + ref);
+        return (blessId == 0 ? ref : NameNormalizer.getBlessDisplayStr(blessId) + "=" + ref);
     }
 
     public int getIntRef() {
@@ -6368,6 +6506,13 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
      * @throws PerlCompilerException if the scalar contains a string (when strict refs
      *                               is in use) or any other non-hash-reference value
      */
+    public RuntimeHash hashDerefExplicitStrict() {
+        if (type == UNDEF) {
+            throw new PerlCompilerException("Can't use an undefined value as a HASH reference");
+        }
+        return hashDeref();
+    }
+
     public RuntimeHash hashDeref() {
         // Check if object is eligible for overloading (blessed objects)
         int blessId = blessedId(this);
@@ -6492,6 +6637,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 refreshArgumentAliasOwnerSlots();
                 this.numericLiteralText = null;
                 this.numericContextSeen = false;
+                this.integerContextSeen = false;
+                this.vstringLiteralText = null;
                 this.firstClassRegexScalar = false;
                 this.formatPictureTainted = false;
                 yield newScalar;
@@ -7326,6 +7473,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             this.tainted = false;
             this.numericLiteralText = null;
             this.numericContextSeen = false;
+            this.integerContextSeen = false;
+            this.vstringLiteralText = null;
             this.firstClassRegexScalar = false;
             this.formatPictureTainted = false;
             refreshCodeSlotOwner();
@@ -7848,6 +7997,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         warnImprecisionForAutoOperation(1);
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         if (blessedId(this) == 0
@@ -8111,6 +8262,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 ? new RuntimeScalar(0) : new RuntimeScalar(this);
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         setIntegerValue(getLong() + delta);
@@ -8149,6 +8302,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 new RuntimeScalar(0) : new RuntimeScalar(this);
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
 
@@ -8304,6 +8459,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         warnImprecisionForAutoOperation(-1);
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         if (this.type != RuntimeScalarType.TIED_SCALAR) {
@@ -8460,6 +8617,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         warnImprecisionForAutoOperation(-1);
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
         if (this.type != RuntimeScalarType.TIED_SCALAR) {
@@ -8700,6 +8859,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         currentState.tainted = this.tainted;
         currentState.numericLiteralText = this.numericLiteralText;
         currentState.numericContextSeen = this.numericContextSeen;
+        currentState.integerContextSeen = this.integerContextSeen;
+        currentState.vstringLiteralText = this.vstringLiteralText;
         currentState.firstClassRegexScalar = this.firstClassRegexScalar;
         currentState.firstClassRegexReferent = this.firstClassRegexReferent;
         currentState.firstClassRegexValue = this.firstClassRegexValue;
@@ -8728,6 +8889,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.tainted = false;
         this.numericLiteralText = null;
         this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
        this.firstClassRegexReferent = null;
        this.firstClassRegexValue = null;
@@ -8820,6 +8983,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 this.tainted = previousState.tainted;
                 this.numericLiteralText = previousState.numericLiteralText;
                 this.numericContextSeen = previousState.numericContextSeen;
+                this.integerContextSeen = previousState.integerContextSeen;
+                this.vstringLiteralText = previousState.vstringLiteralText;
                 this.firstClassRegexScalar = previousState.firstClassRegexScalar;
                 this.firstClassRegexReferent = previousState.firstClassRegexReferent;
                 this.firstClassRegexValue = previousState.firstClassRegexValue;
@@ -8902,6 +9067,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             this.tainted = activeState.tainted;
             this.numericLiteralText = activeState.numericLiteralText;
             this.numericContextSeen = activeState.numericContextSeen;
+            this.integerContextSeen = activeState.integerContextSeen;
+            this.vstringLiteralText = activeState.vstringLiteralText;
             refreshArgumentAliasOwnerSlots();
             refreshUntrackedReferenceOwner();
         }

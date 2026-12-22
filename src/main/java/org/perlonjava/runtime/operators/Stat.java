@@ -138,7 +138,7 @@ public class Stat {
         if (state.lastNativeStatFields != null) {
             statInternalNative(res, state.lastNativeStatFields);
         } else {
-            statInternal(res, state.lastBasicAttr, state.lastPosixAttr);
+            statCachedAttributes(res, state);
         }
         getGlobalVariable("main::!").set(0);
         return res;
@@ -169,7 +169,7 @@ public class Stat {
         if (state.lastNativeStatFields != null) {
             statInternalNative(res, state.lastNativeStatFields);
         } else {
-            statInternal(res, state.lastBasicAttr, state.lastPosixAttr);
+            statCachedAttributes(res, state);
         }
         getGlobalVariable("main::!").set(0);
         return res;
@@ -466,6 +466,15 @@ public class Stat {
     private static void statInternalBasic(
             RuntimeList res, Path path, BasicFileAttributes basicAttr) {
         statInternalBasic(res, path, basicAttr, basicAttr.size());
+    }
+
+    private static void statCachedAttributes(RuntimeList res, FileTestOperator.State state) {
+        if (state.lastPosixAttr != null) {
+            statInternal(res, state.lastBasicAttr, state.lastPosixAttr);
+        } else {
+            Path path = resolvePath(state.lastStatArg.toString());
+            statInternalBasic(res, path, state.lastBasicAttr);
+        }
     }
 
     private static void statInternalBasic(

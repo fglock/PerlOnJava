@@ -343,6 +343,12 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
         return cloneTrackedWithCallbacks(this.executableCallbacks);
     }
 
+    /** Return a fresh Perl-visible qr// wrapper sharing this compiled pattern. */
+    public static RuntimeScalar copyQrWrapperForEvaluation(RuntimeScalar value) {
+        if (value == null || !(value.value instanceof RuntimeRegex regex)) return value;
+        return new RuntimeScalar(regex.cloneTracked()).propagateTaint(value);
+    }
+
     /**
      * Clone a compiled qr// at an ithread graph boundary.
      *
@@ -404,6 +410,11 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
 
     public boolean isPatternByteBacked() {
         return patternByteBacked;
+    }
+
+    /** Whether the compiled source contains syntax that promotes matching to Unicode. */
+    public boolean hasUnicodePromotingPatternSyntax() {
+        return unicodePromotingPatternSyntax;
     }
 
     String userPropertyPackage() {
@@ -3496,6 +3507,8 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
         if (callsiteId >= 0) {
             RuntimeScalar cached = state().optimizedRegexCache.get(callsiteId);
             if (cached != null) return cached;
+        } else if (isUnmodifiedRegexOperand(patternString, modifiers)) {
+            return patternString;
         }
         RuntimeScalar currentPackage = InterpreterState.currentPackage.get();
         String previousPackage = currentPackage.toString();
@@ -3516,6 +3529,9 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
             RuntimeScalar patternString, RuntimeScalar modifiers, int callsiteId,
             NamedCharacterExpansionMap preResolvedNamedCharacters) {
         if (callsiteId < 0) {
+            if (isUnmodifiedRegexOperand(patternString, modifiers)) {
+                return patternString;
+            }
             int dynamicCallsiteId = Math.negateExact(callsiteId);
             boolean forceFresh = requiresFreshDynamicCompile(
                     patternString, modifiers);
@@ -3536,6 +3552,22 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                 patternString, modifiers, preResolvedNamedCharacters);
         runtimeState.optimizedRegexCache.put(callsiteId, result);
         return result;
+    }
+
+    /**
+     * A {@code qr//} operand used at a dynamic match site without call-site
+     * modifiers needs no compilation: {@link #getQuotedRegex(RuntimeScalar,
+     * RuntimeScalar, NamedCharacterExpansionMap)} returns it unchanged.
+     * Detecting this first avoids the per-match package and compile-callsite
+     * setup.
+     */
+    private static boolean isUnmodifiedRegexOperand(
+            RuntimeScalar pattern, RuntimeScalar modifiers) {
+        return pattern != null
+                && pattern.type == RuntimeScalarType.REGEX
+                && !pattern.firstClassRegexScalar
+                && pattern.firstClassRegexValue() == null
+                && modifiers.toString().isEmpty();
     }
 
     /** Reuse only a dynamic source pattern's one-entry native compile cache. */
@@ -4060,7 +4092,6 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                         // match until this bumped search actually succeeds.
                         // In particular, /gc must preserve the old pos when
                         // an anchored retry fails.
-                        RuntimePosLvalue.recordNonZeroLengthMatch(string);
                         isPosDefined = true;
                         bumpedAfterEmptyRetry = true;
                     }

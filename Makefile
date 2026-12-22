@@ -14,6 +14,7 @@ THREAD_TOOLING_TESTS := \
 	dev/tools/tests/ci_windows_unit_gate_budget.t \
 	dev/regex/tools/tests/collect_direct_thread.t \
 	dev/tools/tests/perl_test_runner_ansi_tap.t \
+	dev/tools/tests/interpreter_gate_contract.t \
 	dev/tools/tests/perl_test_runner_anyof_parallel_schedule.t \
 	dev/tools/tests/perl_test_runner_japh_isolation.t \
 	dev/tools/tests/perl_test_runner_pat_capacity.t \
@@ -298,7 +299,7 @@ update-bundled-modules:
 # Unit tests using bytecode interpreter backend (feature parity check)
 test-interpreter:
 	@echo "Running unit tests with bytecode interpreter..."
-	JPERL_INTERPRETER=1 perl dev/tools/perl_test_runner.pl --jobs 8 --timeout 60 --output test_interpreter_results.json src/test/resources/unit
+	JPERL_INTERPRETER=1 perl dev/tools/perl_test_runner.pl --strict-exit --jobs 8 --timeout 60 --output test_interpreter_results.json src/test/resources/unit
 
 # Verify the unchanged upstream test distributions are available. GitHub CI
 # sparse-checks out the latest upstream default branch; local developers
@@ -589,7 +590,7 @@ test-modules:
 		MODULE_DIRS=$$(find perl5_t -maxdepth 1 -type d ! -name perl5_t ! -name t -name '[A-Z]*' 2>/dev/null | sort); \
 		if [ -n "$$MODULE_DIRS" ]; then \
 			echo "Found module test directories: $$MODULE_DIRS"; \
-			perl dev/tools/perl_test_runner.pl --jobs 8 --timeout 60 --output test_modules_results.json $$MODULE_DIRS; \
+			perl dev/tools/perl_test_runner.pl --strict-exit --jobs 8 --timeout 60 --output test_modules_results.json $$MODULE_DIRS; \
 		else \
 			echo "Warning: No module test directories found in perl5_t/. Run 'perl dev/import-perl5/sync.pl' first."; \
 		fi \

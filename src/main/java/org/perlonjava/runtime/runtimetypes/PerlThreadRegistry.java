@@ -67,6 +67,10 @@ public final class PerlThreadRegistry {
         return threads.size();
     }
 
+    boolean hasThreadHistory() {
+        return !threads.isEmpty() || !terminalThreads.isEmpty();
+    }
+
     /** Compile traces are reported once across the runtimes in this ithread family. */
     public java.util.Set<String> regexDebugCompileReports() {
         return regexDebugCompileReports;

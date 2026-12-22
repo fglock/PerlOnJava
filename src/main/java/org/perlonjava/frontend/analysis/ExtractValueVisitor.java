@@ -147,9 +147,10 @@ public class ExtractValueVisitor implements Visitor {
             node.tryBlock.accept(this);
         }
 
-        // Visit the catch block
-        if (node.catchBlock != null) {
-            node.catchBlock.accept(this);
+        // Visit each catch filter and body.
+        for (var clause : node.catchClauses) {
+            if (clause.filterExpression != null) clause.filterExpression.accept(this);
+            if (clause.catchBlock != null) clause.catchBlock.accept(this);
         }
 
         // Visit the finally block, if it exists

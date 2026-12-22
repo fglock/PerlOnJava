@@ -137,6 +137,20 @@ public class EmitForeach {
         return null;
     }
 
+    private static void emitActiveLexicalBind(
+            EmitterVisitor emitterVisitor, int cellSlot, String variableName, int tokenIndex) {
+        MethodVisitor mv = emitterVisitor.ctx.mv;
+        mv.visitVarInsn(Opcodes.ALOAD, cellSlot);
+        Node codeRef = new OperatorNode("__SUB__", null, tokenIndex);
+        codeRef.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+        mv.visitLdcInsn(variableName);
+        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                "bindActiveLexical",
+                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)V",
+                false);
+    }
+
     public static void emitFor1(EmitterVisitor emitterVisitor, For1Node node) {
         if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("FOR1 start");
 
@@ -341,7 +355,10 @@ public class EmitForeach {
                 String varName = innerOp.operator + ((IdentifierNode) innerOp.operand).name;
                 int varIndex = emitterVisitor.ctx.symbolTable.getVariableIndex(varName);
 
-                if (varIndex != -1) {
+                // `our` has a lexical symbol-table entry, but its storage is
+                // still the package slot. The package classification must
+                // take precedence over the local-slot index here.
+                if (varIndex != -1 && !loopVariableIsGlobal) {
                     // Local variable - save its current value
                     // For scalars, arrays, and hashes, just save a reference to the current value
                     mv.visitVarInsn(Opcodes.ALOAD, varIndex);
@@ -578,6 +595,7 @@ public class EmitForeach {
         }
 
         int loopVarIndex = -1;
+        String loopVarName = null;
         java.util.List<Integer> multiVarAliasHeldIndices = new java.util.ArrayList<>();
 
         int foreachRegexStateLocal = -1;
@@ -785,17 +803,10 @@ public class EmitForeach {
                     // Unsupported variable shape; skip assignment rather than failing compilation.
                 } else {
                     loopVarIndex = emitterVisitor.ctx.symbolTable.getVariableIndex(varName);
+                    loopVarName = varName;
                     if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("FOR1 single var name:" + varName + " index:" + loopVarIndex);
                     mv.visitVarInsn(Opcodes.ASTORE, loopVarIndex);
-                    mv.visitVarInsn(Opcodes.ALOAD, loopVarIndex);
-                    Node codeRef = new OperatorNode("__SUB__", null, operatorNode.tokenIndex);
-                    codeRef.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
-                    mv.visitLdcInsn(varName);
-                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                            "org/perlonjava/runtime/runtimetypes/RuntimeCode",
-                            "bindActiveLexical",
-                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)V",
-                            false);
+                    emitActiveLexicalBind(emitterVisitor, loopVarIndex, varName, operatorNode.tokenIndex);
                 }
             }
         }
@@ -877,6 +888,7 @@ public class EmitForeach {
                                     : -1;
                 }
                 element.accept(voidVisitor);
+                EmitBlock.emitPostStatementLexicalRestore(mv, element);
 
                 // EmitBlock performs this flush between statements, but foreach
                 // expands its block inline. Retire call-result temporaries here
@@ -975,6 +987,9 @@ public class EmitForeach {
                     false);
             mv.visitVarInsn(Opcodes.ASTORE, loopVarIndex);
         }
+        if (loopVarIndex >= 0 && loopVarName != null) {
+            emitActiveLexicalBind(emitterVisitor, loopVarIndex, loopVarName, node.tokenIndex);
+        }
 
         // Restore the original value for reference aliasing: for \$x (...), for \@x (...), for \%x (...)
         if (isReferenceAliasing && savedValueIndex != -1) {
@@ -995,9 +1010,10 @@ public class EmitForeach {
                 }
                 // For arrays and hashes, the saved value is already the right type (RuntimeArray/RuntimeHash)
 
-                if (varIndex != -1) {
+                if (varIndex != -1 && !loopVariableIsGlobal) {
                     // Local variable - restore it
                     mv.visitVarInsn(Opcodes.ASTORE, varIndex);
+                    emitActiveLexicalBind(emitterVisitor, varIndex, varName, innerOp.tokenIndex);
                     if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("FOR1 ref-alias: restored local var " + varName + " from index " + savedValueIndex);
                 } else {
                     // Global variable - restore it

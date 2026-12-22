@@ -35,6 +35,17 @@ import static org.perlonjava.frontend.parser.TokenUtils.peek;
  */
 public class StatementResolver {
 
+    // The expression before a statement modifier is the modifier's body.
+    private static boolean isStatementModifier(LexerToken token) {
+        if (token.type != LexerTokenType.IDENTIFIER) {
+            return false;
+        }
+        return switch (token.text) {
+            case "if", "unless", "while", "until", "for", "foreach" -> true;
+            default -> false;
+        };
+    }
+
     /**
      * A special block may have a prototype, but an ordinary call to a lexical
      * sub named END (or another phaser name) must remain a call.  Distinguish
@@ -133,7 +144,7 @@ public class StatementResolver {
                     parser.tokenIndex++;
                     if (!"ADJUST".equals(token.text) && !"BUILD".equals(token.text)
                             && !"ADJUSTPARAMS".equals(token.text)
-                            && peek(parser).text.equals(";")) {
+                            && (peek(parser).text.equals(";") || peek(parser).text.equals("}"))) {
                         // Perl accepts a phaser name by itself as a forward
                         // subroutine declaration (for example, `END;`).
                         // Leave it to the subroutine parser instead of
@@ -1158,23 +1169,59 @@ public class StatementResolver {
         Node expression = parser.parseExpression(0);
         token = peek(parser);
         int followingTokenIndex = parser.tokenIndex;
-        while (followingTokenIndex < parser.tokens.size()
-                && (parser.tokens.get(followingTokenIndex).type == LexerTokenType.WHITESPACE
-                || parser.tokens.get(followingTokenIndex).type == LexerTokenType.NEWLINE
-                || parser.tokens.get(followingTokenIndex).text.equals(";"))) {
-            followingTokenIndex++;
+        while (followingTokenIndex < parser.tokens.size()) {
+            LexerToken followingToken = parser.tokens.get(followingTokenIndex);
+            if (followingToken.type == LexerTokenType.WHITESPACE
+                    || followingToken.type == LexerTokenType.NEWLINE
+                    || followingToken.text.equals(";")) {
+                followingTokenIndex++;
+            } else if (followingToken.type == LexerTokenType.OPERATOR
+                    && followingToken.text.equals("#")) {
+                while (followingTokenIndex < parser.tokens.size()
+                        && parser.tokens.get(followingTokenIndex).type != LexerTokenType.NEWLINE) {
+                    followingTokenIndex++;
+                }
+            } else if (followingToken.text.equals("=")
+                    && followingTokenIndex + 1 < parser.tokens.size()
+                    && isPodDirective(parser.tokens.get(followingTokenIndex + 1))) {
+                followingTokenIndex = Whitespace.skipPodSection(
+                        followingTokenIndex, parser.tokens);
+            } else if (DataSection.isSourceMarker(parser.tokens, followingTokenIndex)) {
+                followingTokenIndex = parser.tokens.size();
+            } else {
+                break;
+            }
         }
         boolean expressionIsDiscarded = followingTokenIndex < parser.tokens.size()
                 && parser.tokens.get(followingTokenIndex).type != LexerTokenType.EOF
-                && !parser.tokens.get(followingTokenIndex).text.equals("}");
+                && !parser.tokens.get(followingTokenIndex).text.equals("}")
+                && !parser.tokens.get(followingTokenIndex).text.equals("sub")
+                && !parser.tokens.get(followingTokenIndex).text.equals("package")
+                && !isStatementModifier(token);
 
-        if (expression instanceof SubroutineNode anonymousSubroutine
+        if (!parser.isParsingRegexCallbackBody()
+                && expression instanceof SubroutineNode anonymousSubroutine
                 && anonymousSubroutine.name == null
                 && expressionIsDiscarded) {
             String location = parser.ctx.errorUtil == null
                     ? "" : parser.ctx.errorUtil.warningLocation(expressionStartIndex);
             WarnDie.warnWithCategoryFromCode(
                     new RuntimeScalar("Useless use of anonymous subroutine in void context"),
+                    new RuntimeScalar(location),
+                    "void",
+                    parser.ctx.symbolTable.getWarningBitsString());
+        } else if (!parser.isParsingRegexCallbackBody()
+                && (expression instanceof NumberNode || expression instanceof StringNode)
+                && expressionIsDiscarded) {
+            String constant = expression instanceof NumberNode numberNode
+                    ? numberNode.value
+                    : org.perlonjava.runtime.runtimetypes.ScalarUtils.printable(
+                            ((StringNode) expression).value);
+            String location = parser.ctx.errorUtil == null
+                    ? "" : parser.ctx.errorUtil.warningLocation(expressionStartIndex);
+            WarnDie.warnWithCategoryFromCode(
+                    new RuntimeScalar("Useless use of a constant (" + constant
+                            + ") in void context"),
                     new RuntimeScalar(location),
                     "void",
                     parser.ctx.symbolTable.getWarningBitsString());
@@ -1337,6 +1384,12 @@ public class StatementResolver {
 
         parseStatementTerminator(parser);
         return expression;
+    }
+
+    private static boolean isPodDirective(LexerToken token) {
+        return Set.of("pod", "head1", "head2", "head3", "head4", "over",
+                "item", "back", "begin", "for", "encoding", "cut")
+                .contains(token.text);
     }
 
     /**
@@ -2014,6 +2067,14 @@ public class StatementResolver {
             // Check if left side is a 'my', 'our', or 'state' declaration
             if (left instanceof OperatorNode myNode &&
                     (myNode.operator.equals("my") || myNode.operator.equals("our") || myNode.operator.equals("state"))) {
+                // Keep the state initializer attached to its declaration. The
+                // state-init operation owns the once-only guard; splitting it
+                // into a declaration and a regular assignment would run the
+                // initializer again on every selected call.
+                if (myNode.operator.equals("state")) {
+                    return new BinaryOperatorNode(operator, modifierExpression, expression, tokenIndex);
+                }
+
                 // Transform: my $x = EXPR if COND
                 // Into: (my $x, COND && ($x = EXPR))
                 // The comma operator evaluates both in the current scope (no new scope created)

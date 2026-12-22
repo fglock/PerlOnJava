@@ -71,7 +71,47 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarCache.*;
  * @see <a href="https://perldoc.perl.org/functions/require">perldoc require</a>
  */
 public class ModuleOperators {
+    private static final Set<String> RUNTIME_OVERRIDE_MODULES = Set.of(
+            "HTTP/Entity/Parser/MultiPart.pm",
+            "ExtUtils/CBuilder/Base.pm");
     private static final Set<String> APPLIED_RUNTIME_OVERRIDES = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Applies a bundled PerlOnJava runtime overlay after its upstream module
+     * has loaded. The overlay path mirrors the module path so installed CPAN
+     * copies earlier in @INC can receive the same compatibility fixes as the
+     * bundled source.
+     */
+    private static void applyRuntimeOverride(String fileName) {
+        if (fileName == null || !fileName.endsWith(".pm")) {
+            return;
+        }
+        String modulePath = fileName.replace('\\', '/');
+        if (modulePath.startsWith("/") || modulePath.contains("../")) {
+            return;
+        }
+        if (!RUNTIME_OVERRIDE_MODULES.contains(modulePath)) {
+            return;
+        }
+        if (APPLIED_RUNTIME_OVERRIDES.contains(modulePath)) {
+            return;
+        }
+
+        String overridePath = "/lib/PerlOnJava/RuntimeOverrides/" + modulePath;
+        try (InputStream overrideStream = ModuleOperators.class.getResourceAsStream(overridePath)) {
+            if (overrideStream == null || !APPLIED_RUNTIME_OVERRIDES.add(modulePath)) {
+                return;
+            }
+            String overrideCode = new String(
+                    overrideStream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            EvalStringHandler.evalString(overrideCode, new RuntimeBase[0],
+                    "jar:PERL5LIB/PerlOnJava/RuntimeOverrides/" + modulePath, 1);
+        } catch (IOException e) {
+            APPLIED_RUNTIME_OVERRIDES.remove(modulePath);
+            throw new IllegalStateException(
+                    "Unable to load bundled runtime override for " + modulePath, e);
+        }
+    }
 
     private record CachedTiedIncEntry(RuntimeScalar tiedScalar, RuntimeScalar value) { }
 
@@ -544,15 +584,25 @@ public class ModuleOperators {
                         jarPrefetchedBytes = null;
                     }
                 }
+                if (fullName == null) {
+                    // An explicit JAR label names one resource. If it is
+                    // absent, do not reinterpret it as a relative filesystem
+                    // name or probe an adjacent .pmc path through @INC.
+                    GlobalVariable.setGlobalVariable("main::!", "No such file or directory");
+                    return new RuntimeScalar(); // return undef
+                }
             }
 
             // Check if the filename is an absolute path or starts with ./ or ../
             // and if it exists on the filesystem
             Path filePath = fullName;
-            if (filePath == null) {
+            // A jar: label is a virtual runtime path, even when its resource
+            // is missing. Do not pass it to the host filesystem provider.
+            if (filePath == null && !Jar.isJarPath(searchFileName)) {
                 filePath = Paths.get(searchFileName);
             }
-            boolean tryDirectPath = filePath.isAbsolute() || searchFileName.startsWith("./") || searchFileName.startsWith("../");
+            boolean tryDirectPath = filePath != null && (filePath.isAbsolute()
+                    || searchFileName.startsWith("./") || searchFileName.startsWith("../"));
 
             if (tryDirectPath) {
                 // For absolute or explicit relative paths, resolve using RuntimeIO.getPath
@@ -799,9 +849,24 @@ public class ModuleOperators {
         }
         if (code == null) {
             try {
-                // Use the absolute fullName for file I/O (parsedArgs.fileName may be relative)
-                Path readPath = (fullName != null) ? fullName : Paths.get(parsedArgs.fileName);
-                code = FileUtils.readFileWithEncodingDetection(readPath, parsedArgs);
+                // Bundled and @INC-hook sources can already have their bytes
+                // while carrying a virtual source label such as
+                // jar:PERL5LIB/strict.pm. Resolve a filesystem path only when
+                // source bytes still need to be read; Windows rejects the
+                // colon in that virtual label as a path character.
+                if (Jar.isJarPath(parsedArgs.fileName)) {
+                    URL resource = Jar.getResource(parsedArgs.fileName);
+                    if (resource == null) {
+                        throw new IOException("No bundled resource for " + parsedArgs.fileName);
+                    }
+                    try (InputStream is = resource.openStream()) {
+                        code = FileUtils.decodePerlSourceBytes(is.readAllBytes(), parsedArgs);
+                    }
+                } else {
+                    // Use the absolute fullName for file I/O (parsedArgs.fileName may be relative).
+                    Path readPath = (fullName != null) ? fullName : Paths.get(parsedArgs.fileName);
+                    code = FileUtils.readFileWithEncodingDetection(readPath, parsedArgs);
+                }
             } catch (IOException e) {
                 GlobalVariable.setGlobalVariable("main::!", "Unable to read file " + parsedArgs.fileName);
                 return new RuntimeScalar(); // return undef
@@ -958,20 +1023,8 @@ public class ModuleOperators {
             }
         }
 
-        if (isRequire && fileName.equals("HTTP/Entity/Parser/MultiPart.pm")
-                && APPLIED_RUNTIME_OVERRIDES.add(fileName)) {
-            String overridePath = "/lib/PerlOnJava/RuntimeOverrides/HTTP/Entity/Parser/MultiPart.pm";
-            try (InputStream overrideStream = ModuleOperators.class.getResourceAsStream(overridePath)) {
-                if (overrideStream != null) {
-                    String overrideCode = new String(
-                            overrideStream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                    EvalStringHandler.evalString(overrideCode, new RuntimeBase[0],
-                            "jar:PERL5LIB/PerlOnJava/RuntimeOverrides/HTTP/Entity/Parser/MultiPart.pm", 1);
-                }
-            } catch (IOException e) {
-                APPLIED_RUNTIME_OVERRIDES.remove(fileName);
-                throw new IllegalStateException("Unable to load bundled multipart parser override", e);
-            }
+        if (isRequire) {
+            applyRuntimeOverride(fileName);
         }
 
         RuntimeScalar scalarResult = result.scalar();

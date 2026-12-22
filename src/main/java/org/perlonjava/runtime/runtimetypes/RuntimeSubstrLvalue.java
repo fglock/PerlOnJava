@@ -41,6 +41,21 @@ public class RuntimeSubstrLvalue extends RuntimeBaseProxy {
 
     public RuntimeSubstrLvalue(
             RuntimeScalar parent, String str, int offset, int length, boolean toEnd) {
+        this(parent, str, offset, length, toEnd, true);
+    }
+
+    /**
+     * @param observeParent whether the proxy must track later assignments to
+     *                      its parent.  A proxy consumed within the expression
+     *                      that created it (scalar rvalue context, or the
+     *                      internal proxy of four-argument substr) cannot be
+     *                      read after the parent changes, unless a reference
+     *                      to it is taken; {@link #createReference()} then
+     *                      starts observing.
+     */
+    public RuntimeSubstrLvalue(
+            RuntimeScalar parent, String str, int offset, int length, boolean toEnd,
+            boolean observeParent) {
         this.lvalue = parent;
         this.offset = offset;
         this.length = length;
@@ -55,7 +70,94 @@ public class RuntimeSubstrLvalue extends RuntimeBaseProxy {
         // this snapshot.  Reading taint through the parent here would invoke
         // FETCH a second time for the same operation.
         this.tainted = parent.tainted;
-        parent.registerSubstrLvalue(this);
+        if (observeParent) {
+            observingParent = true;
+            parent.registerSubstrLvalue(this);
+        }
+    }
+
+    /** True once this proxy is registered with its parent for refreshes. */
+    private boolean observingParent;
+
+    /**
+     * {@code \substr(...)} is compiled in scalar context, so its proxy may
+     * have been created without observing the parent.  The reference can be
+     * read after later parent assignments, so start observing here.
+     */
+    @Override
+    public RuntimeScalar createReference() {
+        if (!observingParent && lvalue != null) {
+            observingParent = true;
+            lvalue.registerSubstrLvalue(this);
+        }
+        return super.createReference();
+    }
+
+    /**
+     * The proxy's visible value is the extracted substring, kept current by
+     * the parent observer.  RuntimeBaseProxy's default would copy the whole
+     * parent string into the proxy before a compound assignment is applied.
+     */
+    @Override
+    public void vivifyLvalue() {
+    }
+
+    /**
+     * Auto-increment and decrement apply to the substring, then store the
+     * result back through {@link #set}.  RuntimeBaseProxy's defaults would
+     * modify the whole parent string instead.
+     */
+    private RuntimeScalar autoModify(int delta, boolean postfix, boolean integer) {
+        RuntimeScalar previous = new RuntimeScalar(this);
+        RuntimeScalar updated = new RuntimeScalar(this);
+        if (integer) {
+            updated = delta > 0 ? updated.integerPreAutoIncrement() : updated.integerPreAutoDecrement();
+        } else {
+            updated = delta > 0 ? updated.preAutoIncrement() : updated.preAutoDecrement();
+        }
+        set(updated);
+        return postfix ? previous : this;
+    }
+
+    @Override
+    public RuntimeScalar preAutoIncrement() { return autoModify(1, false, false); }
+
+    @Override
+    public RuntimeScalar postAutoIncrement() { return autoModify(1, true, false); }
+
+    @Override
+    public RuntimeScalar preAutoDecrement() { return autoModify(-1, false, false); }
+
+    @Override
+    public RuntimeScalar postAutoDecrement() { return autoModify(-1, true, false); }
+
+    @Override
+    public RuntimeScalar integerPreAutoIncrement() { return autoModify(1, false, true); }
+
+    @Override
+    public RuntimeScalar integerPostAutoIncrement() { return autoModify(1, true, true); }
+
+    @Override
+    public RuntimeScalar integerPreAutoDecrement() { return autoModify(-1, false, true); }
+
+    @Override
+    public RuntimeScalar integerPostAutoDecrement() { return autoModify(-1, true, true); }
+
+    /** chop and chomp remove characters from the substring, not the parent. */
+    @Override
+    public RuntimeScalar chop() {
+        RuntimeScalar copy = new RuntimeScalar(this);
+        RuntimeScalar removed = copy.chop();
+        set(copy);
+        return removed;
+    }
+
+    @Override
+    public RuntimeScalar chomp() {
+        RuntimeScalar copy = new RuntimeScalar(this);
+        RuntimeScalar removed = copy.chomp();
+        set(copy);
+        return removed;
     }
 
     /**

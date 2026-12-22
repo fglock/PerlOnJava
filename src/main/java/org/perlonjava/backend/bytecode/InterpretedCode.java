@@ -63,7 +63,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
     public final List<Map<String, Integer>> evalSiteRegistries; // Per-eval-site variable registries
     public final List<Map<String, OperatorNode>> evalSiteLexicalSubroutineBindings;
     public final List<Map<String, ParserKeywordPlugin>> evalSiteParserKeywordPlugins;
-    public final List<int[]> evalSitePragmaFlags; // [strict, features, evalbytes, warningBitsPoolIndex, regexDebug, enhancedXx]
+    public final List<int[]> evalSitePragmaFlags; // [strict, features, evalbytes, warningBitsPoolIndex, regexDebug, enhancedXx, tryOptions]
 
     // Optimization flags (set by compiler after construction)
     // If false, we can skip DynamicVariableManager.getLocalLevel/popToLocalLevel calls
@@ -245,6 +245,11 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
                             boolean reuseDeparseSourceText,
                             String inheritedDeparseSourceText) {
         super(null, java.util.Collections.emptyList());
+        // Every InterpretedCode instance owns executable bytecode. The base
+        // RuntimeCode flag is also used by B::CV source introspection to tell
+        // an implemented CV from a forward declaration, so mark the body at
+        // construction rather than only when Function::Parameters names it.
+        this.hasBodyDefinition = true;
         this.bytecode = bytecode;
         this.constants = constants;
         this.stringPool = stringPool;
@@ -438,7 +443,9 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             RuntimeCode.requireLvalueCallable(this, callContext, null);
             if (callContext == RuntimeContextType.LVALUE
                     || callContext == RuntimeContextType.LVALUE_LIST) {
-                return lvalueConstantValue();
+                RuntimeList lvalueResult = lvalueConstantValue();
+                RuntimeCode.requireInterpreterLvalueReturn(this, lvalueResult, callContext);
+                return lvalueResult;
             }
             return isConstantCv
                     ? constantValue.cloneScalars() : new RuntimeList(constantValue);
@@ -454,11 +461,17 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         else RuntimeCode.pushArgs(args);
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
+        // Like JVM-created sub calls, readline's delayed diagnostic context is
+        // scoped to the current Perl call. A helper that reads a file must not
+        // decorate a later error after returning to its caller.
+        RuntimeIO.ReadlineDiagnosticContext callerReadlineContext =
+                RuntimeIO.captureReadlineDiagnosticContext();
         try {
             enterCall();
         } catch (RuntimeException e) {
             exitCall();
             RuntimeCode.popActiveCode(this);
+            callerReadlineContext.restore();
             RuntimeCode.popArgs();
             throw e;
         }
@@ -483,6 +496,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             // retaining async initial-result wrapping from master.
             RuntimeList result = BytecodeInterpreter.execute(
                     this, args, effectiveContext, this.subName);
+            RuntimeCode.requireInterpreterLvalueReturn(this, result, callContext);
             if (result instanceof RuntimeControlFlowList flow
                     && flow.getControlFlowType() != ControlFlowType.TAILCALL) {
                 // A non-local control marker leaves this interpreted frame
@@ -492,6 +506,9 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             }
             result = RuntimeCode.handleEscapingLoopControl(
                     result, generatedClassConstructor, classAdjustBlock);
+            if (RuntimeCode.isLvalueCode(this)) {
+                RuntimeCode.requireWritableLvalueReturn(callContext, result);
+            }
             if (isSortComparator && result instanceof RuntimeControlFlowList flow) {
                 if (flow.getControlFlowType() == ControlFlowType.TAILCALL) {
                     throw RuntimeCode.sortTailCallError();
@@ -539,6 +556,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             }
             exitCall();
             RuntimeCode.popActiveCode(this);
+            callerReadlineContext.restoreUnlessClosed();
             RuntimeCode.popArgs();
         }
     }
@@ -554,7 +572,9 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             RuntimeCode.requireLvalueCallable(this, callContext, subroutineName);
             if (callContext == RuntimeContextType.LVALUE
                     || callContext == RuntimeContextType.LVALUE_LIST) {
-                return lvalueConstantValue();
+                RuntimeList lvalueResult = lvalueConstantValue();
+                RuntimeCode.requireInterpreterLvalueReturn(this, lvalueResult, callContext);
+                return lvalueResult;
             }
             return isConstantCv
                     ? constantValue.cloneScalars() : new RuntimeList(constantValue);
@@ -569,11 +589,14 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         else RuntimeCode.pushArgs(args);
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
+        RuntimeIO.ReadlineDiagnosticContext callerReadlineContext =
+                RuntimeIO.captureReadlineDiagnosticContext();
         try {
             enterCall();
         } catch (RuntimeException e) {
             exitCall();
             RuntimeCode.popActiveCode(this);
+            callerReadlineContext.restore();
             RuntimeCode.popArgs();
             throw e;
         }
@@ -595,6 +618,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             validateNamedSignatureArguments(args);
             RuntimeList result = BytecodeInterpreter.execute(
                     this, args, effectiveContext, subroutineName);
+            RuntimeCode.requireInterpreterLvalueReturn(this, result, callContext);
             if (futureAsyncAwaitSub) {
                 return FutureAsyncAwaitRuntime.wrapInitialResult(
                         effectiveContext, callContext, result, futureAsyncAwaitFutureClass);
@@ -626,6 +650,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             }
             exitCall();
             RuntimeCode.popActiveCode(this);
+            callerReadlineContext.restoreUnlessClosed();
             RuntimeCode.popArgs();
         }
     }

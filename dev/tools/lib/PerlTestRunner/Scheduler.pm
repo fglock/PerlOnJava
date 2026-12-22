@@ -58,6 +58,27 @@ sub profile_for_test {
         };
     }
 
+    # This project-owned interpreter contract enumerates the complete simple
+    # fold map and runs near the strict 60-second gate deadline when the rest
+    # of the unit corpus competes for CPU. Keep the deadline and schedule it
+    # with the full resource budget so the result does not depend on contention.
+    if ($normalized_file =~ m{(?:^|/)src/test/resources/unit/regex/anyof_complete_simple_fold_contract\.t$}) {
+        return {
+            class => 'heavy',
+            weight => 8,
+        };
+    }
+
+    # This nested-eval regression test runs close to the interpreter gate's
+    # 60-second timeout. Isolate it from other unit tests to avoid CPU
+    # contention without changing its timeout.
+    if ($normalized_file =~ m{(?:^|/)src/test/resources/unit/list_deep_nested_eval\.t$}) {
+        return {
+            class => 'heavy',
+            weight => 8,
+        };
+    }
+
     # examples.t launches nested Perl processes and has its own short watchdog.
     # Run it alone so the outer UAT's parallel workers cannot starve the child.
     if ($normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?test_pl/examples\.t$}) {
@@ -112,11 +133,15 @@ sub duration_priority {
     (my $normalized_file = $test_file) =~ tr{\\}{/};
 
     # Keep the known longest fixtures at the head of their resource class.
-    # anyof is the slowest compatibility test by a wide margin; putting it
-    # first lets it overlap with shorter work instead of becoming the final
-    # straggler.  The remaining entries are ordered by their observed runtime
-    # tiers, while unknown tests retain their discovery order.
-    return 0 if $normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?re/anyof(?:_thr)?\.t$};
+    # The anyof fixtures and full simple-fold contract are slow by a wide
+    # margin; admitting them early lets their resource weights limit
+    # contention instead of leaving them as tail stragglers. The remaining
+    # entries use observed runtime tiers; unknown tests retain discovery order.
+    return 0 if $normalized_file =~ m{
+          (?:^|/)(?:perl5_t/t/)?re/anyof(?:_thr)?\.t$
+        | (?:^|/)src/test/resources/unit/regex/anyof_complete_simple_fold_contract\.t$
+        | (?:^|/)src/test/resources/unit/list_deep_nested_eval\.t$
+    }x;
     return 1 if $normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?re/pat_thr\.t$};
     return 2 if $normalized_file =~ m{(?:^|/)(?:perl5_t/t/)?re/pat\.t$};
     return 3 if $normalized_file =~ m{

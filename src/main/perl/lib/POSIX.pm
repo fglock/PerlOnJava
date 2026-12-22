@@ -127,7 +127,7 @@ our @EXPORT_OK = qw(
     execl execle execlp execv execve execvp
     fork fpathconf getcwd getegid geteuid getgid getgroups getlogin
     getpgrp getpid getppid getuid isatty kill link lseek mkdir mkfifo nice
-    pathconf pause pipe read rename rmdir setgid setpgid setsid setuid
+    pathconf _PC_PATH_MAX pause pipe read rename rmdir setgid setpgid setsid setuid
     sleep sysconf tcdrain tcflow tcflush tcgetpgrp tcsendbreak
     tcsetpgrp time times ttyname tzname umask uname unlink utime wait waitpid write
 
@@ -227,7 +227,7 @@ our @EXPORT_OK = qw(
     # Constants - sysconf (subset, used by POE etc.)
     _SC_ARG_MAX _SC_CHILD_MAX _SC_CLK_TCK _SC_NGROUPS_MAX _SC_OPEN_MAX
     _SC_JOB_CONTROL _SC_SAVED_IDS _SC_VERSION _SC_PAGESIZE _SC_PAGE_SIZE
-    _SC_NPROCESSORS_CONF _SC_NPROCESSORS_ONLN
+    _SC_NPROCESSORS_CONF _SC_NPROCESSORS_ONLN _PC_PATH_MAX
 );
 
 our %EXPORT_TAGS = (
@@ -308,7 +308,7 @@ our %EXPORT_TAGS = (
     )],
 
     unistd_h => [qw(
-        _exit access alarm chdir chmod chown close ctermid dup dup2
+        _PC_PATH_MAX _exit access alarm chdir chmod chown close ctermid dup dup2
         execl execle execlp execv execve execvp fork fpathconf
         getcwd getegid geteuid getgid getgroups getlogin getpgrp
         getpid getppid getuid isatty link lseek pathconf pause
@@ -371,6 +371,8 @@ sub getegid { POSIX::_getegid() }
 sub getgroups { POSIX::_getgroups() }
 sub setuid { POSIX::_setuid(@_) }
 sub setgid { POSIX::_setgid(@_) }
+sub pathconf { POSIX::_pathconf(@_) }
+sub _PC_PATH_MAX () { $^O eq 'darwin' ? 5 : 4 }
 sub nice { return 1 }
 
 # Locale support (stubbed — PerlOnJava does not switch C library locales,

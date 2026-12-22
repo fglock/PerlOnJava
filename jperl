@@ -6,18 +6,24 @@
 # Repository: github.com/fglock/PerlOnJava
 #
 
-# Get the directory where this script is located without depending on the
-# external dirname utility. CPAN build tools can intentionally replace PATH
-# with prerequisite script directories before launching a nested $^X.
-SCRIPT_SOURCE="${BASH_SOURCE[0]}"
-case "$SCRIPT_SOURCE" in
-    */*) SCRIPT_PARENT="${SCRIPT_SOURCE%/*}" ;;
-    *)   SCRIPT_PARENT="." ;;
+# Resolve the launcher before deriving its directory. CPAN build tools can
+# expose $^X through a symlink in a temporary PATH directory; using that
+# symlink's directory would make the child JVM look for its classes there.
+JPERL_SOURCE="${BASH_SOURCE[0]}"
+case "$JPERL_SOURCE" in
+    */*) JPERL_PARENT="${JPERL_SOURCE%/*}" ;;
+    *)   JPERL_PARENT="." ;;
 esac
-SCRIPT_DIR="$(cd "$SCRIPT_PARENT" && pwd -P)"
-
-# Get the full path to this script to set $^X correctly
-JPERL_PATH="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "$SCRIPT_DIR/jperl")"
+JPERL_PATH="$(cd "$JPERL_PARENT" && pwd -P)/${JPERL_SOURCE##*/}"
+while [ -L "$JPERL_PATH" ]; do
+    JPERL_TARGET="$(readlink "$JPERL_PATH")" || break
+    case "$JPERL_TARGET" in
+        /*) JPERL_PATH="$JPERL_TARGET" ;;
+        *)  JPERL_PATH="${JPERL_PATH%/*}/$JPERL_TARGET" ;;
+    esac
+done
+SCRIPT_DIR="$(cd "${JPERL_PATH%/*}" && pwd -P)"
+JPERL_PATH="$SCRIPT_DIR/${JPERL_PATH##*/}"
 
 # Export environment variable for PerlOnJava to use as $^X
 export PERLONJAVA_EXECUTABLE="$JPERL_PATH"
@@ -79,7 +85,10 @@ fi
 # benefits from C2 on the large frontend methods
 # CompileAssignment.compileAssignmentOperator, CompileOperator.visitOperator
 # and StatementResolver.parseStatement.
-JVM_OPTS="-Xss16m --enable-native-access=ALL-UNNAMED -XX:-DontCompileHugeMethods"
+# Limit C1 inlining so large generated Perl subs can compile before C2. The
+# bit-packed Life kernel otherwise exhausts C1's register allocator and spends
+# most of its default run interpreted.
+JVM_OPTS="-Xss16m --enable-native-access=ALL-UNNAMED -XX:-DontCompileHugeMethods -XX:C1MaxInlineSize=20"
 
 # Note on JVM heap settings: do NOT set -XX:SoftMaxHeapSize below -Xmx.
 # That combination triggers an aggressive G1 GC cadence that interacts

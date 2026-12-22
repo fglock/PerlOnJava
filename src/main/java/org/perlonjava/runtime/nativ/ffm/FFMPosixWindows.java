@@ -247,6 +247,13 @@ public class FFMPosixWindows implements FFMPosixInterface {
         setErrno(1); // EPERM: Windows identity changes are not emulated.
         return -1;
     }
+
+    @Override
+    public int setuid(int uid) {
+        if (uid == CURRENT_UID) return 0;
+        setErrno(1); // EPERM: Windows identity changes are not emulated.
+        return -1;
+    }
     
     @Override
     public int getgid() {
@@ -256,6 +263,13 @@ public class FFMPosixWindows implements FFMPosixInterface {
     @Override
     public int getegid() {
         return CURRENT_GID;
+    }
+
+    @Override
+    public int setgid(int gid) {
+        if (gid == CURRENT_GID) return 0;
+        setErrno(1); // EPERM: Windows identity changes are not emulated.
+        return -1;
     }
     
     @Override
@@ -359,6 +373,25 @@ public class FFMPosixWindows implements FFMPosixInterface {
     public StatResult lstat(String path) {
         // Windows doesn't have symlink distinction in the same way
         return stat(path);
+    }
+
+    @Override
+    public long pathconf(String path, int name) {
+        try {
+            if (name != 4) {
+                setErrno(22); // EINVAL
+                return -1;
+            }
+            if (!Files.exists(Path.of(path))) {
+                setErrno(2); // ENOENT
+                return -1;
+            }
+            // Windows has no POSIX pathconf; use the conventional MAX_PATH limit.
+            return 260;
+        } catch (RuntimeException e) {
+            setErrno(22); // EINVAL
+            return -1;
+        }
     }
     
     @Override

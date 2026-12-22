@@ -231,6 +231,7 @@ public class EmitEval {
         mv.visitVarInsn(Opcodes.ISTORE, foreachSourceOwnerDepthSlot);
         mv.visitTryCatchBlock(tryStart, tryEnd, catchBlock, "java/lang/Throwable");
         mv.visitLabel(tryStart);
+        final int evalRangeOuter = emitterVisitor.ctx.javaClassInfo.enterProtectedRange();
 
         // Calculate how many variables need to be passed
         // We skip 'this', '@_', and 'wantarray' which are handled separately
@@ -245,6 +246,7 @@ public class EmitEval {
             emitEvalCompilerPath(emitterVisitor, evalTag, newEnv, newSymbolTable, skipVariables);
         }
 
+        emitterVisitor.ctx.javaClassInfo.exitProtectedRange(evalRangeOuter);
         mv.visitLabel(tryEnd);
         mv.visitJumpInsn(Opcodes.GOTO, endCatch);
 
@@ -603,6 +605,7 @@ public class EmitEval {
 
         // Push @_ (the current subroutine's arguments)
         mv.visitVarInsn(Opcodes.ALOAD, 1);
+        EmitVariable.materializeArguments(mv);
         // Stack: [RuntimeScalar(String), String, Object[], RuntimeArray(@_)]
 
         // Push the calling context (scalar, list, or void)
@@ -774,6 +777,7 @@ public class EmitEval {
 
         // Push @_ (the current subroutine's arguments) for the eval to access
         mv.visitVarInsn(Opcodes.ALOAD, 1);
+        EmitVariable.materializeArguments(mv);
         // Stack: [RuntimeScalar(Code), RuntimeArray(@_)]
 
         // Push the calling context (scalar, list, or void)

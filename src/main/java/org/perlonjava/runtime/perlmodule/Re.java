@@ -290,6 +290,9 @@ public class Re extends PerlModuleBase {
             RuntimeRegex regex = (RuntimeRegex) arg.value;
             String pattern = regex.patternString != null ? regex.patternString : "";
             String flags = regex.getRegexFlags() != null ? regex.getRegexFlags().toModifierString() : "";
+            if (regex.hasUnicodePromotingPatternSyntax() && !flags.contains("u")) {
+                flags = "u" + flags;
+            }
 
             if (ctx == RuntimeContextType.SCALAR) {
                 // Scalar context: return stringified form (?^flags:pattern)

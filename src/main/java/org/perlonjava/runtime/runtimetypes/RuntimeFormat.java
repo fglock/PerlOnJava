@@ -188,7 +188,7 @@ public class RuntimeFormat extends RuntimeScalar implements RuntimeScalarReferen
         String ref = "FORMAT(0x" + this.hashCode() + ")";
         return (blessId == 0
                 ? ref
-                : NameNormalizer.getBlessStr(blessId) + "=" + ref);
+                : NameNormalizer.getBlessDisplayStr(blessId) + "=" + ref);
     }
 
     /**

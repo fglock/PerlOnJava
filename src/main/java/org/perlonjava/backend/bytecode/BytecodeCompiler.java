@@ -9,6 +9,7 @@ import org.perlonjava.frontend.analysis.FindDeclarationVisitor;
 import org.perlonjava.frontend.analysis.LValueVisitor;
 import org.perlonjava.frontend.analysis.RegexUsageDetector;
 import org.perlonjava.frontend.analysis.Visitor;
+import org.perlonjava.frontend.analysis.LocalScopeOrder;
 import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.frontend.semantic.SymbolTable;
@@ -18,6 +19,7 @@ import org.perlonjava.runtime.perlmodule.Strict;
 import org.perlonjava.runtime.runtimetypes.*;
 
 import java.math.BigInteger;
+import java.nio.file.InvalidPathException;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -349,7 +351,7 @@ public class BytecodeCompiler implements Visitor {
     Map<Integer, GotoLabelTarget> gotoLabelTargetsByToken;
     Map<Integer, Set<Integer>> gotoConditionalContextsByToken;
     Map<String, List<GotoLabelTarget>> gotoLabelTargetsByName;
-    List<Object[]> pendingGotos;  // [patchPc(Integer), GotoLabelTarget]
+    List<Object[]> pendingGotos;  // [patchPc(Integer), GotoLabelTarget, Set<SymbolEntry> sourceScopeEntries]
 
     // Shared sentinel for blocks with no goto labels — avoids per-block LinkedHashMap allocation.
     private static final Map<String, GotoLabelTarget> EMPTY_GOTO_SCOPE = Map.of();
@@ -676,6 +678,12 @@ public class BytecodeCompiler implements Visitor {
     private int nextRegister = 3;  // 0=this, 1=@_, 2=wantarray
     private int baseRegisterForStatement = 3;  // Reset point after each statement
     private int maxRegisterEverUsed = 2;  // Track highest register ever allocated
+    // Registers bound to lexical variables. Exception unwinding and frame
+    // teardown treat every scope-cleanup register as a lexical slot for the
+    // whole frame (InterpretedCode.myVarRegisters), so a temporary must never
+    // share one: a temporary can alias a hash element or package variable, and
+    // cleaning it as a lexical would drop an owner that is still live.
+    private BitSet lexicalRegisters;
     // True when this compiler was constructed for eval STRING (has parentRegistry)
     private boolean isEvalString;
     boolean isSubroutineBody;
@@ -710,8 +718,37 @@ public class BytecodeCompiler implements Visitor {
     // block, then escape its synthetic wrapper as a non-local return.
     // Non-final + no field initializer: pooled by cached-eval constructor (round 22).
     private Deque<TryFinallyReturnTarget> tryFinallyReturnTargets;
-    private record TryFinallyReturnTarget(int valueReg, int pendingReg,
-                                          List<Integer> gotoPatchPositions) {}
+    private record TryFinallyTransferKey(String kind, Object target) {}
+    private record DynamicGotoTarget(String label, String evalScope) {}
+    private record TryFinallyTransfer(int id, String kind, Object target, int tokenIndex) {}
+    private static final class TryFinallyReturnTarget {
+        final int valueReg;
+        final int pendingReg;
+        final int transferReg;
+        final List<Integer> gotoPatchPositions;
+        final Set<String> internalLabels;
+        final Set<LoopInfo> loopsAtEntry;
+        final Map<TryFinallyTransferKey, TryFinallyTransfer> transfers = new LinkedHashMap<>();
+        boolean inTryBody = true;
+
+        TryFinallyReturnTarget(int valueReg, int pendingReg, int transferReg,
+                List<Integer> gotoPatchPositions, Set<String> internalLabels,
+                Set<LoopInfo> loopsAtEntry) {
+            this.valueReg = valueReg;
+            this.pendingReg = pendingReg;
+            this.transferReg = transferReg;
+            this.gotoPatchPositions = gotoPatchPositions;
+            this.internalLabels = internalLabels;
+            this.loopsAtEntry = loopsAtEntry;
+        }
+
+        TryFinallyTransfer transfer(String kind, Object target, int tokenIndex) {
+            TryFinallyTransferKey key = new TryFinallyTransferKey(kind, target);
+            return transfers.computeIfAbsent(key,
+                    ignored -> new TryFinallyTransfer(transfers.size() + 1,
+                            kind, target, tokenIndex));
+        }
+    }
     // Counter tracking nesting depth inside finally blocks (control flow out of finally is prohibited)
     private int finallyBlockDepth;
     // Tracks whether any LOCAL_* or PUSH_LOCAL_VARIABLE opcodes are emitted (for DynamicVariableManager optimization)
@@ -989,7 +1026,8 @@ public class BytecodeCompiler implements Visitor {
             return name.equals("ARGV")
                     || name.equals("INC")
                     || name.equals("_")
-                    || name.equals("F");
+                    || name.equals("F")
+                    || name.equals("!");
         }
         return false;
     }
@@ -1030,7 +1068,7 @@ public class BytecodeCompiler implements Visitor {
         // declaration executes.  It must not share a register with a
         // temporary emitted in an earlier statement, because that temporary
         // may run after the jump and overwrite a refalias-installed cell.
-        int reg = allocateRegister();
+        int reg = allocateLexicalRegister();
         symbolTable.addVariableWithIndex(name, reg, declType);
         return reg;
     }
@@ -1048,6 +1086,7 @@ public class BytecodeCompiler implements Visitor {
      */
     private int reuseLexicalRegister(String name, String declType, int reg) {
         symbolTable.addVariableWithIndex(name, reg, declType);
+        markLexicalRegister(reg);
         nextRegister = Math.max(nextRegister, reg + 1);
         maxRegisterEverUsed = Math.max(maxRegisterEverUsed, reg);
         return reg;
@@ -1055,10 +1094,12 @@ public class BytecodeCompiler implements Visitor {
 
     void registerVariable(String name, int reg) {
         symbolTable.addVariableWithIndex(name, reg, "my");
+        markLexicalRegister(reg);
     }
 
     void registerStateScalarVariable(String name, int reg, int persistId) {
         symbolTable.addVariableWithIndex(name, reg, "state");
+        markLexicalRegister(reg);
         stateScalarPersistIds.put(name, persistId);
     }
 
@@ -1086,6 +1127,7 @@ public class BytecodeCompiler implements Visitor {
 
     void registerStateArrayVariable(String name, int reg, int persistId) {
         symbolTable.addVariableWithIndex(name, reg, "state");
+        markLexicalRegister(reg);
         stateArrayPersistIds.put(name, persistId);
     }
 
@@ -1100,6 +1142,7 @@ public class BytecodeCompiler implements Visitor {
 
     void registerStateHashVariable(String name, int reg, int persistId) {
         symbolTable.addVariableWithIndex(name, reg, "state");
+        markLexicalRegister(reg);
         stateHashPersistIds.put(name, persistId);
     }
 
@@ -1240,7 +1283,11 @@ public class BytecodeCompiler implements Visitor {
         // and must close it even when they declare no lexicals.
         boolean hasScopeVariables = !scalarIndices.isEmpty()
                 || !hashIndices.isEmpty() || !arrayIndices.isEmpty();
-        boolean needsCleanup = flush && (markAtScopeEntry || hasScopeVariables);
+        boolean lvalueScopeResult = compilingLvalueSubroutine && lastResultReg >= 0;
+        // Deferred releases for an lvalue result must survive this scope's
+        // cleanup so the caller can perform its STORE before tied magic dies.
+        boolean needsCleanup = flush
+                && (markAtScopeEntry || (hasScopeVariables && !lvalueScopeResult));
 
         // For ordinary scopes, push immediately before cleanup so only
         // cleanup releases drain here. A fresh-result do block uses its
@@ -1250,11 +1297,13 @@ public class BytecodeCompiler implements Visitor {
         }
 
         // The implicit final expression of a subroutine is returned after its
-        // outer scope exits.  Preserve anonymous IO aliases carried by that
-        // result just as explicit `return` does; otherwise IO::Socket's
-        // implicit `($left, $right)` return closes both socketpair ends before
-        // the caller receives them.
-        boolean preserveImplicitReturn = scopeIndices.isEmpty() && lastResultReg >= 0;
+        // outer scope exits. Lvalue subroutines also need to preserve their
+        // result across nested scope exits so lexical storage remains writable.
+        // Preserve anonymous IO aliases carried by ordinary results as well;
+        // otherwise IO::Socket's implicit `($left, $right)` return closes both
+        // socketpair ends before the caller receives them.
+        boolean preserveImplicitReturn = (scopeIndices.isEmpty() || lvalueScopeResult)
+                && lastResultReg >= 0;
         if (preserveImplicitReturn) {
             // Return materialization replaces this register with an owned RV
             // snapshot. Keep it separate from every lexical register, since
@@ -2435,11 +2484,19 @@ public class BytecodeCompiler implements Visitor {
                     && assignment.operator.equals("=")) || emptyListAssignment)) {
                 stmtContext = RuntimeContextType.VOID;
             } else {
+                // An lvalue CV must preserve the storage returned by its final
+                // expression through nested blocks and conditionals. The call
+                // boundary applies the caller's eventual rvalue conversion.
                 stmtContext = isLastStatement && node.getBooleanAnnotation("subroutineIsLvalue")
                         ? RuntimeContextType.RUNTIME : currentCallContext;
             }
 
             compileNode(stmt, stmtTarget, stmtContext);
+
+            // A nested control-flow statement can leave the runtime caller hint
+            // state at its inner lexical scope. Restore the enclosing snapshot
+            // before later statements in this block observe caller()[10].
+            emitPostStatementLexicalRestore(stmt);
 
             // Save lastResultReg after the last meaningful statement so that subsequent
             // non-meaningful statements (e.g., package declarations with noReturnValue)
@@ -2518,32 +2575,30 @@ public class BytecodeCompiler implements Visitor {
         // block exit and transient objects are destroyed before the caller proceeds.
         boolean flushAtScopeExit = !isSubroutineBlock
                 && (isDoBlock ? freshDoBlockScope : outerResultReg < 0);
+        // Lexicals are released before `local` values are restored only when the
+        // block's save-stack order requires it (see LocalScopeOrder); otherwise the
+        // restoration comes first, as on the JVM backend.
+        boolean restoreLocalsBeforeLexicals = needsLocalRestore
+                && !node.getBooleanAnnotation("interpreterDelayLocalRestoreUntilContinue")
+                && !LocalScopeOrder.releaseLexicalsBeforeLocals(node);
+        if (restoreLocalsBeforeLexicals) {
+            emit(Opcodes.POP_LOCAL_LEVEL);
+            emitReg(localLevelReg);
+            emitRefreshVisibleOurVariables();
+        }
         exitScope(flushAtScopeExit, freshDoBlockScope);
         if (blockLoopInfo != null) {
             emit(Opcodes.POP_CONTROL_BLOCK);
         }
 
-        // A pragma inside a nested block (for example `use bytes`) changes the
-        // interpreter's runtime call-site hints through APPLY_COMPILER_FLAGS.
-        // Restore the enclosing lexical hints at block exit, matching
-        // EmitBlock.emitPostBlockStrictOptions() in the JVM backend.
-        if (node.postBlockStrictOptions != null) {
-            if (!node.getBooleanAnnotation("blockIsSubroutine")) {
-                emit(Opcodes.SET_CALL_SITE_WARNING_BITS);
-                emit(addToStringPool(node.postBlockWarningBits != null ? node.postBlockWarningBits : ""));
-            }
-            emit(Opcodes.SET_CALL_SITE_HINTS);
-            emit(node.postBlockStrictOptions);
-        }
-        if (node.postBlockFeatureFlags != null) {
-            emit(Opcodes.SET_CALL_SITE_FEATURE_FLAGS);
-            emit(node.postBlockFeatureFlags);
-        }
+        // Restore the enclosing lexical hint state at block exit as well as
+        // after nested statements, matching the JVM emitter's block handling.
+        emitPostStatementLexicalRestore(node);
 
         if (needsLocalRestore) {
             if (node.getBooleanAnnotation("interpreterDelayLocalRestoreUntilContinue")) {
                 node.setAnnotation("interpreterDelayedLocalLevelReg", localLevelReg);
-            } else {
+            } else if (!restoreLocalsBeforeLexicals) {
                 emit(Opcodes.POP_LOCAL_LEVEL);
                 emitReg(localLevelReg);
                 emitRefreshVisibleOurVariables();
@@ -2554,6 +2609,31 @@ public class BytecodeCompiler implements Visitor {
         popGotoLabelScope();
         // Set lastResultReg to the outer register (or -1 if VOID context)
         lastResultReg = outerResultReg;
+    }
+
+    private void emitPostStatementLexicalRestore(Node element) {
+        if (!(element instanceof AbstractNode abstractNode)) return;
+
+        Object hintHashId = abstractNode.getAnnotation("postBlockHintHashId");
+        if (hintHashId instanceof Integer id) {
+            emit(Opcodes.SET_CALL_SITE_HINT_HASH);
+            emit(id);
+        }
+
+        if (!(abstractNode instanceof BlockNode blockNode)) return;
+        if (blockNode.postBlockStrictOptions != null) {
+            if (!blockNode.getBooleanAnnotation("blockIsSubroutine")) {
+                emit(Opcodes.SET_CALL_SITE_WARNING_BITS);
+                emit(addToStringPool(blockNode.postBlockWarningBits != null
+                        ? blockNode.postBlockWarningBits : ""));
+            }
+            emit(Opcodes.SET_CALL_SITE_HINTS);
+            emit(blockNode.postBlockStrictOptions);
+        }
+        if (blockNode.postBlockFeatureFlags != null) {
+            emit(Opcodes.SET_CALL_SITE_FEATURE_FLAGS);
+            emit(blockNode.postBlockFeatureFlags);
+        }
     }
 
     /**
@@ -2717,7 +2797,12 @@ public class BytecodeCompiler implements Visitor {
     @Override
     public void visit(StringNode node) {
         int rd = allocateOutputRegister();
-        int strIndex = addToStringPool(node.value);
+        String poolValue = node.value;
+        if (node.isVString && node.vstringLiteralText != null) {
+            poolValue = "\u0000PERLONJAVA_VSTRING:" + node.vstringLiteralText.length() + ":"
+                    + node.vstringLiteralText + node.value;
+        }
+        int strIndex = addToStringPool(poolValue);
 
         short opcode;
         if (node.isVString) {
@@ -2881,7 +2966,8 @@ public class BytecodeCompiler implements Visitor {
                 : node.getBooleanAnnotation("definedProbeArrayAccess")
                         ? Opcodes.ARRAY_GET_FOR_DEFINED_PROBE
                         : (currentCallContext == RuntimeContextType.LVALUE
-                                || currentCallContext == RuntimeContextType.LVALUE_LIST)
+                                || currentCallContext == RuntimeContextType.LVALUE_LIST
+                                || compilingLvalueSubroutine)
                                 && localHashLvalueCompileDepth == 0
                                         ? Opcodes.ARRAY_GET
                                         : shouldEmitHashFetchForLocal()
@@ -3323,7 +3409,8 @@ public class BytecodeCompiler implements Visitor {
             emitReg(hashReg);
             emitReg(scalarRefReg);
             emit(pkgIdx);
-            emit(currentCallContext == RuntimeContextType.LVALUE
+            emit(isLvalueSubroutineResultContext()
+                    || currentCallContext == RuntimeContextType.LVALUE
                     || currentCallContext == RuntimeContextType.LVALUE_LIST ? 1 : 0);
         } else if (leftOp.operand instanceof BlockNode blockNode) {
             // Hash dereference slice with block: @{$hashref}{keys}
@@ -3341,7 +3428,8 @@ public class BytecodeCompiler implements Visitor {
             emitReg(hashReg);
             emitReg(refReg);
             emit(pkgIdx);
-            emit(currentCallContext == RuntimeContextType.LVALUE
+            emit(isLvalueSubroutineResultContext()
+                    || currentCallContext == RuntimeContextType.LVALUE
                     || currentCallContext == RuntimeContextType.LVALUE_LIST ? 1 : 0);
         } else {
             throwCompilerException("Hash slice requires hash variable or reference");
@@ -3808,7 +3896,8 @@ public class BytecodeCompiler implements Visitor {
      */
     int emitHashDerefGet(int baseReg, Node keyExpr, int tokenIndex) {
         return emitHashDerefGet(baseReg, keyExpr, tokenIndex,
-                currentCallContext == RuntimeContextType.LVALUE
+                isLvalueSubroutineResultContext()
+                        || currentCallContext == RuntimeContextType.LVALUE
                         || currentCallContext == RuntimeContextType.LVALUE_LIST);
     }
 
@@ -3831,6 +3920,65 @@ public class BytecodeCompiler implements Visitor {
                 keyReg = lastResultReg;
             }
             return emitHashDerefGetForForeach(baseReg, keyReg, tokenIndex);
+        }
+        // A class aggregate refalias needs the owning hash slot, even when
+        // the expression is otherwise compiled as a store target. The store
+        // fetch returns the current aggregate value for an existing key and
+        // loses the proxy needed to rebind the field itself.
+        String localKey = getConstantStringKey(keyExpr);
+        if (storeTarget && !storeIntermediate && localHashLvalueCompileDepth > 0
+                && localKey != null) {
+            int keyIdx = addToStringPool(localKey);
+            int rd = allocateOutputRegister();
+            if (isStrictRefsEnabled()) {
+                emit(Opcodes.HASH_DEREF_FETCH_FOR_LOCAL);
+                emitReg(rd);
+                emitReg(baseReg);
+                emit(keyIdx);
+            } else {
+                int pkgIdx = addToStringPool(getCurrentPackage());
+                emit(Opcodes.HASH_DEREF_FETCH_NONSTRICT_FOR_LOCAL);
+                emitReg(rd);
+                emitReg(baseReg);
+                emit(keyIdx);
+                emit(pkgIdx);
+            }
+            return rd;
+        }
+        if (storeTarget && !storeIntermediate && isLvalueSubroutineResultContext()) {
+            int keyReg;
+            if (keyExpr instanceof IdentifierNode identifier) {
+                keyReg = allocateRegister();
+                int keyIdx = addToStringPool(identifier.name);
+                emit(Opcodes.LOAD_STRING);
+                emitReg(keyReg);
+                emit(keyIdx);
+            } else {
+                suppressLocalHashFetchForLocal++;
+                try {
+                    compileNode(keyExpr, -1, RuntimeContextType.SCALAR);
+                } finally {
+                    suppressLocalHashFetchForLocal--;
+                }
+                keyReg = lastResultReg;
+            }
+            int hashReg = allocateRegister();
+            if (isStrictRefsEnabled()) {
+                emitWithToken(Opcodes.DEREF_HASH, tokenIndex);
+                emitReg(hashReg);
+                emitReg(baseReg);
+            } else {
+                emitWithToken(Opcodes.DEREF_HASH_NONSTRICT, tokenIndex);
+                emitReg(hashReg);
+                emitReg(baseReg);
+                emit(addToStringPool(getCurrentPackage()));
+            }
+            int resultReg = allocateOutputRegister();
+            emit(Opcodes.HASH_GET_FOR_LOCAL);
+            emitReg(resultReg);
+            emitReg(hashReg);
+            emitReg(keyReg);
+            return resultReg;
         }
         if (storeTarget) {
             int keyReg;
@@ -3894,7 +4042,8 @@ public class BytecodeCompiler implements Visitor {
 
     int emitHashDerefGetWithKeyReg(int baseReg, int keyReg, int tokenIndex) {
         return emitHashDerefGetWithKeyReg(baseReg, keyReg, tokenIndex,
-                currentCallContext == RuntimeContextType.LVALUE
+                isLvalueSubroutineResultContext()
+                        || currentCallContext == RuntimeContextType.LVALUE
                         || currentCallContext == RuntimeContextType.LVALUE_LIST);
     }
 
@@ -3986,7 +4135,8 @@ public class BytecodeCompiler implements Visitor {
      */
     int emitArrayDerefGet(int baseReg, Node indexExpr, int tokenIndex) {
         return emitArrayDerefGet(baseReg, indexExpr, tokenIndex,
-                currentCallContext == RuntimeContextType.LVALUE
+                isLvalueSubroutineResultContext()
+                        || currentCallContext == RuntimeContextType.LVALUE
                         || currentCallContext == RuntimeContextType.LVALUE_LIST);
     }
 
@@ -4286,7 +4436,7 @@ public class BytecodeCompiler implements Visitor {
                     if (beginId != null) {
                         // BEGIN-captured variable: use RETRIEVE_BEGIN_* (destructive removal from global storage)
                         int persistId = beginId;
-                        int reg = op.equals("state") ? allocateStateVariableRegister() : allocateRegister();
+                        int reg = allocateLexicalRegister();
                         int nameIdx = addToStringPool(varName);
 
                         switch (sigil) {
@@ -4744,7 +4894,7 @@ public class BytecodeCompiler implements Visitor {
                             Integer beginId2 = RuntimeCode.evalBeginIds().get(sigilOp);
                             if (beginId2 != null) {
                                 int persistId = beginId2;
-                                int reg = op.equals("state") ? allocateStateVariableRegister() : allocateRegister();
+                                int reg = allocateLexicalRegister();
                                 int nameIdx = addToStringPool(varName);
 
                                 switch (sigil) {
@@ -5836,6 +5986,27 @@ public class BytecodeCompiler implements Visitor {
                 // local ($x, $y) - list of localized global variables
                 List<Integer> varRegs = new ArrayList<>();
 
+                // A parenthesized singleton hash slice is still a list of
+                // localized lvalues.  Scalarizing it here keeps only the last
+                // proxy, leaving earlier absent keys behind after scope exit.
+                if (listNode.elements.size() == 1
+                        && listNode.elements.getFirst() instanceof BinaryOperatorNode hashSlice
+                        && hashSlice.operator.equals("{")
+                        && hashSlice.left instanceof OperatorNode sliceSigil
+                        && sliceSigil.operator.equals("@")) {
+                    beginLocalHashLvalueCompile();
+                    try {
+                        compileNode(hashSlice, -1, RuntimeContextType.LIST);
+                    } finally {
+                        endLocalHashLvalueCompile();
+                    }
+                    int sliceReg = lastResultReg;
+                    emit(Opcodes.PUSH_LOCAL_VARIABLE);
+                    emitReg(sliceReg);
+                    lastResultReg = sliceReg;
+                    return;
+                }
+
                 // Check if this is a declared reference
                 boolean isDeclaredReference = node.annotations != null &&
                         Boolean.TRUE.equals(node.annotations.get("isDeclaredReference"));
@@ -5849,9 +6020,15 @@ public class BytecodeCompiler implements Visitor {
                     // the element through the local-aware proxy path instead
                     // of silently dropping non-sigil list elements.
                     if (element instanceof BinaryOperatorNode binaryElement) {
+                        // A hash slice is a list of lvalues; scalar context would
+                        // localize only its last element.
+                        boolean hashSliceElement = binaryElement.operator.equals("{")
+                                && binaryElement.left instanceof OperatorNode sliceOp
+                                && sliceOp.operator.equals("@");
                         beginLocalHashLvalueCompile();
                         try {
-                            compileNode(binaryElement, -1, RuntimeContextType.SCALAR);
+                            compileNode(binaryElement, -1, hashSliceElement
+                                    ? RuntimeContextType.LIST : RuntimeContextType.SCALAR);
                         } finally {
                             endLocalHashLvalueCompile();
                         }
@@ -7177,6 +7354,7 @@ public class BytecodeCompiler implements Visitor {
             emit(packageIdx);
             emit(node.getBooleanAnnotation("autovivificationHashSliceStore") ? 1 : 0);
         } else if (isStrictRefsEnabled() && (node.getBooleanAnnotation("callArgumentHashDereference")
+                || isLvalueSubroutineResultContext()
                 || currentCallContext == RuntimeContextType.LVALUE
                 || currentCallContext == RuntimeContextType.LVALUE_LIST)) {
             emitWithToken(Opcodes.DEREF_HASH, node.getIndex());
@@ -7276,7 +7454,11 @@ public class BytecodeCompiler implements Visitor {
     private static final int REGISTER_LIMIT = 16 * 1024 * 1024;
 
     int allocateRegister() {
-        int reg = nextRegister++;
+        int reg = nextRegister;
+        if (lexicalRegisters != null) {
+            reg = lexicalRegisters.nextClearBit(reg);
+        }
+        nextRegister = reg + 1;
         if (reg > REGISTER_LIMIT) {
             throwCompilerException("Too many registers: exceeded " + REGISTER_LIMIT +
                     " register limit. Consider breaking this code into smaller subroutines.");
@@ -7295,8 +7477,28 @@ public class BytecodeCompiler implements Visitor {
      * an uninitialized state cell, never a stale condition temporary.
      */
     int allocateStateVariableRegister() {
+        return allocateLexicalRegister();
+    }
+
+    /**
+     * Allocate the register for a lexical variable declaration. The register
+     * was never used as a temporary in this frame, and {@link #allocateRegister()}
+     * will not hand it out as a temporary afterwards. Unwinding cleans every
+     * lexical register of the frame, so sharing one with a temporary that
+     * aliases a hash element or package variable would release an owner the
+     * temporary never held.
+     */
+    int allocateLexicalRegister() {
         nextRegister = Math.max(nextRegister, maxRegisterEverUsed + 1);
-        return allocateRegister();
+        int reg = allocateRegister();
+        markLexicalRegister(reg);
+        return reg;
+    }
+
+    private void markLexicalRegister(int reg) {
+        if (reg < 3) return;
+        if (lexicalRegisters == null) lexicalRegisters = new BitSet();
+        lexicalRegisters.set(reg);
     }
 
     /**
@@ -7606,8 +7808,13 @@ public class BytecodeCompiler implements Visitor {
     private boolean shouldEmitHashFetchForLocal() {
         return (currentCallContext == RuntimeContextType.LVALUE
                 || currentCallContext == RuntimeContextType.LVALUE_LIST
+                || isLvalueSubroutineResultContext()
                 || localHashLvalueCompileDepth > 0 || shouldPreserveForeachListAliases())
                 && suppressLocalHashFetchForLocal == 0;
+    }
+
+    private boolean isLvalueSubroutineResultContext() {
+        return compilingLvalueSubroutine;
     }
 
     private boolean shouldPreserveForeachListAliases() {
@@ -7904,7 +8111,9 @@ public class BytecodeCompiler implements Visitor {
 
         // Inherit pragma flags so BEGIN { $^H = ... } changes propagate into sub body
         inheritPragmaFlags(subCompiler);
-        int definitionLexicalHints = subCompiler.symbolTable.getStrictOptions();
+        int definitionLexicalHints = node.block.getAnnotation("definitionStrictOptions")
+                instanceof Integer capturedStrictOptions
+                        ? capturedStrictOptions : subCompiler.symbolTable.getStrictOptions();
 
         // Subroutine bodies should use RUNTIME context so the calling context
         // (VOID/SCALAR/LIST) propagates correctly at runtime via register 2 (wantarray).
@@ -8056,6 +8265,10 @@ public class BytecodeCompiler implements Visitor {
         // Step 4: Compile the subroutine body
         // Sub-compiler will use parentRegistry to resolve captured variables
         InterpretedCode subCode = subCompiler.compile(node.block);
+        // A compiled anonymous sub has a body just like a named definition.
+        // Keep this distinct from unresolved named forward declarations: B::CV
+        // uses the flag to decide whether START is available.
+        subCode.hasBodyDefinition = true;
         VariableCollectorVisitor codeMetadata = new VariableCollectorVisitor(new HashSet<>());
         if (node.block != null) {
             node.block.accept(codeMetadata);
@@ -8148,8 +8361,12 @@ public class BytecodeCompiler implements Visitor {
 
         boolean namedLexicalSub =
                 node.getAnnotation("lexicalSubDisplayName") instanceof String;
+        RuntimeScalar compileTimeAttributeCodeRef =
+                node.getAnnotation("compileTimeAttributeCodeRef") instanceof RuntimeScalar ref
+                        ? ref : null;
         if (closureVarIndices.isEmpty()
-                && ((node.name != null && !node.name.equals("<anon>")) || namedLexicalSub)
+                && ((node.name != null && !node.name.equals("<anon>"))
+                        || namedLexicalSub || compileTimeAttributeCodeRef != null)
                 && !subCode.inheritsSelfReference
                 && (node.attributes == null || !node.attributes.contains("const"))
                 && !subCompiler.hasStateVariableDeclarations) {
@@ -8157,9 +8374,6 @@ public class BytecodeCompiler implements Visitor {
             subCode.isOptreeCodeTemplate = true;
             RuntimeScalar codeScalar = new RuntimeScalar(subCode);
             subCode.__SUB__ = codeScalar;  // Set __SUB__ for self-reference
-            RuntimeScalar compileTimeAttributeCodeRef =
-                    node.getAnnotation("compileTimeAttributeCodeRef") instanceof RuntimeScalar ref
-                            ? ref : null;
             if (compileTimeAttributeCodeRef != null) {
                 codeScalar = Attributes.adoptCompileTimeCodeRef(
                         codeScalar, compileTimeAttributeCodeRef);
@@ -8174,9 +8388,6 @@ public class BytecodeCompiler implements Visitor {
             emit(constIdx);
         } else {
             // Has closures - emit CREATE_CLOSURE
-            RuntimeScalar compileTimeAttributeCodeRef =
-                    node.getAnnotation("compileTimeAttributeCodeRef") instanceof RuntimeScalar ref
-                            ? ref : null;
             if (compileTimeAttributeCodeRef != null
                     && compileTimeAttributeCodeRef.value instanceof RuntimeCode prototype) {
                 prototype.isClosurePrototype = true;
@@ -8215,28 +8426,39 @@ public class BytecodeCompiler implements Visitor {
         if (errorUtil == null) {
             return;
         }
-        // The SubroutineNode owns the declaration token location. Its block
-        // index is a child token and can point at the wrong line for adjacent
-        // anonymous subs, so use the node location for the CV start metadata.
-        var loc = errorUtil.getSourceLocationAccurate(node.getIndex());
+        var loc = errorUtil.getSourceLocationAccurate(node.cvStartLocationTokenIndex());
         code.cvStartLine = loc.lineNumber();
         if (loc.fileName() != null && !loc.fileName().isEmpty()) {
             code.cvStartFile = loc.fileName();
         }
-        int endLocationToken = node.block instanceof BlockNode block
-                && block.elements != null && !block.elements.isEmpty()
-                ? block.elements.get(block.elements.size() - 1).getIndex()
-                : node.sourceEndTokenIndex > 2 ? node.sourceEndTokenIndex - 3 : -1;
+        int endLocationToken = node.cvEndLocationTokenIndex();
         if (endLocationToken >= 0) {
             var endLoc = errorUtil.getSourceLocationAccurate(endLocationToken);
             code.cvEndFile = endLoc.fileName();
             code.cvEndLine = endLoc.lineNumber();
         }
-        // Eval strings intentionally retain their historical DUMMY fallback
-        // for source that cannot be mapped back to a file.  File-backed
-        // compilation, including CPAN test files, has a stable source unit
-        // and can safely expose the exact parser span.
-        if (sourceName == null || !new java.io.File(sourceName).isFile()) {
+        // Eval strings without a file-backed #line source retain their
+        // historical DUMMY fallback. Prefer the mapped filename here because
+        // it may name the real source file even when the eval's physical
+        // sourceName is synthetic.
+        String deparseSourceName = loc.fileName() == null
+                ? sourceName : loc.fileName();
+        // #line can assign virtual labels such as jar:PERL5LIB/strict.pm or
+        // Test::Builder's "(eval in cmp_ok) <caller-file>". They identify
+        // source locations, but are not host paths that B::Deparse can read.
+        if (deparseSourceName == null || deparseSourceName.startsWith("(eval ")
+                || Jar.isJarPath(deparseSourceName)) {
+            return;
+        }
+        java.nio.file.Path deparsePath;
+        try {
+            deparsePath = RuntimeIO.resolvePath(deparseSourceName, "B::Deparse");
+        } catch (InvalidPathException ignored) {
+            // Source labels may be valid Perl locations but invalid paths for
+            // the host provider. Source-span lookup is optional metadata.
+            return;
+        }
+        if (deparsePath == null || !deparsePath.toFile().isFile()) {
             return;
         }
         int endOffset = node.sourceEndTokenIndex >= 0
@@ -8550,7 +8772,7 @@ public class BytecodeCompiler implements Visitor {
                     if (sigil.operator.equals("$") && (referenceSigil == null
                             || referenceSigil.equals("$") || referenceSigil.equals("@")
                             || referenceSigil.equals("%"))) {
-                        multiVarRegs.add(allocateRegister());
+                        multiVarRegs.add(allocateLexicalRegister());
                         lexicalLoopVarNames.add((referenceSigil == null ? "$" : referenceSigil)
                                 + identifier.name);
                         multiVarReferenceSigils.add(referenceSigil);
@@ -8578,7 +8800,7 @@ public class BytecodeCompiler implements Visitor {
                     && (declaration.operator.equals("my")
                     || declaration.operator.equals("state")
                     || declaration.operator.equals("our"))) {
-                varReg = allocateRegister();
+                varReg = allocateLexicalRegister();
             } else {
                 varReg = getVariableRegister(referenceAliasedVariable.operator + idNode.name);
             }
@@ -8604,7 +8826,7 @@ public class BytecodeCompiler implements Visitor {
             }
         }
         if (varReg == -1) {
-            varReg = allocateRegister();
+            varReg = allocateLexicalRegister();
         }
 
         String lexicalLoopVarName = null;
@@ -9693,17 +9915,44 @@ public class BytecodeCompiler implements Visitor {
         emitReg(localizedErrorReg);
         emit(addToStringPool("main::@"));
 
+        boolean needsUnmatchedRethrow = node.catchClauses.isEmpty()
+                || node.catchClauses.stream()
+                .anyMatch(clause -> clause.filterExpression != null);
+        int unmatchedReg = needsUnmatchedRethrow ? allocateRegister() : -1;
+        if (unmatchedReg >= 0) {
+            emit(Opcodes.LOAD_INT);
+            emitReg(unmatchedReg);
+            emitInt(0);
+        }
+
+        // Keep the catch payload in a dedicated scalar while filters run. It
+        // starts empty so the normal try-completion path can share the cleanup
+        // block below without retaining a value from a recycled register.
+        int caughtErrorReg = allocateRegister();
+        emit(Opcodes.LOAD_UNDEF);
+        emitReg(caughtErrorReg);
+
         int resultReg = allocateOutputRegister();
         int firstBodyReg = nextRegister;
         TryFinallyReturnTarget tryFinallyTarget = null;
         if (node.finallyBlock != null) {
             int returnValueReg = allocateRegister();
             int returnPendingReg = allocateRegister();
+            int transferReg = allocateRegister();
             emit(Opcodes.LOAD_INT);
             emitReg(returnPendingReg);
             emitInt(0);
+            emit(Opcodes.LOAD_INT);
+            emitReg(transferReg);
+            emitInt(0);
+            Set<String> internalLabels = new HashSet<>();
+            collectTryFinallyLabels(node.tryBlock, internalLabels);
+            for (var clause : node.catchClauses) {
+                collectTryFinallyLabels(clause.catchBlock, internalLabels);
+            }
             tryFinallyTarget = new TryFinallyReturnTarget(returnValueReg,
-                    returnPendingReg, new ArrayList<>());
+                    returnPendingReg, transferReg, new ArrayList<>(),
+                    internalLabels, new HashSet<>(loopStack));
             tryFinallyReturnTargets.push(tryFinallyTarget);
         }
 
@@ -9721,6 +9970,7 @@ public class BytecodeCompiler implements Visitor {
         }
         emit(Opcodes.EVAL_END);
         emitReg(resultReg);
+        if (tryFinallyTarget != null) tryFinallyTarget.inTryBody = false;
 
         emit(Opcodes.GOTO);
         int gotoEndPos = bytecodeSize;
@@ -9734,50 +9984,229 @@ public class BytecodeCompiler implements Visitor {
         emitReg(ignoredEvalResult);
         emit(RuntimeContextType.SCALAR);
 
-        if (node.catchParameter != null) {
-            OperatorNode catchDeclaration = new OperatorNode(
-                    "my", node.catchParameter, node.getIndex());
-            compileNode(catchDeclaration, -1, RuntimeContextType.SCALAR);
-            int catchReg = lastResultReg;
-
-            int errorReg = allocateRegister();
-            emit(Opcodes.LOAD_GLOBAL_SCALAR);
-            emitReg(errorReg);
-            emit(addToStringPool("main::@"));
-            emit(Opcodes.ASSIGN_LEXICAL_SCALAR);
-            emitReg(catchReg);
-            emitReg(errorReg);
+        // Keep a copy of the exception payload while ordered filters run.
+        // Each named catch gets its own lexical cell and clears $@ before its
+        // predicate or body executes.
+        int caughtErrorSourceReg = allocateRegister();
+        emit(Opcodes.LOAD_GLOBAL_SCALAR);
+        emitReg(caughtErrorSourceReg);
+        emit(addToStringPool("main::@"));
+        emit(Opcodes.SET_SCALAR);
+        emitReg(caughtErrorReg);
+        emitReg(caughtErrorSourceReg);
+        if (node.catchClauses.isEmpty()) {
+            emit(Opcodes.LOAD_INT);
+            emitReg(unmatchedReg);
+            emitInt(1);
         }
 
-        // The exception has been transferred to $e.  Keep the dynamically
-        // localized error slot empty for the catch body, as Perl does.
-        int emptyErrorReg = allocateRegister();
-        emit(Opcodes.LOAD_STRING);
-        emitReg(emptyErrorReg);
-        emit(addToStringPool(""));
-        emit(Opcodes.STORE_GLOBAL_SCALAR);
-        emit(addToStringPool("main::@"));
-        emitReg(emptyErrorReg);
+        List<Integer> catchEndPatchPositions = new ArrayList<>();
+        boolean lastClauseCanFallThrough = false;
+        for (int clauseIndex = 0; clauseIndex < node.catchClauses.size(); clauseIndex++) {
+            var clause = node.catchClauses.get(clauseIndex);
+            boolean hasParameter = clause.catchParameter != null;
+            int matchReg = clause.filterExpression == null ? -1 : allocateRegister();
+            if (hasParameter) enterScope();
+            int filterFailurePatch = -1;
+            int cleanupJumpPatch = -1;
+            try {
+                if (hasParameter) {
+                    OperatorNode catchDeclaration = new OperatorNode(
+                            "my", clause.catchParameter, clause.tokenIndex);
+                    compileNode(catchDeclaration, -1, RuntimeContextType.SCALAR);
+                    int catchReg = lastResultReg;
+                    emit(Opcodes.ASSIGN_LEXICAL_SCALAR);
+                    emitReg(catchReg);
+                    emitReg(caughtErrorReg);
 
-        compileNode(node.catchBlock, resultReg, currentCallContext);
-        if (lastResultReg >= 0) {
-            emitAliasWithTarget(resultReg, lastResultReg);
+                    int emptyErrorReg = allocateRegister();
+                    emit(Opcodes.LOAD_STRING);
+                    emitReg(emptyErrorReg);
+                    emit(addToStringPool(""));
+                    emit(Opcodes.STORE_GLOBAL_SCALAR);
+                    emit(addToStringPool("main::@"));
+                    emitReg(emptyErrorReg);
+                } else {
+                    // A catch without a parameter observes the exception via $@.
+                    emit(Opcodes.STORE_GLOBAL_SCALAR);
+                    emit(addToStringPool("main::@"));
+                    emitReg(caughtErrorReg);
+                }
+
+                if (clause.filterExpression != null) {
+                    compileNode(clause.filterExpression, -1, RuntimeContextType.SCALAR);
+                    int filterReg = lastResultReg;
+                    emit(Opcodes.GOTO_IF_FALSE);
+                    emitReg(filterReg);
+                    filterFailurePatch = bytecodeSize;
+                    emitInt(0);
+                }
+
+                compileNode(clause.catchBlock, resultReg, currentCallContext);
+                if (lastResultReg >= 0) emitAliasWithTarget(resultReg, lastResultReg);
+
+                if (clause.filterExpression != null) {
+                    emit(Opcodes.LOAD_INT);
+                    emitReg(matchReg);
+                    emitInt(1);
+                    emit(Opcodes.GOTO);
+                    cleanupJumpPatch = bytecodeSize;
+                    emitInt(0);
+
+                    int filterFailurePc = bytecodeSize;
+                    patchIntOffset(filterFailurePatch, filterFailurePc);
+                    emit(Opcodes.LOAD_INT);
+                    emitReg(matchReg);
+                    emitInt(0);
+
+                    int cleanupPc = bytecodeSize;
+                    patchIntOffset(cleanupJumpPatch, cleanupPc);
+                }
+            } finally {
+                if (hasParameter) exitScope(true);
+            }
+
+            if (clause.filterExpression != null) {
+                emit(Opcodes.GOTO_IF_FALSE);
+                emitReg(matchReg);
+                int nextClausePatch = bytecodeSize;
+                emitInt(0);
+                emit(Opcodes.GOTO);
+                catchEndPatchPositions.add(bytecodeSize);
+                emitInt(0);
+                int nextClausePc = bytecodeSize;
+                patchIntOffset(nextClausePatch, nextClausePc);
+            } else {
+                emit(Opcodes.GOTO);
+                catchEndPatchPositions.add(bytecodeSize);
+                emitInt(0);
+                lastClauseCanFallThrough = false;
+                break;
+            }
+            lastClauseCanFallThrough = clauseIndex == node.catchClauses.size() - 1;
+        }
+
+        if (lastClauseCanFallThrough) {
+            emit(Opcodes.LOAD_INT);
+            emitReg(unmatchedReg);
+            emitInt(1);
         }
 
         int finallyPc = bytecodeSize;
         patchIntOffset(gotoEndPos, finallyPc);
+        for (int patchPos : catchEndPatchPositions) patchIntOffset(patchPos, finallyPc);
         if (tryFinallyTarget != null) {
             for (int patchPos : tryFinallyTarget.gotoPatchPositions) {
                 patchIntOffset(patchPos, finallyPc);
             }
         }
+
+        // A matched catch has left its lexical parameter scope before finally
+        // runs. Release the dispatch copy as well; only an unmatched payload
+        // must survive finally so it can be rethrown afterwards.
+        if (unmatchedReg >= 0) {
+            emit(Opcodes.GOTO_IF_FALSE);
+            emitReg(unmatchedReg);
+            int cleanupCaughtValuePos = bytecodeSize;
+            emitInt(0);
+            emit(Opcodes.GOTO);
+            int skipCaughtValueCleanupPos = bytecodeSize;
+            emitInt(0);
+            patchIntOffset(cleanupCaughtValuePos, bytecodeSize);
+            emit(Opcodes.MORTAL_PUSH_MARK);
+            emit(Opcodes.SCOPE_EXIT_CLEANUP);
+            emitReg(caughtErrorReg);
+            emit(Opcodes.MORTAL_POP_FLUSH);
+            patchIntOffset(skipCaughtValueCleanupPos, bytecodeSize);
+        } else {
+            emit(Opcodes.MORTAL_PUSH_MARK);
+            emit(Opcodes.SCOPE_EXIT_CLEANUP);
+            emitReg(caughtErrorReg);
+            emit(Opcodes.MORTAL_POP_FLUSH);
+        }
         if (node.finallyBlock != null) {
+            int finallyFirstBodyReg = nextRegister;
+            emitWithToken(Opcodes.EVAL_TRY, node.getIndex());
+            int finallyCatchOffsetPos = bytecodeSize;
+            emitInt(0);
+            // This handler is an implementation boundary around finally, not
+            // a Perl caller frame or eval BLOCK visible to caller().
+            emitReg(-finallyFirstBodyReg);
+            if (unmatchedReg >= 0) {
+                emit(Opcodes.GOTO_IF_FALSE);
+                emitReg(unmatchedReg);
+                int noPendingExceptionPos = bytecodeSize;
+                emitInt(0);
+                emit(Opcodes.STORE_GLOBAL_SCALAR);
+                emit(addToStringPool("main::@"));
+                emitReg(caughtErrorReg);
+                patchIntOffset(noPendingExceptionPos, bytecodeSize);
+            }
             finallyBlockDepth++;
             try {
                 compileNode(node.finallyBlock, -1, RuntimeContextType.VOID);
             } finally {
                 finallyBlockDepth--;
             }
+            int ignoredFinallyResultReg = allocateRegister();
+            emit(Opcodes.LOAD_UNDEF);
+            emitReg(ignoredFinallyResultReg);
+            emit(Opcodes.EVAL_END);
+            emitReg(ignoredFinallyResultReg);
+            emit(Opcodes.GOTO);
+            int finallyCaughtEndPos = bytecodeSize;
+            emitInt(0);
+
+            int finallyCatchPc = bytecodeSize;
+            patchIntOffset(finallyCatchOffsetPos, finallyCatchPc);
+            int ignoredFinallyCatchResultReg = allocateRegister();
+            emit(Opcodes.EVAL_CATCH);
+            emitReg(ignoredFinallyCatchResultReg);
+            emit(RuntimeContextType.SCALAR);
+
+            if (unmatchedReg >= 0) {
+                emit(Opcodes.GOTO_IF_FALSE);
+                emitReg(unmatchedReg);
+                int rethrowFinallyExceptionPos = bytecodeSize;
+                emitInt(0);
+
+                // When the try exception is already pending, a die in finally
+                // is a warning and the original payload remains authoritative.
+                int finallyWarningMessageReg = allocateRegister();
+                emit(Opcodes.LOAD_GLOBAL_SCALAR);
+                emitReg(finallyWarningMessageReg);
+                emit(addToStringPool("main::@"));
+                int finallyWarningLocationReg = allocateRegister();
+                emit(Opcodes.LOAD_STRING);
+                emitReg(finallyWarningLocationReg);
+                emit(addToStringPool(""));
+                emitWithToken(Opcodes.WARN, node.getIndex());
+                emitReg(finallyWarningMessageReg);
+                emitReg(finallyWarningLocationReg);
+                emit(Opcodes.STORE_GLOBAL_SCALAR);
+                emit(addToStringPool("main::@"));
+                emitReg(caughtErrorReg);
+                emit(Opcodes.GOTO);
+                int warningHandledPos = bytecodeSize;
+                emitInt(0);
+
+                patchIntOffset(rethrowFinallyExceptionPos, bytecodeSize);
+                int finallyExceptionReg = allocateRegister();
+                emit(Opcodes.LOAD_GLOBAL_SCALAR);
+                emitReg(finallyExceptionReg);
+                emit(addToStringPool("main::@"));
+                emit(Opcodes.RETHROW_CAUGHT);
+                emitReg(finallyExceptionReg);
+                patchIntOffset(warningHandledPos, bytecodeSize);
+            } else {
+                int finallyExceptionReg = allocateRegister();
+                emit(Opcodes.LOAD_GLOBAL_SCALAR);
+                emitReg(finallyExceptionReg);
+                emit(addToStringPool("main::@"));
+                emit(Opcodes.RETHROW_CAUGHT);
+                emitReg(finallyExceptionReg);
+            }
+            patchIntOffset(finallyCaughtEndPos, bytecodeSize);
         }
         emit(Opcodes.POP_LOCAL_LEVEL);
         emitReg(errorLocalLevelReg);
@@ -9790,12 +10219,188 @@ public class BytecodeCompiler implements Visitor {
             emit(Opcodes.RETURN_NONLOCAL);
             emitReg(tryFinallyTarget.valueReg);
             patchIntOffset(normalCompletionPos, bytecodeSize);
+            emitTryFinallyTransferDispatch(tryFinallyTarget);
+        }
+        if (unmatchedReg >= 0) {
+            emit(Opcodes.GOTO_IF_FALSE);
+            emitReg(unmatchedReg);
+            int noRethrowPos = bytecodeSize;
+            emitInt(0);
+            emit(Opcodes.RETHROW_CAUGHT);
+            emitReg(caughtErrorReg);
+            patchIntOffset(noRethrowPos, bytecodeSize);
         }
         lastResultReg = resultReg;
     }
 
     boolean hasTryFinallyReturnTarget() {
         return !tryFinallyReturnTargets.isEmpty();
+    }
+
+    private static void collectTryFinallyLabels(Node node, Set<String> labels) {
+        if (node == null || node instanceof SubroutineNode) return;
+        if (node instanceof LabelNode label) {
+            labels.add(label.label);
+        } else if (node instanceof BlockNode block) {
+            labels.addAll(block.labels);
+            for (Node child : block.elements) collectTryFinallyLabels(child, labels);
+        } else if (node instanceof IfNode conditional) {
+            collectTryFinallyLabels(conditional.thenBranch, labels);
+            collectTryFinallyLabels(conditional.elseBranch, labels);
+        } else if (node instanceof For1Node loop) {
+            collectTryFinallyLabels(loop.body, labels);
+            collectTryFinallyLabels(loop.continueBlock, labels);
+        } else if (node instanceof For3Node loop) {
+            collectTryFinallyLabels(loop.body, labels);
+            collectTryFinallyLabels(loop.continueBlock, labels);
+        } else if (node instanceof OperatorNode operator) {
+            collectTryFinallyLabels(operator.operand, labels);
+        } else if (node instanceof ListNode list) {
+            for (Node child : list.elements) collectTryFinallyLabels(child, labels);
+        } else if (node instanceof BinaryOperatorNode binary) {
+            collectTryFinallyLabels(binary.left, labels);
+            collectTryFinallyLabels(binary.right, labels);
+        } else if (node instanceof TernaryOperatorNode ternary) {
+            collectTryFinallyLabels(ternary.trueExpr, labels);
+            collectTryFinallyLabels(ternary.falseExpr, labels);
+        } else if (node instanceof TryNode attempt) {
+            collectTryFinallyLabels(attempt.tryBlock, labels);
+            for (var clause : attempt.catchClauses) {
+                collectTryFinallyLabels(clause.catchBlock, labels);
+            }
+        }
+    }
+
+    boolean emitTryFinallyGoto(String label, GotoLabelTarget target,
+            String evalScope, int tokenIndex) {
+        if (finallyBlockDepth > 0) return false;
+        for (TryFinallyReturnTarget tryFinally : tryFinallyReturnTargets) {
+            if (tryFinally.internalLabels.contains(label)) continue;
+            Object destination = target != null ? target : new DynamicGotoTarget(label, evalScope);
+            emitTryFinallyTransfer(tryFinally, "goto", destination, tokenIndex);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean emitTryFinallyLoopControl(String operator, LoopInfo loop, int tokenIndex) {
+        if (finallyBlockDepth > 0) return false;
+        for (TryFinallyReturnTarget tryFinally : tryFinallyReturnTargets) {
+            if (!tryFinally.loopsAtEntry.contains(loop)) continue;
+            emitTryFinallyTransfer(tryFinally, operator, loop, tokenIndex);
+            return true;
+        }
+        return false;
+    }
+
+    private void emitTryFinallyTransfer(TryFinallyReturnTarget target,
+            String kind, Object destination, int tokenIndex) {
+        TryFinallyTransfer transfer = target.transfer(kind, destination, tokenIndex);
+        emit(Opcodes.LOAD_INT);
+        emitReg(target.transferReg);
+        emitInt(transfer.id);
+        if (target.inTryBody) {
+            int ignoredResultReg = allocateRegister();
+            emit(Opcodes.LOAD_UNDEF);
+            emitReg(ignoredResultReg);
+            emit(Opcodes.EVAL_END);
+            emitReg(ignoredResultReg);
+        }
+        emit(Opcodes.GOTO);
+        target.gotoPatchPositions.add(bytecodeSize);
+        emitInt(0);
+    }
+
+    private void emitTryFinallyTransferDispatch(TryFinallyReturnTarget source) {
+        for (TryFinallyTransfer transfer : source.transfers.values()) {
+            int idReg = allocateRegister();
+            emit(Opcodes.LOAD_INT);
+            emitReg(idReg);
+            emitInt(transfer.id);
+            int matchesReg = allocateRegister();
+            emit(Opcodes.EQ_NUM);
+            emitReg(matchesReg);
+            emitReg(source.transferReg);
+            emitReg(idReg);
+            emit(Opcodes.GOTO_IF_FALSE);
+            emitReg(matchesReg);
+            int skipTransferPos = bytecodeSize;
+            emitInt(0);
+
+            if (transfer.kind.equals("goto")) {
+                if (transfer.target instanceof GotoLabelTarget target) {
+                    if (!emitTryFinallyGoto(target.name, target, null, transfer.tokenIndex)) {
+                        emit(Opcodes.GOTO);
+                        int targetPatchPos = bytecodeSize;
+                        emitInt(0);
+                        if (target.pc != null) {
+                            patchIntOffset(targetPatchPos, target.pc);
+                        } else {
+                            pendingGotos.add(new Object[]{targetPatchPos, target});
+                        }
+                    } else {
+                        // The parent try/finally now owns the pending transfer.
+                    }
+                } else {
+                    DynamicGotoTarget target = (DynamicGotoTarget) transfer.target;
+                    if (!emitTryFinallyGoto(target.label, null, target.evalScope, transfer.tokenIndex)) {
+                        int targetReg = allocateOutputRegister();
+                        emit(Opcodes.LOAD_STRING);
+                        emitReg(targetReg);
+                        emit(addToStringPool(target.label));
+                        emitWithToken(Opcodes.GOTO_DYNAMIC, transfer.tokenIndex);
+                        emitReg(targetReg);
+                        emit(target.evalScope == null ? -1 : addToStringPool(target.evalScope));
+                    }
+                }
+            } else if (transfer.kind.equals("control-return")) {
+                if (!emitTryFinallyControlReturn(source.valueReg, transfer.tokenIndex)) {
+                    emit(Opcodes.MORTAL_FLUSH);
+                    emit(Opcodes.RETURN);
+                    emitReg(source.valueReg);
+                }
+            } else {
+                LoopInfo loop = (LoopInfo) transfer.target;
+                if (!emitTryFinallyLoopControl(transfer.kind, loop, transfer.tokenIndex)) {
+                    emitLoopControlScopeCleanup(loop);
+                    emit(Opcodes.MORTAL_FLUSH);
+                    emitLoopRegexRestoreForControl(loop);
+                    short opcode = transfer.kind.equals("last") ? Opcodes.LAST
+                            : transfer.kind.equals("next") ? Opcodes.NEXT : Opcodes.REDO;
+                    emitWithToken(opcode, transfer.tokenIndex);
+                    int targetPatchPos = bytecodeSize;
+                    emitInt(0);
+                    if (transfer.kind.equals("last")) loop.breakPcs.add(targetPatchPos);
+                    else if (transfer.kind.equals("next")) loop.nextPcs.add(targetPatchPos);
+                    else loop.redoPcs.add(targetPatchPos);
+                }
+            }
+            patchIntOffset(skipTransferPos, bytecodeSize);
+        }
+    }
+
+    private boolean emitTryFinallyControlReturn(int valueReg, int tokenIndex) {
+        if (finallyBlockDepth > 0 || tryFinallyReturnTargets.isEmpty()) return false;
+        TryFinallyReturnTarget target = tryFinallyReturnTargets.peek();
+        int markerReg = separateReturnRegister(valueReg);
+        emit(Opcodes.PREPARE_SCOPE_RETURN);
+        emitReg(markerReg);
+        emitAliasWithTarget(target.valueReg, markerReg);
+        TryFinallyTransfer transfer = target.transfer("control-return", null, tokenIndex);
+        emit(Opcodes.LOAD_INT);
+        emitReg(target.transferReg);
+        emitInt(transfer.id);
+        if (target.inTryBody) {
+            int ignoredResultReg = allocateRegister();
+            emit(Opcodes.LOAD_UNDEF);
+            emitReg(ignoredResultReg);
+            emit(Opcodes.EVAL_END);
+            emitReg(ignoredResultReg);
+        }
+        emit(Opcodes.GOTO);
+        target.gotoPatchPositions.add(bytecodeSize);
+        emitInt(0);
+        return true;
     }
 
     void emitTryFinallyReturn(int valueReg) {
@@ -9860,6 +10465,14 @@ public class BytecodeCompiler implements Visitor {
             lastResultReg = -1;
             return;
         }
+        Set<Object[]> resetPendingGotos = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<Integer> labelJumpPatches = emitSkippedDeclarationResets(target, resetPendingGotos);
+        if (!labelJumpPatches.isEmpty()) {
+            pc = bytecodeSize;
+            for (int patchPc : labelJumpPatches) {
+                patchIntOffset(patchPc, pc);
+            }
+        }
         target.pc = pc;
         gotoLabelPcs.put(node.label, pc);
         gotoLabelPackages.put(pc, getCurrentPackage());
@@ -9867,13 +10480,86 @@ public class BytecodeCompiler implements Visitor {
             gotoLabelsInsideLoop.add(node.label);
         }
         for (Object[] pending : pendingGotos) {
-            if (target == pending[1]) {
+            if (target == pending[1] && !resetPendingGotos.contains(pending)) {
                 patchIntOffset((Integer) pending[0], pc);
             }
         }
         final GotoLabelTarget resolvedTarget = target;
         pendingGotos.removeIf(p -> resolvedTarget == p[1]);
         lastResultReg = -1;
+    }
+
+    /**
+     * Emit per-source reset code for forward gotos that skip {@code my}
+     * declarations visible at the label.
+     *
+     * <p>Only the declaration initializes a lexical's register, so a jump
+     * past it leaves whatever the register already held: null (which
+     * aggregate opcodes cannot read) or a value left by an earlier use of
+     * the reusable register array. Perl gives a skipped declaration fresh
+     * empty storage. Each affected goto is patched to its own stub,
+     * which resets exactly the registers it skipped and then continues at
+     * the label; fall-through, backward gotos and other sources bypass the
+     * stubs.</p>
+     *
+     * @return patch positions of jumps that must target the label body
+     */
+    private List<Integer> emitSkippedDeclarationResets(GotoLabelTarget target, Set<Object[]> handled) {
+        List<Integer> labelJumpPatches = new ArrayList<>();
+        Collection<SymbolTable.SymbolEntry> visibleAtLabel = null;
+        for (Object[] pending : pendingGotos) {
+            if (target != pending[1] || pending.length < 3) continue;
+            @SuppressWarnings("unchecked")
+            Set<SymbolTable.SymbolEntry> sourceEntries = (Set<SymbolTable.SymbolEntry>) pending[2];
+            if (visibleAtLabel == null) visibleAtLabel = symbolTable.getAllVisibleVariables().values();
+            List<SymbolTable.SymbolEntry> skipped = new ArrayList<>();
+            for (SymbolTable.SymbolEntry entry : visibleAtLabel) {
+                String name = entry.name();
+                if (!"my".equals(entry.decl()) || name == null || name.isEmpty()
+                        || "$@%".indexOf(name.charAt(0)) < 0
+                        || sourceEntries.contains(entry)) {
+                    continue;
+                }
+                skipped.add(entry);
+            }
+            if (skipped.isEmpty()) continue;
+            if (labelJumpPatches.isEmpty()) {
+                // Fall-through into the label must not run any reset stub.
+                emit(Opcodes.GOTO);
+                labelJumpPatches.add(bytecodeSize);
+                emitInt(0);
+            }
+            patchIntOffset((Integer) pending[0], bytecodeSize);
+            for (SymbolTable.SymbolEntry entry : skipped) {
+                int register = entry.index();
+                String name = entry.name();
+                switch (name.charAt(0)) {
+                    case '$' -> {
+                        // Same state as a declaration skipped before any
+                        // assignment: a fresh cell marked as materialized
+                        // ahead of its declaration.
+                        emit(Opcodes.LOAD_UNDEF_READONLY);
+                        emitReg(register);
+                        emit(Opcodes.MATERIALIZE_LEXICAL_SCALAR);
+                        emitReg(register);
+                    }
+                    case '@' -> {
+                        emit(Opcodes.NEW_ARRAY);
+                        emitReg(register);
+                    }
+                    default -> {
+                        emit(Opcodes.NEW_HASH);
+                        emitReg(register);
+                    }
+                }
+                emitActiveLexicalBinding(register, name);
+            }
+            emit(Opcodes.GOTO);
+            labelJumpPatches.add(bytecodeSize);
+            emitInt(0);
+            handled.add(pending);
+        }
+        return labelJumpPatches;
     }
 
     @Override
@@ -10226,9 +10912,11 @@ public class BytecodeCompiler implements Visitor {
             emitWithToken(createDynOp, node.getIndex());
             emitReg(rd);
             emitReg(dynamicLabelReg);
-            emit(Opcodes.MORTAL_FLUSH);
-            emit(Opcodes.RETURN);
-            emitReg(rd);
+            if (!emitTryFinallyControlReturn(rd, node.getIndex())) {
+                emit(Opcodes.MORTAL_FLUSH);
+                emit(Opcodes.RETURN);
+                emitReg(rd);
+            }
 
             // Local handlers for each runtime-matched label.
             short localOpcode = op.equals("last") ? Opcodes.LAST
@@ -10238,6 +10926,10 @@ public class BytecodeCompiler implements Visitor {
                 int matchPatchPos = localMatchPatchPositions.get(i);
                 LoopInfo targetLoop = localMatchLoops.get(i);
                 patchJump(matchPatchPos, bytecodeSize);
+
+                    if (emitTryFinallyLoopControl(op, targetLoop, node.getIndex())) {
+                        continue;
+                    }
 
                 emitLoopControlScopeCleanup(targetLoop);
                 emit(Opcodes.MORTAL_FLUSH);
@@ -10318,9 +11010,11 @@ public class BytecodeCompiler implements Visitor {
             emitReg(rd);
             int labelIdx = labelStr != null ? addToStringPool(labelStr) : 255;
             emitReg(labelIdx);
-            emit(Opcodes.MORTAL_FLUSH);
-            emit(Opcodes.RETURN);
-            emitReg(rd);
+            if (!emitTryFinallyControlReturn(rd, node.getIndex())) {
+                emit(Opcodes.MORTAL_FLUSH);
+                emit(Opcodes.RETURN);
+                emitReg(rd);
+            }
             return;
         }
 
@@ -10366,6 +11060,11 @@ public class BytecodeCompiler implements Visitor {
         short opcode = op.equals("last") ? Opcodes.LAST
                 : op.equals("next") ? Opcodes.NEXT
                 : Opcodes.REDO;
+
+        if (emitTryFinallyLoopControl(op, targetLoop, node.getIndex())) {
+            if (op.equals("last")) lastResultReg = -1;
+            return;
+        }
 
         emitLoopControlScopeCleanup(targetLoop);
         emit(Opcodes.MORTAL_FLUSH);

@@ -374,6 +374,14 @@ public class HintHashRegistry {
         }
     }
 
+    /** Restore evalbytes' caller runtime %^H after compile-time parsing. */
+    public static void restoreEvalbytesRuntimeHintHash(
+            boolean isEvalbytes, RuntimeHash active, Map<String, RuntimeScalar> saved) {
+        if (isEvalbytes) {
+            restoreHintHash(active, saved);
+        }
+    }
+
     /**
      * Clears all state.
      * Called by PerlLanguageProvider.resetAll() during reinitialization.

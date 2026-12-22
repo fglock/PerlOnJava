@@ -90,7 +90,16 @@ XSLoader::load('Encode', $VERSION);
             return $enc;
         }
 
-        return $_cached_java_find_encoding->($name);
+        my $found = $_cached_java_find_encoding->($name);
+        return $found if defined $found;
+
+        # Perl's Encode always loads Encode::Alias, so names such as
+        # "windows 1252" resolve even when nothing else loaded it.
+        if (!defined &Encode::Alias::find_alias && eval { require Encode::Alias; 1 }) {
+            my $resolved = eval { Encode::Alias::find_alias("Encode", $name) };
+            return $resolved if defined $resolved;
+        }
+        return undef;
     };
 
 }
