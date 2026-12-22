@@ -61,6 +61,8 @@ public class EmitterMethodCreator implements Opcodes {
     // read with System.getenv() on every method compilation; the native
     // lookup is ~200ns per call and added up across thousands of compiled
     // subs during module load.
+    private static final boolean COALESCE_LOCAL_SLOTS =
+            System.getenv("JPERL_DISABLE_SLOT_COALESCING") == null;
     private static final boolean ASM_DEBUG =
             System.getenv("JPERL_ASM_DEBUG") != null;
     private static final String ASM_DEBUG_CLASS_FILTER =
@@ -390,6 +392,10 @@ public class EmitterMethodCreator implements Opcodes {
             throw fallback;
         } catch (ArrayIndexOutOfBoundsException frameComputeCrash) {
             discardPendingFormatExpressions(ctx);
+            if (!USE_INTERPRETER_FALLBACK) {
+                discardUninstalledDirectCallDescriptors(ctx);
+                throw frameComputeCrash;
+            }
             // ASM frame computation failed - fall back to interpreter
             // This commonly happens with nested defers and complex control flow
             
@@ -434,7 +440,7 @@ public class EmitterMethodCreator implements Opcodes {
             InterpretedCode interpretedCode = compileToInterpreter(ast, ctx, useTryCatch);
             discardUninstalledDirectCallDescriptors(ctx);
             String[] envNames = ctx.capturedEnv != null ? ctx.capturedEnv : ctx.symbolTable.getVariableNames();
-            throw new InterpreterFallbackException(interpretedCode, envNames);
+            throw new InterpreterFallbackException(interpretedCode, envNames, frameComputeCrash);
         } catch (PerlCompilerException compileError) {
             discardPendingFormatExpressions(ctx);
             if (asmDebug && causedByAsmFrameMerge(compileError)) {
@@ -498,6 +504,14 @@ public class EmitterMethodCreator implements Opcodes {
                                 (String) ast.getAnnotation("compiledSubroutineName"));
         ctx.javaClassInfo.readOnlyArgumentCandidate =
                 org.perlonjava.frontend.analysis.ReadOnlyArgumentUnpackAnalysis.analyze(ast);
+        org.perlonjava.frontend.analysis.LexicalDeclarationDominanceAnalysis.annotate(ast,
+                ctx.javaClassInfo.readOnlyArgumentCandidate == null
+                        ? null : ctx.javaClassInfo.readOnlyArgumentCandidate.assignment());
+        if (Boolean.TRUE.equals(ast.getAnnotation("blockIsSubroutine"))) {
+            ctx.javaClassInfo.integerOnlyLexicalNames =
+                    org.perlonjava.frontend.analysis.IntegerOnlyLexicalAnalysis.annotate(ast);
+        }
+        ctx.javaClassInfo.lexicalDominanceRoot = ast;
         String[] stableHashMutationMethodKeys =
                 ctx.javaClassInfo.readOnlyArgumentCandidate != null
                         && ctx.javaClassInfo.readOnlyArgumentCandidate.stableHashFieldCells()
@@ -608,13 +622,16 @@ public class EmitterMethodCreator implements Opcodes {
 
             // Create the public "apply" method for the generated class
             if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("Create the method");
-            ctx.mv =
-                    cw.visitMethod(
-                            Opcodes.ACC_PUBLIC,
-                            "apply",
-                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
-                            null,
-                            new String[]{"java/lang/Exception"});
+            // Buffer the method so unused slot numbers can be reused before ASM
+            // computes frames; see LocalSlotCoalescer.
+            final org.objectweb.asm.tree.MethodNode applyNode = new org.objectweb.asm.tree.MethodNode(
+                    Opcodes.ASM9,
+                    Opcodes.ACC_PUBLIC,
+                    "apply",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
+                    null,
+                    new String[]{"java/lang/Exception"});
+            ctx.mv = applyNode;
             mv = ctx.mv;
 
             // Generate the subroutine block
@@ -708,10 +725,19 @@ public class EmitterMethodCreator implements Opcodes {
             int preInitTempLocalsStart = lexicalPadLength;
             int preInitTempLocalsCount = tempCountVisitor.getMaxTempCount()
                     + TempLocalCountVisitor.LOCAL_SLOT_SAFETY_MARGIN;
+            // The estimate above can undercount, and a slot read before its first
+            // store fails verification. Initialize the estimated range here and
+            // emit the exact remainder in a block at the end of the method, once
+            // the allocator's high-water mark is known.
             for (int i = preInitTempLocalsStart; i < preInitTempLocalsStart + preInitTempLocalsCount; i++) {
                 mv.visitInsn(Opcodes.ACONST_NULL);
                 mv.visitVarInsn(Opcodes.ASTORE, i);
             }
+            final int preInitTempLocalsEstimatedEnd = preInitTempLocalsStart + preInitTempLocalsCount;
+            final Label deferredSlotInit = new Label();
+            final Label bodyStartAfterSlotInit = new Label();
+            mv.visitJumpInsn(Opcodes.GOTO, deferredSlotInit);
+            mv.visitLabel(bodyStartAfterSlotInit);
 
             // Determine whether this sub needs full scope-exit cleanup emission
             // or can use a minimal null-store fast path. See CleanupNeededVisitor
@@ -969,13 +995,70 @@ public class EmitterMethodCreator implements Opcodes {
                 // End of try-catch block is emitted AFTER the epilogue/trampoline.
                 // --------------------------------
             } else {
-                // No try-catch block is used
+                // No eval try-catch block is used. A subroutine that skips
+                // MyVarCleanupStack registration still needs its lexicals
+                // retired when an operator throws, so record them and cover
+                // the body with a handler that costs nothing on normal exit.
+                boolean retireUnregisteredLexicals =
+                        Boolean.TRUE.equals(ast.getAnnotation("blockIsSubroutine"))
+                        && !ctx.javaClassInfo.cleanupNeeded;
+                Label bodyStart = null;
+                if (retireUnregisteredLexicals) {
+                    ctx.javaClassInfo.evalCleanupLocals = new java.util.ArrayList<>();
+                    ctx.javaClassInfo.evalCleanupScalarNames = new java.util.HashMap<>();
+                    bodyStart = new Label();
+                    mv.visitLabel(bodyStart);
+                }
 
                 ast.accept(visitor);
 
                 // Normal fallthrough return: spill and jump with empty operand stack.
                 mv.visitVarInsn(Opcodes.ASTORE, returnValueSlot);
                 mv.visitJumpInsn(Opcodes.GOTO, ctx.javaClassInfo.returnLabel);
+
+                if (retireUnregisteredLexicals) {
+                    java.util.List<Integer> bodyLocals = new java.util.ArrayList<>(
+                            new java.util.LinkedHashSet<>(ctx.javaClassInfo.evalCleanupLocals));
+                    java.util.Map<Integer, String> bodyScalarNames =
+                            ctx.javaClassInfo.evalCleanupScalarNames;
+                    ctx.javaClassInfo.evalCleanupLocals = null;
+                    ctx.javaClassInfo.evalCleanupScalarNames = null;
+                    if (!bodyLocals.isEmpty()) {
+                        Label bodyEnd = new Label();
+                        Label bodyHandler = new Label();
+                        mv.visitLabel(bodyEnd);
+                        mv.visitLabel(bodyHandler);
+                        // Stack: [Throwable]
+                        mv.visitLdcInsn(bodyLocals.size());
+                        mv.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/Object");
+                        for (int i = 0; i < bodyLocals.size(); i++) {
+                            mv.visitInsn(Opcodes.DUP);
+                            mv.visitLdcInsn(i);
+                            mv.visitVarInsn(Opcodes.ALOAD, bodyLocals.get(i));
+                            mv.visitInsn(Opcodes.AASTORE);
+                        }
+                        mv.visitLdcInsn(bodyLocals.size());
+                        mv.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/String");
+                        for (int i = 0; i < bodyLocals.size(); i++) {
+                            String name = bodyScalarNames.get(bodyLocals.get(i));
+                            if (name == null) continue;
+                            mv.visitInsn(Opcodes.DUP);
+                            mv.visitLdcInsn(i);
+                            mv.visitLdcInsn(name);
+                            mv.visitInsn(Opcodes.AASTORE);
+                        }
+                        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                                "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                                "retireUnregisteredLexicalsOnThrow",
+                                "(Ljava/lang/Throwable;[Ljava/lang/Object;[Ljava/lang/String;)Ljava/lang/Throwable;",
+                                false);
+                        mv.visitInsn(Opcodes.ATHROW);
+                        // Registered after the body so handlers emitted inside
+                        // it precede this one in the exception table.
+                        mv.visitTryCatchBlock(bodyStart, bodyEnd, bodyHandler,
+                                "java/lang/Throwable");
+                    }
+                }
 
                 // Handle the return value
                 if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("Return the last value");
@@ -1581,8 +1664,32 @@ public class EmitterMethodCreator implements Opcodes {
                     false);
             mv.visitInsn(Opcodes.ARETURN); // Returns an Object
 
+            mv.visitLabel(deferredSlotInit);
+            for (int i = preInitTempLocalsEstimatedEnd;
+                 i < ctx.symbolTable.getCurrentLocalVariableIndex(); i++) {
+                mv.visitInsn(Opcodes.ACONST_NULL);
+                mv.visitVarInsn(Opcodes.ASTORE, i);
+            }
+            mv.visitJumpInsn(Opcodes.GOTO, bodyStartAfterSlotInit);
+
             mv.visitMaxs(0, 0); // Automatically computed
             mv.visitEnd();
+            if (COALESCE_LOCAL_SLOTS) {
+                // Slots 0..2 are this, @_ and the call context.
+                LocalSlotCoalescer.coalesce(applyNode, 3);
+            }
+            try {
+                applyNode.accept(cw);
+            } catch (RuntimeException frameFailure) {
+                if (asmDebug) {
+                    // Frame computation failed: the finished class does not exist, so
+                    // print the method as emitted.
+                    org.objectweb.asm.util.Textifier textifier = new org.objectweb.asm.util.Textifier();
+                    applyNode.accept(new org.objectweb.asm.util.TraceMethodVisitor(textifier));
+                    textifier.print(new PrintWriter(System.err, true));
+                }
+                throw frameFailure;
+            }
 
             // Initialize warning metadata and the compiled format-expression
             // templates collected while the apply method was emitted.
@@ -2312,7 +2419,7 @@ public class EmitterMethodCreator implements Opcodes {
         } catch (MethodTooLargeException e) {
             if (USE_INTERPRETER_FALLBACK) {
                 if (SHOW_FALLBACK) {
-                    System.err.println("Note: Method too large, using interpreter backend.");
+                    System.err.println(fallbackDiagnostic(ctx, ast, e));
                 }
                 RuntimeCode code = compileToInterpreter(ast, ctx, useTryCatch);
                 discardUninstalledDirectCallDescriptors(ctx);
@@ -2324,7 +2431,7 @@ public class EmitterMethodCreator implements Opcodes {
         } catch (VerifyError | ClassFormatError e) {
             if (USE_INTERPRETER_FALLBACK) {
                 if (SHOW_FALLBACK) {
-                    System.err.println("Note: JVM " + e.getClass().getSimpleName() + " (" + e.getMessage().split("\n")[0] + "), using interpreter backend.");
+                    System.err.println(fallbackDiagnostic(ctx, ast, e));
                 }
                 RuntimeCode code = compileToInterpreter(ast, ctx, useTryCatch);
                 discardUninstalledDirectCallDescriptors(ctx);
@@ -2336,8 +2443,7 @@ public class EmitterMethodCreator implements Opcodes {
         } catch (PerlCompilerException e) {
             if (USE_INTERPRETER_FALLBACK && needsInterpreterFallback(e)) {
                 if (SHOW_FALLBACK) {
-                    System.err.println("Note: JVM compilation needs interpreter fallback (" + e.getMessage().split("\n")[0] + ").");
-                    e.printStackTrace(System.err);
+                    System.err.println(fallbackDiagnostic(ctx, ast, e));
                 }
                 RuntimeCode code = compileToInterpreter(ast, ctx, useTryCatch);
                 discardUninstalledDirectCallDescriptors(ctx);
@@ -2347,15 +2453,14 @@ public class EmitterMethodCreator implements Opcodes {
         } catch (InterpreterFallbackException e) {
             // InterpreterFallbackException already carries the InterpretedCode
             if (SHOW_FALLBACK) {
-                System.err.println("Note: Using interpreter fallback (ASM frame compute crash).");
+                System.err.println(fallbackDiagnostic(ctx, ast, e));
             }
             discardUninstalledDirectCallDescriptors(ctx);
             return preservePristineArgsSnapshotMetadata(e.interpretedCode, ctx);
         } catch (RuntimeException e) {
             if (USE_INTERPRETER_FALLBACK && needsInterpreterFallback(e)) {
                 if (SHOW_FALLBACK) {
-                    System.err.println("Note: JVM compilation needs interpreter fallback (" + getRootMessage(e) + ").");
-                    e.printStackTrace(System.err);
+                    System.err.println(fallbackDiagnostic(ctx, ast, e));
                 }
                 RuntimeCode code = compileToInterpreter(ast, ctx, useTryCatch);
                 discardUninstalledDirectCallDescriptors(ctx);
@@ -2363,6 +2468,33 @@ public class EmitterMethodCreator implements Opcodes {
             }
             throw e;
         }
+    }
+
+    /** Describe the compilation unit and actual exception responsible for fallback. */
+    public static String fallbackDiagnostic(EmitterContext ctx, Node ast, Throwable failure) {
+        Object name = ast == null ? null : ast.getAnnotation("compiledSubroutineName");
+        if (name == null && ast instanceof SubroutineNode subroutine) name = subroutine.name;
+        String unit = name instanceof String s && !s.isEmpty()
+                ? "subroutine " + s : "anonymous subroutine";
+        String file = ctx != null && ctx.compilerOptions != null
+                && ctx.compilerOptions.fileName != null
+                ? ctx.compilerOptions.fileName : "<unknown>";
+        int line = -1;
+        if (ctx != null && ctx.errorUtil != null && ast != null) {
+            try {
+                line = ctx.errorUtil.getSourceLocationAccurate(ast.getIndex()).lineNumber();
+            } catch (RuntimeException ignored) {
+                // Diagnostic output must not prevent interpreter fallback.
+            }
+        }
+        Throwable cause = failure.getCause() != null && failure instanceof InterpreterFallbackException
+                ? failure.getCause() : failure;
+        String detail = cause.getClass().getSimpleName();
+        if (cause.getMessage() != null && !cause.getMessage().isBlank()) {
+            detail += ": " + cause.getMessage().split("\\R", 2)[0];
+        }
+        return "Note: Interpreter fallback for " + unit + " at " + file + ":" + line
+                + " due to " + detail;
     }
 
     private static <T extends RuntimeCode> T preservePristineArgsSnapshotMetadata(

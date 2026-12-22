@@ -245,6 +245,13 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         if (allHashValuesLocked || (lockedHashValues != null && lockedHashValues.contains(key))) {
             throw new PerlCompilerException("Attempt to delete readonly key '" + key + "' from a restricted hash");
         }
+        RuntimeScalar value = elements.get(key);
+        if (svReadonlyKeyRestriction && value != null
+                && (value instanceof RuntimeScalarReadOnly
+                        || value.type == RuntimeScalarType.READONLY_SCALAR)) {
+            throw new PerlCompilerException("Attempt to delete readonly key '" + key
+                    + "' from a restricted hash");
+        }
     }
 
     void resetElementMapAfterAutovivification() {
@@ -351,13 +358,11 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
 
     private static final class RuntimeHashElementMap extends StableHashMap<String, RuntimeScalar> {
         private final RuntimeHash owner;
-        private final Map<String, HashAliasCellOwner> hashAliasCellOwners = new HashMap<>();
-        private final IdentityHashMap<PerlOwnerSlot, String> hashAliasCellOwnerKeys =
-                new IdentityHashMap<>();
+        private Map<String, HashAliasCellOwner> hashAliasCellOwners;
+        private IdentityHashMap<PerlOwnerSlot, String> hashAliasCellOwnerKeys;
         private final IdentityHashMap<RuntimeScalar, Integer> valueIdentityCounts =
-                new IdentityHashMap<>();
-        private final Set<RuntimeScalar> destroyableValueCells =
-                Collections.newSetFromMap(new IdentityHashMap<>());
+                new IdentityHashMap<>(2);
+        private Set<RuntimeScalar> destroyableValueCells;
         private long stableMethodFieldCacheRevision;
         private boolean stableMethodFieldCacheable = true;
         private Set<Map.Entry<String, RuntimeScalar>> entrySetView;
@@ -390,27 +395,31 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         private void refreshDestroyableValueIdentity(RuntimeScalar value) {
             if (valueIdentityCounts.containsKey(value)
                     && RuntimeHash.isDestroyableValue(value)) {
+                if (destroyableValueCells == null) {
+                    destroyableValueCells = Collections.newSetFromMap(new IdentityHashMap<>(2));
+                }
                 destroyableValueCells.add(value);
-            } else {
+            } else if (destroyableValueCells != null) {
                 destroyableValueCells.remove(value);
             }
         }
 
         private boolean hasDestroyableValues() {
-            return !destroyableValueCells.isEmpty();
+            return destroyableValueCells != null && !destroyableValueCells.isEmpty();
         }
 
         private boolean hasAliasedCells() {
-            return !hashAliasCellOwners.isEmpty();
+            return hashAliasCellOwners != null && !hashAliasCellOwners.isEmpty();
         }
 
         private boolean ownsHashAliasCell(String key, RuntimeScalar cell) {
-            HashAliasCellOwner aliasOwner = hashAliasCellOwners.get(key);
+            HashAliasCellOwner aliasOwner = hashAliasCellOwners == null
+                    ? null : hashAliasCellOwners.get(key);
             return aliasOwner != null && aliasOwner.cell == cell;
         }
 
         private boolean ownsHashAliasCellOwner(PerlOwnerSlot owner, RuntimeScalar cell) {
-            if (!hashAliasCellOwnerKeys.containsKey(owner)) return false;
+            if (hashAliasCellOwnerKeys == null || !hashAliasCellOwnerKeys.containsKey(owner)) return false;
             String key = hashAliasCellOwnerKeys.get(owner);
             HashAliasCellOwner aliasOwner = hashAliasCellOwners.get(key);
             return aliasOwner != null && aliasOwner.owner == owner
@@ -419,6 +428,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
 
         private Map<String, RuntimeScalar> aliasedCellsSnapshot() {
             Map<String, RuntimeScalar> snapshot = new HashMap<>();
+            if (hashAliasCellOwners == null) return snapshot;
             for (Map.Entry<String, HashAliasCellOwner> entry : hashAliasCellOwners.entrySet()) {
                 if (super.get(entry.getKey()) == entry.getValue().cell) {
                     snapshot.put(entry.getKey(), entry.getValue().cell);
@@ -429,6 +439,10 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
 
         private void installHashAliasCellOwner(String key, RuntimeScalar cell,
                                                PerlOwnerSlot nextOwner) {
+            if (hashAliasCellOwners == null) {
+                hashAliasCellOwners = new HashMap<>();
+                hashAliasCellOwnerKeys = new IdentityHashMap<>(2);
+            }
             HashAliasCellOwner previous = hashAliasCellOwners.put(
                     key, new HashAliasCellOwner(cell, nextOwner));
             if (previous != null && previous.owner != nextOwner) {
@@ -439,6 +453,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         }
 
         private void reconcileHashAliasCellOwner(String key, RuntimeScalar current) {
+            if (hashAliasCellOwners == null) return;
             HashAliasCellOwner aliasOwner = hashAliasCellOwners.get(key);
             if (aliasOwner != null && aliasOwner.cell != current) {
                 hashAliasCellOwners.remove(key);
@@ -448,6 +463,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         }
 
         private void releaseHashAliasCellOwner(String key) {
+            if (hashAliasCellOwners == null) return;
             HashAliasCellOwner aliasOwner = hashAliasCellOwners.remove(key);
             if (aliasOwner != null) {
                 hashAliasCellOwnerKeys.remove(aliasOwner.owner);
@@ -456,7 +472,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         }
 
         private void releaseAllHashAliasCellOwners() {
-            if (hashAliasCellOwners.isEmpty()) return;
+            if (hashAliasCellOwners == null || hashAliasCellOwners.isEmpty()) return;
             List<PerlOwnerSlot> owners = new ArrayList<>(hashAliasCellOwners.size());
             for (HashAliasCellOwner aliasOwner : hashAliasCellOwners.values()) {
                 owners.add(aliasOwner.owner);
@@ -965,7 +981,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
                 }
                 super.clear();
                 valueIdentityCounts.clear();
-                destroyableValueCells.clear();
+                if (destroyableValueCells != null) destroyableValueCells.clear();
                 releaseAllHashAliasCellOwners();
                 for (Map.Entry<String, RuntimeScalar> entry : removedEntries) {
                     RuntimeScalar scalar = entry.getValue();
@@ -976,7 +992,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
             }
             super.clear();
             valueIdentityCounts.clear();
-            destroyableValueCells.clear();
+            if (destroyableValueCells != null) destroyableValueCells.clear();
             releaseAllHashAliasCellOwners();
         }
 
@@ -1088,7 +1104,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
             RuntimeScalar val = iterator.hasNext() ? new RuntimeScalar(iterator.next()) : new RuntimeScalar();
             resultHash.put(key, val);
             result.markKeyByte(key, keyScalar.type == RuntimeScalarType.BYTE_STRING);
-            if (trackValues) {
+            if (trackValues && RuntimeScalarType.isReference(val)) {
                 RuntimeScalar.incrementRefCountForContainerStore(
                         val, PerlOwnerSlot.Kind.HASH_ELEMENT);
                 val.associateCountedAggregateOwner(result);
@@ -1117,7 +1133,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
             RuntimeScalar val = iterator.hasNext() ? new RuntimeScalar(iterator.next()) : new RuntimeScalar();
             resultHash.put(key, val);
             result.markKeyByte(key, keyScalar.type == RuntimeScalarType.BYTE_STRING);
-            if (trackValues) {
+            if (trackValues && RuntimeScalarType.isReference(val)) {
                 RuntimeScalar.incrementRefCountForContainerStore(
                         val, PerlOwnerSlot.Kind.HASH_ELEMENT);
                 val.associateCountedAggregateOwner(result);
@@ -1278,7 +1294,17 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
                         markKeyByte(key, keyScalar.type == BYTE_STRING);
                         // Create a new RuntimeScalar to properly handle aliasing and avoid read-only issues
                         RuntimeScalar val = iterator.hasNext() ? new RuntimeScalar(iterator.next()) : new RuntimeScalar();
-                        storeOwnedElement(key, null, val);
+                        if (val.type <= RuntimeScalarType.BOOLEAN
+                                && !elements.containsKey(key)
+                                && (blessId == 0 || !isRefCountUntracked())) {
+                            // A freshly copied primitive has no referent edge
+                            // to acquire and no displaced value to retire.
+                            // The element map still records the containing
+                            // slot for a later assignment through an alias.
+                            elements.put(key, val);
+                        } else {
+                            storeOwnedElement(key, null, val);
+                        }
                     }
 
                     // Create a RuntimeArray that wraps this hash
@@ -1682,6 +1708,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
                 && org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
             return new RuntimeScalar();
         }
+        if (type == TIED_HASH) return getForLocal(key);
         return get(key);
     }
 
@@ -1704,6 +1731,9 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
     public RuntimeScalar getForExists(RuntimeScalar key) {
         String normalizedKey = isEnvironmentHash
                 ? normalizeEnvironmentKey(key.toString()) : key.toString();
+        if (legalHashKeys != null && !elements.containsKey(normalizedKey)) {
+            return new RuntimeScalar();
+        }
         if (type == AUTOVIVIFY_HASH) {
             if (org.perlonjava.runtime.perlmodule.Autovivification.suppresses(
                     org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
@@ -1902,7 +1932,6 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
     public RuntimeScalar exists(RuntimeScalar key) {
         warnForUninitializedKey(key, "exists");
         if (isEnvironmentHash) key = new RuntimeScalar(normalizeEnvironmentKey(key.toString()));
-        validateHashKey(key.toString(), "read");
         if (type == AUTOVIVIFY_HASH && org.perlonjava.runtime.perlmodule.Autovivification
                 .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
             return scalarFalse;
@@ -1923,7 +1952,6 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
 
     public RuntimeScalar exists(String key) {
         if (isEnvironmentHash) key = normalizeEnvironmentKey(key);
-        validateHashKey(key, "read");
         if (type == AUTOVIVIFY_HASH && org.perlonjava.runtime.perlmodule.Autovivification
                 .suppresses(org.perlonjava.runtime.perlmodule.Autovivification.EXISTS)) {
             return scalarFalse;
@@ -1977,8 +2005,13 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         }
         if (isEnvironmentHash) key = new RuntimeScalar(normalizeEnvironmentKey(key.toString()));
         validateHashDelete(key.toString());
+        // Only a hash restricted through Internals::SvREADONLY may lose keys;
+        // magic hashes such as %+ and %- are read-only outright.
+        if (type == READONLY_HASH && legalHashKeys == null) {
+            throw new PerlCompilerException("Modification of a read-only value attempted");
+        }
         return switch (type) {
-            case PLAIN_HASH -> {
+            case PLAIN_HASH, READONLY_HASH -> {
                 String k = key.toString();
                 RuntimeScalar value = elements.get(k);
                 boolean aliasCell = ownsHashAliasCell(k, value);
@@ -2026,7 +2059,6 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
                 yield deleteInContext(key, callContext);
             }
             case TIED_HASH -> TieHash.tiedDelete(this, key);
-            case READONLY_HASH -> throw new PerlCompilerException("Modification of a read-only value attempted");
             default -> throw new IllegalStateException("Unknown array type: " + type);
         };
     }
@@ -2255,15 +2287,26 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
 
     @Override
     public RuntimeScalar createReferenceWithTrackedElements() {
-        // Birth-track anonymous hashes so setLarge() can
-        // accurately count strong references. Anonymous hashes are only
-        // reachable through references (no lexical variable slot), so
-        // refCount is complete and reaching 0 means truly no strong refs.
-        if (this.isRefCountUntracked()) {
+        // Count reference elements because owner counts may be observed by
+        // destructors and runtime-managed resources. Plain values need no
+        // per-element owner refresh or anonymous-hash tracking.
+        boolean trackElements = false;
+        for (RuntimeScalar elem : this.elements.values()) {
+            if (elem != null && RuntimeScalarType.isReference(elem)) {
+                trackElements = true;
+                break;
+            }
+        }
+        if (trackElements && this.isRefCountUntracked()) {
             this.startRefCountTracking();
         }
+        boolean wasUntracked = this.isRefCountUntracked();
         RuntimeScalar result = createAnonymousReference();
-        for (RuntimeScalar elem : this.elements.values()) {
+        if (wasUntracked && !trackElements) {
+            this.markRefCountUntracked();
+        }
+        for (RuntimeScalar elem : trackElements ? this.elements.values() : Collections.<RuntimeScalar>emptyList()) {
+            if (elem == null || !RuntimeScalarType.isReference(elem)) continue;
             RuntimeScalar.retainUnstashedIoForDurableSlot(elem);
             RuntimeScalar.incrementRefCountForContainerStore(
                     elem, PerlOwnerSlot.Kind.HASH_ELEMENT);
@@ -2700,7 +2743,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         String ref = refType + "(0x" + referenceAddressHex() + ")";
         return (blessId == 0
                 ? ref
-                : NameNormalizer.getBlessStr(blessId) + "=" + ref);
+                : NameNormalizer.getBlessDisplayStr(blessId) + "=" + ref);
     }
 
     /**

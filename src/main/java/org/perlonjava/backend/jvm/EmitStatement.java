@@ -131,12 +131,13 @@ public class EmitStatement {
 
         java.util.Map<Integer, String> scalarNames =
                 ctx.symbolTable.getMyScalarNamesInScope(scopeIndex);
-        // Record my-variable indices and scalar pad names for eval exception cleanup.
-        // When evalCleanupLocals is non-null (set by EmitterMethodCreator for eval blocks),
-        // we record all my-variable local indices so the catch handler can emit cleanup
-        // for variables whose normal SCOPE_EXIT_CLEANUP was skipped by die.
+        java.util.List<Integer> scalarCleanupIndices = withoutIntegerOnlyScalars(
+                ctx, scalarIndices, scalarNames);
+        // Record value-owning my-variable indices and scalar pad names for eval
+        // exception cleanup. Integer-only scalars cannot retain a reference or
+        // handle, so the catch handler does not need to release their values.
         if (ctx.javaClassInfo.evalCleanupLocals != null) {
-            ctx.javaClassInfo.evalCleanupLocals.addAll(scalarIndices);
+            ctx.javaClassInfo.evalCleanupLocals.addAll(scalarCleanupIndices);
             ctx.javaClassInfo.evalCleanupLocals.addAll(hashIndices);
             ctx.javaClassInfo.evalCleanupLocals.addAll(arrayIndices);
             if (ctx.javaClassInfo.evalCleanupScalarNames != null) {
@@ -153,32 +154,28 @@ public class EmitStatement {
         // sub couldn't have weakened anything (the visitor proved it),
         // skip the per-variable unregister loop.
         //
-        // We deliberately DO NOT skip Phase 1 (scopeExitCleanup on
-        // scalars) or Phase 1b (scopeExitCleanupHash/Array): those fire
-        // DESTROY for blessed refs that entered this sub via @_ params
-        // or via return values. Skipping them breaks DBIC txn_scope_guard,
-        // tie_scalar DESTROY-on-untie, and other legitimate patterns
-        // where the sub receives a blessed ref it doesn't know about
-        // statically.
+        // The integer-only analysis may remove proven plain scalar locals
+        // from Phase 1. Keep cleanup for every other scalar, including
+        // blessed refs that entered this sub via @_ or return values; those
+        // preserve DBIC txn_scope_guard and DESTROY-on-untie behavior.
+        // Hash/array cleanup and the MortalList flush remain unchanged.
         //
         // JPERL_FORCE_CLEANUP=1 forces cleanupNeeded=true at the
         // EmitterMethodCreator level for correctness debugging.
         //
         // Phase R (classic_experiment_finding.md): we EXTEND the existing
         // skipMyVarCleanup gate to also suppress MyVarCleanupStack.register
-        // emission on `my` declarations in EmitVariable. We deliberately
-        // leave Phase 1/1b (scopeExitCleanup, cleanupHash/Array) and Phase 3
-        // (MortalList.flush) emitting unconditionally, per the safety note
-        // above — those fire DESTROY for refs that entered via @_ even if
-        // the sub's AST has no bless/weaken/user-sub-call and was marked
-        // cleanupNeeded=false.
+        // emission on `my` declarations in EmitVariable. Integer-only
+        // scalars separately skip value cleanup; other cleanup phases stay
+        // enabled for values that can own references or handles.
         boolean skipMyVarCleanup = !ctx.javaClassInfo.cleanupNeeded;
 
         // Only emit flush when there are variables that need cleanup.
         // Scopes with no my-variables (e.g., while/for loop bodies with no declarations)
         // skip the Phase 1/1b cleanup but still flush: pending entries from inner sub
         // scope exits (e.g., Foo->new()->method() chain temporaries) may need processing.
-        boolean needsCleanup = !scalarIndices.isEmpty() || !hashIndices.isEmpty() || !arrayIndices.isEmpty();
+        boolean needsCleanup = !scalarCleanupIndices.isEmpty()
+                || !hashIndices.isEmpty() || !arrayIndices.isEmpty();
 
         if (needsCleanup && returnedLvalueSlot >= 0) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, returnedLvalueSlot);
@@ -195,6 +192,15 @@ public class EmitStatement {
         // DESTROY methods can observe objects released earlier in this sequence.
         for (int idx : hashIndices) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            if (returnedLvalueSlot >= 0) {
+                ctx.mv.visitVarInsn(Opcodes.ALOAD, returnedLvalueSlot);
+                ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/runtimetypes/MortalList",
+                        "scopeExitCleanupHash",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
+                        false);
+                continue;
+            }
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupHash",
@@ -205,7 +211,7 @@ public class EmitStatement {
         // Run scopeExitCleanup for scalar variables after hash values.
         // This defers refCount decrements for blessed references with DESTROY,
         // and handles IO fd recycling for anonymous filehandle globs.
-        for (int idx : scalarIndices) {
+        for (int idx : scalarCleanupIndices) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
             if (returnedLvalueSlot >= 0) {
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, returnedLvalueSlot);
@@ -437,6 +443,21 @@ public class EmitStatement {
         return filtered;
     }
 
+    static java.util.List<Integer> withoutIntegerOnlyScalars(
+            EmitterContext ctx, java.util.List<Integer> indices,
+            java.util.Map<Integer, String> scalarNames) {
+        java.util.Set<String> integerOnly = ctx.javaClassInfo.integerOnlyLexicalNames;
+        if (indices.isEmpty() || integerOnly.isEmpty()) return indices;
+        java.util.List<Integer> filtered = new java.util.ArrayList<>(indices.size());
+        for (int idx : indices) {
+            String scalarName = scalarNames.get(idx);
+            String lexicalName = scalarName != null && scalarName.startsWith("$")
+                    ? scalarName.substring(1) : null;
+            if (lexicalName == null || !integerOnly.contains(lexicalName)) filtered.add(idx);
+        }
+        return filtered;
+    }
+
     /**
      * Emits bytecode to check for pending signals (like SIGALRM from alarm()).
      * This is a lightweight check - just a volatile boolean read if no signals are pending.
@@ -519,6 +540,8 @@ public class EmitStatement {
         List<String> branchLabels = new ArrayList<>();
         EmitBlock.collectIfChainLabels(node, branchLabels);
         int branchLabelsPushed = EmitBlock.pushNewGotoLabels(emitterVisitor.ctx.javaClassInfo, branchLabels);
+        List<GotoLabels> pendingBranchLabels =
+                EmitBlock.markPendingEntry(emitterVisitor.ctx.javaClassInfo, branchLabelsPushed);
 
         // Enter a new scope in the symbol table
         int scopeIndex = emitterVisitor.ctx.symbolTable.enterScope();
@@ -583,6 +606,7 @@ public class EmitStatement {
         if (needConditionValue) {
             emitterVisitor.ctx.mv.visitInsn(Opcodes.POP); // discard DUPed condition value
         }
+        EmitBlock.releasePendingEntry(pendingBranchLabels, node.thenBranch);
         node.thenBranch.accept(branchVisitor(emitterVisitor, node.thenBranch));
 
         // Jump to the end label after executing the then branch
@@ -593,6 +617,7 @@ public class EmitStatement {
 
         // Visit the else branch if it exists
         if (node.elseBranch != null) {
+            EmitBlock.releasePendingEntry(pendingBranchLabels, node.elseBranch);
             node.elseBranch.accept(branchVisitor(emitterVisitor, node.elseBranch));
         } else if (!needConditionValue) {
             // VOID context, no value needed on stack
@@ -1072,10 +1097,20 @@ public class EmitStatement {
         if (node.finallyBlock != null) {
             int returnValueSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
             int returnPendingSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+            int transferTargetSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
             mv.visitInsn(Opcodes.ICONST_0);
             mv.visitVarInsn(Opcodes.ISTORE, returnPendingSlot);
+            mv.visitInsn(Opcodes.ICONST_0);
+            mv.visitVarInsn(Opcodes.ISTORE, transferTargetSlot);
+            Set<String> internalLabels = new HashSet<>(EmitBlock.collectLabels(node.tryBlock));
+            for (var clause : node.catchClauses) {
+                internalLabels.addAll(EmitBlock.collectLabels(clause.catchBlock));
+            }
             tryFinallyContext = new JavaClassInfo.TryFinallyContext(
-                    null, returnValueSlot, returnPendingSlot,
+                    null, returnValueSlot, returnPendingSlot, transferTargetSlot,
+                    internalLabels,
+                    new HashSet<>(emitterVisitor.ctx.javaClassInfo.loopLabelStack),
+                    new ArrayList<>(),
                     emitterVisitor.ctx.javaClassInfo.activeTryFinallyContext);
         }
 
@@ -1089,7 +1124,9 @@ public class EmitStatement {
         if (tryFinallyContext != null) {
             tryFinallyContext = new JavaClassInfo.TryFinallyContext(
                     finallyStart, tryFinallyContext.returnValueSlot,
-                    tryFinallyContext.returnPendingSlot, tryFinallyContext.parent);
+                    tryFinallyContext.returnPendingSlot, tryFinallyContext.transferTargetSlot,
+                    tryFinallyContext.internalLabels, tryFinallyContext.loopsAtEntry,
+                    tryFinallyContext.transfers, tryFinallyContext.parent);
             emitterVisitor.ctx.javaClassInfo.activeTryFinallyContext = tryFinallyContext;
         }
 
@@ -1101,15 +1138,31 @@ public class EmitStatement {
                 "(Lorg/perlonjava/runtime/runtimetypes/ExecutionRuntimeState;)I", false);
         mv.visitVarInsn(Opcodes.ISTORE, jvmFrameDepthSlot);
 
+        int exceptionSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+        int caughtValueSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+        mv.visitInsn(Opcodes.ACONST_NULL);
+        mv.visitVarInsn(Opcodes.ASTORE, caughtValueSlot);
+        boolean needsUnmatchedRethrow = node.catchClauses.isEmpty()
+                || node.catchClauses.stream()
+                .anyMatch(clause -> clause.filterExpression != null);
+        int unmatchedExceptionSlot = needsUnmatchedRethrow
+                ? emitterVisitor.ctx.symbolTable.allocateLocalVariable() : -1;
+        if (unmatchedExceptionSlot >= 0) {
+            mv.visitInsn(Opcodes.ACONST_NULL);
+            mv.visitVarInsn(Opcodes.ASTORE, unmatchedExceptionSlot);
+        }
+
         // Define the try-catch block before visiting labels for maximum ASM compatibility
         mv.visitTryCatchBlock(tryStart, tryEnd, catchBlock, "java/lang/Throwable");
 
         // Start of try block
         mv.visitLabel(tryStart);
+        final int tryRangeOuter = emitterVisitor.ctx.javaClassInfo.enterProtectedRange();
         node.tryBlock.accept(emitterVisitor);
         if (resultSlot >= 0) {
             mv.visitVarInsn(Opcodes.ASTORE, resultSlot);
         }
+        emitterVisitor.ctx.javaClassInfo.exitProtectedRange(tryRangeOuter);
         mv.visitLabel(tryEnd);
 
         // Jump to finally block if try completes without exception
@@ -1117,6 +1170,7 @@ public class EmitStatement {
 
         // Exception handler
         mv.visitLabel(catchBlock);
+        mv.visitVarInsn(Opcodes.ASTORE, exceptionSlot);
 
         mv.visitVarInsn(Opcodes.ALOAD, emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
         mv.visitVarInsn(Opcodes.ILOAD, jvmFrameDepthSlot);
@@ -1125,42 +1179,100 @@ public class EmitStatement {
                 "unwindJvmFramesToDepth",
                 "(Lorg/perlonjava/runtime/runtimetypes/ExecutionRuntimeState;I)V", false);
 
-        // --------- Store the exception in the catch parameter ---------
-        // Preserve a reference passed to die; non-Perl exceptions become strings.
+        // Preserve the exception payload while ordered filters select a clause.
+        mv.visitVarInsn(Opcodes.ALOAD, exceptionSlot);
         mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                 "org/perlonjava/runtime/runtimetypes/ErrorMessageUtil",
                 "exceptionValue",
                 "(Ljava/lang/Throwable;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
-        if (node.catchParameter != null) {
-            // Transform catch parameter to 'my' and bind the exception value.
-            OperatorNode catchParameter = new OperatorNode("my", node.catchParameter, node.tokenIndex);
-            catchParameter.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
-            mv.visitInsn(Opcodes.SWAP);
-            mv.visitMethodInsn(
-                    Opcodes.INVOKEVIRTUAL,
-                    "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
-                    "set",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
-                    false);
-            mv.visitInsn(Opcodes.POP);
-        } else {
-            mv.visitInsn(Opcodes.POP);
+        mv.visitVarInsn(Opcodes.ASTORE, caughtValueSlot);
+
+        boolean lastClauseCanFallThrough = false;
+        for (int clauseIndex = 0; clauseIndex < node.catchClauses.size(); clauseIndex++) {
+            var clause = node.catchClauses.get(clauseIndex);
+            Label nextClause = new Label();
+            Label cleanup = new Label();
+            int matchSlot = clause.filterExpression != null
+                    ? emitterVisitor.ctx.symbolTable.allocateLocalVariable() : -1;
+            int catchScopeIndex = clause.catchParameter != null
+                    ? emitterVisitor.ctx.symbolTable.enterScope() : -1;
+            if (clause.catchParameter != null) {
+                    // Bind the exception before evaluating the filter.
+                    mv.visitVarInsn(Opcodes.ALOAD, caughtValueSlot);
+                    OperatorNode catchParameter = new OperatorNode(
+                            "my", clause.catchParameter, clause.tokenIndex);
+                    catchParameter.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                    mv.visitInsn(Opcodes.SWAP);
+                    mv.visitMethodInsn(
+                            Opcodes.INVOKEVIRTUAL,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                            "set",
+                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                            false);
+                    mv.visitInsn(Opcodes.POP);
+
+                    mv.visitLdcInsn("main::@");
+                    mv.visitLdcInsn("");
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/GlobalVariable",
+                            "setGlobalVariable",
+                            "(Ljava/lang/String;Ljava/lang/String;)V", false);
+            } else {
+                    mv.visitLdcInsn("main::@");
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/GlobalVariable",
+                            "getGlobalVariable",
+                            "(Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                            false);
+                    mv.visitVarInsn(Opcodes.ALOAD, caughtValueSlot);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                            "set",
+                            "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                            false);
+                    mv.visitInsn(Opcodes.POP);
+            }
+
+            if (clause.filterExpression != null) {
+                clause.filterExpression.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                        "org/perlonjava/runtime/runtimetypes/RuntimeBase",
+                        EmitOperator.booleanConversionMethod(emitterVisitor, "getBoolean"),
+                        "()Z", false);
+                mv.visitVarInsn(Opcodes.ISTORE, matchSlot);
+                mv.visitVarInsn(Opcodes.ILOAD, matchSlot);
+                mv.visitJumpInsn(Opcodes.IFEQ, cleanup);
+            }
+
+            clause.catchBlock.accept(emitterVisitor);
+            if (resultSlot >= 0) mv.visitVarInsn(Opcodes.ASTORE, resultSlot);
+            mv.visitLabel(cleanup);
+            if (catchScopeIndex >= 0) {
+                emitScopeExitNullStores(emitterVisitor.ctx, catchScopeIndex, true);
+                emitterVisitor.ctx.symbolTable.exitScope(catchScopeIndex);
+            }
+
+            if (clause.filterExpression != null) {
+                mv.visitVarInsn(Opcodes.ILOAD, matchSlot);
+                mv.visitJumpInsn(Opcodes.IFEQ, nextClause);
+                mv.visitJumpInsn(Opcodes.GOTO, finallyStart);
+                mv.visitLabel(nextClause);
+                lastClauseCanFallThrough = clauseIndex == node.catchClauses.size() - 1;
+            } else {
+                mv.visitJumpInsn(Opcodes.GOTO, finallyStart);
+                lastClauseCanFallThrough = false;
+                break;
+            }
         }
-        // --------- end of store the catch parameter ---------
 
-        // The catch variable now owns the exception.  Clear only the local
-        // $@ binding before executing the catch body.
-        mv.visitLdcInsn("main::@");
-        mv.visitLdcInsn("");
-        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                "org/perlonjava/runtime/runtimetypes/GlobalVariable",
-                "setGlobalVariable",
-                "(Ljava/lang/String;Ljava/lang/String;)V", false);
-
-        node.catchBlock.accept(emitterVisitor);
-
-        if (resultSlot >= 0) {
-            mv.visitVarInsn(Opcodes.ASTORE, resultSlot);
+        if (node.catchClauses.isEmpty()) {
+            mv.visitVarInsn(Opcodes.ALOAD, exceptionSlot);
+            mv.visitVarInsn(Opcodes.ASTORE, unmatchedExceptionSlot);
+            mv.visitJumpInsn(Opcodes.GOTO, finallyStart);
+        } else if (lastClauseCanFallThrough) {
+            mv.visitVarInsn(Opcodes.ALOAD, exceptionSlot);
+            mv.visitVarInsn(Opcodes.ASTORE, unmatchedExceptionSlot);
+            mv.visitJumpInsn(Opcodes.GOTO, finallyStart);
         }
 
         if (tryFinallyContext != null) {
@@ -1169,6 +1281,30 @@ public class EmitStatement {
 
         // Finally block
         mv.visitLabel(finallyStart);
+        Label preserveCaughtValue = unmatchedExceptionSlot >= 0 ? new Label() : null;
+        if (preserveCaughtValue != null) {
+            mv.visitVarInsn(Opcodes.ALOAD, unmatchedExceptionSlot);
+            mv.visitJumpInsn(Opcodes.IFNONNULL, preserveCaughtValue);
+        }
+        mv.visitVarInsn(Opcodes.ALOAD, caughtValueSlot);
+        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                "scopeExitCleanup",
+                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)V", false);
+        mv.visitInsn(Opcodes.ACONST_NULL);
+        mv.visitVarInsn(Opcodes.ASTORE, caughtValueSlot);
+        if (preserveCaughtValue != null) {
+            mv.visitLabel(preserveCaughtValue);
+        }
+        Label finallyBodyStart = node.finallyBlock != null ? new Label() : null;
+        Label finallyBodyEnd = node.finallyBlock != null ? new Label() : null;
+        Label finallyDieHandler = node.finallyBlock != null && unmatchedExceptionSlot >= 0
+                ? new Label() : null;
+        Label finallyBodyComplete = node.finallyBlock != null ? new Label() : null;
+        if (finallyDieHandler != null) {
+            mv.visitTryCatchBlock(finallyBodyStart, finallyBodyEnd, finallyDieHandler,
+                    "org/perlonjava/runtime/runtimetypes/PerlDieException");
+        }
         if (node.finallyBlock != null) {
             // Track the current finally body so local goto targets are allowed
             // while transfers out of finally remain compile-time errors.
@@ -1177,10 +1313,46 @@ public class EmitStatement {
             if (javaClassInfo.finallyLabelScopes == null) javaClassInfo.finallyLabelScopes = new ArrayDeque<>();
             javaClassInfo.finallyLabelScopes.push(EmitBlock.collectLabels(node.finallyBlock));
             try {
+                mv.visitLabel(finallyBodyStart);
                 node.finallyBlock.accept(emitterVisitor.with(RuntimeContextType.VOID));
+                mv.visitLabel(finallyBodyEnd);
             } finally {
                 javaClassInfo.finallyLabelScopes.pop();
                 javaClassInfo.finallyBlockDepth--;
+            }
+            if (finallyDieHandler != null) {
+                mv.visitJumpInsn(Opcodes.GOTO, finallyBodyComplete);
+                mv.visitLabel(finallyDieHandler);
+                int finallyExceptionSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+                mv.visitVarInsn(Opcodes.ASTORE, finallyExceptionSlot);
+                Label rethrowFinallyException = new Label();
+                mv.visitVarInsn(Opcodes.ALOAD, unmatchedExceptionSlot);
+                mv.visitJumpInsn(Opcodes.IFNULL, rethrowFinallyException);
+
+                mv.visitVarInsn(Opcodes.ALOAD, finallyExceptionSlot);
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/runtimetypes/ErrorMessageUtil",
+                        "exceptionValue",
+                        "(Ljava/lang/Throwable;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                        false);
+                mv.visitFieldInsn(Opcodes.GETSTATIC,
+                        "org/perlonjava/runtime/runtimetypes/RuntimeScalarCache",
+                        "scalarEmptyString",
+                        "Lorg/perlonjava/runtime/runtimetypes/RuntimeScalarReadOnly;");
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/operators/WarnDie",
+                        "warn",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;"
+                                + "Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)"
+                                + "Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                        false);
+                mv.visitInsn(Opcodes.POP);
+                mv.visitJumpInsn(Opcodes.GOTO, finallyBodyComplete);
+
+                mv.visitLabel(rethrowFinallyException);
+                mv.visitVarInsn(Opcodes.ALOAD, finallyExceptionSlot);
+                mv.visitInsn(Opcodes.ATHROW);
+                mv.visitLabel(finallyBodyComplete);
             }
         }
         Local.localTeardown(errorLocalLevel, mv,
@@ -1200,6 +1372,16 @@ public class EmitStatement {
                     "<init>", "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V", false);
             mv.visitInsn(Opcodes.ATHROW);
             mv.visitLabel(normalCompletion);
+            EmitControlFlow.emitTryFinallyTransferDispatch(emitterVisitor, tryFinallyContext);
+        }
+
+        if (unmatchedExceptionSlot >= 0) {
+            Label noUnmatchedException = new Label();
+            mv.visitVarInsn(Opcodes.ALOAD, unmatchedExceptionSlot);
+            mv.visitJumpInsn(Opcodes.IFNULL, noUnmatchedException);
+            mv.visitVarInsn(Opcodes.ALOAD, unmatchedExceptionSlot);
+            mv.visitInsn(Opcodes.ATHROW);
+            mv.visitLabel(noUnmatchedException);
         }
 
         if (resultSlot >= 0) {
@@ -1243,6 +1425,7 @@ public class EmitStatement {
         // @_ is at local variable slot 1 in subroutines (declared as "our" in symbol table)
         // This ensures the defer block sees the same @_ as the enclosing scope
         mv.visitVarInsn(Opcodes.ALOAD, 1);
+        EmitVariable.materializeArguments(mv);
         // Stack: RuntimeScalar, RuntimeArray (@_)
 
         // Create a new DeferBlock with the code reference and captured @_

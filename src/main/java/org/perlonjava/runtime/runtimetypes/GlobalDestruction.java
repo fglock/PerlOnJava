@@ -2,9 +2,14 @@ package org.perlonjava.runtime.runtimetypes;
 
 import org.perlonjava.runtime.mro.InheritanceResolver;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Deque;
 import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.PriorityQueue;
 import java.util.Set;
 
 /**
@@ -102,6 +107,40 @@ public class GlobalDestruction {
             }
         }
 
+        // Perl's refcount cycles remain alive until process shutdown. Visit
+        // live entries from the weak registry after ordinary global roots so
+        // their methods and captured code are still available. A thread runtime
+        // has cloned roots that may still be owned by its parent; shared objects
+        // use their separate cross-thread lifetime accounting.
+        ArrayList<RuntimeBase> destroyables = DestroyDispatch.snapshotGlobalDestroyables();
+        PerlRuntime runtime = PerlRuntime.current();
+        boolean singleThreaded = runtime.perlThreadId() == 0
+                && runtime.threadRegistry().size() == 0
+                && !runtime.threadRegistry().hasThreadHistory();
+        if (singleThreaded) {
+            // Order enclosing aggregates before their children. Shared values
+            // use their separate cross-thread lifetime accounting. Cyclic
+            // lexical owners also need this order to preserve Perl's reverse
+            // blessing order at shutdown.
+            for (RuntimeBase base : orderByContainerOwnership(destroyables)) {
+                if (!base.threadShared && (hasOnlyContainerReferenceOwners(base)
+                        || participatesInOwnerCycle(base))) {
+                    destroyBaseIfTracked(base, visited, deferredCodeCleanup);
+                }
+            }
+        }
+        // A lexical cycle may not have a package-stash root. Preserve reverse
+        // blessing order for those cycles and leave shared values with live Perl
+        // owners in another thread for that runtime's teardown.
+        if (!singleThreaded) {
+            for (int i = destroyables.size() - 1; i >= 0; i--) {
+                RuntimeBase referent = destroyables.get(i);
+                if (!participatesInOwnerCycle(referent)) continue;
+                if (referent.threadShared && referent.hasPerlStrongOwner()) continue;
+                destroyBaseIfTracked(referent, visited, deferredCodeCleanup);
+            }
+        }
+
         // Perl treats its standard output handle as an IO::Handle object at
         // global destruction.  Closing the Java stream alone skips a Perl
         // IO::Handle::DESTROY method, which is observable (and in particular
@@ -121,6 +160,266 @@ public class GlobalDestruction {
         // Releasing a global closure can enqueue the final decrement for a
         // captured lexical. Drain that decrement before global teardown ends.
         MortalList.flush();
+    }
+
+    /** Order container owners before values whose DESTROY methods they manage. */
+    private static ArrayList<RuntimeBase> orderByContainerOwnership(
+            ArrayList<RuntimeBase> candidates) {
+        int size = candidates.size();
+        if (size < 2) return candidates;
+
+        IdentityHashMap<RuntimeBase, Integer> indexByCandidate = new IdentityHashMap<>();
+        for (int i = 0; i < size; i++) indexByCandidate.put(candidates.get(i), i);
+
+        ArrayList<List<Integer>> children = new ArrayList<>(size);
+        ArrayList<List<Integer>> owners = new ArrayList<>(size);
+        ArrayList<Set<Integer>> uniqueChildren = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            children.add(new ArrayList<>());
+            owners.add(new ArrayList<>());
+            uniqueChildren.add(new HashSet<>());
+        }
+
+        for (int childIndex = 0; childIndex < size; childIndex++) {
+            RuntimeBase child = candidates.get(childIndex);
+            Set<RuntimeBase> containerOwners =
+                    Collections.newSetFromMap(new IdentityHashMap<>());
+            Set<RuntimeScalar> visitedScalars =
+                    Collections.newSetFromMap(new IdentityHashMap<>());
+            for (PerlOwnerSlot slot : child.ownerSlotArraySnapshot()) {
+                if (!slot.isActive()) continue;
+                if (slot.kind() == PerlOwnerSlot.Kind.SCALAR_REFERENCE_CONTENTS) {
+                    collectAggregateOwners(slot.scalarContentsOwner(), visitedScalars,
+                            containerOwners);
+                } else if (slot.kind() == PerlOwnerSlot.Kind.UNTRACKED_REFERENCE) {
+                    collectAggregateOwners(slot.untrackedScalarOwner(), visitedScalars,
+                            containerOwners);
+                } else {
+                    RuntimeBase owner = aggregateOwner(slot);
+                    if (owner != null) containerOwners.add(owner);
+                }
+                collectAggregateOwners(slot.countedScalarOwner(), visitedScalars,
+                        containerOwners);
+            }
+            for (RuntimeBase owner : containerOwners) {
+                Integer ownerIndex = indexByCandidate.get(owner);
+                addOwnershipEdge(ownerIndex, childIndex, uniqueChildren, children, owners);
+            }
+        }
+
+        // Some blessed hash and array referents carry element owner slots whose
+        // weak aggregate association has already been cleared. The live object
+        // storage still gives the owner relation needed to sequence destructors.
+        for (int ownerIndex = 0; ownerIndex < size; ownerIndex++) {
+            RuntimeBase owner = candidates.get(ownerIndex);
+            if (owner instanceof RuntimeArray array) {
+                for (RuntimeScalar value : new ArrayList<>(array.elements)) {
+                    addStoredReferenceEdge(value, ownerIndex, indexByCandidate,
+                            uniqueChildren, children, owners);
+                }
+            } else if (owner instanceof RuntimeHash hash) {
+                for (RuntimeScalar value : new ArrayList<>(hash.elements.values())) {
+                    addStoredReferenceEdge(value, ownerIndex, indexByCandidate,
+                            uniqueChildren, children, owners);
+                }
+            }
+        }
+
+        // Collapse cycles into components so owned acyclic values remain after
+        // the cycle that retains them, regardless of registry iteration order.
+        boolean[] seen = new boolean[size];
+        ArrayList<Integer> finishOrder = new ArrayList<>(size);
+        for (int start = 0; start < size; start++) {
+            if (!seen[start]) appendFinishOrder(start, children, seen, finishOrder);
+        }
+
+        int[] componentFor = new int[size];
+        java.util.Arrays.fill(componentFor, -1);
+        ArrayList<List<Integer>> componentMembers = new ArrayList<>();
+        for (int i = finishOrder.size() - 1; i >= 0; i--) {
+            int start = finishOrder.get(i);
+            if (componentFor[start] >= 0) continue;
+            int component = componentMembers.size();
+            ArrayList<Integer> members = new ArrayList<>();
+            ArrayDeque<Integer> pending = new ArrayDeque<>();
+            pending.push(start);
+            componentFor[start] = component;
+            while (!pending.isEmpty()) {
+                int current = pending.pop();
+                members.add(current);
+                for (int owner : owners.get(current)) {
+                    if (componentFor[owner] >= 0) continue;
+                    componentFor[owner] = component;
+                    pending.push(owner);
+                }
+            }
+            // A strongly connected group has no acyclic owner order. Break
+            // its cycle by the most recently registered object first, which
+            // matches Perl's reverse blessing order at global shutdown.
+            members.sort(Collections.reverseOrder());
+            componentMembers.add(members);
+        }
+
+        int componentCount = componentMembers.size();
+        ArrayList<Set<Integer>> componentChildren = new ArrayList<>(componentCount);
+        int[] componentOwnerCount = new int[componentCount];
+        int[] firstCandidateIndex = new int[componentCount];
+        for (int component = 0; component < componentCount; component++) {
+            componentChildren.add(new HashSet<>());
+            firstCandidateIndex[component] = componentMembers.get(component).getFirst();
+        }
+        for (int owner = 0; owner < size; owner++) {
+            int ownerComponent = componentFor[owner];
+            for (int child : children.get(owner)) {
+                int childComponent = componentFor[child];
+                if (ownerComponent != childComponent
+                        && componentChildren.get(ownerComponent).add(childComponent)) {
+                    componentOwnerCount[childComponent]++;
+                }
+            }
+        }
+
+        PriorityQueue<Integer> ready = new PriorityQueue<>(
+                (left, right) -> Integer.compare(
+                        firstCandidateIndex[left], firstCandidateIndex[right]));
+        for (int component = 0; component < componentCount; component++) {
+            if (componentOwnerCount[component] == 0) ready.add(component);
+        }
+
+        ArrayList<RuntimeBase> ordered = new ArrayList<>(size);
+        while (!ready.isEmpty()) {
+            int component = ready.remove();
+            List<Integer> members = componentMembers.get(component);
+            Set<Integer> memberSet = new HashSet<>(members);
+            int[] internalOwnerCount = new int[size];
+            for (int owner : members) {
+                for (int child : children.get(owner)) {
+                    if (memberSet.contains(child)) internalOwnerCount[child]++;
+                }
+            }
+            PriorityQueue<Integer> internalReady = new PriorityQueue<>();
+            Set<Integer> emitted = new HashSet<>();
+            for (int member : members) {
+                if (internalOwnerCount[member] == 0) internalReady.add(member);
+            }
+            while (emitted.size() < members.size()) {
+                // A strongly connected group has no complete topological order.
+                // Break only the remaining cycle, while preserving every owner
+                // dependency that can still be honored.
+                if (internalReady.isEmpty()) {
+                    for (int member : members) {
+                        if (!emitted.contains(member)) {
+                            internalReady.add(member);
+                            break;
+                        }
+                    }
+                }
+                int member = internalReady.remove();
+                if (!emitted.add(member)) continue;
+                ordered.add(candidates.get(member));
+                for (int child : children.get(member)) {
+                    if (memberSet.contains(child) && !emitted.contains(child)
+                            && --internalOwnerCount[child] == 0) {
+                        internalReady.add(child);
+                    }
+                }
+            }
+            for (int child : componentChildren.get(component)) {
+                if (--componentOwnerCount[child] == 0) ready.add(child);
+            }
+        }
+        return ordered.size() == size ? ordered : candidates;
+    }
+
+    private static void appendFinishOrder(
+            int start, List<List<Integer>> children, boolean[] seen,
+            ArrayList<Integer> finishOrder) {
+        ArrayDeque<int[]> pending = new ArrayDeque<>();
+        pending.push(new int[] {start, 0});
+        seen[start] = true;
+        while (!pending.isEmpty()) {
+            int[] frame = pending.peek();
+            List<Integer> next = children.get(frame[0]);
+            if (frame[1] < next.size()) {
+                int child = next.get(frame[1]++);
+                if (!seen[child]) {
+                    seen[child] = true;
+                    pending.push(new int[] {child, 0});
+                }
+            } else {
+                finishOrder.add(frame[0]);
+                pending.pop();
+            }
+        }
+    }
+
+    private static RuntimeBase aggregateOwner(PerlOwnerSlot slot) {
+        return switch (slot.kind()) {
+            case ARRAY_ELEMENT, HASH_ELEMENT -> slot.countedAggregateOwner();
+            case ARRAY_ALIAS_CELL -> slot.arrayAliasOwner();
+            case HASH_ALIAS_CELL -> slot.hashAliasOwner();
+            default -> null;
+        };
+    }
+
+    private static void collectAggregateOwners(
+            RuntimeScalar scalar, Set<RuntimeScalar> visited,
+            Set<RuntimeBase> owners) {
+        if (scalar == null || !visited.add(scalar)) return;
+        for (PerlOwnerSlot slot : scalar.ownerSlotArraySnapshot()) {
+            if (!slot.isActive()) continue;
+            if (slot.kind() == PerlOwnerSlot.Kind.SCALAR_REFERENCE_CONTENTS) {
+                collectAggregateOwners(slot.scalarContentsOwner(), visited, owners);
+            } else if (slot.kind() == PerlOwnerSlot.Kind.UNTRACKED_REFERENCE) {
+                collectAggregateOwners(slot.untrackedScalarOwner(), visited, owners);
+            } else {
+                RuntimeBase owner = aggregateOwner(slot);
+                if (owner != null) owners.add(owner);
+            }
+            collectAggregateOwners(slot.countedScalarOwner(), visited, owners);
+        }
+    }
+
+    private static void addStoredReferenceEdge(
+            RuntimeScalar value, int ownerIndex,
+            IdentityHashMap<RuntimeBase, Integer> indexByCandidate,
+            ArrayList<Set<Integer>> uniqueChildren,
+            ArrayList<List<Integer>> children,
+            ArrayList<List<Integer>> owners) {
+        if (value == null || (value.type & RuntimeScalarType.REFERENCE_BIT) == 0
+                || !(value.value instanceof RuntimeBase child)) {
+            return;
+        }
+        Integer childIndex = indexByCandidate.get(child);
+        addOwnershipEdge(ownerIndex, childIndex == null ? -1 : childIndex,
+                uniqueChildren, children, owners);
+    }
+
+    private static void addOwnershipEdge(
+            Integer ownerIndex, int childIndex,
+            ArrayList<Set<Integer>> uniqueChildren,
+            ArrayList<List<Integer>> children,
+            ArrayList<List<Integer>> owners) {
+        if (ownerIndex == null || childIndex < 0
+                || !uniqueChildren.get(ownerIndex).add(childIndex)) {
+            return;
+        }
+        children.get(ownerIndex).add(childIndex);
+        owners.get(childIndex).add(ownerIndex);
+    }
+
+    private static boolean hasOnlyContainerReferenceOwners(RuntimeBase base) {
+        boolean hasContainerOwner = false;
+        for (PerlOwnerSlot.Kind kind : PerlOwnerSlot.Kind.values()) {
+            int count = base.ownerSlotCount(kind);
+            if (count == 0) continue;
+            switch (kind) {
+                case ARRAY_ELEMENT, HASH_ELEMENT, ARRAY_ALIAS_CELL, HASH_ALIAS_CELL,
+                        SCALAR_REFERENCE_CONTENTS, UNTRACKED_REFERENCE -> hasContainerOwner = true;
+                default -> { return false; }
+            }
+        }
+        return hasContainerOwner;
     }
 
     private static void destroyStandardOutputHandle(Set<RuntimeBase> visited) {
@@ -203,6 +502,27 @@ public class GlobalDestruction {
                 destroyIfTracked(elem, visited, deferredCodeCleanup);
             }
         }
+    }
+
+    private static boolean participatesInOwnerCycle(RuntimeBase start) {
+        if (start == null) return false;
+        Set<RuntimeBase> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        Deque<RuntimeBase> pending = new ArrayDeque<>();
+        visited.add(start);
+        pending.addLast(start);
+        while (!pending.isEmpty()) {
+            RuntimeBase current = pending.removeLast();
+            for (PerlOwnerSlot slot : current.ownerSlotSnapshot()) {
+                if (!slot.isActive() || slot.referent() != current) continue;
+                RuntimeScalar owner = slot.countedScalarOwner();
+                if (owner == null) owner = slot.untrackedScalarOwner();
+                if (owner == null || owner.value != current) continue;
+                RuntimeBase container = owner.containerOwner;
+                if (container == start) return true;
+                if (container != null && visited.add(container)) pending.addLast(container);
+            }
+        }
+        return false;
     }
 
 }

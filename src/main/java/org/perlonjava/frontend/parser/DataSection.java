@@ -184,9 +184,8 @@ public class DataSection {
                 return i >= tokens.size() || tokens.get(i).type == LexerTokenType.NEWLINE
                         || tokens.get(i).type == LexerTokenType.EOF;
             }
-            // Perl accepts the terminal spelling `__END__;` in modules.
-            if (token.type == LexerTokenType.OPERATOR && token.text.equals(";")
-                    && tokens.get(markerIndex).text.equals("__END__")) {
+            // Perl accepts a semicolon after either source marker.
+            if (token.type == LexerTokenType.OPERATOR && token.text.equals(";")) {
                 i++;
                 while (i < tokens.size() && tokens.get(i).type == LexerTokenType.WHITESPACE) i++;
                 if (i < tokens.size() && tokens.get(i).type == LexerTokenType.OPERATOR
@@ -378,16 +377,15 @@ public class DataSection {
             int afterMarker = markerOffset + markerLen;
             if (afterMarker < rawBytes.length) {
                 byte next = rawBytes[afterMarker];
-                if (next != '\n' && next != '\r' && next != ' ' && next != '\t') {
+                if (next != '\n' && next != '\r' && next != ' ' && next != '\t' && next != ';') {
                     continue; // Part of a longer identifier
                 }
             }
 
-            // Skip past the marker, accepted END semicolon, trailing
+            // Skip past the marker, accepted semicolon, trailing
             // whitespace/comment and the marker line's newline.
             int dataStart = afterMarker;
-            if (markerText.equals("__END__") && dataStart < rawBytes.length
-                    && rawBytes[dataStart] == ';') {
+            if (dataStart < rawBytes.length && rawBytes[dataStart] == ';') {
                 dataStart++;
             }
             // Skip spaces/tabs
@@ -461,7 +459,7 @@ public class DataSection {
 
             tokenIndex++;
 
-            if (token.text.equals("__END__") && tokenIndex < tokens.size()
+            if (tokenIndex < tokens.size()
                     && tokens.get(tokenIndex).type == LexerTokenType.OPERATOR
                     && tokens.get(tokenIndex).text.equals(";")) {
                 tokenIndex++;

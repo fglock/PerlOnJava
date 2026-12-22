@@ -1,6 +1,7 @@
 package org.perlonjava.runtime.perlmodule;
 
 import com.ibm.icu.lang.UCharacter;
+import com.ibm.icu.text.Normalizer2;
 import org.perlonjava.runtime.runtimetypes.RuntimeArray;
 import org.perlonjava.runtime.runtimetypes.RuntimeList;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
@@ -93,9 +94,17 @@ public class UnicodeNormalize extends PerlModuleBase {
             unicodeNormalize.registerMethod("compose", "$");
             unicodeNormalize.registerMethod("getCombinClass", "$");
             unicodeNormalize.registerMethod("getComposite", "$$");
+            unicodeNormalize.registerMethod("checkFCD", "checkFCD", "$");
         } catch (NoSuchMethodException e) {
             System.err.println("Warning: Missing Unicode::Normalize method: " + e.getMessage());
         }
+    }
+
+    /** Return true when the input is in Fast C or D normalization form. */
+    public static RuntimeList checkFCD(RuntimeArray args, int ctx) {
+        String input = args.get(0).toString();
+        Normalizer2 fcd = Normalizer2.getInstance(null, "nfc", Normalizer2.Mode.FCD);
+        return new RuntimeScalar(fcd.isNormalized(input) ? 1 : "").getList();
     }
 
     /**

@@ -6,24 +6,165 @@ priorities and future plans.
 
 ## Work in progress
 
+- Add a constrained Java SPI for external parser keyword providers.
+- Add scalar `Variable::Magic` set callbacks for XS-dependent modules.
+- Release exception payloads when `Syntax::Keyword::Try` catch variables leave
+  scope.
+- Match ordered `Syntax::Keyword::Try` typed catches with `isa` and `=~`.
+- Support `Syntax::Keyword::Try` finally-only blocks and import options.
+- Apply dynamic `Syntax::Keyword::Try` imports to the active parser in `BEGIN`.
+- Run async `finally` and `defer` cleanup when an awaited future is cancelled.
+- Unicode::Normalize implements `checkFCD`, allowing the bundled `FCD` helper to run.
+- PerlIO: `get_layers(..., details => 1)` reports the UTF-8 layer flag used by Pod::Text.
+- Preserve compiled `CORE::GLOBAL::close` overrides after their global slot is removed.
+- Keep the `%^H` localization bit from leaking into runtime after compile-time scopes end.
+- B CV introspection exposes anonymous subroutine start and end statement lines.
+- Storable reports unsupported stored reference types without adding a non-Perl error prefix.
+- Runtime `strict` and `warnings` imports update and restore caller-local hints.
+- `require` no longer treats virtual JAR module names as Windows filesystem paths.
+- Interpreter deparse source lookup skips virtual and eval `#line` labels.
+- Keep evalbytes compile-time hints isolated from runtime pragma imports and preserve the caller's runtime `%^H`.
+- `caller` reports the logical call-site package through wrapped calls.
+- Data::Dumper preserves scalar integer context, implicit Unicode regex flags, v-string spelling, and Unicode glob escapes.
+- Imported module tests run from their distribution roots and return failure status when tests fail.
+- Regex: preserve zero-width retry state after failed `/gc` matches that keep `pos`.
 - Package all service provider entries in the standalone JAR.
 - DBD::SQLite now reports the SQLite version embedded in sqlite-jdbc 3.55.0.0.
 - Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
   classes and backreferences; Joni supplements the JCodings fold tables with the
   pinned Perl fold data.
+- Encode: `find_encoding` loads `Encode::Alias` on demand, so names such as `windows 1252`
+  resolve; `chown(@list)` flattens its list and `chown` honours `CORE::GLOBAL::chown`;
+  `Template::Stash::XS` no longer shadows the `_assign` of Template::Stash 3.106 and later.
+- Regex: under `/i`, a multi-character fold such as `ss` for U+00DF no longer lets one
+  character stand for a longer run of literals or classes (`/^sss$/i` no longer
+  matches a lone U+00DF).
 - Threads: `threads->kill('KILL')` now reaches a detached thread that has a KILL
   handler, so the `t/test.pl` `watchdog()` can be cancelled and no longer ends
   `re/pat_advanced.t` and `re/pat_advanced_thr.t` mid-run.
 - Test runner: `lib/croak.t` gets a 1200s timeout floor.
+- Run the full simple-fold interpreter contract without competing unit-test
+  load, preserving its existing strict per-test timeout.
 - Tooling: added `make test-perl5-acceptance`, which runs the perl5 core suite
   and compares per-file pass counts with a committed baseline, and
   `make perl5-baseline-update` to refresh that baseline.
+- Add a scalar private-data subset of `Variable::Magic` for XS-dependent modules.
 - Preserve the source package across nested imports and generated evals.
+- Add partial `Scope::Upper` support for `want_at` caller-context queries.
+- Allow Dancer2 CPAN acceptance up to two hours when progress is ongoing.
+- Preserve readline diagnostic context across both backends and keep repeated
+  warning context until the handle closes, while preserving implicit ARGV line
+  context after EOF.
+- Preserve captured object lifetimes when the interpreter materializes
+  attributed closure instances.
+- Release temporary reference owners after runtime attribute handlers return.
+- Apply interpreter file-test chains ending in `_` to the cached stat data.
 - Preserve object lifetimes across interpreter `eval` block returns.
 - Avoid repeated overload stringification during array interpolation.
-
+- Match JVM semantics for skipped lexical declarations, localized hash slices,
+  and `sprintf` format context in the bytecode interpreter.
+- Preserve interpreter source locations, dynamic CODE-slot lookup, read-only
+  lvalue returns, special-variable magic, and alias ownership across cleanup.
+- Preserve literal method-invocant immutability through shared runtime argument preparation.
+- Preserve returned values while JVM scopes release their local hash owners.
+- Release autovivified relation hashes when explicit-return locals leave scope.
+- Preserve DBIx::Class result-source attachment across JVM method calls in staged arguments.
+- Preserve blessed glob cleanup on explicit `undef` and create a fresh
+  interpreter regex wrapper for each `qr//` evaluation.
+- Run `DESTROY` in owner order during single-threaded global shutdown for
+  aggregate reference cycles.
+- Preserve reverse blessing order when destroying file-scoped lexical cycles.
+- Add partial `Scope::Upper` support for `want_at` caller-context queries.
+- Add `meta::get_package`, `meta::get_this_package`, and immediate
+  subpackage enumeration for the partial metaprogramming API.
+- Reduce generated cleanup and declaration calls for subs with many scalar lexicals.
+- Limit HotSpot C1 inlining so large generated subs compile during short runs.
+- Fix "Use of uninitialized value" warnings: name array and hash elements (`$a[0]`,
+  `$h{"k"}`) and the operands of bitwise, repeat and concatenation operators; add the
+  missing warnings for `~`, `<`, `<=`, `>`, `>=`, `!=`, string comparisons, `abs`, `int`,
+  the right operand of `+=`/`-=` and integer `/`, `%` and negation; use Perl's operator
+  descriptions (`repeat (x)`, `negation (-)`, `concatenation (.) or string`, `integer ...`).
+- Reduce per-call ownership bookkeeping on the JVM backend (topic aliases in `foreach`, argument-frame
+  indexing, lexical-owner release, mortal flush guards, package stash name parsing, closure
+  active-code owner rechecks, invocant holds for proven stable hash-field methods).
+- Skip lexical-cell materialization on JVM reads that follow a dominating `my` statement.
+- Compute small integer expressions (`+ - * & | ^ ~ << >>` over scalar variables and integer
+  literals) with native 64-bit arithmetic on the JVM backend when the operands are plain
+  integers, falling back to the regular operators otherwise; use this path for bit-packed
+  Life's Braille lookup indices and cache the rendered character pairs.
+- Skip integer-tag guards for proven plain lexical operands and remove the cold fallback
+  from safe bitwise expressions.
+- Cache class-name method calls (`Class->new`) per call site on the JVM backend.
+- Fix a class name given as a string with a trailing `::` (`"Foo::"->method`, `can`,
+  `isa`, `DOES`, `VERSION`) resolving to package `Foo` instead of the package `Foo::`.
+- Match Perl's canonical handling of root-qualified package names and preserve the
+  first spelling used to create a stash in `__PACKAGE__`, `ref`, `blessed`, and
+  blessed-reference stringification.
+- Stage list assignment and `push` of plain non-reference values without temporary
+  container-owner bookkeeping or generic identity-set transitions.
+- Fix `caller()` hint, warning and `%^H` information inside methods reached through the
+  JVM method call cache, and fix statements after a nested block in a `foreach` body
+  seeing the inner block's lexical pragmas on the JVM backend.
+- Restore package scalar, array and hash slots after a JVM `foreach` refalias loop.
+- Refresh the JVM active lexical binding after a `foreach` loop restores its topic.
+- Fix `warnings::enabled` and `warnings::fatal_enabled` ignoring a block-level
+  `no warnings` at the call site on the JVM backend.
+- Fix interpreter temporaries sharing a register with a lexical, which let exception unwinding
+  destroy a still-referenced object (for example a method invocant held in a hash).
+- Skip parent-observer registration for `substr` results consumed in scalar or void
+  context and for four-argument `substr`, removing quadratic refresh work when a
+  string is reassigned in a `substr` loop. Cache the absence of a `DESTROY` method
+  per class.
+- Fix `.=`, `x=`, `+=`, `++`, `--`, `chop` and `chomp` on a `substr` lvalue modifying
+  the whole parent string instead of the substring.
+- Match against a `qr//` operand without per-match compile-callsite setup, and resolve
+  regex capture variables once per concatenation operand.
+- Fix interpreter lexicals skipped by a forward `goto` keeping a stale register value
+  instead of reading as undefined.
+- Preserve special scalar assignment behavior in the interpreter, including the
+  rejection of defined `${^ENCODING}` assignments.
+- Resolve `exists &name` against live CODE slots and keep repeated literal `qr//`
+  wrappers independent on the interpreter backend.
+- Preserve aggregate field lvalue proxies during interpreter reference aliasing.
+- Preserve interpreter source metadata for anonymous subs and use the correct
+  eval call-site lines and delayed-readline diagnostic context.
+- Preserve tied hash and array lvalue proxies through interpreter subroutine
+  returns, so stores complete before the local tie handler is released.
+- Find blessed lexical cycles during global destruction so their `DESTROY`
+  methods run after the main program returns, while preserving thread-shared
+  objects that still have a live Perl owner in another thread and preserving
+  reverse blessing order for cycles.
+- Fix `*name = \&CORE::builtin` aliases and `defined &$coderef` for `CORE::` coderefs on the
+  interpreter backend.
+- Name uninitialized operands and use Perl's operator descriptions in warnings on
+  both backends.
+- Run `$SIG{__DIE__}` before unwinding inside `eval`, and release leaf-sub lexicals
+  when a sub exits by an exception, so `DESTROY` runs for objects held only there.
+- Benchmark tooling: measure the release reference JAR as shipped; interpreter-fallback
+  diagnostics no longer disqualify runs whose per-unit backend reports are available.
+- Fix JVM goto dispatchers offering labels of an `if` branch from the condition
+  (verifier failure that made `JSON::PP::_string` fall back to the interpreter),
+  and make `local(@h{...})` inside a parenthesized list restore every key on the
+  interpreter backend.
+- Release lexicals and restore `local` values in Perl's order on both backends,
+  keeping lexicals alive past the restoration when the block's last statement
+  leaves a call result pending.
+- Fix JVM-backend verifier fallbacks in `Test::More`: dispatcher sharing across
+  exception ranges, `++(...)` list operands, `local(LIST)` operand-stack leak and
+  duplicate goto labels. `my %h = %$undef` now dies under strict refs on the JVM
+  backend, as on the interpreter and in Perl.
+- Reuse JVM local slots whose live ranges do not overlap in generated `apply`
+  methods, so large main programs stay within ASM's frame-computation limit
+  instead of falling back to the interpreter.
+- Initialize every JVM local slot the emitter allocates, so nested-loop code that
+  failed bytecode verification no longer falls back to the interpreter, and make
+  `JPERL_DISABLE_INTERPRETER_FALLBACK` fatal for subroutine-instantiation
+  `VerifyError`.
+- Release lexicals declared after a `local` before restoring it at block exit on
+  the JVM backend, matching Perl's save-stack order.
 - Preserve byte-string semantics through source literals, `use bytes`
   operations, formatting, path construction, and raw reads.
+- Run CPAN test scripts with PerlOnJava when resolving `#!/usr/bin/env perl`.
 - Preserve byte-key identity in constructed hashes, indirect UTF-8 imports and
   source decoding across nested `require`, and imported-sub variable diagnostics
   in string `eval`.
@@ -31,6 +172,7 @@ priorities and future plans.
 - Keep anonymous filehandles alive when stored through methods or attributes.
 - Preserve anonymous filehandles returned through nested scalar calls.
 - Skip unsupported fork calls in nested no-plan Test::More subtests.
+- Preserve valid fixed-plan TAP when unsupported `fork()` occurs before assertions.
 - Keep compile-time pragma changes inside string `eval` scoped to that eval.
 - Keep deferred owner-release metadata aligned during concurrent thread cleanup.
 - Keep literal regex compile traces stable across ithreads and cache static quote
@@ -43,15 +185,45 @@ priorities and future plans.
   and fat-comma arguments after prototype block callbacks.
 - Resolve interpreter direct calls through dynamically localized typeglobs.
 - Match bare regex endpoints against `$_` in interpreter scalar flip-flops.
+- Report native XS compiler capability as unavailable without a native probe.
 - Treat hashes marked by `Internals::SvREADONLY` as restricted to their existing
   keys.
+- Define ECHO in generated Makefiles so postamble recipes can run.
 - Preserve overload results when string concatenation fetches a tied operand.
 - Preserve strict-subs syntax errors in dynamic calls and clear stale input context after localized glob restoration.
+- Clear stale filehandle context after a readline helper returns.
+- Preserve filehandle diagnostics across eval blocks without leaking them past subroutine calls.
+- Map invalid Windows paths to Perl open errors and match Win32's no-op `chown`
+  success behavior.
+- Avoid void-context warnings for constants used as statement-modifier bodies
+  or regex callback bodies.
+- Preserve cached stat results across JAR resources and stacked file tests,
+  including explicit underscore chains, and align glob, piped open, Fcntl, and
+  POSIX behavior.
+- Match multi-character Unicode folds from regex character classes.
 - Preserve pending gzip input when inflation uses limited output buffers.
+- Preserve pure-Perl modules generated by Makefile.PL during XS fallback builds.
+- Resolve the PerlOnJava launcher directory through nested launcher symlinks and
+  allow longer-running CPAN acceptance tests to finish.
+- Use platform-specific path separators when passing prerequisite libraries to
+  CPAN test children.
 - Keep imported CVs callable through cloned direct-call sites after namespace cleanup.
 - Preserve `B::CV::START` for interpreter code bodies without line metadata.
 - Require exact Unicode character names for strict `\N{...}` lookups through the
   ICU fallback.
+- Preserve scalar-reference values through nested calls in aliased foreach
+  arguments and correct parser handling of runtime `INIT`, strict vars and eval,
+  user-defined `when` calls, statement modifiers, symbolic dereferences,
+  heredoc and `__DATA__` boundaries, syntax error locations, and useless constants.
+- Preserve package dispatch for autobox factory invocants, accept `pop our
+  @ISA`, and load the Object::Pad MOP class through its module path.
+- Preserve package dispatch for autobox factory invocants, accept `pop our @ISA`,
+  and load the Object::Pad MOP class through its module path.
+- Provide the `Const::XS` read-only variable API over PerlOnJava's readonly
+  runtime behavior, including nested structures and cyclic references; reject
+  missing base packages when their only symbol is `@ISA`.
+- Avoid owner tracking for blessed hashes and arrays with only plain values.
+- Report the source and cause when JVM compilation falls back to the interpreter.
 
 ## v5.44.2: CPAN Modules, and Interpreter Compatibility
 

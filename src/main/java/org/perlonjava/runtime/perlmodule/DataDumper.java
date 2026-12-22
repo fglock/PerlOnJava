@@ -24,6 +24,7 @@ public class DataDumper extends PerlModuleBase {
         try {
             dataDumper.registerMethod("Dumpxs", null);
             dataDumper.registerMethod("_perlonjava_numified_safe_decimal", "$");
+            dataDumper.registerMethod("_perlonjava_vstring_literal", "$");
         } catch (NoSuchMethodException e) {
             System.err.println("Warning: Missing Data::Dumper method: " + e.getMessage());
         }
@@ -48,5 +49,13 @@ public class DataDumper extends PerlModuleBase {
             throw new IllegalStateException("Bad number of arguments for _perlonjava_numified_safe_decimal() method");
         }
         return new RuntimeScalar(args.get(0).isDataDumperNumifiedSafeDecimal()).getList();
+    }
+
+    public static RuntimeList _perlonjava_vstring_literal(RuntimeArray args, int ctx) {
+        if (args.size() != 1) {
+            throw new IllegalStateException("Bad number of arguments for _perlonjava_vstring_literal() method");
+        }
+        String literal = args.get(0).vstringLiteralText;
+        return literal == null ? RuntimeScalar.undef().getList() : new RuntimeScalar(literal).getList();
     }
 }

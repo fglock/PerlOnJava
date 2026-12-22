@@ -127,7 +127,7 @@ public class ParsePrimary {
                 return null; // unreachable
             case OPERATOR:
                 // Handle operators and special constructs
-                return parseOperator(parser, token, operator);
+                return parseOperator(parser, token, operator, startIndex);
             case EOF:
                 // Handle end of input gracefully
                 return null;
@@ -298,8 +298,6 @@ public class ParsePrimary {
                     OperatorNode codeRef = new OperatorNode("&",
                             new IdentifierNode(coreGlobalName, startIndex), startIndex);
                     codeRef.setAnnotation("directNamedCall", true);
-                    codeRef.setAnnotation("parseTimeCodeRef",
-                            GlobalVariable.getGlobalCodeRef(coreGlobalName));
                     return new BinaryOperatorNode("(", codeRef,
                             new ListNode(startIndex), startIndex);
                 }
@@ -357,7 +355,22 @@ public class ParsePrimary {
                     parser.tokens.add(insertPos + 1, new LexerToken(LexerTokenType.OPERATOR, "::"));
                     parser.tokens.add(insertPos + 2, new LexerToken(LexerTokenType.IDENTIFIER, "GLOBAL"));
                     parser.tokens.add(insertPos + 3, new LexerToken(LexerTokenType.OPERATOR, "::"));
-                    return SubroutineParser.parseSubroutineCall(parser, false);
+                    Node overrideCall = SubroutineParser.parseSubroutineCall(parser, false);
+                    if (overrideCall instanceof BinaryOperatorNode call
+                            && call.left instanceof OperatorNode codeRef
+                            && codeRef.operator.equals("&")) {
+                        if (!operator.equals("caller")) {
+                            RuntimeScalar overrideRef = GlobalVariable.getGlobalCodeRef(coreGlobalName);
+                            codeRef.setAnnotation("parseTimeCodeRef", overrideRef);
+                            if (overrideRef.value instanceof RuntimeCode runtimeCode
+                                    && runtimeCode.defined()) {
+                                codeRef.setAnnotation("retainTargetIfDeletedBeforeCallsiteInstall", true);
+                                codeRef.setAnnotation("deferredDirectCallTarget",
+                                        GlobalVariable.snapshotDeferredDirectCallTarget(overrideRef));
+                            }
+                        }
+                    }
+                    return overrideCall;
                 }
             }
         }
@@ -458,7 +471,7 @@ public class ParsePrimary {
      * @return A Node representing the parsed operator construct
      * @throws PerlCompilerException if the operator is not recognized or used incorrectly
      */
-    static Node parseOperator(Parser parser, LexerToken token, String operator) {
+    static Node parseOperator(Parser parser, LexerToken token, String operator, int startIndex) {
         // Check for autoquoting: keyword operators before => should be treated as barewords
         // This handles keyword operators used as ordinary hash/list keys.
         if (operator.equals("and") || operator.equals("or") || operator.equals("xor")
@@ -751,7 +764,7 @@ public class ParsePrimary {
 
             default:
                 // Unknown operator
-                throw new PerlCompilerException(parser.tokenIndex, "syntax error", parser.ctx.errorUtil);
+                throw new PerlCompilerException(startIndex, "syntax error", parser.ctx.errorUtil);
         }
     }
 

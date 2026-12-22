@@ -1,9 +1,12 @@
 package org.perlonjava.runtime.runtimetypes;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /** A Future::AsyncAwait CANCEL registration owned by a suspended frame. */
 public final class CancelBlock implements DynamicState {
     private final RuntimeScalar codeRef;
     private final RuntimeArray capturedArgs;
+    private final AtomicBoolean executed = new AtomicBoolean();
 
     public CancelBlock(RuntimeScalar codeRef, RuntimeArray capturedArgs) {
         this.codeRef = codeRef;
@@ -31,6 +34,7 @@ public final class CancelBlock implements DynamicState {
     }
 
     public void run() {
+        if (!executed.compareAndSet(false, true)) return;
         RuntimeCode.apply(codeRef, capturedArgs, RuntimeContextType.VOID);
     }
 }

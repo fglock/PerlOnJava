@@ -49,7 +49,7 @@ public class EmitCompilerFlag {
         mv.visitLdcInsn(hints);
         mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                 "org/perlonjava/runtime/WarningBitsRegistry",
-                "setCallSiteHints",
+                "setCompiledCallSiteHints",
                 "(I)V", false);
 
         // Emit runtime code to update per-call-site hint hash snapshot ID.

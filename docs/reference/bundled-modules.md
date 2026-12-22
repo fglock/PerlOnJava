@@ -37,9 +37,11 @@ Recent CPAN compatibility additions include:
 | `Digest::JHash` | Java XS bridge | Jenkins 32-bit hash used by CHI and TimeZone::TimeZoneDB |
 | `B::Flags` | Pure Perl over portable `B` objects | Named OP/SV flags without access to Perl C structures |
 | `Data::Util` | Java XS bridge plus upstream pure-Perl fallback | Scalar classification preserves XS non-vivifying behavior; the remaining API uses `Data::Util::PurePerl` |
+| `Variable::Magic` | Java XS compatibility subset | Wizard private data and scalar `set` callbacks with `cast`, `getdata`, and `dispell`; other callbacks and aggregate variables remain unsupported |
 | `YAML::Syck` | Pure Perl over bundled `YAML::PP` | Compatibility loader/dumper for distributions that use the legacy Syck API |
 | `Authen::PAM` | Java XS compatibility bridge | Constants and load-time API for PAM consumers; native conversations currently return `PAM_SYSTEM_ERR` rather than authenticating |
 | `Text::Markdown::Hoedown` | Perl + Java XS bridge over commonmark-java | Hoedown-compatible HTML, table-of-contents, extension flags, and callback rendering without the native C library |
+| `meta` | Pure Perl compatibility subset | Package lookup and caller-package lookup with named-sub installation; full symbol-table meta-objects remain incomplete |
 
 ---
 
@@ -250,6 +252,8 @@ These are loaded automatically or via `use`:
 | `Scalar::Util::Numeric` | Java + Perl | `isnum`, `isint`, `isuv`, `isbig`, `isfloat`, `isneg`, `isinf`, `isnan`, `uvmax` |
 | `Scalar::Util::LooksLikeNumber` | Java + Perl | Raw `looks_like_number()` return flags |
 | `Scalar::Readonly` | Java + Perl | Scalar read-only query, enable, and disable operations replacing the CPAN XS implementation |
+| `Const::XS` | Perl | `const`, recursive read-only and writable operations, read-only copies, and status checks backed by `Internals::SvREADONLY`; optional `Import::Export` integration is not bundled |
+| `Scope::Upper` | Perl | Partial `want_at` support for caller frames selected by integer depth, with `HERE` and `UP` words; dynamic unwind and localization APIs are not implemented |
 | `Scalar::Type` | Java + Perl | Scalar storage-type introspection without native XS |
 | `List::Util` | Java | `reduce`, `first`, `min`, `max`, `sum`, `mesh`/`zip`, etc. |
 | `Hash::Util` | Java | Restricted-key enforcement and key/value/hash locks; `lock_keys`, `lock_keys_plus`, inspection helpers, and `lock_hash` are implemented. |

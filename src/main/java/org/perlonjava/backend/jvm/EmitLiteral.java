@@ -102,6 +102,7 @@ public class EmitLiteral {
         Label arrayLiteralCatch = new Label();
         Label arrayLiteralDone = new Label();
         mv.visitLabel(arrayLiteralTryStart);
+        final int arrayLiteralRangeOuter = emitterVisitor.ctx.javaClassInfo.enterProtectedRange();
 
         // Create a new RuntimeArray instance
         mv.visitTypeInsn(Opcodes.NEW, "org/perlonjava/runtime/runtimetypes/RuntimeArray");
@@ -141,6 +142,7 @@ public class EmitLiteral {
                 "anonymousLiteral",
                 "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
         // Stack: [RuntimeScalar]  (the array reference we'll return)
+        emitterVisitor.ctx.javaClassInfo.exitProtectedRange(arrayLiteralRangeOuter);
         mv.visitLabel(arrayLiteralTryEnd);
 
         // Restore previous suppressFlush state. We deliberately do NOT call
@@ -288,6 +290,13 @@ public class EmitLiteral {
             mv.visitInsn(Opcodes.DUP);
             mv.visitLdcInsn(RuntimeScalarType.VSTRING);
             mv.visitFieldInsn(Opcodes.PUTFIELD, "org/perlonjava/runtime/runtimetypes/RuntimeScalarReadOnly", "type", "I");
+            if (node.vstringLiteralText != null) {
+                mv.visitInsn(Opcodes.DUP);
+                mv.visitLdcInsn(node.vstringLiteralText);
+                mv.visitFieldInsn(Opcodes.PUTFIELD,
+                        "org/perlonjava/runtime/runtimetypes/RuntimeScalarReadOnly",
+                        "vstringLiteralText", "Ljava/lang/String;");
+            }
             return;
         }
 
@@ -419,6 +428,7 @@ public class EmitLiteral {
         RuntimeScalarReadOnly constant = new RuntimeScalarReadOnly(node.value);
         if (node.isVString) {
             constant.type = RuntimeScalarType.VSTRING;
+            constant.vstringLiteralText = node.vstringLiteralText;
         } else if (isByteStringLiteral(ctx, node)) {
             constant.type = RuntimeScalarType.BYTE_STRING;
         }

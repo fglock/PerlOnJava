@@ -787,12 +787,19 @@ public class ParseInfix {
         return invocant;
     }
 
-    /** Keep bare package names on ordinary method lookup, while allowing lexical
-     * variable names that parse directly as identifiers to use autobox bindings. */
+    /** Keep package-name expressions on ordinary method lookup, while allowing
+     * native values and lexical variable names to use autobox bindings. */
     private static boolean isPackageMethodInvocant(Node invocant) {
-        if (!(invocant instanceof IdentifierNode identifier)) return false;
-        String name = identifier.name;
-        return name.contains("::") || (!name.isEmpty() && Character.isUpperCase(name.charAt(0)));
+        if (invocant instanceof IdentifierNode identifier) {
+            String name = identifier.name;
+            return name.contains("::") || (!name.isEmpty() && Character.isUpperCase(name.charAt(0)));
+        }
+        // A factory can return a package name used as a method invocant:
+        // Builder->from_config()->build. Preserve ordinary dispatch when the
+        // factory call itself has a class-name invocant.
+        return invocant instanceof BinaryOperatorNode method
+                && "->".equals(method.operator)
+                && isPackageMethodInvocant(method.left);
     }
 
     private static boolean isAssignmentOperator(String operator) {

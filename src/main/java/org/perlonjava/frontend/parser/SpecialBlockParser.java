@@ -12,6 +12,7 @@ import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.frontend.semantic.SymbolTable;
 import org.perlonjava.runtime.HintHashRegistry;
 import org.perlonjava.runtime.perlmodule.FilterUtilCall;
+import org.perlonjava.runtime.perlmodule.Strict;
 import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.*;
 
@@ -33,6 +34,42 @@ import static org.perlonjava.runtime.runtimetypes.SpecialBlock.*;
  * in Perl scripts, such as BEGIN, END, INIT, CHECK, and UNITCHECK blocks.
  */
 public class SpecialBlockParser {
+    private static final ThreadLocal<Deque<ActiveBeginSource>> activeBeginSources =
+            ThreadLocal.withInitial(ArrayDeque::new);
+
+    /** Whether the reported caller location belongs to an active user BEGIN body. */
+    public static boolean isExecutingBeginCallSite(String fileName, String lineText) {
+        if (fileName == null || lineText == null) return false;
+        int line;
+        try {
+            line = Integer.parseInt(lineText);
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+        Deque<ActiveBeginSource> sources = activeBeginSources.get();
+        if (sources.isEmpty()) return false;
+        ActiveBeginSource source = sources.peek();
+        return source.fileName() != null && source.fileName().equals(fileName)
+                && line >= source.firstLine() && line <= source.lastLine();
+    }
+
+    private static void enterBeginBlock(Parser parser, Node block,
+                                        LineDirectiveLocation callerLocation, int endTokenIndex) {
+        ErrorMessageUtil.SourceLocation start =
+                parser.ctx.errorUtil.getSourceLocationAccurate(block.getIndex());
+        ErrorMessageUtil.SourceLocation end =
+                parser.ctx.errorUtil.getSourceLocationAccurate(endTokenIndex);
+        String fileName = callerLocation != null ? callerLocation.fileName() : start.fileName();
+        int firstLine = callerLocation != null ? callerLocation.lineNumber() : start.lineNumber();
+        int lastLine = callerLocation != null ? callerLocation.lineNumber() : end.lineNumber();
+        activeBeginSources.get().push(new ActiveBeginSource(fileName, firstLine, lastLine));
+    }
+
+    private static void exitBeginBlock() {
+        Deque<ActiveBeginSource> sources = activeBeginSources.get();
+        if (!sources.isEmpty()) sources.pop();
+        if (sources.isEmpty()) activeBeginSources.remove();
+    }
 
     private static ScopedSymbolTable symbolTable = new ScopedSymbolTable();
 
@@ -81,6 +118,15 @@ public class SpecialBlockParser {
 
     public static ScopedSymbolTable getCurrentScope() {
         return symbolTable;
+    }
+
+    /** Return runtime hint flags, preserving eval's active caller hint context. */
+    public static int runtimeStrictOptions(ScopedSymbolTable scope, boolean parsingEvalString) {
+        int activeHints = scope.getStrictOptions();
+        if (parsingEvalString) return activeHints;
+        int outerHints = scope.strictOptionsStack.get(0);
+        return (activeHints & ~Strict.HINT_LOCALIZE_HH)
+                | (outerHints & Strict.HINT_LOCALIZE_HH);
     }
 
     public static ScopedSymbolTable getCompileTimeMutationScope() {
@@ -148,6 +194,11 @@ public class SpecialBlockParser {
         if (scopes.isEmpty()) {
             compileTimeMutationScopes.remove();
         }
+    }
+
+    /** Whether a BEGIN block or use/no import is currently executing. */
+    public static boolean isCompileTimeCodeRunning() {
+        return !compileTimeMutationScopes.get().isEmpty();
     }
 
     public static void setCurrentScope(ScopedSymbolTable st) {
@@ -238,6 +289,16 @@ public class SpecialBlockParser {
         // object in %^H from BEGIN and rely on its DESTROY method when the
         // special block ends.
         HintHashRegistry.enterScope();
+        int deferredHintScopeIndex = -1;
+        if ("CHECK".equals(blockName)) {
+            // CHECK is compiled while its containing lexical block is still
+            // active, but runs after that block has ended. Keep the parent
+            // hints while compiling it, but take the %^H localization bit
+            // from the compilation unit's outer scope.
+            deferredHintScopeIndex = parser.ctx.symbolTable.enterScope();
+            parser.ctx.symbolTable.setStrictOptions(
+                    runtimeStrictOptions(parser.ctx.symbolTable, parser.parsingEvalString));
+        }
         BlockNode block;
         try {
             // Parse the block content
@@ -390,6 +451,9 @@ public class SpecialBlockParser {
         }
         } finally {
             HintHashRegistry.exitSpecialBlockScope();
+            if (deferredHintScopeIndex >= 0) {
+                parser.ctx.symbolTable.exitScope(deferredHintScopeIndex);
+            }
         }
 
         // After a BEGIN block runs, propagate any compile-time state changes the
@@ -420,7 +484,7 @@ public class SpecialBlockParser {
                     fatalFlags,
                     disabledFlags,
                     parser.ctx.symbolTable.featureFlagsStack.peek(),
-                    parser.ctx.symbolTable.strictOptionsStack.peek(),
+                    runtimeStrictOptions(parser.ctx.symbolTable, parser.parsingEvalString),
                     warningScopeId,
                     hintHashSnapshotId,
                     parser.tokenIndex);
@@ -681,11 +745,18 @@ public class SpecialBlockParser {
                 try {
                     ParserExtensionRegistry.pushActiveParser(parser);
                     try {
-                    result = PerlLanguageProvider.executePerlAST(
-                            new BlockNode(nodes, tokenIndex),
-                            parser.tokens,
-                            parsedArgs,
-                            executionContext);
+                        if (blockPhase.equals("BEGIN")) {
+                            enterBeginBlock(parser, block, callerLocation, tokenIndex);
+                        }
+                        try {
+                            result = PerlLanguageProvider.executePerlAST(
+                                    new BlockNode(nodes, tokenIndex),
+                                    parser.tokens,
+                                    parsedArgs,
+                                    executionContext);
+                        } finally {
+                            if (blockPhase.equals("BEGIN")) exitBeginBlock();
+                        }
                     } finally {
                         ParserExtensionRegistry.popActiveParser(parser);
                     }
@@ -822,12 +893,11 @@ public class SpecialBlockParser {
             switch (blockPhase) {
                 case "END" -> saveEndBlock(codeRef);
                 case "INIT" -> {
-                    saveInitBlock(codeRef);
-                    // An INIT compiled by eval STRING after runtime has begun
-                    // is no longer eligible for the program-start queue.
-                    if (parser.parsingEvalString
-                            && "RUN".equals(GlobalVariable.getGlobalVariable(GLOBAL_PHASE).toString())) {
-                        runInitBlocks();
+                    // INIT blocks compiled by eval STRING after startup are
+                    // too late for the program-start queue.
+                    if (!(parser.parsingEvalString
+                            && "RUN".equals(GlobalVariable.getGlobalVariable(GLOBAL_PHASE).toString()))) {
+                        saveInitBlock(codeRef);
                     }
                 }
                 case "CHECK" -> saveCheckBlock(codeRef);
@@ -884,5 +954,8 @@ public class SpecialBlockParser {
     }
 
     private record LineDirectiveLocation(String fileName, int lineNumber, int tokenIndex) {
+    }
+
+    private record ActiveBeginSource(String fileName, int firstLine, int lastLine) {
     }
 }

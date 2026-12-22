@@ -658,93 +658,130 @@ public class StatementParser {
         Node tryBlock = ParseBlock.parseBlock(parser);
         TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
 
-        // Parse the catch block
-        TokenUtils.consume(parser, LexerTokenType.IDENTIFIER); // "catch"
-        Node catchParameter = null;
-        if (TokenUtils.peek(parser).text.equals("{")) {
-            if (!parser.syntaxKeywordTryAllowsUnboundCatch) {
+        List<TryCatchClause> catchClauses = new java.util.ArrayList<>();
+        while (TokenUtils.peek(parser).text.equals("catch")) {
+            int clauseIndex = parser.tokenIndex;
+            TokenUtils.consume(parser, LexerTokenType.IDENTIFIER); // catch
+            Node predicate = null;
+            if (!TokenUtils.peek(parser).text.equals("{")) {
+                TokenUtils.consume(parser, LexerTokenType.OPERATOR, "(");
+                LexerToken catchToken = TokenUtils.peek(parser);
+                if (catchToken.type == LexerTokenType.IDENTIFIER
+                        && (catchToken.text.equals("my") || catchToken.text.equals("our")
+                        || catchToken.text.equals("state"))) {
+                    var location = parser.ctx.errorUtil.getSourceLocationAccurate(parser.tokenIndex);
+                    String near = "(" + catchToken.text;
+                    String at = " at " + location.fileName() + " line " + location.lineNumber();
+                    throw new PerlParserException("Can't redeclare catch variable as \""
+                            + catchToken.text + "\"" + at + ", near \"" + near + "\"\n"
+                            + "syntax error" + at + ", near \"" + near + " \"\n");
+                }
+                boolean savedParsingDeclaration = parser.parsingDeclaration;
+                boolean isaFeatureWasEnabled = parser.ctx.symbolTable.isFeatureCategoryEnabled("isa");
+                parser.parsingDeclaration = true;
+                if (!isaFeatureWasEnabled) parser.ctx.symbolTable.enableFeatureCategory("isa");
+                try {
+                    predicate = parser.parseExpression(0);
+                } finally {
+                    parser.parsingDeclaration = savedParsingDeclaration;
+                    if (!isaFeatureWasEnabled) parser.ctx.symbolTable.disableFeatureCategory("isa");
+                }
+                TokenUtils.consume(parser, LexerTokenType.OPERATOR, ")");
+            } else if (!parser.ctx.symbolTable.syntaxKeywordTryAllowsUnboundCatch()) {
                 var location = parser.ctx.errorUtil.getSourceLocationAccurate(parser.tokenIndex);
-                throw new PerlParserException("catch block requires a (VAR) at "
+                String message = parser.ctx.symbolTable.syntaxKeywordTryRequiresCatchVariable()
+                        ? "Expected (VAR) for catch " : "catch block requires a (VAR) at ";
+                throw new PerlParserException(message
                         + location.fileName() + " line " + location.lineNumber() + ".\n");
             }
-        } else {
-            TokenUtils.consume(parser, LexerTokenType.OPERATOR, "(");
-            LexerToken catchToken = TokenUtils.peek(parser);
-            if (catchToken.type == LexerTokenType.IDENTIFIER
-                    && (catchToken.text.equals("my") || catchToken.text.equals("our")
-                    || catchToken.text.equals("state"))) {
-                var location = parser.ctx.errorUtil.getSourceLocationAccurate(parser.tokenIndex);
-                String near = "(" + catchToken.text;
-                String at = " at " + location.fileName() + " line " + location.lineNumber();
-                throw new PerlParserException("Can't redeclare catch variable as \""
-                        + catchToken.text + "\"" + at + ", near \"" + near + "\"\n"
-                        + "syntax error" + at + ", near \"" + near + " \"\n");
+
+            Node catchParameter = predicate;
+            Node filterExpression = null;
+            if (predicate instanceof BinaryOperatorNode condition
+                    && (condition.operator.equals("isa") || condition.operator.equals("=~"))) {
+                catchParameter = condition.left;
+                filterExpression = predicate;
             }
-            // Suppress strict vars check — catch ($e) implicitly declares $e.
-            boolean savedParsingDeclaration = parser.parsingDeclaration;
-            parser.parsingDeclaration = true;
-            catchParameter = parser.parseExpression(0);
-            parser.parsingDeclaration = savedParsingDeclaration;
-            TokenUtils.consume(parser, LexerTokenType.OPERATOR, ")");
-        }
+            boolean validCatchParameter = catchParameter instanceof OperatorNode catchOp
+                    && "$@%".contains(catchOp.operator)
+                    && catchOp.operand instanceof IdentifierNode;
+            if (predicate != null && !validCatchParameter) {
+                var location = parser.ctx.errorUtil.getSourceLocationAccurate(clauseIndex);
+                throw new PerlParserException("catch condition must use a scalar variable at "
+                        + location.fileName() + " line " + location.lineNumber() + ".\n");
+            }
+            if (filterExpression != null
+                    && (!(catchParameter instanceof OperatorNode catchOp)
+                        || !"$".equals(catchOp.operator))) {
+                var location = parser.ctx.errorUtil.getSourceLocationAccurate(clauseIndex);
+                throw new PerlParserException("typed catch condition requires a scalar variable at "
+                        + location.fileName() + " line " + location.lineNumber() + ".\n");
+            }
 
-        // Register the catch variable in a scope so the parse-time strict vars
-        // check can find it inside the catch block body.
-        int catchScopeIndex = -1;
-        if (catchParameter instanceof OperatorNode catchOp
-                && "$@%".contains(catchOp.operator)
-                && catchOp.operand instanceof IdentifierNode catchId) {
-            catchScopeIndex = parser.ctx.symbolTable.enterScope();
-            parser.ctx.symbolTable.addVariable(catchOp.operator + catchId.name, "my", null);
-        }
-
-        try {
-            TokenUtils.consume(parser, LexerTokenType.OPERATOR, "{");
-            Node catchBlock = ParseBlock.parseBlock(parser);
-            TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
-
-            // Parse the optional finally block
-            Node finallyBlock = null;
-            int warningIndex = index;
-            if (TokenUtils.peek(parser).text.equals("finally")) {
-                warningIndex = parser.tokenIndex;
-                TokenUtils.consume(parser, LexerTokenType.IDENTIFIER); // "finally"
+            int catchScopeIndex = -1;
+            if (validCatchParameter) {
+                OperatorNode catchOp = (OperatorNode) catchParameter;
+                IdentifierNode catchId = (IdentifierNode) catchOp.operand;
+                catchScopeIndex = parser.ctx.symbolTable.enterScope();
+                parser.ctx.symbolTable.addVariable(catchOp.operator + catchId.name, "my", null);
+            }
+            try {
                 TokenUtils.consume(parser, LexerTokenType.OPERATOR, "{");
-                finallyBlock = ParseBlock.parseBlock(parser);
+                Node catchBlock = ParseBlock.parseBlock(parser);
                 TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
-            }
-
-            if (parser.ctx.symbolTable.isWarningCategoryEnabled("experimental::try")) {
-                WarnDie.warn(
-                        new RuntimeScalar("try/catch/finally is experimental"),
-                        new RuntimeScalar(parser.ctx.errorUtil.warningLocation(warningIndex)));
-            }
-
-            TryNode tryNode = new TryNode(
-                    tryBlock, catchParameter, catchBlock, finallyBlock, index);
-            // A return inside core try/catch returns from the containing
-            // subroutine. Keep try/catch without finally inline; lowering it
-            // through an anonymous wrapper traps that return in the wrapper
-            // and lets execution incorrectly continue after the try statement.
-            // Async bodies also stay inline so await suspends the owning frame.
-            if (finallyBlock == null || parser.parsingFutureAsyncAwaitSub) {
-                return tryNode;
-            }
-
-            // The generated wrapper is internal syntax for the try expression.
-            // Let it accept lvalue contexts so :lvalue subs can return aliases
-            // through try { ... } without failing the subroutine lvalue check.
-            SubroutineNode wrapper = new SubroutineNode(null, null, List.of("lvalue"),
-                    new BlockNode(List.of(tryNode), index), false, index);
-            wrapper.setAnnotation("tryExpressionWrapper", true);
-            return new BinaryOperatorNode("->", wrapper,
-                atUnderscoreArgs(parser),
-                index);
-        } finally {
-            if (catchScopeIndex >= 0) {
-                parser.ctx.symbolTable.exitScope(catchScopeIndex);
+                catchClauses.add(new TryCatchClause(
+                        catchParameter, filterExpression, catchBlock, clauseIndex));
+            } finally {
+                if (catchScopeIndex >= 0) parser.ctx.symbolTable.exitScope(catchScopeIndex);
             }
         }
+        // Parse the optional finally block
+        Node finallyBlock = null;
+        int warningIndex = index;
+        if (TokenUtils.peek(parser).text.equals("finally")) {
+            warningIndex = parser.tokenIndex;
+            if (!parser.ctx.symbolTable.syntaxKeywordTryAllowsFinally()) {
+                var location = parser.ctx.errorUtil.getSourceLocationAccurate(parser.tokenIndex);
+                throw new PerlParserException("finally {} is not permitted here at "
+                        + location.fileName() + " line " + location.lineNumber() + ".\n");
+            }
+            TokenUtils.consume(parser, LexerTokenType.IDENTIFIER); // finally
+            TokenUtils.consume(parser, LexerTokenType.OPERATOR, "{");
+            finallyBlock = ParseBlock.parseBlock(parser);
+            TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
+        }
+
+        if (catchClauses.isEmpty() && finallyBlock == null) {
+            var location = parser.ctx.errorUtil.getSourceLocationAccurate(index);
+            throw new PerlParserException("try statement requires a catch or finally clause at "
+                    + location.fileName() + " line " + location.lineNumber() + ".\n");
+        }
+
+        if (parser.ctx.symbolTable.isWarningCategoryEnabled("experimental::try")) {
+            WarnDie.warn(
+                    new RuntimeScalar("try/catch/finally is experimental"),
+                    new RuntimeScalar(parser.ctx.errorUtil.warningLocation(warningIndex)));
+        }
+
+        TryNode tryNode = new TryNode(tryBlock, catchClauses, finallyBlock, index);
+        // A return inside core try/catch returns from the containing
+        // subroutine. Keep try/catch without finally inline; lowering it
+        // through an anonymous wrapper traps that return in the wrapper
+        // and lets execution incorrectly continue after the try statement.
+        // Async bodies also stay inline so await suspends the owning frame.
+        if (finallyBlock == null || parser.parsingFutureAsyncAwaitSub) {
+            return tryNode;
+        }
+
+        // The generated wrapper is internal syntax for the try expression.
+        // Let it accept lvalue contexts so :lvalue subs can return aliases
+        // through try { ... } without failing the subroutine lvalue check.
+        SubroutineNode wrapper = new SubroutineNode(null, null, List.of("lvalue"),
+                new BlockNode(List.of(tryNode), index), false, index);
+        wrapper.setAnnotation("tryExpressionWrapper", true);
+        return new BinaryOperatorNode("->", wrapper,
+            atUnderscoreArgs(parser),
+            index);
     }
 
     /**
@@ -1738,7 +1775,8 @@ public class StatementParser {
                 fatalFlags,
                 disabledFlags,
                 ctx.symbolTable.featureFlagsStack.peek(),
-                ctx.symbolTable.strictOptionsStack.peek(),
+                SpecialBlockParser.runtimeStrictOptions(
+                        ctx.symbolTable, parser.parsingEvalString),
                 warningScopeId,
                 hintHashSnapshotId,
                 parser.tokenIndex);
@@ -1792,7 +1830,7 @@ public class StatementParser {
                 fatalFlags,
                 disabledFlags,
                 symbols.featureFlagsStack.peek(),
-                symbols.strictOptionsStack.peek(),
+                SpecialBlockParser.runtimeStrictOptions(symbols, parser.parsingEvalString),
                 0,
                 hintHashSnapshotId,
                 parser.tokenIndex);
@@ -1818,6 +1856,8 @@ public class StatementParser {
         if (packageName == null) {
             throw new PerlCompilerException(parser.tokenIndex, "Syntax error", parser.ctx.errorUtil);
         }
+        // __PACKAGE__ is the stash's name, fixed by the spelling that created it.
+        packageName = NameNormalizer.stashName(packageName);
 
         // Remember that this package exists
         packageExistsCache.put(packageName, true);

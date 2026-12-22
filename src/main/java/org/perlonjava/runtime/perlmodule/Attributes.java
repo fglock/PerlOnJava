@@ -456,12 +456,32 @@ public class Attributes extends PerlModuleBase {
         List<String> compileTimeAttributes = placeholder.attributes == null
                 ? List.of() : new ArrayList<>(placeholder.attributes);
         boolean deferredConst = placeholder.deferredConstAttribute;
-        if (compiled instanceof org.perlonjava.backend.bytecode.InterpretedCode) {
+        if (compiled.capturedScalars != null || compiled.capturedAggregates != null) {
+            // Each execution of an attributed closure expression creates a
+            // distinct pad. Keep the compile-time reference as the prototype
+            // retained by MODIFY_CODE_ATTRIBUTES, and return this invocation's
+            // callable code reference so later executions cannot replace an
+            // earlier closure's captures.
+            placeholder.isClosurePrototype = true;
             transferCompileTimeBuiltinAttributes(
                     compiled, compileTimeAttributes, deferredConst);
-            compiled.__SUB__ = compileTimeRef;
-            compileTimeRef.value = compiled;
             finalizeCompileTimeAttributes(compiled);
+            return compiledRef;
+        }
+        if (compiled instanceof org.perlonjava.backend.bytecode.InterpretedCode) {
+            // Compile-time attribute handlers retain a copy of the
+            // placeholder reference in their arguments. Keep that CODE
+            // identity stable when the interpreter materializes a
+            // non-closure anonymous body, and delegate its calls to the
+            // bytecode CV.
+            placeholder.adoptDefinitionFrom(compiled);
+            placeholder.subroutine = (runtimeArgs, callContext) ->
+                    RuntimeCode.apply(new RuntimeScalar(compiled), runtimeArgs, callContext);
+            placeholder.__SUB__ = compileTimeRef;
+            compiled.__SUB__ = compileTimeRef;
+            transferCompileTimeBuiltinAttributes(
+                    placeholder, compileTimeAttributes, deferredConst);
+            finalizeCompileTimeAttributes(placeholder);
             return compileTimeRef;
         }
         placeholder.adoptDefinitionFrom(compiled);
@@ -611,6 +631,10 @@ public class Attributes extends PerlModuleBase {
 
         if (hasHandler) {
             // Create reference to the actual variable
+            boolean wasReferencedByScalarReference = variable instanceof RuntimeScalar scalar
+                    && scalar.referencedByScalarReference;
+            boolean wasLocalBinding = variable instanceof RuntimeScalar scalar
+                    && scalar.localBindingExists;
             RuntimeScalar varRef = variable.createReference();
 
             RuntimeScalar method = codeList.getFirst();
@@ -640,6 +664,19 @@ public class Attributes extends PerlModuleBase {
                                     + (resultArray.size() > 1 ? "s" : "") + ": " + sb);
                 }
             } finally {
+                // This temporary argument array owns a counted element slot for
+                // the reference wrapper. Undefine it so the slot is retired
+                // before lexical cleanup can mistake it for an escaped ref.
+                callArgs.undefine();
+                if (variable instanceof RuntimeScalar scalar
+                        && !wasReferencedByScalarReference && scalar.refCount == 0) {
+                    // Attribute dispatch passes a temporary reference to the
+                    // lexical cell. Do not treat that temporary as an escaped
+                    // scalar reference or live lexical binding after its argument
+                    // owner has been released.
+                    scalar.referencedByScalarReference = false;
+                    scalar.localBindingExists = wasLocalBinding;
+                }
                 CallerStack.pop();
                 CallerStack.pop();
             }

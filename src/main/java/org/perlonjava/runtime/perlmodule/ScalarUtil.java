@@ -97,7 +97,7 @@ public class ScalarUtil extends PerlModuleBase {
             }
             return new RuntimeScalar().getList();  // undef
         }
-        return blessedResult(NameNormalizer.getBlessStr(blessId)).getList();
+        return blessedResult(NameNormalizer.getBlessDisplayStr(blessId)).getList();
     }
 
     /** Match Perl's SvUTF8 flag on class names returned by blessed(). */
@@ -135,6 +135,9 @@ public class ScalarUtil extends PerlModuleBase {
             case REGEX:
                 // Return identity of the underlying value object
                 RuntimeBase referenced = (RuntimeBase) scalar.value;
+                if (referenced instanceof RuntimeCode code) {
+                    referenced = code.canonicalReferenceTarget();
+                }
                 PerlRuntime.current().registerReferenceAddress(referenced);
                 return new RuntimeScalar(PerlRuntime.referenceAddress(referenced)).getList();
             case GLOB:

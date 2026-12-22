@@ -118,6 +118,32 @@ public class WarningBitsRegistry {
     public static void setCallSiteBits(String bits) {
         state().callSiteWarningBits = bits;
     }
+
+    /** Update the invoking Perl frame's warning bits from a runtime pragma import. */
+    public static void setImportingCallerBits(String bits) {
+        setImportingCallerBits(bits, 1);
+    }
+
+    public static void setImportingCallerBits(String bits, int physicalFrames) {
+        CompilationRuntimeState state = state();
+        int framesToUpdate = Math.min(Math.max(physicalFrames, 0),
+                state.callerWarningBitsStack.size());
+        if (framesToUpdate == 0) {
+            state.callSiteWarningBits = bits;
+        } else {
+            for (int i = 0; i < framesToUpdate; i++) state.callerWarningBitsStack.pop();
+            for (int i = 0; i < framesToUpdate; i++) {
+                state.callerWarningBitsStack.push(bits != null ? bits : "");
+            }
+        }
+    }
+
+    public static String getImportingCallerBits() {
+        CompilationRuntimeState state = state();
+        return state.callerWarningBitsStack.isEmpty()
+                ? state.callSiteWarningBits
+                : emptyToNull(state.callerWarningBitsStack.peek());
+    }
     
     /**
      * Gets the warning bits for the current call site.
@@ -259,6 +285,16 @@ public class WarningBitsRegistry {
     public static void setCallSiteHints(CompilationRuntimeState state, int hints) {
         state.callSiteHints = hints;
     }
+
+    /** Set hints emitted from a compiled source location, separate from runtime imports. */
+    public static void setCompiledCallSiteHints(int hints) {
+        setCompiledCallSiteHints(state(), hints);
+    }
+
+    public static void setCompiledCallSiteHints(CompilationRuntimeState state, int hints) {
+        state.callSiteHints = hints;
+        state.lexicalCallSiteHints = hints;
+    }
     
     /**
      * Gets the $^H value for the current call site.
@@ -283,6 +319,7 @@ public class WarningBitsRegistry {
 
     public static void pushCallerHints(CompilationRuntimeState state) {
         state.callerHintsStack.push(state.callSiteHints);
+        state.callerLexicalHintsStack.push(state.lexicalCallSiteHints);
     }
     
     /**
@@ -297,6 +334,9 @@ public class WarningBitsRegistry {
         Deque<Integer> stack = state.callerHintsStack;
         if (!stack.isEmpty()) {
             stack.pop();
+        }
+        if (!state.callerLexicalHintsStack.isEmpty()) {
+            state.lexicalCallSiteHints = state.callerLexicalHintsStack.pop();
         }
     }
     
@@ -321,6 +361,42 @@ public class WarningBitsRegistry {
             index++;
         }
         return -1;
+    }
+
+    /** Gets a caller's lexical hints before any runtime pragma import changed them. */
+    public static int getCallerLexicalHintsAtFrame(int frame) {
+        if (frame < 0) return -1;
+        int index = 0;
+        for (int hints : state().callerLexicalHintsStack) {
+            if (index++ == frame) return hints;
+        }
+        return -1;
+    }
+
+    /** Update the invoking Perl frame's hints from a runtime pragma import. */
+    public static void setImportingCallerHints(int hints) {
+        setImportingCallerHints(hints, 1);
+    }
+
+    public static void setImportingCallerHints(int hints, int physicalFrames) {
+        CompilationRuntimeState state = state();
+        int framesToUpdate = Math.min(Math.max(physicalFrames, 0), state.callerHintsStack.size());
+        if (framesToUpdate == 0) {
+            state.callSiteHints = hints;
+        } else {
+            for (int i = 0; i < framesToUpdate; i++) state.callerHintsStack.pop();
+            for (int i = 0; i < framesToUpdate; i++) state.callerHintsStack.push(hints);
+        }
+    }
+
+    public static int getImportingCallerHints() {
+        CompilationRuntimeState state = state();
+        return state.callerHintsStack.isEmpty()
+                ? state.callSiteHints : state.callerHintsStack.peek();
+    }
+
+    private static String emptyToNull(String bits) {
+        return bits == null || bits.isEmpty() ? null : bits;
     }
     
     // ===== %^H (hints hash) support for caller()[10] =====

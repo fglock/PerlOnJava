@@ -45,15 +45,16 @@ public class EmitOperatorFileTest {
         }
 
         if (operators.size() > 1) {
-            // An explicit '_' is an operand value, not the implicit stat
-            // placeholder used by a stackable file test.  In particular,
-            // `-f -d _` applies the outer test to the inner result.
-            if (fileOperand instanceof IdentifierNode
-                    && ((IdentifierNode) fileOperand).name.equals("_")) {
+            boolean explicitImmediateUnderscore = operators.size() == 2
+                    && !node.operator.equals("-l")
+                    && node.operand instanceof OperatorNode nested
+                    && nested.operand instanceof IdentifierNode identifier
+                    && identifier.name.equals("_");
+            if (explicitImmediateUnderscore) {
                 node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
                 int operandSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
                 emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ASTORE, operandSlot);
-                emitterVisitor.ctx.mv.visitLdcInsn(operators.getFirst());
+                emitterVisitor.ctx.mv.visitLdcInsn(node.operator);
                 emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ALOAD, operandSlot);
                 emitterVisitor.ctx.mv.visitMethodInsn(
                         Opcodes.INVOKESTATIC,
@@ -64,7 +65,6 @@ public class EmitOperatorFileTest {
                 EmitOperator.handleVoidContext(emitterVisitor);
                 return;
             }
-
             // Handle chained operators
 
             // Create String array at runtime

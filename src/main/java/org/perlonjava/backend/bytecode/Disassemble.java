@@ -216,7 +216,20 @@ public class Disassemble {
                         strIdx = interpretedCode.bytecode[pc++];
                         sb.append("LOAD_VSTRING r").append(rd).append(" = v\"");
                         if (interpretedCode.stringPool != null && strIdx < interpretedCode.stringPool.length) {
-                            sb.append(interpretedCode.stringPool[strIdx]);
+                            String encoded = interpretedCode.stringPool[strIdx];
+                            String marker = "\u0000PERLONJAVA_VSTRING:";
+                            if (encoded.startsWith(marker)) {
+                                try {
+                                    int separator = encoded.indexOf(':', marker.length());
+                                    int sourceLength = Integer.parseInt(encoded.substring(
+                                            marker.length(), separator));
+                                    int valueStart = separator + 1 + sourceLength;
+                                    if (valueStart <= encoded.length()) encoded = encoded.substring(valueStart);
+                                } catch (NumberFormatException | StringIndexOutOfBoundsException ignored) {
+                                    // Legacy string-pool entry contains only the value.
+                                }
+                            }
+                            sb.append(encoded);
                         }
                         sb.append("\"\n");
                         break;
@@ -459,6 +472,38 @@ public class Disassemble {
                         int rsNeg = interpretedCode.bytecode[pc++];
                         sb.append("NEG_SCALAR r").append(rd).append(" = -r").append(rsNeg).append("\n");
                         break;
+                    case Opcodes.NEG_SCALAR_WARN:
+                        rd = interpretedCode.bytecode[pc++];
+                        int rsNegWarn = interpretedCode.bytecode[pc++];
+                        sb.append("NEG_SCALAR_WARN r").append(rd).append(" = -r").append(rsNegWarn).append("\n");
+                        break;
+                    case Opcodes.ADD_SCALAR_WARN:
+                    case Opcodes.SUB_SCALAR_WARN:
+                    case Opcodes.MUL_SCALAR_WARN:
+                    case Opcodes.DIV_SCALAR_WARN:
+                    case Opcodes.MOD_SCALAR_WARN:
+                    case Opcodes.POW_SCALAR_WARN:
+                    case Opcodes.INTEGER_ADD_WARN:
+                    case Opcodes.INTEGER_SUBTRACT_WARN:
+                    case Opcodes.INTEGER_MULTIPLY_WARN: {
+                        rd = interpretedCode.bytecode[pc++];
+                        rs1 = interpretedCode.bytecode[pc++];
+                        rs2 = interpretedCode.bytecode[pc++];
+                        String warnName = switch (opcode) {
+                            case Opcodes.ADD_SCALAR_WARN -> "ADD_SCALAR_WARN";
+                            case Opcodes.SUB_SCALAR_WARN -> "SUB_SCALAR_WARN";
+                            case Opcodes.MUL_SCALAR_WARN -> "MUL_SCALAR_WARN";
+                            case Opcodes.DIV_SCALAR_WARN -> "DIV_SCALAR_WARN";
+                            case Opcodes.MOD_SCALAR_WARN -> "MOD_SCALAR_WARN";
+                            case Opcodes.POW_SCALAR_WARN -> "POW_SCALAR_WARN";
+                            case Opcodes.INTEGER_ADD_WARN -> "INTEGER_ADD_WARN";
+                            case Opcodes.INTEGER_SUBTRACT_WARN -> "INTEGER_SUBTRACT_WARN";
+                            default -> "INTEGER_MULTIPLY_WARN";
+                        };
+                        sb.append(warnName).append(" r").append(rd).append(" = r")
+                                .append(rs1).append(", r").append(rs2).append("\n");
+                        break;
+                    }
                     case Opcodes.INTEGER_ADD:
                     case Opcodes.INTEGER_SUBTRACT:
                     case Opcodes.INTEGER_MULTIPLY:
@@ -1080,6 +1125,10 @@ public class Disassemble {
                     case Opcodes.DIE:
                         rs = interpretedCode.bytecode[pc++];
                         sb.append("DIE r").append(rs).append("\n");
+                        break;
+                    case Opcodes.RETHROW_CAUGHT:
+                        rs = interpretedCode.bytecode[pc++];
+                        sb.append("RETHROW_CAUGHT r").append(rs).append("\n");
                         break;
                     case Opcodes.WARN:
                         rs = interpretedCode.bytecode[pc++];

@@ -403,6 +403,13 @@ imports:
     target: src/main/perl/lib/IPC/Cmd.pm
     patch: IPC-Cmd.pm.patch
 
+  # ExtUtils::CBuilder - native compiler probing used by CPAN build helpers
+  - source: perl5/dist/ExtUtils-CBuilder/lib/ExtUtils/CBuilder.pm
+    target: src/main/perl/lib/ExtUtils/CBuilder.pm
+
+  - source: perl5/dist/ExtUtils-CBuilder/lib/ExtUtils/CBuilder/Base.pm
+    target: src/main/perl/lib/ExtUtils/CBuilder/Base.pm
+
   # Tests for distribution
   - source: perl5/cpan/Params-Check/t
     target: perl5_t/Params-Check

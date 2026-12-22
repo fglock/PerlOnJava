@@ -1,6 +1,7 @@
 package org.perlonjava.runtime.runtimetypes;
 
 import org.perlonjava.runtime.HintHashRegistry;
+import org.perlonjava.runtime.WarningBitsRegistry;
 import org.perlonjava.frontend.parser.SpecialBlockParser;
 import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.runtime.nativ.NativeUtils;
@@ -127,25 +128,26 @@ public class ScalarSpecialVariable extends RuntimeBaseProxy {
         }
         if (variableId == Id.HINTS) {
             int hints = value.getInt();
-            // Update the symbol table's strict options directly
-            // No need to store in lvalue since reading always uses the symbol table
-            ScopedSymbolTable symbolTable = SpecialBlockParser.getCompileTimePragmaMutationScope();
-            if (symbolTable != null) {
-                symbolTable.setStrictOptions(hints);
+            if (SpecialBlockParser.isCompileTimeCodeRunning()) {
+                ScopedSymbolTable symbolTable = SpecialBlockParser.getCompileTimePragmaMutationScope();
+                if (symbolTable != null) symbolTable.setStrictOptions(hints);
+            } else {
+                WarningBitsRegistry.setCallSiteHints(hints);
             }
-            // Return a scalar with the hints value
             return getScalarInt(hints);
         }
         if (variableId == Id.WARNING_BITS) {
-            // ${^WARNING_BITS} - Set warning bits from a string
-            // This is used by Test::Builder to restore warning state in eval blocks
-            ScopedSymbolTable symbolTable = SpecialBlockParser.getCurrentScope();
-            if (symbolTable != null) {
-                String bits = value.toString();
-                WarningFlags.setWarningBitsFromString(symbolTable, bits);
-                if (RuntimeCode.getEvalDepth() > 0) {
-                    org.perlonjava.runtime.WarningBitsRegistry.setRuntimeWarningBits(bits);
+            String bits = value.toString();
+            if (SpecialBlockParser.isCompileTimeCodeRunning()) {
+                ScopedSymbolTable symbolTable = SpecialBlockParser.getCurrentScope();
+                if (symbolTable != null) {
+                    WarningFlags.setWarningBitsFromString(symbolTable, bits);
                 }
+            } else {
+                WarningBitsRegistry.setCallSiteBits(bits);
+            }
+            if (RuntimeCode.getEvalDepth() > 0) {
+                WarningBitsRegistry.setRuntimeWarningBits(bits);
             }
             return value;
         }
@@ -171,9 +173,11 @@ public class ScalarSpecialVariable extends RuntimeBaseProxy {
     public RuntimeScalar undefine() {
         if (variableId == Id.HINTS) {
             HintHashRegistry.clearCurrentHintHash();
-            ScopedSymbolTable symbolTable = SpecialBlockParser.getCompileTimePragmaMutationScope();
-            if (symbolTable != null) {
-                symbolTable.setStrictOptions(0);
+            if (SpecialBlockParser.isCompileTimeCodeRunning()) {
+                ScopedSymbolTable symbolTable = SpecialBlockParser.getCompileTimePragmaMutationScope();
+                if (symbolTable != null) symbolTable.setStrictOptions(0);
+            } else {
+                WarningBitsRegistry.setCallSiteHints(0);
             }
             return scalarUndef;
         }
@@ -312,13 +316,12 @@ public class ScalarSpecialVariable extends RuntimeBaseProxy {
                     yield scalarUndef;
                 }
                 case HINTS -> {
-                    // $^H - Always read from the current scope's symbol table
-                    // This ensures lexical scoping - each scope has its own $^H value
-                    ScopedSymbolTable symbolTable = SpecialBlockParser.getCompileTimePragmaMutationScope();
-                    if (symbolTable != null) {
-                        yield getScalarInt(symbolTable.getStrictOptions());
+                    if (SpecialBlockParser.isCompileTimeCodeRunning()) {
+                        ScopedSymbolTable symbolTable = SpecialBlockParser.getCompileTimePragmaMutationScope();
+                        if (symbolTable != null) yield getScalarInt(symbolTable.getStrictOptions());
+                        yield getScalarInt(0);
                     }
-                    yield getScalarInt(0);
+                    yield getScalarInt(WarningBitsRegistry.getCallSiteHints());
                 }
                 case REAL_GID -> {
                     // $( - Real group ID and supplementary groups.
@@ -337,8 +340,10 @@ public class ScalarSpecialVariable extends RuntimeBaseProxy {
                     yield NativeUtils.geteuid(0);
                 }
                 case WARNING_BITS -> {
-                    // ${^WARNING_BITS} - Compile-time warning bits
-                    // Always read from the current scope's symbol table
+                    if (!SpecialBlockParser.isCompileTimeCodeRunning()) {
+                        String bits = WarningBitsRegistry.getCallSiteBits();
+                        if (bits != null) yield new RuntimeScalar(bits);
+                    }
                     ScopedSymbolTable symbolTable = SpecialBlockParser.getCurrentScope();
                     if (symbolTable != null) {
                         String bits = symbolTable.getWarningBitsString();

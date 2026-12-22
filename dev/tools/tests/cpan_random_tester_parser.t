@@ -16,6 +16,22 @@ open my $fh, '<', $tool or die "cannot read $tool: $!";
 my $source = do { local $/; <$fh> };
 close $fh or die "cannot close $tool: $!";
 
+like($source, qr/\$DEFAULT_MAX_RUNTIME\s*=\s*10800/,
+    'CPAN acceptance target hard cap permits three-hour suites');
+like($source, qr/'DBIx::Class'\s*=>\s*9000/,
+    'DBIx::Class acceptance suite has a longer no-output window');
+like($source, qr/'Excel::Writer::XLSX'\s*=>\s*10800/,
+    'Excel::Writer::XLSX acceptance suite has a longer no-output window');
+
+for my $launcher (qw(jcpan jcpan.bat)) {
+    my $path = File::Spec->catfile($root, $launcher);
+    open my $launcher_fh, '<', $path or die "cannot read $path: $!";
+    my $launcher_source = do { local $/; <$launcher_fh> };
+    close $launcher_fh or die "cannot close $path: $!";
+    like($launcher_source, qr/JPERL_TEST_TIMEOUT(?:=|:-)1800/,
+        "$launcher uses a 30-minute per-test timeout by default");
+}
+
 my ($parser_source) = $source =~ /(sub parse_all_module_results \{.*?)(?=\n# Helpers)/s;
 ok(defined $parser_source, 'extracted the CPAN result parser');
 eval $parser_source;
@@ -388,14 +404,20 @@ is(pass_percentage(0, 0), '0.0', 'empty pass/fail denominator is stable');
 my %slow = (
     'Syntax::Kamelon' => 4800,
     'DateTime::Event::Holiday::US' => 420,
-    'Excel::Writer::XLSX' => 7200,
+    'Excel::Writer::XLSX' => 10800,
+    'DBIx::Class' => 9000,
     'Image::ExifTool' => 3600,
     'local::lib' => 300,
 );
 is_deeply(
     [effective_timeout_limits('Excel::Writer::XLSX', 120, 600, 300, \%slow)],
-    [7200, 7800],
+    [10800, 11400],
     'Excel::Writer::XLSX keeps its extended soft limit and idle grace',
+);
+is_deeply(
+    [effective_timeout_limits('DBIx::Class', 120, 600, 300, \%slow)],
+    [9000, 9600],
+    'DBIx::Class keeps enough time for its full test suite',
 );
 is_deeply(
     [effective_timeout_limits('Image::ExifTool', 120, 600, 300, \%slow)],

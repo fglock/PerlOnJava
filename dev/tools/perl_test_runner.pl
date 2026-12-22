@@ -22,6 +22,7 @@ use PerlTestRunner::Scheduler qw(
     duration_priority
 );
 use PerlTestRunner::Timeouts qw(timeout_for_runner_test);
+use PerlTestRunner::Paths qw(module_distribution_root);
 
 # PerlOnJava Test Runner
 # Runs standard Perl tests against PerlOnJava and analyzes results
@@ -510,20 +511,26 @@ sub run_single_test {
         $local_test_dir = 'perl5_t/t';
     }
     elsif ($test_file =~ m{^perl5_t/}) {
-        # For module tests in perl5_t subdirectories
-        # e.g., perl5_t/Pod/podlators/t/man/snippets.t -> perl5_t/Pod/podlators
-        if ($test_file =~ m{^(.*)/t/[^/]+/[^/]+$}) {
-            $local_test_dir = $1;
-        }
-        # For simple module tests like perl5_t/Text-Tabs/t/undef.t -> perl5_t/Text-Tabs
-        # (tests with require './t/lib/ok.pl' expect to run from module directory)
-        elsif ($test_file =~ m{^(perl5_t/[^/]+)/t/[^/]+$}) {
-            $local_test_dir = $1;
+        my $distribution_root = module_distribution_root($test_file, $old_dir);
+        if ($distribution_root) {
+            $local_test_dir = $distribution_root;
         }
         else {
-            # Otherwise, extract directory from test file path
-            $local_test_dir = $test_file;
-            $local_test_dir =~ s{/[^/]+$}{};
+            # For module tests in perl5_t subdirectories
+            # e.g., perl5_t/Pod/podlators/t/man/snippets.t -> perl5_t/Pod/podlators
+            if ($test_file =~ m{^(.*)/t/[^/]+/[^/]+$}) {
+                $local_test_dir = $1;
+            }
+            # For simple module tests like perl5_t/Text-Tabs/t/undef.t -> perl5_t/Text-Tabs
+            # (tests with require './t/lib/ok.pl' expect to run from module directory)
+            elsif ($test_file =~ m{^(perl5_t/[^/]+)/t/[^/]+$}) {
+                $local_test_dir = $1;
+            }
+            else {
+                # Otherwise, extract directory from test file path
+                $local_test_dir = $test_file;
+                $local_test_dir =~ s{/[^/]+$}{};
+            }
         }
     }
     # For tests in t/ directory (t/op/, t/base/, etc.), change to t/
@@ -623,11 +630,21 @@ NATIVE_LAUNCHER
         ? File::Spec->rel2abs($local_test_dir, $old_dir)
         : $old_dir;
     chdir($local_test_dir) if $local_test_dir && -d $local_test_dir;
-    # Keep relative test paths relative to the selected working directory,
-    # matching the value Perl preserves in $0 when a script is invoked by path.
-    $test_name //= File::Spec->file_name_is_absolute($test_file)
-        ? $test_file
-        : File::Spec->abs2rel(File::Spec->rel2abs($test_file, $old_dir), $test_runner_cwd);
+    # Project-owned unit tests may chdir and launch nested Perl processes.
+    # Give those tests an absolute $0 so nested invocations still resolve the
+    # selected script after the working directory changes. Keep the existing
+    # relative-path behavior for upstream suites that rely on Perl's $0 rules.
+    if (!defined $test_name) {
+        if ($test_file =~ m{(?:^|/)src/test/resources/unit/}
+                && !File::Spec->file_name_is_absolute($test_file)) {
+            $test_name = File::Spec->rel2abs($test_file, $old_dir);
+        } else {
+            $test_name = File::Spec->file_name_is_absolute($test_file)
+                ? $test_file
+                : File::Spec->abs2rel(
+                    File::Spec->rel2abs($test_file, $old_dir), $test_runner_cwd);
+        }
+    }
 
     # stat.t checks -t and opens /dev/tty. The isolated runner session has no
     # controlling terminal, so run this test under script's pseudo-terminal.

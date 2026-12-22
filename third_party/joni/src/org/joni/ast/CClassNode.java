@@ -135,6 +135,7 @@ public final class CClassNode extends Node {
     private boolean debugCaseFolded;
     private boolean debugOptimizationSafe = true;
     private boolean perlReverseFoldOptimizationUnsafe;
+    private boolean perlExtendedClass;
     private boolean debugHighUnbounded;
     private CClassNode propertyFoldMask;
     private List<CharacterPropertyResolver.DeferredProperty> deferredProperties;
@@ -857,6 +858,14 @@ public final class CClassNode extends Node {
 
     public boolean isPerlReverseFoldOptimizationUnsafe() {
         return perlReverseFoldOptimizationUnsafe;
+    }
+
+    public void markPerlExtendedClass() {
+        perlExtendedClass = true;
+    }
+
+    public boolean isPerlExtendedClass() {
+        return perlExtendedClass;
     }
 
     private List<DebugRange> rawEncodedDebugRanges(long minimum, long maximum) {

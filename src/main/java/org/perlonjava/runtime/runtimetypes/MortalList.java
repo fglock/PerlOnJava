@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -99,6 +100,7 @@ public class MortalList {
         synchronized (state) {
             boolean needed = !state.pending.isEmpty()
                     || !state.pendingTiedReleases.isEmpty()
+                    || !state.pendingReturnedTiedReleases.isEmpty()
                     || !state.pendingIoReleases.isEmpty()
                     || !state.pendingUntrackedReturnOwnerReleases.isEmpty()
                     || !state.pendingTransientListAssignmentRhsByFrame.isEmpty()
@@ -784,11 +786,19 @@ public class MortalList {
         }
     }
 
-    public static void deferTiedObjectRelease(TiedVariableBase tiedVariable) {
+    public static void deferTiedObjectRelease(TiedObjectRelease tiedVariable) {
         LifecycleRuntimeState state = state();
         if (!state.mortalActive || tiedVariable == null) return;
         markBoundaryWork(state);
         state.pendingTiedReleases.add(tiedVariable);
+    }
+
+    /** Keep aggregate magic alive through a returned lvalue's caller statement. */
+    private static void deferReturnedTiedObjectRelease(TiedObjectRelease tiedVariable) {
+        LifecycleRuntimeState state = state();
+        if (!state.mortalActive || tiedVariable == null) return;
+        markBoundaryWork(state);
+        state.pendingReturnedTiedReleases.add(tiedVariable);
     }
 
     public static void deferIoOwnerRelease(RuntimeScalar scalar) {
@@ -883,15 +893,57 @@ public class MortalList {
         }
         rhs.transientListAssignmentRhs = false;
     }
+    /** Whether the current frame has a queued list-assignment RHS to drain. */
+    private static boolean hasDueTransientListAssignmentQueue(LifecycleRuntimeState state) {
+        Map<LifecycleRuntimeState.TransientListAssignmentFrame,
+                LifecycleRuntimeState.TransientListAssignmentQueue> pending =
+                state.pendingTransientListAssignmentRhsByFrame;
+        if (pending.isEmpty()) return false;
+        if (pending.size() > 4) return true;
+        int executionDepth = RuntimeCode.currentExecutionDepth();
+        RuntimeCode executionCode = null;
+        boolean codeResolved = false;
+        for (LifecycleRuntimeState.TransientListAssignmentFrame key : pending.keySet()) {
+            if (key.executionDepth != executionDepth) continue;
+            if (!codeResolved) {
+                executionCode = RuntimeCode.getActiveCodeAt(0);
+                codeResolved = true;
+            }
+            if (key.executionCode == executionCode) return true;
+        }
+        return false;
+    }
+
     private static void releaseTransientListAssignmentRhsAtBoundary(
             LifecycleRuntimeState state) {
+        Map<LifecycleRuntimeState.TransientListAssignmentFrame,
+                LifecycleRuntimeState.TransientListAssignmentQueue> pending =
+                state.pendingTransientListAssignmentRhsByFrame;
+        if (pending.isEmpty()) return;
         RuntimeCode executionCode = RuntimeCode.getActiveCodeAt(0);
         int executionDepth = RuntimeCode.currentExecutionDepth();
-        LifecycleRuntimeState.TransientListAssignmentFrame frame =
-                new LifecycleRuntimeState.TransientListAssignmentFrame(
-                        executionCode, executionDepth);
-        LifecycleRuntimeState.TransientListAssignmentQueue queue =
-                state.pendingTransientListAssignmentRhsByFrame.get(frame);
+        LifecycleRuntimeState.TransientListAssignmentFrame frame = null;
+        LifecycleRuntimeState.TransientListAssignmentQueue queue = null;
+        if (pending.size() <= 4) {
+            // Usually only an outer frame has pending entries. Compare the
+            // few keys directly instead of building and hashing a probe key
+            // at every statement boundary.
+            for (Map.Entry<LifecycleRuntimeState.TransientListAssignmentFrame,
+                    LifecycleRuntimeState.TransientListAssignmentQueue> entry
+                    : pending.entrySet()) {
+                LifecycleRuntimeState.TransientListAssignmentFrame key = entry.getKey();
+                if (key.executionDepth == executionDepth
+                        && key.executionCode == executionCode) {
+                    frame = key;
+                    queue = entry.getValue();
+                    break;
+                }
+            }
+        } else {
+            frame = new LifecycleRuntimeState.TransientListAssignmentFrame(
+                    executionCode, executionDepth);
+            queue = pending.get(frame);
+        }
         if (queue == null) return;
         queue.drainAtBoundary(state.statementBoundarySequence);
         if (queue.isEmpty()) {
@@ -1098,6 +1150,10 @@ public class MortalList {
      */
     public static void deferDecrementIfNotCaptured(RuntimeScalar scalar) {
         if (!isActive() || scalar == null) return;
+        // A lexical foreach variable can alias a caller's @_ scalar cell. An
+        // explicit return must leave that source cell's reference contents
+        // owned by the caller, even when the alias has no aggregate slot.
+        if (RuntimeCode.isCurrentArgumentAlias(scalar)) return;
         PerlOwnerSlot countedOwner = scalar.countedOwnerSlot();
         if (scalar.refCountOwned
                 && ((scalar.type & RuntimeScalarType.REFERENCE_BIT) != 0
@@ -1123,6 +1179,20 @@ public class MortalList {
         RuntimeScalar.clearStaleDiagnosticContextForUnaliasedIO(scalar);
         scalar.deferOwnedScalarReferenceContents();
         deferDecrementIfTracked(scalar);
+    }
+
+    /**
+     * Run the scalar portion of explicit-return cleanup in Perl's required
+     * order: release IO owners before deferring reference-count decrements.
+     */
+    public static void cleanupReturningScalars(
+            RuntimeScalar[] scalars, RuntimeBase returned) {
+        for (RuntimeScalar scalar : scalars) {
+            RuntimeScalar.releaseIoOwnerPreservingReturned(scalar, returned);
+        }
+        for (RuntimeScalar scalar : scalars) {
+            deferDecrementIfNotCaptured(scalar);
+        }
     }
 
     /**
@@ -1258,7 +1328,11 @@ public class MortalList {
             RuntimeScalar.notifyDestroyedWatchersForAggregateSlots(hash);
         }
         if (hash.type == RuntimeHash.TIED_HASH && hash.elements instanceof TieHash tieHash) {
-            tieHash.releaseTiedObject();
+            if (returnedTiedHashProxy(returned, hash)) {
+                deferReturnedTiedObjectRelease(tieHash);
+            } else {
+                tieHash.releaseTiedObject();
+            }
         }
         // Retire the direct storage slots. A final child-container owner
         // triggers cleanup of that child's own outgoing slots.
@@ -1343,7 +1417,11 @@ public class MortalList {
             RuntimeScalar.notifyDestroyedWatchersForAggregateSlots(arr);
         }
         if (arr.type == RuntimeArray.TIED_ARRAY && arr.elements instanceof TieArray tieArray) {
-            tieArray.releaseTiedObject();
+            if (returnedTiedArrayProxy(returned, arr)) {
+                deferReturnedTiedObjectRelease(tieArray);
+            } else {
+                tieArray.releaseTiedObject();
+            }
         }
         // Alias arrays such as @_ do not own their original elements. They can
         // still receive owned inserts via unshift/push before a goto &sub; in
@@ -1371,6 +1449,22 @@ public class MortalList {
             if (preserveEscapedScalarCellValueOwner(elem)) continue;
             deferDecrementRecursive(elem);
         }
+    }
+
+    private static boolean returnedTiedHashProxy(RuntimeBase returned, RuntimeHash hash) {
+        if (returned instanceof RuntimeTiedHashProxyEntry proxy) return proxy.belongsTo(hash);
+        return returned instanceof RuntimeScalar scalar
+                && scalar.type == RuntimeScalarType.TIED_SCALAR
+                && scalar.value instanceof RuntimeTiedHashProxyEntry proxy
+                && proxy.belongsTo(hash);
+    }
+
+    private static boolean returnedTiedArrayProxy(RuntimeBase returned, RuntimeArray array) {
+        if (returned instanceof RuntimeTiedArrayProxyEntry proxy) return proxy.belongsTo(array);
+        return returned instanceof RuntimeScalar scalar
+                && scalar.type == RuntimeScalarType.TIED_SCALAR
+                && scalar.value instanceof RuntimeTiedArrayProxyEntry proxy
+                && proxy.belongsTo(array);
     }
 
     /**
@@ -2041,18 +2135,27 @@ public class MortalList {
         LifecycleRuntimeState state = state();
         if (!state.mortalActive) return;
         if (state.flushing || state.flushSuppressed) return;
+        // A queued list-assignment RHS is drained only at a boundary of the
+        // frame that queued it, so another frame's queue is no work here.
+        boolean transientQueueDue = hasDueTransientListAssignmentQueue(state);
         if (state.pending.isEmpty() && state.pendingTiedReleases.isEmpty()
                 && state.pendingIoReleases.isEmpty()
                 && state.pendingUntrackedReturnOwnerReleases.isEmpty()
-                && state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
+                && state.pendingReturnedTiedReleases.isEmpty()
+                && !transientQueueDue) {
             processReadyDeferredCaptures(state);
-            refreshBoundaryWork(state);
+            // A non-empty queue keeps boundary work registered regardless.
+            if (state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
+                refreshBoundaryWork(state);
+            }
             return;
         }
         state.flushing = true;
         try {
             releaseTransientListAssignmentRhsAtBoundary(state);
+            releaseReturnedTiedHandlers(state);
             processDeferredEntriesFrom(0, 0, 0, 0);
+            releaseReturnedTiedHandlers(state);
             state.pending.clear();
             state.pendingOwnerReleases.clear();
             state.pendingOwnerScalars.clear();
@@ -2274,12 +2377,18 @@ public class MortalList {
         LifecycleRuntimeState state = state();
         if (!state.mortalActive) return;
         if (state.flushing || state.flushSuppressed) return;
+        // A queued list-assignment RHS is drained only at a boundary of the
+        // frame that queued it, so another frame's queue is no work here.
+        boolean transientQueueDue = hasDueTransientListAssignmentQueue(state);
         if (state.pending.isEmpty() && state.pendingTiedReleases.isEmpty()
                 && state.pendingIoReleases.isEmpty()
                 && state.pendingUntrackedReturnOwnerReleases.isEmpty()
-                && state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
+                && !transientQueueDue) {
             processReadyDeferredCaptures(state);
-            refreshBoundaryWork(state);
+            // A non-empty queue keeps boundary work registered regardless.
+            if (state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
+                refreshBoundaryWork(state);
+            }
             return;
         }
         int mark = state.hasMortalMarks() ? state.marks[state.markDepth - 1] : 0;
@@ -2292,9 +2401,11 @@ public class MortalList {
         if (state.pending.size() <= mark && state.pendingTiedReleases.size() <= tiedMark
                 && state.pendingIoReleases.size() <= ioMark
                 && state.pendingUntrackedReturnOwnerReleases.size() <= untrackedReturnOwnerMark
-                && state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
+                && !transientQueueDue) {
             processReadyDeferredCaptures(state);
-            refreshBoundaryWork(state);
+            if (state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
+                refreshBoundaryWork(state);
+            }
             return;
         }
         state.flushing = true;
@@ -2325,6 +2436,30 @@ public class MortalList {
         refreshBoundaryWork(state);
     }
 
+    /**
+     * True when {@link #flushAboveMark()} could release anything. Callers that
+     * protect operands with temporary roots around the flush can skip that
+     * work when this is false, because the flush would return immediately.
+     */
+    static boolean flushAboveMarkHasWork() {
+        if (runtimesWithBoundaryWork.get() == 0) return false;
+        LifecycleRuntimeState state = state();
+        if (!state.mortalActive || state.flushing || state.flushSuppressed) return false;
+        if (state.deferredCapturesMayBeReady
+                || !state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
+            return true;
+        }
+        boolean marked = state.hasMortalMarks();
+        int mark = marked ? state.marks[state.markDepth - 1] : 0;
+        int tiedMark = marked ? state.tiedReleaseMarks[state.markDepth - 1] : 0;
+        int ioMark = marked ? state.ioReleaseMarks[state.markDepth - 1] : 0;
+        int untrackedMark = marked ? state.untrackedReturnOwnerMarks[state.markDepth - 1] : 0;
+        return state.pending.size() > mark
+                || state.pendingTiedReleases.size() > tiedMark
+                || state.pendingIoReleases.size() > ioMark
+                || state.pendingUntrackedReturnOwnerReleases.size() > untrackedMark;
+    }
+
     /** Advance Perl statement-lifetime temporaries at a compiled statement end. */
     public static void flushStatementBoundary() {
         if (runtimesWithBoundaryWork.get() == 0) return;
@@ -2332,6 +2467,16 @@ public class MortalList {
         if (!state.mortalActive) return;
         state.statementBoundarySequence++;
         flushAboveMark();
+        releaseReturnedTiedHandlers(state);
+        flushAboveMark();
+    }
+
+    private static void releaseReturnedTiedHandlers(LifecycleRuntimeState state) {
+        if (state.pendingReturnedTiedReleases.isEmpty()) return;
+        java.util.List<TiedObjectRelease> releases =
+                new java.util.ArrayList<>(state.pendingReturnedTiedReleases);
+        state.pendingReturnedTiedReleases.clear();
+        for (TiedObjectRelease release : releases) release.releaseTiedObject();
     }
 
     /**

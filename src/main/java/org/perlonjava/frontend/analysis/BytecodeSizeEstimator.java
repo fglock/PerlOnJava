@@ -326,7 +326,10 @@ public class BytecodeSizeEstimator implements Visitor {
     public void visit(TryNode node) {
         // Mirror EmitStatement.emitTryCatch() patterns
         if (node.tryBlock != null) node.tryBlock.accept(this);
-        if (node.catchBlock != null) node.catchBlock.accept(this);
+        for (var clause : node.catchClauses) {
+            if (clause.filterExpression != null) clause.filterExpression.accept(this);
+            if (clause.catchBlock != null) clause.catchBlock.accept(this);
+        }
         if (node.finallyBlock != null) node.finallyBlock.accept(this);
 
         estimatedSize += SIMPLE_INSTRUCTION * 8; // Exception handling overhead

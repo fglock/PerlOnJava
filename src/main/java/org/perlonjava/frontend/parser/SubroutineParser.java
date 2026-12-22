@@ -39,6 +39,8 @@ import static org.perlonjava.frontend.parser.TokenUtils.peek;
 
 public class SubroutineParser {
     private static final AtomicLong FUNCTION_PARAMETERS_INSTALLER_SEQUENCE = new AtomicLong();
+    private static final Set<String> STRICT_SUBS_WORD_COMPARISONS = Set.of(
+            "eq", "ne", "lt", "gt", "le", "ge", "cmp");
 
     // Create a static semaphore with 1 permit
     private static final Semaphore semaphore = new Semaphore(1);
@@ -681,6 +683,14 @@ public class SubroutineParser {
                     && (INFIX_OP.contains(nextTok.text)
                     || nextTok.text.equals("?")
                     || nextTok.text.equals(":"));
+            if (!subName.contains("::")
+                    && STRICT_SUBS_WORD_COMPARISONS.contains(nextTok.text)
+                    && parser.ctx.symbolTable.isStrictOptionEnabled(
+                    org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_SUBS)) {
+                parser.throwErrorAtToken(currentIndex,
+                        "Bareword \"" + sourceSubName
+                                + "\" not allowed while \"strict subs\" in use");
+            }
             if (!terminator
                     && !infixOp
                     && (nextTok.type != LexerTokenType.IDENTIFIER
@@ -1635,7 +1645,8 @@ public class SubroutineParser {
                 new java.util.LinkedHashSet<>(
                         parser.ctx.symbolTable.getDisabledWarningCategories());
         int definitionFeatureFlags = parser.ctx.symbolTable.featureFlagsStack.peek();
-        int definitionStrictOptions = parser.ctx.symbolTable.strictOptionsStack.peek();
+        int definitionStrictOptions = SpecialBlockParser.runtimeStrictOptions(
+                parser.ctx.symbolTable, parser.parsingEvalString);
 
         try {
             // A subroutine body is a lexical pragma scope. ParseBlock manages
@@ -1644,6 +1655,7 @@ public class SubroutineParser {
             HintHashRegistry.enterScope();
             BlockNode block;
             int sourceEndTokenIndex;
+            int sourceFinalBodyTokenIndex;
             try {
                 // Parse the block of the subroutine, which contains the actual code.
                 block = ParseBlock.parseBlock(parser);
@@ -1656,6 +1668,8 @@ public class SubroutineParser {
                 }
                 TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
                 sourceEndTokenIndex = parser.tokenIndex;
+                sourceFinalBodyTokenIndex = lastBodyTokenIndex(
+                        parser.tokens, block, sourceEndTokenIndex - 1);
             } finally {
                 HintHashRegistry.exitScope();
             }
@@ -1739,7 +1753,7 @@ public class SubroutineParser {
 
             if (subName == null) {
                 Node result = handleAnonSub(parser, subName, prototype, attributes, block, currentIndex,
-                        sourceEndTokenIndex);
+                        sourceEndTokenIndex, sourceFinalBodyTokenIndex);
                 if (futureAsyncAwaitSub && result instanceof AbstractNode abstractNode) {
                     abstractNode.setAnnotation("futureAsyncAwaitSub", true);
                 }
@@ -1751,7 +1765,8 @@ public class SubroutineParser {
                 String fullName = NameNormalizer.normalizeVariableName(
                         subName, parser.ctx.symbolTable.getCurrentPackage());
                 SubroutineNode runtimeCode = handleAnonSub(
-                        parser, null, prototype, attributes, block, currentIndex, sourceEndTokenIndex);
+                        parser, null, prototype, attributes, block, currentIndex,
+                        sourceEndTokenIndex, sourceFinalBodyTokenIndex);
                 runtimeCode.setAnnotation("functionParametersRuntimeName", fullName);
                 if (parser.functionParametersInstallSub != null) {
                     Node installer = new OperatorNode("&",
@@ -1777,7 +1792,8 @@ public class SubroutineParser {
                 glob.setAnnotation("explicitGlobDereference", true);
                 return new BinaryOperatorNode("=", glob, runtimeCode, currentIndex);
             } else {
-                return handleNamedSub(parser, subName, prototype, attributes, block, declaration);
+                return handleNamedSub(
+                        parser, subName, prototype, attributes, block, declaration, currentIndex);
             }
         } finally {
             // Exit the signature scope if we entered one
@@ -2013,8 +2029,12 @@ public class SubroutineParser {
         return prototype;
     }
 
-    public static ListNode handleNamedSub(Parser parser, String subName, String prototype, List<String> attributes, BlockNode block, String declaration) {
-        return handleNamedSubWithFilter(parser, subName, prototype, attributes, block, false, declaration);
+    public static ListNode handleNamedSub(
+            Parser parser, String subName, String prototype, List<String> attributes,
+            BlockNode block, String declaration, int declarationTokenIndex) {
+        return handleNamedSubWithFilter(
+                parser, subName, prototype, attributes, block, false, declaration,
+                declarationTokenIndex);
     }
 
     static boolean isConstantCvBody(String prototype, Node block) {
@@ -2088,7 +2108,18 @@ public class SubroutineParser {
         return false;
     }
 
-    public static ListNode handleNamedSubWithFilter(Parser parser, String subName, String prototype, List<String> attributes, BlockNode block, boolean filterLexicalMethods, String declaration) {
+    public static ListNode handleNamedSubWithFilter(
+            Parser parser, String subName, String prototype, List<String> attributes,
+            BlockNode block, boolean filterLexicalMethods, String declaration) {
+        return handleNamedSubWithFilter(
+                parser, subName, prototype, attributes, block, filterLexicalMethods,
+                declaration, parser.tokenIndex);
+    }
+
+    private static ListNode handleNamedSubWithFilter(
+            Parser parser, String subName, String prototype, List<String> attributes,
+            BlockNode block, boolean filterLexicalMethods, String declaration,
+            int declarationTokenIndex) {
         // `sub BEGIN { ... }` / `sub END { ... }` / etc.: phaser-named subs
         // are treated like the corresponding `BEGIN { ... }` block — the body
         // runs at compile time. This is what real perl does and what idioms
@@ -2490,7 +2521,8 @@ public class SubroutineParser {
             String attrPackage = (placeholder.packageName != null && !placeholder.packageName.isEmpty())
                     ? placeholder.packageName
                     : packageToUse;
-            callModifyCodeAttributes(attrPackage, definitionCodeRef, attributes, parser, block.tokenIndex);
+            callModifyCodeAttributes(
+                    attrPackage, definitionCodeRef, attributes, parser, declarationTokenIndex);
         }
 
         // B::CV->START line must be available before lazy compilation instantiates
@@ -2805,7 +2837,8 @@ public class SubroutineParser {
         int definitionStrictOptions =
                 block.getAnnotation("definitionStrictOptions") instanceof Integer value
                         ? value
-                        : parser.ctx.symbolTable.strictOptionsStack.peek();
+                        : SpecialBlockParser.runtimeStrictOptions(
+                                parser.ctx.symbolTable, parser.parsingEvalString);
         placeholder.lexicalHints = definitionStrictOptions;
         Object definitionDisabledCategories =
                 block.getAnnotation("definitionDisabledWarningCategories");
@@ -3020,6 +3053,9 @@ public class SubroutineParser {
                 // but the verifier rejected it at link time due to StackMapTable inconsistencies
                 // (e.g., local variable slot type conflicts in complex methods).
                 // Fall back to interpreter for this subroutine.
+                if (System.getenv("JPERL_DISABLE_INTERPRETER_FALLBACK") != null) {
+                    throw ve;
+                }
                 boolean showFallback = System.getenv("JPERL_SHOW_FALLBACK") != null;
                 if (showFallback) {
                     System.err.println("Note: JVM VerifyError during subroutine instantiation, recompiling with interpreter.");
@@ -3285,11 +3321,15 @@ public class SubroutineParser {
             // Push caller frames so that Attribute::Handlers can find the source file/line
             // via `caller 2`. Frame 0 = the MODIFY handler, frame 1 = attributes dispatch,
             // frame 2 = the original source location where the attribute was declared.
-            String fileName = parser.ctx.compilerOptions.fileName;
-            int lineNum = parser.ctx.errorUtil != null
-                    ? parser.ctx.errorUtil.getLineNumber(declTokenIndex) : 0;
+            ErrorMessageUtil.SourceLocation sourceLocation = parser.ctx.errorUtil != null
+                    ? parser.ctx.errorUtil.getSourceLocationAccurate(declTokenIndex)
+                    : new ErrorMessageUtil.SourceLocation(parser.ctx.compilerOptions.fileName, 0);
+            String fileName = sourceLocation.fileName();
+            int lineNum = sourceLocation.lineNumber();
             CallerStack.push(packageName, fileName, lineNum);
             CallerStack.push("attributes", fileName, lineNum);
+            RuntimeCode.pushSyntheticCallerFrame(packageName, fileName, lineNum,
+                    "(attribute declaration)");
             try {
                 RuntimeList result = RuntimeCode.apply(method, callArgs, RuntimeContextType.LIST);
 
@@ -3299,6 +3339,7 @@ public class SubroutineParser {
                     throwInvalidAttributeError("CODE", resultArray, parser);
                 }
             } finally {
+                RuntimeCode.popSyntheticCallerFrame();
                 CallerStack.pop();
                 CallerStack.pop();
             }
@@ -3339,8 +3380,28 @@ public class SubroutineParser {
         throw new PerlCompilerException(parser.tokenIndex, attrMsg, parser.ctx.errorUtil);
     }
 
+    private static int lastBodyTokenIndex(
+            List<LexerToken> tokens, BlockNode block, int closingBraceIndex) {
+        if (block.elements == null || block.elements.isEmpty()) return -1;
+        for (int i = closingBraceIndex - 1; i >= 0; i--) {
+            LexerToken token = tokens.get(i);
+            if (token.type == LexerTokenType.WHITESPACE
+                    || token.type == LexerTokenType.NEWLINE
+                    || ";".equals(token.text)) {
+                continue;
+            }
+            if ("#".equals(token.text)) {
+                while (i >= 0 && tokens.get(i).type != LexerTokenType.NEWLINE) i--;
+                continue;
+            }
+            return i;
+        }
+        return -1;
+    }
+
     private static SubroutineNode handleAnonSub(Parser parser, String subName, String prototype,
-            List<String> attributes, BlockNode block, int currentIndex, int sourceEndTokenIndex) {
+            List<String> attributes, BlockNode block, int currentIndex, int sourceEndTokenIndex,
+            int sourceFinalBodyTokenIndex) {
         // Now we check if the next token is one of the illegal characters that cannot follow a subroutine.
         // These are '(', '{', and '['. If any of these follow, we throw a syntax error.
         LexerToken token = peek(parser);
@@ -3354,7 +3415,7 @@ public class SubroutineParser {
         // compiler attaches the executable body to it later.
         SubroutineNode node =
                 new SubroutineNode(subName, prototype, attributes, block, false, currentIndex,
-                        sourceEndTokenIndex);
+                        sourceEndTokenIndex, sourceFinalBodyTokenIndex);
         Set<String> capturedNames = new HashSet<>();
         Set<String> declared = new HashSet<>();
         block.accept(new VariableCollectorVisitor(capturedNames, declared));

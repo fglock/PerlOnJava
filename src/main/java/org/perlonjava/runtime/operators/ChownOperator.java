@@ -21,6 +21,24 @@ public class ChownOperator {
      * @return RuntimeScalar with count of successfully changed files
      */
     public static RuntimeScalar chown(int ctx, RuntimeBase... args) {
+        // chown takes one flat LIST, so chown(@list) supplies uid, gid and
+        // the paths as separate items.
+        boolean needsFlattening = false;
+        for (RuntimeBase arg : args) {
+            if (!(arg instanceof RuntimeScalar)) {
+                needsFlattening = true;
+                break;
+            }
+        }
+        if (needsFlattening) {
+            java.util.List<RuntimeBase> flat = new java.util.ArrayList<>();
+            for (RuntimeBase arg : args) {
+                for (RuntimeScalar item : arg) {
+                    flat.add(item);
+                }
+            }
+            args = flat.toArray(new RuntimeBase[0]);
+        }
         if (args.length < 2) {
             // Need at least uid and gid
             return new RuntimeScalar(0);
@@ -37,7 +55,7 @@ public class ChownOperator {
         int gid = gidArg.getDefinedBoolean() ? gidArg.getInt() : -1;
 
         // If both are -1, nothing to do
-        if (uid == -1 && gid == -1) {
+        if (uid == -1 && gid == -1 && !SystemUtils.osIsWindows()) {
             // Perl still performs its taint-security check on path arguments
             // before taking this no-op fast path.
             for (int i = 2; i < args.length; i++) {
@@ -82,11 +100,11 @@ public class ChownOperator {
                         // Handle filehandle case
                         result = changeFilehandleOwnership(fileArg, uid, gid);
                     } else {// Regular filename case
-                        String filename = RuntimeIO.resolvePath(fileArg.toString()).toString();
-                        if (!filename.isEmpty()) {// Different implementation for different OS
-                            if (SystemUtils.osIsWindows()) {
-                                result = changeOwnershipWindows(filename, uid, gid);
-                            } else {
+                        if (SystemUtils.osIsWindows()) {
+                            result = changeOwnershipWindows(fileArg.toString(), uid, gid);
+                        } else {
+                            String filename = RuntimeIO.resolvePath(fileArg.toString()).toString();
+                            if (!filename.isEmpty()) {
                                 result = changeOwnershipUnix(filename, uid, gid);
                             }
                         }
@@ -232,12 +250,9 @@ public class ChownOperator {
      * @return true if successful, false otherwise
      */
     private static boolean changeOwnershipWindows(String filename, int uid, int gid) {
-        // Windows doesn't use numeric UIDs/GIDs like Unix
-        // File ownership is handled through Security Identifiers (SIDs)
-        // This would require complex Windows API calls
-
-        // For now, return false as Windows doesn't support Unix-style chown
-        return false;
+        // Perl's Win32 chown implementation is an unconditional no-op that
+        // reports success; it does not inspect the path or numeric IDs.
+        return true;
     }
 
     /**
