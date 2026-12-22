@@ -432,7 +432,8 @@ public class POSIX extends PerlModuleBase {
             // mktime normalizes out-of-range fields (Time::Simple deliberately
             // passes hour-1 during DST), so construct from midnight and add the
             // supplied hour instead of rejecting hour == -1.
-            LocalDateTime ldt = LocalDateTime.of(actualYear, actualMon, mday, 0, 0, 0)
+            LocalDateTime ldt = LocalDateTime.of(actualYear, 1, 1, 0, 0, 0)
+                    .plusMonths(mon).plusDays((long) mday - 1)
                     .plusHours(hour).plusMinutes(min).plusSeconds(sec);
             ZonedDateTime zdt = ldt.atZone(Time.localZoneId());
             // Perl's mktime honors an explicitly supplied isdst flag.  Time::Simple
