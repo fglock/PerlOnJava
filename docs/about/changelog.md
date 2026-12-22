@@ -45,6 +45,11 @@ priorities and future plans.
 - Test runner: `lib/croak.t` gets a 1200s timeout floor.
 - Bundle core `Pod::Functions`, recognize bundled `Term::ReadKey`, and restore the default `Module::ScanDeps::scan_deps` export.
 - `ExtUtils::MM->new` accepts hashref constructor attributes.
+- Normalize overflowing `POSIX::mktime` fields and provide the bundled `POSIX::getlogin` bridge.
+- Preserve Perl-compatible self-closing tag names in `HTML::Parser` callbacks.
+- Add `Hash::Util::lock_hashref` and `unlock_hashref` support.
+- Preserve DBI `AutoCommit` state across `commit` and `rollback`.
+- Index pending strong releases by referent to avoid repeated scans.
 - Run the full simple-fold interpreter contract without competing unit-test
   load, preserving its existing strict per-test timeout.
 - Tooling: added `make test-perl5-acceptance`, which runs the perl5 core suite
