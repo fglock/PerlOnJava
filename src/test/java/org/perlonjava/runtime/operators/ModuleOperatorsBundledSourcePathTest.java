@@ -7,6 +7,7 @@ import org.perlonjava.app.scriptengine.PerlLanguageProvider;
 import org.perlonjava.runtime.runtimetypes.RuntimeList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag("unit")
 class ModuleOperatorsBundledSourcePathTest {
@@ -35,14 +36,15 @@ class ModuleOperatorsBundledSourcePathTest {
             CompilerOptions options = new CompilerOptions();
             options.fileName = "<missing-bundled-module-source-path-test>";
             options.code = "my $ok = eval { require 'jar:PERL5LIB/NoSuchModuleForTest.pm'; 1 }; "
-                    + "$@ =~ /Can't locate/ ? 42 : 0";
+                    + "$ok ? 'unexpected success' : $@";
             options.useInterpreter = interpreter;
 
             RuntimeList result = PerlLanguageProvider.executePerlCode(options, false);
+            String error = result.scalar().toString();
 
-            assertEquals(42, result.scalar().getInt(),
-                    "a missing virtual module must report a Perl require error, not a host path error "
-                            + "(interpreter=" + interpreter + ")");
+            assertTrue(error.contains("Can't locate") && !error.contains("Illegal char"),
+                    "a missing virtual module must report a Perl require error, got: " + error
+                            + " (interpreter=" + interpreter + ")");
         }
     }
 }
