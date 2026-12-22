@@ -1281,7 +1281,12 @@ public class RuntimeIO extends RuntimeScalar {
                     // Opening a read/write scalar handle reads the referent but
                     // does not modify it. A read-only referent is valid here;
                     // later writes through the handle still use scalar.set().
-                    targetScalar.toString();
+                    // Tied scalars retain Perl's open-time FETCH/STORE magic.
+                    String value = targetScalar.toString();
+                    if (targetScalar instanceof TiedVariableBase
+                            || targetScalar.value instanceof TiedVariableBase) {
+                        targetScalar.set(value);
+                    }
                 }
             } catch (RuntimeException e) {
                 if (e.getMessage() != null && e.getMessage().contains("Modification of a read-only value attempted")) {

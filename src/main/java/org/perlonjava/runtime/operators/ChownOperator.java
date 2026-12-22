@@ -96,6 +96,9 @@ public class ChownOperator {
                         }
                         if (fileHandle != null) {
                             result = changeFilehandleOwnership(fileHandle, uid, gid);
+                            if (!result) {
+                                throw new PerlCompilerException("The fchown function is unimplemented");
+                            }
                         }
                     } else {// Regular filename case
                         if (SystemUtils.osIsWindows()) {

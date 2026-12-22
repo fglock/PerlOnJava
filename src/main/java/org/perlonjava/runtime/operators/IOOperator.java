@@ -1507,7 +1507,8 @@ public class IOOperator {
         boolean argless = !fileHandle.getDefinedBoolean();
         RuntimeIO fh = fileHandle.getRuntimeIO();
 
-        if (argless && (DiamondIO.hasActiveTraversal()
+        RuntimeIO argvRuntime = GlobalVariable.getGlobalIO("main::ARGV").getRuntimeIO();
+        if (argless && !(argvRuntime instanceof TieHandle) && (DiamondIO.hasActiveTraversal()
                 || !GlobalVariable.getGlobalArray("main::ARGV").isEmpty())) {
             return DiamondIO.eof();
         }
@@ -1552,7 +1553,9 @@ public class IOOperator {
         RuntimeIO fh = fileHandle.getRuntimeIO();
 
         boolean explicitEmptyCall = runtimeList.size() == 1 && runtimeList.getFirst().getInt() == 2;
-        if (argless && (runtimeList.isEmpty() || explicitEmptyCall)
+        RuntimeIO argvRuntime = GlobalVariable.getGlobalIO("main::ARGV").getRuntimeIO();
+        if (argless && !(argvRuntime instanceof TieHandle)
+                && (runtimeList.isEmpty() || explicitEmptyCall)
                 && (DiamondIO.hasActiveTraversal()
                 || !GlobalVariable.getGlobalArray("main::ARGV").isEmpty())) {
             return DiamondIO.eof();
