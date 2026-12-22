@@ -2,6 +2,7 @@ package org.perlonjava.runtime.runtimetypes;
 
 import org.perlonjava.app.cli.CompilerOptions;
 import org.perlonjava.runtime.io.ClosedIOHandle;
+import org.perlonjava.runtime.io.IOHandle;
 import org.perlonjava.runtime.operators.Readline;
 import org.perlonjava.runtime.operators.WarnDie;
 
@@ -31,6 +32,7 @@ public class DiamondIO {
         boolean argvWasInitiallyEmpty;
         boolean doubleDiamond;
         RuntimeIO stdinReader;
+        IOHandle initialStdinHandle;
         RuntimeIO lastDiamondReader;
         int accumulatedLineNumber;
         String inPlaceExtension;
@@ -56,6 +58,7 @@ public class DiamondIO {
             argvWasInitiallyEmpty = source.argvWasInitiallyEmpty;
             doubleDiamond = source.doubleDiamond;
             stdinReader = source.stdinReader;
+            initialStdinHandle = source.initialStdinHandle;
             lastDiamondReader = source.lastDiamondReader;
             accumulatedLineNumber = source.accumulatedLineNumber;
             inPlaceExtension = source.inPlaceExtension;
@@ -79,6 +82,7 @@ public class DiamondIO {
             argvWasInitiallyEmpty = false;
             doubleDiamond = false;
             stdinReader = null;
+            initialStdinHandle = null;
             lastDiamondReader = null;
             accumulatedLineNumber = 0;
             inPlaceExtension = null;
@@ -173,6 +177,7 @@ public class DiamondIO {
                 state.doubleDiamond = doubleDiamond;
                 // Check if @ARGV was initially empty to determine STDIN fallback behavior
                 state.argvWasInitiallyEmpty = argv.isEmpty();
+                state.initialStdinHandle = stdin == null ? null : stdin.ioHandle;
 
                 // Only use ARGV filehandle directly if @ARGV is empty (handles aliased filehandles like *ARGV = *DATA)
                 if (argvHandle != null && !(argvHandle.ioHandle instanceof ClosedIOHandle)
@@ -256,6 +261,7 @@ public class DiamondIO {
         target.argvWasInitiallyEmpty = source.argvWasInitiallyEmpty;
         target.doubleDiamond = source.doubleDiamond;
         target.stdinReader = source.stdinReader;
+        target.initialStdinHandle = source.initialStdinHandle;
         target.lastDiamondReader = source.lastDiamondReader;
         target.accumulatedLineNumber = source.accumulatedLineNumber;
         target.inPlaceExtension = source.inPlaceExtension;
@@ -279,6 +285,7 @@ public class DiamondIO {
         state.argvWasInitiallyEmpty = false;
         state.doubleDiamond = false;
         state.stdinReader = null;
+        state.initialStdinHandle = null;
         state.lastDiamondReader = null;
         state.accumulatedLineNumber = 0;
         state.tempFilePath = null;
@@ -614,6 +621,7 @@ public class DiamondIO {
         state.readingStarted = false;
         state.argvWasInitiallyEmpty = false;
         state.stdinReader = null;
+        state.initialStdinHandle = null;
         state.lastDiamondReader = null;
         state.accumulatedLineNumber = 0;
         state.tempFilePath = null;
@@ -648,6 +656,10 @@ public class DiamondIO {
         State state = state();
         RuntimeArray argv = getGlobalArray("main::ARGV");
         RuntimeIO argvHandle = getGlobalIO("main::ARGV").getRuntimeIO();
+        RuntimeIO stdin = getGlobalIO("main::STDIN").getRuntimeIO();
+        if (state.eofReached && stdin != null && stdin.ioHandle != state.initialStdinHandle) {
+            resetTraversalState(state);
+        }
         // A closed ARGV handle with queued entries is an explicit `close ARGV`
         // request.  With an empty @ARGV it is commonly just the exhausted
         // reader that diamond itself closed, so STDIN must take precedence.
@@ -677,7 +689,6 @@ public class DiamondIO {
         if (state.currentReader != null) {
             return state.currentReader.eof();
         }
-        RuntimeIO stdin = getGlobalIO("main::STDIN").getRuntimeIO();
         if (stdin != null && !(stdin.ioHandle instanceof ClosedIOHandle)) {
             return stdin.eof();
         }
