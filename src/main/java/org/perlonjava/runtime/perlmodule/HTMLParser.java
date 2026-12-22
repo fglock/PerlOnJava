@@ -19,7 +19,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class HTMLParser extends PerlModuleBase {
 
-    public static final String XS_VERSION = "3.83";
+    public static final String XS_VERSION = "3.86";
 
     public HTMLParser() {
         super("HTML::Parser", false);
@@ -399,7 +399,8 @@ public class HTMLParser extends PerlModuleBase {
             // Void context: modify in-place
             for (int i = 0; i < items; i++) {
                 RuntimeScalar sv = args.get(i);
-                String decoded = decodeEntitiesString(sv.toString(), entity2char, false);
+                String original = sv.toString();
+                String decoded = decodeEntitiesString(original, entity2char, false, sv, original);
                 // A no-op entity decode must not change a byte string into a
                 // Unicode string. HTML::TreeBuilder performs this operation
                 // on every text node before handing it to HTML::Formatter.
@@ -413,7 +414,8 @@ public class HTMLParser extends PerlModuleBase {
             RuntimeList result = new RuntimeList();
             for (int i = 0; i < items; i++) {
                 RuntimeScalar source = args.get(i);
-                String decoded = decodeEntitiesString(source.toString(), entity2char, false);
+                String original = source.toString();
+                String decoded = decodeEntitiesString(original, entity2char, false, source, original);
                 result.add(decoded.equals(source.toString())
                         ? new RuntimeScalar(source) : new RuntimeScalar(decoded));
             }
@@ -448,7 +450,8 @@ public class HTMLParser extends PerlModuleBase {
             }
         }
 
-        String decoded = decodeEntitiesString(stringSv.toString(), entityHash, expandPrefix);
+        String original = stringSv.toString();
+        String decoded = decodeEntitiesString(original, entityHash, expandPrefix, stringSv, original);
         if (!decoded.equals(stringSv.toString())) {
             stringSv.set(decoded);
         }
@@ -1604,6 +1607,11 @@ public class HTMLParser extends PerlModuleBase {
      * and prefix expansion mode.
      */
     private static String decodeEntitiesString(String input, RuntimeHash entity2char, boolean expandPrefix) {
+        return decodeEntitiesString(input, entity2char, expandPrefix, null, input);
+    }
+
+    private static String decodeEntitiesString(String input, RuntimeHash entity2char,
+            boolean expandPrefix, RuntimeScalar monitoredInput, String originalInput) {
         if (input == null || input.isEmpty()) {
             return input;
         }
@@ -1710,15 +1718,19 @@ public class HTMLParser extends PerlModuleBase {
 
                     // Try exact match without semicolon
                     RuntimeScalar val = entity2char.get(entityName);
+                    ensureEntityLookupDidNotModifyInput(monitoredInput, originalInput);
                     if (val != null && val.getDefinedBoolean()) {
                         replacement = val.toString();
+                        ensureEntityLookupDidNotModifyInput(monitoredInput, originalInput);
                     }
 
                     // Try with semicolon appended (for entities keyed with trailing ";")
                     if (replacement == null && i < len && input.charAt(i) == ';') {
                         val = entity2char.get(entityName + ";");
+                        ensureEntityLookupDidNotModifyInput(monitoredInput, originalInput);
                         if (val != null && val.getDefinedBoolean()) {
                             replacement = val.toString();
+                            ensureEntityLookupDidNotModifyInput(monitoredInput, originalInput);
                         }
                     }
 
@@ -1727,8 +1739,10 @@ public class HTMLParser extends PerlModuleBase {
                         for (int end = i - 1; end > nameStart; end--) {
                             String prefix = input.substring(nameStart, end);
                             val = entity2char.get(prefix);
+                            ensureEntityLookupDidNotModifyInput(monitoredInput, originalInput);
                             if (val != null && val.getDefinedBoolean()) {
                                 replacement = val.toString();
+                                ensureEntityLookupDidNotModifyInput(monitoredInput, originalInput);
                                 i = end;
                                 break;
                             }
@@ -1755,6 +1769,12 @@ public class HTMLParser extends PerlModuleBase {
         }
 
         return result.toString();
+    }
+
+    private static void ensureEntityLookupDidNotModifyInput(RuntimeScalar input, String original) {
+        if (input != null && !input.toString().equals(original)) {
+            throw new RuntimeException("string modified while fetching an entity value");
+        }
     }
 
     private static int hexDigit(char c) {

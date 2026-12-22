@@ -59,7 +59,7 @@
     },
     {
       "module": "HTML::Parser",
-      "version": "3.83",
+      "version": "3.86",
       "distribution": "HTML-Parser",
       "provider": "java-xs",
       "shadow_policy": "forbidden",
@@ -67,7 +67,7 @@
     },
     {
       "module": "HTML::Entities",
-      "version": "3.83",
+      "version": "3.86",
       "distribution": "HTML-Parser",
       "provider": "java-xs",
       "shadow_policy": "forbidden",
