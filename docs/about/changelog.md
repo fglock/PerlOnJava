@@ -6,6 +6,8 @@ priorities and future plans.
 
 ## Work in progress
 
+- CPAN random tester records standard-Perl oracle timeouts separately, leaving
+  no-baseline cases distinct from failures reproduced by standard Perl.
 - Package all service provider entries in the standalone JAR.
 - DBD::SQLite now reports the SQLite version embedded in sqlite-jdbc 3.55.0.0.
 - Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,

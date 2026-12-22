@@ -31,6 +31,7 @@
 #   - dev/cpan-reports/cpan-compatibility-pass.dat  (machine-readable pass list)
 #   - dev/cpan-reports/cpan-compatibility-fail.dat  (machine-readable fail list)
 #   - dev/cpan-reports/cpan-compatibility-skip.dat  (machine-readable skip list)
+#   - dev/cpan-reports/cpan-compatibility-perl-timeout.dat (standard Perl timed out)
 #   - Per-module logs and diagnostic indexes to /tmp/cpan_random_logs/<Run-ID>/
 #
 # Run with `perl` (not jperl) because this script uses fork.
@@ -67,6 +68,7 @@ my $pass_dat     = File::Spec->catfile($report_dir, 'cpan-compatibility-pass.dat
 my $fail_dat     = File::Spec->catfile($report_dir, 'cpan-compatibility-fail.dat');
 my $skip_dat     = File::Spec->catfile($report_dir, 'cpan-compatibility-skip.dat');
 my $perl_fail_dat = File::Spec->catfile($report_dir, 'cpan-compatibility-perl-fail.dat');
+my $perl_timeout_dat = File::Spec->catfile($report_dir, 'cpan-compatibility-perl-timeout.dat');
 my $report_lock  = File::Spec->catfile(File::Spec->tmpdir, report_lock_name($project_root));
 my $log_root     = '/tmp/cpan_random_logs';
 my $run_id       = strftime('%Y%m%d-%H%M%S', localtime) . "-$$";
@@ -216,7 +218,7 @@ chomp $git_commit;
 $git_commit ||= 'unknown';
 
 # Load existing results
-my (%pass_modules, %fail_modules, %skip_modules, %perl_fail_modules);
+my (%pass_modules, %fail_modules, %skip_modules, %perl_fail_modules, %perl_timeout_modules);
 with_report_lock(sub {
     reload_report_state();
     if ($count_option_supplied) {
@@ -295,11 +297,11 @@ if ($modules_arg) {
     # module name (for example EasyDB.0.5b2). Resolve those names using the
     # current package index before selecting a retest, and migrate the saved
     # result key so a later failure is compared with the previous PASS.
-    for my $records (\%pass_modules, \%fail_modules, \%skip_modules, \%perl_fail_modules) {
+    for my $records (\%pass_modules, \%fail_modules, \%skip_modules, \%perl_fail_modules, \%perl_timeout_modules) {
         normalize_report_module_aliases($records, \%module_to_dist, \%dist_to_canonical_module);
     }
     my %seen;
-    for my $mod (sort (keys %pass_modules, keys %fail_modules, keys %perl_fail_modules)) {
+    for my $mod (sort (keys %pass_modules, keys %fail_modules, keys %perl_fail_modules, keys %perl_timeout_modules)) {
         next if $seen{$mod}++;
         next if $skip_modules{$mod};
 
@@ -310,6 +312,8 @@ if ($modules_arg) {
             $record = $fail_modules{$mod};
         } elsif ($perl_fail_modules{$mod}) {
             $record = $perl_fail_modules{$mod};
+        } elsif ($perl_timeout_modules{$mod}) {
+            $record = $perl_timeout_modules{$mod};
         } else {
             next;  # Skip untested
         }
@@ -384,6 +388,7 @@ my $new_pass     = 0;
 my $new_fail     = 0;
 my $new_skip     = 0;
 my $new_perl_fail = 0;
+my $new_perl_timeout = 0;
 my $not_tested   = 0;
 my $upgraded     = 0;   # FAIL→PASS transitions
 my $regressed    = 0;   # PASS→FAIL transitions from explicit re-tests
@@ -515,6 +520,7 @@ for my $module (@selected) {
     $new_fail  += $changes->{new_fail};
     $new_skip  += $changes->{new_skip};
     $new_perl_fail += $changes->{new_perl_fail};
+    $new_perl_timeout += $changes->{new_perl_timeout};
     $upgraded  += $changes->{upgraded};
     $regressed += $changes->{regressed};
     print "$_\n" for @$events;
@@ -529,15 +535,15 @@ for my $module (@selected) {
 finalize_report_state();
 
 print "=" x 70, "\n";
-printf "This run:   %d targets | +%d pass | +%d fail | +%d skip | +%d Perl fail | %d upgraded (FAIL->PASS) | %d regressed (PASS->FAIL)\n",
-    $target_count, $new_pass, $new_fail, $new_skip, $new_perl_fail, $upgraded, $regressed;
+printf "This run:   %d targets | +%d pass | +%d fail | +%d skip | +%d Perl fail | +%d Perl timeout | %d upgraded (FAIL->PASS) | %d regressed (PASS->FAIL)\n",
+    $target_count, $new_pass, $new_fail, $new_skip, $new_perl_fail, $new_perl_timeout, $upgraded, $regressed;
 printf "Not tested: %d targets (for example, CPAN download failures)\n", $not_tested
     if $not_tested;
-printf "Cumulative: %d pass | %d fail | %d skip | %d Perl fail | %d total\n",
+printf "Cumulative: %d pass | %d fail | %d skip | %d Perl fail | %d Perl timeout | %d total\n",
     scalar keys %pass_modules, scalar keys %fail_modules,
-    scalar keys %skip_modules, scalar keys %perl_fail_modules,
+    scalar keys %skip_modules, scalar keys %perl_fail_modules, scalar keys %perl_timeout_modules,
     scalar(keys %pass_modules) + scalar(keys %fail_modules)
-        + scalar(keys %skip_modules) + scalar(keys %perl_fail_modules);
+        + scalar(keys %skip_modules) + scalar(keys %perl_fail_modules) + scalar(keys %perl_timeout_modules);
 
 print "\nReport: $report_md\n";
 print "Logs:   $log_dir/\n";
@@ -574,7 +580,8 @@ sub record_target_timeout {
 # independently and runs its distribution tests with standard Perl. CPAN state,
 # build trees, and installs are redirected to a disposable directory. A failed
 # oracle moves the result into a separate report state; unavailable and timed-out
-# oracles leave the PerlOnJava failure visible for triage.
+# oracle timeouts are recorded separately so shared non-PerlOnJava blockers can
+# be distinguished from failures reproduced by standard Perl.
 sub apply_standard_perl_oracle {
     my ($results, $target_hard_cap) = @_;
     return unless $results;
@@ -585,10 +592,13 @@ sub apply_standard_perl_oracle {
             $result->{module}, $target_hard_cap,
         );
         $result->{perl_oracle_log} = $oracle_log if $oracle_log;
-        next unless $oracle_status eq 'FAIL';
-
-        $result->{status} = 'PERL_FAIL';
-        $result->{reason} = 'Perl failed';
+        if ($oracle_status eq 'FAIL') {
+            $result->{status} = 'PERL_FAIL';
+            $result->{reason} = 'Perl failed';
+        } elsif ($oracle_status eq 'TIMEOUT') {
+            $result->{status} = 'PERL_TIMEOUT';
+            $result->{reason} = 'Standard Perl timed out';
+        }
     }
 }
 
@@ -1955,6 +1965,7 @@ sub reload_report_state {
     %fail_modules = load_dat($fail_dat);
     %skip_modules = load_dat($skip_dat);
     %perl_fail_modules = load_dat($perl_fail_dat);
+    %perl_timeout_modules = load_dat($perl_timeout_dat);
 }
 
 sub save_report_state {
@@ -1962,6 +1973,7 @@ sub save_report_state {
     save_dat($fail_dat, \%fail_modules);
     save_dat($skip_dat, \%skip_modules);
     save_dat($perl_fail_dat, \%perl_fail_modules);
+    save_dat($perl_timeout_dat, \%perl_timeout_modules);
     generate_report();
 }
 
@@ -1991,6 +2003,7 @@ sub trim_report_state {
         [FAIL      => \%fail_modules],
         [SKIP      => \%skip_modules],
         [PERL_FAIL => \%perl_fail_modules],
+        [PERL_TIMEOUT => \%perl_timeout_modules],
     );
 
     for my $category (@categories) {
@@ -2034,6 +2047,7 @@ sub persist_module_results {
         new_fail  => 0,
         new_skip  => 0,
         new_perl_fail => 0,
+        new_perl_timeout => 0,
         upgraded  => 0,
         regressed => 0,
     );
@@ -2044,7 +2058,7 @@ sub persist_module_results {
         reload_report_state();
         # reload_report_state() re-reads the on-disk keys inside the lock, so
         # apply the same archive-alias migration before comparing outcomes.
-        for my $records (\%pass_modules, \%fail_modules, \%skip_modules, \%perl_fail_modules) {
+        for my $records (\%pass_modules, \%fail_modules, \%skip_modules, \%perl_fail_modules, \%perl_timeout_modules) {
             normalize_report_module_aliases($records, \%module_to_dist, \%dist_to_canonical_module);
         }
 
@@ -2059,6 +2073,7 @@ sub persist_module_results {
                 $r->{git_commit} = $git_commit;
                 delete $skip_modules{$mod};
                 delete $perl_fail_modules{$mod};
+                delete $perl_timeout_modules{$mod};
 
                 if ($fail_modules{$mod}) {
                     delete $fail_modules{$mod};
@@ -2081,6 +2096,7 @@ sub persist_module_results {
                 delete $pass_modules{$mod};
                 delete $fail_modules{$mod};
                 delete $perl_fail_modules{$mod};
+                delete $perl_timeout_modules{$mod};
                 if ($skip_modules{$mod}) {
                     $skip_modules{$mod} = $r;
                     next;
@@ -2093,6 +2109,7 @@ sub persist_module_results {
                 delete $pass_modules{$mod};
                 delete $fail_modules{$mod};
                 delete $skip_modules{$mod};
+                delete $perl_timeout_modules{$mod};
                 if ($perl_fail_modules{$mod}) {
                     $perl_fail_modules{$mod} = $r;
                     next;
@@ -2101,9 +2118,27 @@ sub persist_module_results {
                 $changes{new_perl_fail}++;
                 push @events, sprintf "  - PERL FAIL %-33s (standard Perl failed)", $mod;
 
+            } elsif (($r->{status} // '') eq 'PERL_TIMEOUT') {
+                delete $pass_modules{$mod};
+                delete $fail_modules{$mod};
+                delete $skip_modules{$mod};
+                delete $perl_fail_modules{$mod};
+                if ($perl_timeout_modules{$mod}) {
+                    $perl_timeout_modules{$mod} = $r;
+                    next;
+                }
+                $perl_timeout_modules{$mod} = $r;
+                $changes{new_perl_timeout}++;
+                push @events, sprintf "  - PERL TIMEOUT %-30s (standard Perl timed out)", $mod;
+                push @diagnostics, {
+                    kind => 'PERL_TIMEOUT', result => $r,
+                    target_module => $target_module, source_log => $source_log_path,
+                };
+
             } else {
                 delete $skip_modules{$mod};
                 delete $perl_fail_modules{$mod};
+                delete $perl_timeout_modules{$mod};
 
                 # Default runs can observe transient dependency failures while
                 # testing another target, so keep known PASS entries stable there.
@@ -2260,7 +2295,7 @@ sub should_skip_selected_module {
     with_report_lock(sub {
         reload_report_state();
         if ($retest_age > 0) {
-            for my $records (\%pass_modules, \%fail_modules, \%skip_modules, \%perl_fail_modules) {
+            for my $records (\%pass_modules, \%fail_modules, \%skip_modules, \%perl_fail_modules, \%perl_timeout_modules) {
                 normalize_report_module_aliases($records, \%module_to_dist, \%dist_to_canonical_module);
             }
         }
@@ -2373,7 +2408,8 @@ sub generate_report {
     my $total_fail = scalar keys %fail_modules;
     my $total_skip = scalar keys %skip_modules;
     my $total_perl_fail = scalar keys %perl_fail_modules;
-    my $total_sampled = $total_pass + $total_fail + $total_skip + $total_perl_fail;
+    my $total_perl_timeout = scalar keys %perl_timeout_modules;
+    my $total_sampled = $total_pass + $total_fail + $total_skip + $total_perl_fail + $total_perl_timeout;
     my $total_tested = $total_pass + $total_fail;
     my $pass_pct = pass_percentage($total_pass, $total_fail);
     my %fail_by_category = failure_category_counts(\%fail_modules);
@@ -2411,6 +2447,7 @@ HEADER
 |----------------|-------|
 | **Skipped** | $total_skip |
 | **Skipped because Perl failed** | $total_perl_fail |
+| **Standard Perl timed out** | $total_perl_timeout |
 
 SKIPPED_SUMMARY
 
@@ -2484,6 +2521,19 @@ SKIPPED_SUMMARY
             print $fh "\n";
         }
 
+        if ($total_perl_timeout > 0) {
+            print $fh "## Standard Perl Timed Out\n\n";
+            print $fh "The standard Perl oracle did not finish, so these PerlOnJava failures have no completed baseline comparison.\n\n";
+            print $fh "| Module | Date | Reason |\n|--------|------|--------|\n";
+            for my $mod (sort keys %perl_timeout_modules) {
+                my $r = $perl_timeout_modules{$mod};
+                my $reason = $r->{reason} // '';
+                $reason =~ s/\|/\\|/g;
+                print $fh "| $mod | $r->{date} | $reason |\n";
+            }
+            print $fh "\n";
+        }
+
         print $fh <<FOOTER;
 ## How to Reproduce
 
@@ -2513,6 +2563,7 @@ perl dev/tools/cpan_random_tester.pl --seed 42 --count 20
 - `dev/cpan-reports/cpan-compatibility-fail.dat` — Fail list (TSV)
 - `dev/cpan-reports/cpan-compatibility-skip.dat` — Skip list (TSV)
 - `dev/cpan-reports/cpan-compatibility-perl-fail.dat` — Failures reproduced by standard Perl (TSV)
+- `dev/cpan-reports/cpan-compatibility-perl-timeout.dat` — Standard-Perl oracle timeouts (TSV)
 - `/tmp/cpan_random_logs/<Run-ID>/targets/` — Raw output for each selected target
 - `/tmp/cpan_random_logs/<Run-ID>/failures/` and `FAILURES.tsv` — Saved FAIL output and index
 - `/tmp/cpan_random_logs/<Run-ID>/regressions/` and `REGRESSIONS.tsv` — PASS→FAIL output,
@@ -2659,7 +2710,8 @@ Behavior:
     not every dependency discovered during their runs.
   - By default, PerlOnJava failures are re-tested with system Perl in an
     isolated CPAN home. Failures reproduced there are listed separately as
-    "Skipped because Perl failed" and excluded from the Pass/Fail percentage.
+    "Skipped because Perl failed". Oracle timeouts are listed separately as
+    "Standard Perl timed out" because they provide no baseline verdict.
   - Results accumulate across runs (never discarded).
   - Explicit --count/-n caps report entries at that count. In sliding-window
     mode, each target and its dependency results are recorded before the oldest
@@ -2688,6 +2740,7 @@ Output:
   dev/cpan-reports/cpan-compatibility-fail.dat   Fail list (TSV)
   dev/cpan-reports/cpan-compatibility-skip.dat   Skip list (TSV)
   dev/cpan-reports/cpan-compatibility-perl-fail.dat  Standard-Perl failures (TSV)
+  dev/cpan-reports/cpan-compatibility-perl-timeout.dat  Standard-Perl oracle timeouts (TSV)
   /tmp/cpan_random_logs/<Run-ID>/           Per-module logs
   .agents/skills/classify-cpan-failures/    Triage guidance for FAIL/REGRESS logs
 
