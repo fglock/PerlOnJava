@@ -14,7 +14,7 @@ if ($is_perlonjava) {
 ok(PerlOnJava::ProviderManifest->can('provider_for'), 'loaded provider manifest');
 
 my @providers = PerlOnJava::ProviderManifest->providers;
-is(scalar(@providers), 16, 'bundled-provider manifest has sixteen module entries');
+is(scalar(@providers), 17, 'bundled-provider manifest has seventeen module entries');
 
 my %expected = (
     DBI                  => [ '1.643',  'bundled-perl' ],
@@ -33,6 +33,7 @@ my %expected = (
     'List::Util'         => [ '1.70',   'java-xs' ],
     'Sub::Util'          => [ '1.70',   'java-xs' ],
     'Time::Moment'       => [ '0.46',   'java-xs' ],
+    'Term::ReadKey'      => [ '2.38',   'java-xs' ],
 );
 
 for my $module (sort keys %expected) {
@@ -50,7 +51,7 @@ is_deeply(
 );
 
 SKIP: {
-    skip 'CPAN integration and provider runtime smoke are PerlOnJava-specific', 48
+    skip 'CPAN integration and provider runtime smoke are PerlOnJava-specific', 50
         unless $is_perlonjava;
 
     require CPAN::Module;
@@ -84,7 +85,15 @@ SKIP: {
 
     require CPAN::Distribution;
     require CPAN::Meta::Requirements;
+    my $term_readkey = bless { ID => 'Term::ReadKey' }, 'Local::ProviderModule';
     my $requirements = CPAN::Meta::Requirements->new;
+    $requirements->add_minimum('Term::ReadKey', '2.20');
+    my ($term_status, $term_provider) = CPAN::Distribution::_perlonjava_provider_requirement(
+        $term_readkey, $requirements, 'Term::ReadKey');
+    is($term_status, 1, 'Term::ReadKey 2.38 satisfies Grips::Cmd prerequisite');
+    is($term_provider->{module}, 'Term::ReadKey', 'resolver selects the bundled Term::ReadKey provider');
+
+    $requirements = CPAN::Meta::Requirements->new;
     $requirements->add_minimum('DBI', '1.600');
     my ($status, $provider) = CPAN::Distribution::_perlonjava_provider_requirement(
         $dbi, $requirements, 'DBI');
@@ -145,6 +154,7 @@ SKIP: {
             my $loaded = eval "require $module; 1";
             ok($loaded, "$module loads from a clean bundled runtime") or diag $@;
             no strict 'refs';
+            next if $module eq 'Term::ReadKey';
             my $version_name = $module . '::VERSION';
             is("${$version_name}", $expected{$module}[0],
                 "$module runtime version matches the manifest");

@@ -134,6 +134,14 @@
       "provider": "java-xs",
       "shadow_policy": "forbidden",
       "test_strategy": "bundled-provider"
+    },
+    {
+      "module": "Term::ReadKey",
+      "version": "2.38",
+      "distribution": "TermReadKey",
+      "provider": "java-xs",
+      "shadow_policy": "forbidden",
+      "test_strategy": "bundled-provider"
     }
   ]
 }
