@@ -95,10 +95,8 @@ public class ChownOperator {
                             continue;
                         }
                         if (fileHandle != null) {
-                            throw new PerlCompilerException("The fchown function is unimplemented");
+                            result = changeFilehandleOwnership(fileHandle, uid, gid);
                         }
-                        // Handle filehandle case
-                        result = changeFilehandleOwnership(fileArg, uid, gid);
                     } else {// Regular filename case
                         if (SystemUtils.osIsWindows()) {
                             result = changeOwnershipWindows(fileArg.toString(), uid, gid);
@@ -258,18 +256,22 @@ public class ChownOperator {
     /**
      * Changes ownership for a filehandle (if supported)
      *
-     * @param filehandle RuntimeScalar containing the filehandle
+     * @param filehandle RuntimeIO containing the open filehandle
      * @param uid        User ID (-1 to leave unchanged)
      * @param gid        Group ID (-1 to leave unchanged)
      * @return true if successful, false otherwise
      */
-    private static boolean changeFilehandleOwnership(RuntimeScalar filehandle,
+    private static boolean changeFilehandleOwnership(RuntimeIO filehandle,
                                                      int uid, int gid) {
-        // Java doesn't have direct support for fchown(2) equivalent
-        // We would need to extract the file path from the filehandle
-        // For now, this is a placeholder that returns false
-
-        // TODO: Implement filehandle support when RuntimeGlob structure is available
+        if (filehandle.ioHandle instanceof org.perlonjava.runtime.io.CustomFileChannel channel) {
+            org.perlonjava.runtime.nativ.ffm.FFMPosixInterface.StatResult openedStat =
+                    channel.getOpenedStat();
+            if (openedStat != null
+                    && (uid == -1 || uid == openedStat.uid())
+                    && (gid == -1 || gid == openedStat.gid())) {
+                return true;
+            }
+        }
         return false;
     }
 
