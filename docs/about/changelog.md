@@ -54,6 +54,8 @@ priorities and future plans.
 - Expand hashes in list-form I/O arguments and support read-write scalar handles for literal references.
 - Avoid an internal `fchown` error when an open file already has the requested owner and group.
 - Preserve `eof` lookahead and redirected `STDIN` behavior in diamond reads.
+- Resolve short `:via(name)` layers without loading a bare `name.pm` from `@INC`.
+- Parse punctuation hashes in subroutine calls, numeric-leading qualified package names, and `qr` expressions after prototyped blocks.
 - Run the full simple-fold interpreter contract without competing unit-test
   load, preserving its existing strict per-test timeout.
 - Tooling: added `make test-perl5-acceptance`, which runs the perl5 core suite
