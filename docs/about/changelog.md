@@ -26,6 +26,7 @@ priorities and future plans.
 - Data::Dumper preserves scalar integer context, implicit Unicode regex flags, v-string spelling, and Unicode glob escapes.
 - Imported module tests run from their distribution roots and return failure status when tests fail.
 - Regex: preserve zero-width retry state after failed `/gc` matches that keep `pos`.
+- Package all service provider entries in the standalone JAR.
 - DBD::SQLite now reports the SQLite version embedded in sqlite-jdbc 3.55.0.0.
 - Regex: Unicode 18 case folds (such as U+1DF95 and `ss`) now match in literals,
   classes and backreferences; Joni supplements the JCodings fold tables with the
