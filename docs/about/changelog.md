@@ -49,6 +49,7 @@ priorities and future plans.
 - `ExtUtils::MM->new` accepts hashref constructor attributes.
 - Normalize overflowing `POSIX::mktime` fields and provide the bundled `POSIX::getlogin` bridge.
 - Preserve Perl-compatible self-closing tag names in `HTML::Parser` callbacks.
+- Upgrade bundled `HTML::Parser`/`HTML::Entities` to 3.86, including entity self-reference and mutation semantics.
 - Add `Hash::Util::lock_hashref` and `unlock_hashref` support.
 - Preserve DBI `AutoCommit` state across `commit` and `rollback`.
 - Index pending strong releases by referent to avoid repeated scans.
