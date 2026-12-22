@@ -42,7 +42,7 @@ BEGIN {
 # Provide any methods that Makefile.PL might call on MM
 sub new {
     my $class = shift;
-    my %args = @_;
+    my %args = @_ == 1 && ref($_[0]) eq 'HASH' ? %{ $_[0] } : @_;
     bless \%args, $class;
 }
 
