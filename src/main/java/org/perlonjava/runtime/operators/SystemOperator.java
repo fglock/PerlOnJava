@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import static org.perlonjava.runtime.runtimetypes.GlobalContext.encodeSpecialVar;
@@ -316,6 +317,12 @@ public class SystemOperator {
             } else if (element instanceof RuntimeList list) {
                 // Recursively flatten list elements
                 result.addAll(flattenToStringList(list.elements));
+            } else if (element instanceof RuntimeHash hash) {
+                // Hashes in list context expand to alternating key/value arguments.
+                for (Map.Entry<String, RuntimeScalar> entry : hash.elements.entrySet()) {
+                    result.add(entry.getKey());
+                    result.add(entry.getValue().toString());
+                }
             } else {
                 result.add(element.toString());
             }

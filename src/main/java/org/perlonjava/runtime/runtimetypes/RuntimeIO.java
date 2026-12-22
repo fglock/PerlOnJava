@@ -1269,10 +1269,10 @@ public class RuntimeIO extends RuntimeScalar {
                         targetScalar.set(new RuntimeScalar());
                     }
                 } else if (mode.equals("+<")) {
-                    // Read/write and append modes need a writable referent too.
-                    // Besides enforcing that rule, this preserves tie FETCH/STORE
-                    // side effects at open time.
-                    targetScalar.set(targetScalar.toString());
+                    // Opening a read/write scalar handle reads the referent but
+                    // does not modify it. A read-only referent is valid here;
+                    // later writes through the handle still use scalar.set().
+                    targetScalar.toString();
                 }
             } catch (RuntimeException e) {
                 if (e.getMessage() != null && e.getMessage().contains("Modification of a read-only value attempted")) {
