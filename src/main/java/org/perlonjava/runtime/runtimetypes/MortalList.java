@@ -98,17 +98,45 @@ public class MortalList {
 
     private static void refreshBoundaryWork(LifecycleRuntimeState state) {
         synchronized (state) {
+            // A list-assignment queue is drained only by the frame that owns
+            // it. While execution is deeper than every owning frame the
+            // queues are not boundary work; frameExited() registers them
+            // again before an owning frame reaches its next boundary.
+            boolean queuesPending = !state.pendingTransientListAssignmentRhsByFrame.isEmpty();
+            boolean queuesParked = queuesPending && onlyOuterFramesOwnTransientQueues(state);
+            state.transientListAssignmentQueuesParked = queuesParked;
             boolean needed = !state.pending.isEmpty()
                     || !state.pendingTiedReleases.isEmpty()
                     || !state.pendingReturnedTiedReleases.isEmpty()
                     || !state.pendingIoReleases.isEmpty()
                     || !state.pendingUntrackedReturnOwnerReleases.isEmpty()
-                    || !state.pendingTransientListAssignmentRhsByFrame.isEmpty()
+                    || (queuesPending && !queuesParked)
                     || state.deferredCapturesMayBeReady;
             if (!needed && state.boundaryWorkRegistered.compareAndSet(true, false)) {
                 runtimesWithBoundaryWork.decrementAndGet();
             }
         }
+    }
+
+    private static boolean onlyOuterFramesOwnTransientQueues(LifecycleRuntimeState state) {
+        return RuntimeCode.currentExecutionDepth()
+                > state.pendingTransientListAssignmentMaxDepth;
+    }
+
+    /** Refresh registration after a boundary that found nothing to release. */
+    private static void refreshBoundaryWorkWhenIdle(LifecycleRuntimeState state) {
+        if (state.pendingTransientListAssignmentRhsByFrame.isEmpty()
+                || onlyOuterFramesOwnTransientQueues(state)) {
+            refreshBoundaryWork(state);
+        }
+    }
+
+    /** Register parked list-assignment queues once an owning frame can run again. */
+    static void frameExited(LifecycleRuntimeState state, int executionDepth) {
+        if (state == null || !state.transientListAssignmentQueuesParked) return;
+        if (executionDepth > state.pendingTransientListAssignmentMaxDepth) return;
+        state.transientListAssignmentQueuesParked = false;
+        markBoundaryWork(state);
     }
 
     static void noteBoundaryWork() {
@@ -843,7 +871,7 @@ public class MortalList {
             queue = state.obtainTransientListAssignmentQueue();
             if (reusing) LifecycleHotPathDiagnostics.transientRhsFrameQueueReused();
             else LifecycleHotPathDiagnostics.frameQueueAllocated();
-            state.pendingTransientListAssignmentRhsByFrame.put(frame, queue);
+            state.putTransientListAssignmentQueue(frame, queue);
         }
         queue.append(rhs, ++state.nextTransientListAssignmentSequence,
                 drainAtStatementBoundary);
@@ -860,7 +888,7 @@ public class MortalList {
                 new LifecycleRuntimeState.TransientListAssignmentFrame(
                         executionCode, executionDepth);
         LifecycleRuntimeState.TransientListAssignmentQueue sourceQueue =
-                state.pendingTransientListAssignmentRhsByFrame.remove(source);
+                state.removeTransientListAssignmentQueue(source);
         if (sourceQueue == null || sourceQueue.isEmpty()) {
             if (sourceQueue != null) state.recycleTransientListAssignmentQueue(sourceQueue);
             return;
@@ -872,9 +900,10 @@ public class MortalList {
         long nextBoundary = state.statementBoundarySequence + 1;
         LifecycleRuntimeState.TransientListAssignmentQueue targetQueue =
                 state.pendingTransientListAssignmentRhsByFrame.get(target);
+        markBoundaryWork(state);
         if (targetQueue == null) {
             sourceQueue.retagAll(nextBoundary);
-            state.pendingTransientListAssignmentRhsByFrame.put(target, sourceQueue);
+            state.putTransientListAssignmentQueue(target, sourceQueue);
         } else {
             sourceQueue.handoffTo(targetQueue, nextBoundary);
             state.recycleTransientListAssignmentQueue(sourceQueue);
@@ -899,8 +928,10 @@ public class MortalList {
                 LifecycleRuntimeState.TransientListAssignmentQueue> pending =
                 state.pendingTransientListAssignmentRhsByFrame;
         if (pending.isEmpty()) return false;
-        if (pending.size() > 4) return true;
         int executionDepth = RuntimeCode.currentExecutionDepth();
+        // Only an outer frame is waiting: this frame has nothing to drain.
+        if (executionDepth > state.pendingTransientListAssignmentMaxDepth) return false;
+        if (pending.size() > 4) return true;
         RuntimeCode executionCode = null;
         boolean codeResolved = false;
         for (LifecycleRuntimeState.TransientListAssignmentFrame key : pending.keySet()) {
@@ -947,7 +978,7 @@ public class MortalList {
         if (queue == null) return;
         queue.drainAtBoundary(state.statementBoundarySequence);
         if (queue.isEmpty()) {
-            state.pendingTransientListAssignmentRhsByFrame.remove(frame);
+            state.removeTransientListAssignmentQueue(frame);
             state.recycleTransientListAssignmentQueue(queue);
         }
     }
@@ -2144,10 +2175,7 @@ public class MortalList {
                 && state.pendingReturnedTiedReleases.isEmpty()
                 && !transientQueueDue) {
             processReadyDeferredCaptures(state);
-            // A non-empty queue keeps boundary work registered regardless.
-            if (state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
-                refreshBoundaryWork(state);
-            }
+            refreshBoundaryWorkWhenIdle(state);
             return;
         }
         state.flushing = true;
@@ -2385,10 +2413,7 @@ public class MortalList {
                 && state.pendingUntrackedReturnOwnerReleases.isEmpty()
                 && !transientQueueDue) {
             processReadyDeferredCaptures(state);
-            // A non-empty queue keeps boundary work registered regardless.
-            if (state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
-                refreshBoundaryWork(state);
-            }
+            refreshBoundaryWorkWhenIdle(state);
             return;
         }
         int mark = state.hasMortalMarks() ? state.marks[state.markDepth - 1] : 0;
@@ -2403,9 +2428,7 @@ public class MortalList {
                 && state.pendingUntrackedReturnOwnerReleases.size() <= untrackedReturnOwnerMark
                 && !transientQueueDue) {
             processReadyDeferredCaptures(state);
-            if (state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
-                refreshBoundaryWork(state);
-            }
+            refreshBoundaryWorkWhenIdle(state);
             return;
         }
         state.flushing = true;

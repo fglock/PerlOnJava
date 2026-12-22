@@ -345,7 +345,39 @@ final class LifecycleRuntimeState {
     final Map<TransientListAssignmentFrame,
             TransientListAssignmentQueue> pendingTransientListAssignmentRhsByFrame =
             new HashMap<>();
+    // Deepest execution depth with a pending queue, or -1 when none is
+    // pending. A frame deeper than this owns no queue, which lets statement
+    // boundaries in nested calls skip the map while an outer frame waits.
+    int pendingTransientListAssignmentMaxDepth = -1;
+    // Set when boundary-work registration was dropped although queues remain,
+    // because every remaining queue belongs to a frame below the executing
+    // one. Leaving a frame re-registers once such a frame can run again.
+    boolean transientListAssignmentQueuesParked;
     TransientListAssignmentQueue reusableTransientListAssignmentQueues;
+
+    void putTransientListAssignmentQueue(
+            TransientListAssignmentFrame frame, TransientListAssignmentQueue queue) {
+        pendingTransientListAssignmentRhsByFrame.put(frame, queue);
+        if (frame.executionDepth > pendingTransientListAssignmentMaxDepth) {
+            pendingTransientListAssignmentMaxDepth = frame.executionDepth;
+        }
+    }
+
+    TransientListAssignmentQueue removeTransientListAssignmentQueue(
+            TransientListAssignmentFrame frame) {
+        TransientListAssignmentQueue queue =
+                pendingTransientListAssignmentRhsByFrame.remove(frame);
+        if (queue != null
+                && frame.executionDepth == pendingTransientListAssignmentMaxDepth) {
+            int maxDepth = -1;
+            for (TransientListAssignmentFrame pending
+                    : pendingTransientListAssignmentRhsByFrame.keySet()) {
+                if (pending.executionDepth > maxDepth) maxDepth = pending.executionDepth;
+            }
+            pendingTransientListAssignmentMaxDepth = maxDepth;
+        }
+        return queue;
+    }
 
     TransientListAssignmentQueue obtainTransientListAssignmentQueue() {
         TransientListAssignmentQueue queue = reusableTransientListAssignmentQueues;
@@ -528,6 +560,8 @@ final class LifecycleRuntimeState {
                 queue.collectPending(pendingRhs);
             }
             pendingTransientListAssignmentRhsByFrame.clear();
+            pendingTransientListAssignmentMaxDepth = -1;
+            transientListAssignmentQueuesParked = false;
             reusableTransientListAssignmentQueues = null;
             pendingRhs.sort((left, right) -> Long.compare(
                     right.enqueueSequence, left.enqueueSequence));
