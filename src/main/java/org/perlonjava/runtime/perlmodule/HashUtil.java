@@ -36,6 +36,8 @@ public class HashUtil extends PerlModuleBase {
             hashUtil.registerMethod("unlock_keys", "unlock_keys", "\\%@");
             hashUtil.registerMethod("lock_hash", "lock_hash", "\\%");
             hashUtil.registerMethod("unlock_hash", "unlock_hash", "\\%");
+            hashUtil.registerMethod("lock_hashref", "lock_hashref", "$");
+            hashUtil.registerMethod("unlock_hashref", "unlock_hashref", "$");
             hashUtil.registerMethod("lock_value", "lock_value", "\\%$");
             hashUtil.registerMethod("unlock_value", "unlock_value", "\\%$");
             hashUtil.registerMethod("lock_keys_plus", "lock_keys_plus", "\\%;@");
@@ -299,6 +301,15 @@ public class HashUtil extends PerlModuleBase {
             return hash;
         }
         return arg.hashDeref();
+    }
+
+
+    public static RuntimeList lock_hashref(RuntimeArray args, int ctx) {
+        return lock_hash(args, ctx);
+    }
+
+    public static RuntimeList unlock_hashref(RuntimeArray args, int ctx) {
+        return unlock_hash(args, ctx);
     }
 
     public static RuntimeList hashref_locked(RuntimeArray args, int ctx) {
