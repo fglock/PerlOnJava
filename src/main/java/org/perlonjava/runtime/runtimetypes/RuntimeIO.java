@@ -895,8 +895,17 @@ public class RuntimeIO extends RuntimeScalar {
                 // ">-" or just ">" means stdout
                 fh.replaceIOHandle(new CustomOutputStreamHandle(System.out));
             } else {
-                // "<-" or just "<" means stdin
-                fh.replaceIOHandle(new StandardIO(System.in));
+                // "<-" or just "<" follows the current Perl STDIN handle,
+                // which may have been reopened or redirected by the program.
+                RuntimeIO stdin = getGlobalIO("main::STDIN").getRuntimeIO();
+                if (stdin != null && stdin.ioHandle != null
+                        && !(stdin.ioHandle instanceof ClosedIOHandle)) {
+                    BorrowedIOHandle[] pair = BorrowedIOHandle.createPair(stdin.ioHandle);
+                    stdin.replaceIOHandle(pair[0]);
+                    fh.replaceIOHandle(pair[1]);
+                } else {
+                    fh.replaceIOHandle(new StandardIO(System.in));
+                }
             }
             return fh;
         } else {

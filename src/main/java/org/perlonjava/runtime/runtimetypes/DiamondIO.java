@@ -655,10 +655,21 @@ public class DiamondIO {
             return RuntimeScalarCache.scalarTrue;
         }
 
-        // Pending @ARGV entries guarantee that argumentless eof() is false;
-        // this is what lets eof() look ahead across diamond file boundaries.
+        // The first argumentless eof() selects the first pending source without
+        // consuming a line, as Perl does. Later pending sources keep eof() false
+        // until the active reader reaches their boundary.
         if (!argv.isEmpty()) {
+            if (state.currentReader == null && !openNextFile()) {
+                return RuntimeScalarCache.scalarTrue;
+            }
             return RuntimeScalarCache.scalarFalse;
+        }
+
+        // Once a traversal that started from explicit file arguments has
+        // drained them, eof() must not switch to STDIN. The empty-@ARGV
+        // fallback applies only when the traversal itself began on STDIN.
+        if (state.eofReached && !state.argvWasInitiallyEmpty) {
+            return RuntimeScalarCache.scalarTrue;
         }
 
         // With an empty @ARGV, diamond is defined in terms of the current
