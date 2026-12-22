@@ -41,6 +41,7 @@ public class POSIX extends PerlModuleBase {
             module.registerMethod("_getgid", "getgid", null);
             module.registerMethod("_getegid", "getegid", null);
             module.registerMethod("_getgroups", "getgroups", null);
+            module.registerMethod("_getlogin", "getlogin", null);
             module.registerMethod("_setuid", "setuid", null);
             module.registerMethod("_setgid", "setgid", null);
             module.registerMethod("_pathconf", "pathconf", null);
@@ -472,6 +473,10 @@ public class POSIX extends PerlModuleBase {
             return Time.alarm(ctx).getList();
         }
         return Time.alarm(ctx, args.get(0)).getList();
+    }
+
+    public static RuntimeList getlogin(RuntimeArray args, int ctx) {
+        return org.perlonjava.runtime.nativ.ExtendedNativeUtils.getlogin(ctx).getList();
     }
 
     public static RuntimeList getpid(RuntimeArray args, int ctx) {
