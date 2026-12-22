@@ -50,6 +50,10 @@ priorities and future plans.
 - Add `Hash::Util::lock_hashref` and `unlock_hashref` support.
 - Preserve DBI `AutoCommit` state across `commit` and `rollback`.
 - Index pending strong releases by referent to avoid repeated scans.
+- Preserve filesystem byte semantics for `readdir` results.
+- Expand hashes in list-form I/O arguments and support read-write scalar handles for literal references.
+- Avoid an internal `fchown` error when an open file already has the requested owner and group.
+- Preserve `eof` lookahead and redirected `STDIN` behavior in diamond reads.
 - Run the full simple-fold interpreter contract without competing unit-test
   load, preserving its existing strict per-test timeout.
 - Tooling: added `make test-perl5-acceptance`, which runs the perl5 core suite
