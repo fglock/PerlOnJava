@@ -584,6 +584,13 @@ public class ModuleOperators {
                         jarPrefetchedBytes = null;
                     }
                 }
+                if (fullName == null) {
+                    // An explicit JAR label names one resource. If it is
+                    // absent, do not reinterpret it as a relative filesystem
+                    // name or probe an adjacent .pmc path through @INC.
+                    GlobalVariable.setGlobalVariable("main::!", "No such file or directory");
+                    return new RuntimeScalar(); // return undef
+                }
             }
 
             // Check if the filename is an absolute path or starts with ./ or ../
