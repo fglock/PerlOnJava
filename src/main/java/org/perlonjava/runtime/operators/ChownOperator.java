@@ -95,10 +95,10 @@ public class ChownOperator {
                             continue;
                         }
                         if (fileHandle != null) {
-                            result = changeFilehandleOwnership(fileHandle, uid, gid);
-                            if (!result) {
+                            if (!supportsFilehandleOwnership(fileHandle)) {
                                 throw new PerlCompilerException("The fchown function is unimplemented");
                             }
+                            result = changeFilehandleOwnership(fileHandle, uid, gid);
                         }
                     } else {// Regular filename case
                         if (SystemUtils.osIsWindows()) {
@@ -274,8 +274,22 @@ public class ChownOperator {
                     && (gid == -1 || gid == openedStat.gid())) {
                 return true;
             }
+            Path filePath = channel.getFilePath();
+            if (filePath != null) {
+                // FileChannel exposes no native descriptor here, so ownership
+                // changes are limited to the path still naming the open file.
+                return SystemUtils.osIsWindows()
+                        ? changeOwnershipWindows(filePath.toString(), uid, gid)
+                        : changeOwnershipUnix(filePath.toString(), uid, gid);
+            }
         }
         return false;
+    }
+
+    /** True when the open handle has a path-backed ownership operation. */
+    private static boolean supportsFilehandleOwnership(RuntimeIO filehandle) {
+        return filehandle.ioHandle instanceof org.perlonjava.runtime.io.CustomFileChannel channel
+                && channel.getFilePath() != null;
     }
 
     /**
