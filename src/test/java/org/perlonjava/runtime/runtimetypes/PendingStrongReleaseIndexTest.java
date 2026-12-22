@@ -19,9 +19,11 @@ class PendingStrongReleaseIndexTest {
                 MortalList.setActive(true);
                 MortalList.pushMark();
                 List<RuntimeHash> referents = new ArrayList<>();
+                List<RuntimeScalar> retainedReferences = new ArrayList<>();
                 for (int i = 0; i < 512; i++) {
                     RuntimeHash referent = new RuntimeHash();
                     referents.add(referent);
+                    retainedReferences.add(referent.createAnonymousReference());
                     MortalList.deferBlessTemporary(referent, false);
                     if ((i & 31) == 0) MortalList.deferBlessTemporary(referent, false);
                 }
