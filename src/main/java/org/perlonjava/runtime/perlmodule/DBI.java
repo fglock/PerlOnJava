@@ -1123,8 +1123,6 @@ public class DBI extends PerlModuleBase {
         return executeWithErrorHandling(() -> {
             Connection conn = connection(dbh, "commit");
             conn.commit();
-            conn.setAutoCommit(true);
-            dbh.put("AutoCommit", new RuntimeScalar(true));
             return scalarTrue.getList();
         }, dbh, "commit");
     }
@@ -1135,8 +1133,6 @@ public class DBI extends PerlModuleBase {
         return executeWithErrorHandling(() -> {
             Connection conn = connection(dbh, "rollback");
             conn.rollback();
-            conn.setAutoCommit(true);
-            dbh.put("AutoCommit", new RuntimeScalar(true));
             return scalarTrue.getList();
         }, dbh, "rollback");
     }
