@@ -22,6 +22,7 @@ priorities and future plans.
 - Storable reports unsupported stored reference types without adding a non-Perl error prefix.
 - Runtime `strict` and `warnings` imports update and restore caller-local hints.
 - `require` no longer treats virtual JAR module names as Windows filesystem paths.
+- Interpreter deparse source lookup skips virtual and eval `#line` labels.
 - Keep evalbytes compile-time hints isolated from runtime pragma imports and preserve the caller's runtime `%^H`.
 - `caller` reports the logical call-site package through wrapped calls.
 - Data::Dumper preserves scalar integer context, implicit Unicode regex flags, v-string spelling, and Unicode glob escapes.

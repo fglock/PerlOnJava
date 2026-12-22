@@ -19,6 +19,7 @@ import org.perlonjava.runtime.perlmodule.Strict;
 import org.perlonjava.runtime.runtimetypes.*;
 
 import java.math.BigInteger;
+import java.nio.file.InvalidPathException;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -8442,8 +8443,21 @@ public class BytecodeCompiler implements Visitor {
         // sourceName is synthetic.
         String deparseSourceName = loc.fileName() == null
                 ? sourceName : loc.fileName();
-        java.nio.file.Path deparsePath = deparseSourceName == null
-                ? null : RuntimeIO.resolvePath(deparseSourceName, "B::Deparse");
+        // #line can assign virtual labels such as jar:PERL5LIB/strict.pm or
+        // Test::Builder's "(eval in cmp_ok) <caller-file>". They identify
+        // source locations, but are not host paths that B::Deparse can read.
+        if (deparseSourceName == null || deparseSourceName.startsWith("(eval ")
+                || Jar.isJarPath(deparseSourceName)) {
+            return;
+        }
+        java.nio.file.Path deparsePath;
+        try {
+            deparsePath = RuntimeIO.resolvePath(deparseSourceName, "B::Deparse");
+        } catch (InvalidPathException ignored) {
+            // Source labels may be valid Perl locations but invalid paths for
+            // the host provider. Source-span lookup is optional metadata.
+            return;
+        }
         if (deparsePath == null || !deparsePath.toFile().isFile()) {
             return;
         }
