@@ -6,11 +6,29 @@ use XSLoader;
 use Exporter 'import';
 
 our $VERSION = '1.643';
+our @ISA = ('Exporter');
 our $stderr = 2000000000;
 our ($err, $errstr, $state, $TraceLevel, $TraceOutput);
 our ($ACTIVE_FETCH_FREETMPS_RUNNING, $DDL_CLEANUP_RUNNING);
 our $DBI_DB_DO;
 our %InstalledDrivers;
+our %DBI_methods = (
+    common => { map { $_ => 1 } qw(
+            CLEAR DELETE DESTROY EXISTS FETCH FETCH_many FIRSTKEY NEXTKEY STORE can
+            debug dump_handle err errstr func parse_trace_flag parse_trace_flags
+            private_attribute_info private_data set_err state swap_inner_handle
+            trace trace_msg visit_child_handles
+        ) },
+    db => { map { $_ => 1 } qw(
+            begin_work clone column_info commit connected data_sources disconnect do
+            foreign_key_info get_info last_insert_id ping prepare prepare_cached
+            preparse primary_key primary_key_info quote quote_identifier rollback rows
+            selectall_array selectall_arrayref selectall_hashref selectcol_arrayref
+            selectrow_array selectrow_arrayref selectrow_hashref statistics_info
+            table_info tables take_imp_data type_info type_info_all
+        ) },
+);
+
 our $SqlEngineStorePatched;
 our $AnyDataDestroyPatched;
 our $SqlStatementTermPatched;
@@ -997,7 +1015,7 @@ sub parse_dsn {
             my $dbh = $drh->connect($rest, $user, $pass, $attr);
             if ($dbh) {
                 _init_handle_attrs($dbh, $attr);
-                $dbh->{Name} = $rest if !exists $dbh->{Name};
+                $dbh->{Name} = $rest;
                 $dbh->{Driver} = $drh if !exists $dbh->{Driver};
                 _apply_root_class($dbh, $attr);
             }
@@ -1490,6 +1508,12 @@ sub fetchall_hashref {
     }
 
     return \%results;
+}
+
+sub selectall_array {
+    my ($dbh, $statement, $attr, @bind_values) = @_;
+    my $rows = $dbh->selectall_arrayref($statement, $attr, @bind_values);
+    return wantarray ? @$rows : scalar @$rows;
 }
 
 sub selectall_arrayref {
