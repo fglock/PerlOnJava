@@ -192,6 +192,8 @@ public final class ExecutionRuntimeState {
 
     final ArrayList<Object> myVarCleanupStack = new ArrayList<>();
     final java.util.Map<Object, Integer> registeredMyVarCounts = new IdentityTokenMap<>();
+    Object lastRegisteredMyVarQuery;
+    boolean lastRegisteredMyVarQueryResult;
     /** Optional diagnostic count of lexical cells examined by caller-frame checks. */
     boolean countCallerLexicalVisits;
     long callerLexicalVisits;
