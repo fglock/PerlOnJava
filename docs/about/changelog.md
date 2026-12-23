@@ -10,6 +10,7 @@ priorities and future plans.
 - Stop a list assignment such as `my ($x, $y) = f()` from slowing every
   statement in the calls that follow it in the same subroutine.
 - Add bundled POSIX `strtol`, `fmax` and `fmin` compatibility.
+- Preserve exact integers and byte-string flags in scalar operations, `pack` and decimal version numification.
 - Add a constrained Java SPI for external parser keyword providers.
 - Add scalar `Variable::Magic` set callbacks for XS-dependent modules.
 - Release exception payloads when `Syntax::Keyword::Try` catch variables leave
