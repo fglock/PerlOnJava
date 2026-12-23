@@ -27,6 +27,7 @@ gradle/*
 !gradle/wrapper/gradle-wrapper.jar
 !gradle/wrapper/gradle-wrapper.properties
 .idea/
+.claude/
 .cursor/
 .cursorj/
 *.iml
