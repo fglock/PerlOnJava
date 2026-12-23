@@ -137,7 +137,11 @@ public class MathOperators {
             if (baseValue.signum() == 0) return integerResult(BigInteger.ZERO);
             return integerResult(exponentValue.testBit(0) ? BigInteger.ONE.negate() : BigInteger.ONE);
         }
-        return integerResult(baseValue.pow(exponentValue.intValue()));
+        BigInteger result = baseValue.pow(exponentValue.intValue());
+        if (result.compareTo(MIN_IV) < 0 || result.compareTo(BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
+            return null;
+        }
+        return integerResult(result);
     }
 
     private static RuntimeScalar exactIntegralProduct(RuntimeScalar left,
@@ -214,14 +218,24 @@ public class MathOperators {
         };
         arg1 = warn ? arg1.getNumberWarn(context) : arg1.getNumber(context);
         arg2 = warn ? arg2.getNumberWarn(context) : arg2.getNumber(context);
-        long a = arg1.getLong();
-        long b = arg2.getLong();
+        long a = integerModeLong(arg1);
+        long b = integerModeLong(arg2);
         long result = switch (operation) {
             case ADD -> a + b;
             case SUBTRACT -> a - b;
             case MULTIPLY -> a * b;
         };
         return new RuntimeScalar(result);
+    }
+
+    private static long integerModeLong(RuntimeScalar value) {
+        if (value.type == DOUBLE) {
+            double number = value.getDouble();
+            if (number >= 0x1.0p63 && number < 0x1.0p64 && number == Math.rint(number)) {
+                return new java.math.BigDecimal(number).toBigInteger().longValue();
+            }
+        }
+        return value.getLong();
     }
 
     public static RuntimeScalar integerAdd(RuntimeScalar arg1, RuntimeScalar arg2) {

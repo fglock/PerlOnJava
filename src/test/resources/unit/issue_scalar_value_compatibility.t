@@ -29,6 +29,22 @@ use Test::More;
 }
 
 {
+    no warnings;
+    use integer;
+
+    is(2 ** 63 - 1, '9223372036854775807',
+        'warning-free integer exponentiation preserves IV_MAX');
+}
+
+{
+    use B ();
+
+    my $power = 2 ** 63;
+    ok(B::svref_2object(\$power)->FLAGS & B::SVp_NOK(),
+        'power outside signed IV range retains NV flags');
+}
+
+{
     use B ();
 
     my $integer = 1;
