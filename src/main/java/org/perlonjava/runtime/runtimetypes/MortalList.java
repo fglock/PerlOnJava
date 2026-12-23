@@ -333,10 +333,16 @@ public class MortalList {
      */
     static boolean hasPendingStrongReleaseFor(RuntimeBase referent) {
         if (referent == null) return false;
-        for (RuntimeBase pending : state().pending) {
-            if (pending == referent) return true;
+        return state().pendingStrongReleaseCounts.containsKey(referent);
+    }
+
+    private static void removePendingBaseAt(LifecycleRuntimeState state, int index) {
+        RuntimeBase base = state.pending.remove(index);
+        Integer count = state.pendingStrongReleaseCounts.get(base);
+        if (count != null) {
+            if (count == 1) state.pendingStrongReleaseCounts.remove(base);
+            else state.pendingStrongReleaseCounts.put(base, count - 1);
         }
-        return false;
     }
 
     /** Whether this referent still has its first-bless mortal owner queued. */
@@ -449,7 +455,8 @@ public class MortalList {
 
     private static PendingOwnerEntry removePendingOwnerEntry(
             LifecycleRuntimeState state, int index) {
-        RuntimeBase base = state.pending.remove(index);
+        RuntimeBase base = state.pending.get(index);
+        removePendingBaseAt(state, index);
         RuntimeBase.PendingOwnerRelease ownerRelease =
                 state.pendingOwnerReleases.remove(index);
         state.pendingOwnerScalars.remove(index);
@@ -806,6 +813,7 @@ public class MortalList {
         Object argumentFrame = RuntimeCode.argumentAliasFrameForOwner(ownerScalar);
         synchronized (state) {
             state.pending.add(base);
+            state.pendingStrongReleaseCounts.merge(base, 1, Integer::sum);
             state.pendingOwnerReleases.add(ownerRelease);
             state.pendingOwnerScalars.add(ownerScalar == null ? null
                     : new java.lang.ref.WeakReference<>(ownerScalar));
@@ -2185,6 +2193,7 @@ public class MortalList {
             processDeferredEntriesFrom(0, 0, 0, 0);
             releaseReturnedTiedHandlers(state);
             state.pending.clear();
+            state.pendingStrongReleaseCounts.clear();
             state.pendingOwnerReleases.clear();
             state.pendingOwnerScalars.clear();
             state.pendingArgumentFrames.clear();
@@ -2256,7 +2265,7 @@ public class MortalList {
         // Truncate the pending list back to startIdx to mark these entries
         // as processed. Outer flush won't re-process them.
         while (state.pending.size() > startIdx) {
-            state.pending.remove(state.pending.size() - 1);
+            removePendingBaseAt(state, state.pending.size() - 1);
             state.pendingOwnerReleases.remove(state.pendingOwnerReleases.size() - 1);
             state.pendingOwnerScalars.remove(state.pendingOwnerScalars.size() - 1);
             state.pendingArgumentFrames.remove(state.pendingArgumentFrames.size() - 1);
@@ -2310,7 +2319,7 @@ public class MortalList {
                 RuntimeBase.PendingOwnerRelease ownerRelease =
                         state.pendingOwnerReleases.get(i);
                 String transientOwnerKind = state.pendingTransientOwnerKinds.get(i);
-                state.pending.remove(i);
+                removePendingBaseAt(state, i);
                 state.pendingOwnerReleases.remove(i);
                 state.pendingOwnerScalars.remove(i);
                 state.pendingArgumentFrames.remove(i);
@@ -2437,7 +2446,7 @@ public class MortalList {
             processDeferredEntriesFrom(mark, tiedMark, ioMark, untrackedReturnOwnerMark);
             // Remove only entries above the mark
             while (state.pending.size() > mark) {
-                state.pending.removeLast();
+                removePendingBaseAt(state, state.pending.size() - 1);
                 state.pendingOwnerReleases.removeLast();
                 state.pendingOwnerScalars.removeLast();
                 state.pendingArgumentFrames.removeLast();
@@ -2530,7 +2539,7 @@ public class MortalList {
         processDeferredEntriesFrom(mark, tiedMark, ioMark, untrackedReturnOwnerMark);
         // Remove only the entries we processed (keep entries before mark)
         while (state.pending.size() > mark) {
-            state.pending.removeLast();
+            removePendingBaseAt(state, state.pending.size() - 1);
             state.pendingOwnerReleases.removeLast();
             state.pendingOwnerScalars.removeLast();
             state.pendingArgumentFrames.removeLast();

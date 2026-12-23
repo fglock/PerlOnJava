@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Use identity counts to check pending strong releases without scanning the full queue.
 - Stop a list assignment such as `my ($x, $y) = f()` from slowing every
   statement in the calls that follow it in the same subroutine.
 - Add a constrained Java SPI for external parser keyword providers.
