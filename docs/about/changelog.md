@@ -9,6 +9,7 @@ priorities and future plans.
 - Use identity counts to check pending strong releases without scanning the full queue.
 - Stop a list assignment such as `my ($x, $y) = f()` from slowing every
   statement in the calls that follow it in the same subroutine.
+- Add bundled POSIX `strtol`, `fmax` and `fmin` compatibility.
 - Add a constrained Java SPI for external parser keyword providers.
 - Add scalar `Variable::Magic` set callbacks for XS-dependent modules.
 - Release exception payloads when `Syntax::Keyword::Try` catch variables leave
