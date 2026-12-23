@@ -12,8 +12,10 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarCache.*;
 
 import javax.xml.namespace.NamespaceContext;
 import javax.xml.namespace.QName;
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.SAXParserFactory;
 import javax.xml.transform.*;
 import javax.xml.transform.dom.*;
 import javax.xml.transform.stream.*;
@@ -22,6 +24,8 @@ import javax.xml.validation.Validator;
 import javax.xml.xpath.*;
 import org.w3c.dom.*;
 import org.xml.sax.*;
+import org.xml.sax.ext.DeclHandler;
+import org.xml.sax.helpers.DefaultHandler;
 
 import java.io.*;
 import java.net.URI;
@@ -51,8 +55,12 @@ public class XMLLibXML extends PerlModuleBase {
     private static final String XPC_KEY  = "_xpc_state";
     private static final String READER_KEY = "_reader_state";
     private static final String RELAXNG_KEY = "_relaxng_schema";
+    private static final String XSD_KEY = "_xsd_schema";
+    private static final String UDATA_INTERNAL_ENTITIES = "org.perlonjava.XMLLibXML.internalEntities";
     private static final String XMLNS_NAMESPACE_URI = "http://www.w3.org/2000/xmlns/";
     private static final String DEVEL_NODE_TOKEN_KEY = "org.perlonjava.XMLLibXML.nodeToken";
+    private static final Pattern XML_ENTITY_REFERENCE =
+        Pattern.compile("&(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z_:][A-Za-z0-9_.:-]*);");
     private static final AtomicLong NEXT_DEVEL_NODE_TOKEN = new AtomicLong(1);
     private static final ReferenceQueue<Node> DEVEL_NODE_QUEUE = new ReferenceQueue<>();
     private static final Map<Long, DevelNodeReference> DEVEL_NODES = new HashMap<>();
@@ -472,6 +480,13 @@ public class XMLLibXML extends PerlModuleBase {
             module.registerMethodInPackage(rngPkg, "parse_document", "relaxNGParseDocument");
             module.registerMethodInPackage(rngPkg, "validate", "relaxNGValidate");
 
+            // XML Schema uses the JDK's W3C XML Schema implementation. Keep it
+            // separate from Relax NG, which is backed by Jing above.
+            String schemaPkg = "XML::LibXML::Schema";
+            module.registerMethodInPackage(schemaPkg, "parse_buffer", "xsdParseBuffer");
+            module.registerMethodInPackage(schemaPkg, "parse_location", "xsdParseLocation");
+            module.registerMethodInPackage(schemaPkg, "validate", "xsdValidate");
+
             setupISA();
 
         } catch (NoSuchMethodException e) {
@@ -631,6 +646,25 @@ public class XMLLibXML extends PerlModuleBase {
         return new com.thaiopensource.relaxng.jaxp.XMLSyntaxSchemaFactory().newSchema(source);
     }
 
+    private static RuntimeScalar wrapXsd(Schema schema) {
+        RuntimeHash hash = new RuntimeHash();
+        hash.put(XSD_KEY, new RuntimeScalar(schema));
+        RuntimeScalar ref = hash.createReferenceWithTrackedElements();
+        return ReferenceOperators.bless(ref, new RuntimeScalar("XML::LibXML::Schema"));
+    }
+
+    private static Schema getXsd(RuntimeScalar self) {
+        RuntimeScalar state = self.hashDerefRaw().get(XSD_KEY);
+        if (state != null && state.type == RuntimeScalarType.JAVAOBJECT
+                && state.value instanceof Schema schema) return schema;
+        throw new PerlDieException(new RuntimeScalar("Invalid XML::LibXML::Schema object\n"));
+    }
+
+    private static Schema compileXsd(Source source) throws SAXException {
+        return javax.xml.validation.SchemaFactory
+            .newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI).newSchema(source);
+    }
+
     private static RuntimeList relaxNGError(Exception error) {
         Throwable cause = error;
         while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
@@ -667,6 +701,33 @@ public class XMLLibXML extends PerlModuleBase {
     public static RuntimeList relaxNGValidate(RuntimeArray args, int ctx) {
         try {
             Validator validator = getRelaxNG(args.get(0)).newValidator();
+            String documentText = serializeNode(getNode(args.get(1)), false, true);
+            validator.validate(new StreamSource(new StringReader(documentText)));
+            return scalarZero.getList();
+        } catch (Exception e) {
+            return relaxNGError(e);
+        }
+    }
+
+    public static RuntimeList xsdParseBuffer(RuntimeArray args, int ctx) {
+        try {
+            return wrapXsd(compileXsd(new StreamSource(new StringReader(args.get(1).toString())))).getList();
+        } catch (Exception e) {
+            return relaxNGError(e);
+        }
+    }
+
+    public static RuntimeList xsdParseLocation(RuntimeArray args, int ctx) {
+        try {
+            return wrapXsd(compileXsd(new StreamSource(args.get(1).toString()))).getList();
+        } catch (Exception e) {
+            return relaxNGError(e);
+        }
+    }
+
+    public static RuntimeList xsdValidate(RuntimeArray args, int ctx) {
+        try {
+            Validator validator = getXsd(args.get(0)).newValidator();
             String documentText = serializeNode(getNode(args.get(1)), false, true);
             validator.validate(new StreamSource(new StringReader(documentText)));
             return scalarZero.getList();
@@ -802,6 +863,105 @@ public class XMLLibXML extends PerlModuleBase {
             }
         }
         return false;
+    }
+
+    private static Map<String, String> collectInternalEntityDeclarations(String xml) {
+        if (!xml.contains("<!ENTITY")) return Collections.emptyMap();
+        return collectInternalEntityDeclarations(new InputSource(new StringReader(xml)));
+    }
+
+    private static Map<String, String> collectInternalEntityDeclarations(File file) {
+        try (FileInputStream input = new FileInputStream(file)) {
+            InputSource source = new InputSource(input);
+            source.setSystemId(file.toURI().toString());
+            return collectInternalEntityDeclarations(source);
+        } catch (IOException ignored) {
+            return Collections.emptyMap();
+        }
+    }
+
+    private static Map<String, String> collectInternalEntityDeclarations(InputSource source) {
+        Map<String, String> entities = new HashMap<>();
+        try {
+            SAXParserFactory factory = SAXParserFactory.newInstance();
+            factory.setNamespaceAware(true);
+            XMLReader reader = factory.newSAXParser().getXMLReader();
+            reader.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+            reader.setContentHandler(new DefaultHandler());
+            reader.setProperty("http://xml.org/sax/properties/declaration-handler", (DeclHandler) new DeclHandler() {
+                public void elementDecl(String name, String model) {}
+                public void attributeDecl(String eName, String aName, String type, String mode, String value) {}
+                public void internalEntityDecl(String name, String value) {
+                    if (!name.startsWith("%")) entities.put(name, value);
+                }
+                public void externalEntityDecl(String name, String publicId, String systemId) {}
+            });
+            reader.parse(source);
+        } catch (Exception ignored) {
+            return Collections.emptyMap();
+        }
+        return entities;
+    }
+
+    private static String textContentWithEntities(Node node, Map<String, String> entities,
+                                                   Set<String> resolving) {
+        if (node.getNodeType() == Node.ENTITY_REFERENCE_NODE) {
+            String name = node.getNodeName();
+            String replacement = entities.get(name);
+            if (replacement == null || !resolving.add(name)) return "";
+            try {
+                return expandEntityReferences(replacement, entities, resolving);
+            } finally {
+                resolving.remove(name);
+            }
+        }
+        if (node.getNodeType() == Node.TEXT_NODE || node.getNodeType() == Node.CDATA_SECTION_NODE) {
+            return node.getNodeValue();
+        }
+        StringBuilder text = new StringBuilder();
+        NodeList children = node.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            text.append(textContentWithEntities(children.item(i), entities, resolving));
+        }
+        return text.toString();
+    }
+
+    private static String expandEntityReferences(String value, Map<String, String> entities,
+                                                 Set<String> resolving) {
+        Matcher matcher = XML_ENTITY_REFERENCE.matcher(value);
+        StringBuilder expanded = new StringBuilder();
+        int previous = 0;
+        while (matcher.find()) {
+            expanded.append(value, previous, matcher.start());
+            String reference = matcher.group(1);
+            if (reference.startsWith("#x")) {
+                expanded.appendCodePoint(Integer.parseInt(reference.substring(2), 16));
+            } else if (reference.startsWith("#")) {
+                expanded.appendCodePoint(Integer.parseInt(reference.substring(1)));
+            } else if (reference.equals("amp")) {
+                expanded.append('&');
+            } else if (reference.equals("lt")) {
+                expanded.append('<');
+            } else if (reference.equals("gt")) {
+                expanded.append('>');
+            } else if (reference.equals("quot")) {
+                expanded.append('"');
+            } else if (reference.equals("apos")) {
+                expanded.append('\'');
+            } else {
+                String nested = entities.get(reference);
+                if (nested != null && resolving.add(reference)) {
+                    try {
+                        expanded.append(expandEntityReferences(nested, entities, resolving));
+                    } finally {
+                        resolving.remove(reference);
+                    }
+                }
+            }
+            previous = matcher.end();
+        }
+        expanded.append(value, previous, value.length());
+        return expanded.toString();
     }
 
     /**
@@ -1315,6 +1475,7 @@ public class XMLLibXML extends PerlModuleBase {
                 source.setSystemId(args.get(2).toString());
             }
             doc = db.parse(source);
+            doc.setUserData(UDATA_INTERNAL_ENTITIES, collectInternalEntityDeclarations(xmlStr), null);
             recordParsedAttributeOrder(doc, xmlStr);
             if (!opts.keepBlanks) stripBlankTextNodes(doc);
             // Store detected encoding in user data for getEncoding() calls
@@ -1466,6 +1627,7 @@ public class XMLLibXML extends PerlModuleBase {
         try {
             DocumentBuilder db = newBuilder(opts);
             Document doc = db.parse(f);
+            doc.setUserData(UDATA_INTERNAL_ENTITIES, collectInternalEntityDeclarations(f), null);
             if (!opts.keepBlanks) stripBlankTextNodes(doc);
             doc.setDocumentURI(f.toURI().toString());
             return wrapNode(doc).getList();
@@ -1522,6 +1684,7 @@ public class XMLLibXML extends PerlModuleBase {
         try {
             DocumentBuilder db = newBuilder(opts);
             Document doc = db.parse(new InputSource(new StringReader(xmlStr)));
+            doc.setUserData(UDATA_INTERNAL_ENTITIES, collectInternalEntityDeclarations(xmlStr), null);
             if (!opts.keepBlanks) stripBlankTextNodes(doc);
             return wrapNode(doc).getList();
         } catch (SAXParseException e) {
@@ -2950,7 +3113,15 @@ public class XMLLibXML extends PerlModuleBase {
     }
 
     public static RuntimeList textContent(RuntimeArray args, int ctx) {
-        String tc = getNode(args.get(0)).getTextContent();
+        Node node = getNode(args.get(0));
+        String tc = node.getTextContent();
+        if (hasEntityReferenceNodes(node)) {
+            Node document = node instanceof Document ? node : node.getOwnerDocument();
+            @SuppressWarnings("unchecked")
+            Map<String, String> entities = document == null ? null
+                : (Map<String, String>) document.getUserData(UDATA_INTERNAL_ENTITIES);
+            if (entities != null && !entities.isEmpty()) tc = textContentWithEntities(node, entities, new HashSet<>());
+        }
         return new RuntimeScalar(tc != null ? tc : "").getList();
     }
 
