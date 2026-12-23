@@ -324,9 +324,9 @@ public class PrototypeArgs {
             // for consecutive commas in the outer context (e.g., "Num ,=> Int").
         } else {
             parsePrototypeArguments(parser, args, prototype, hasParentheses);
-
             // Check for too many arguments without parentheses only if prototype expects 2+ args
             if (!hasParentheses && countPrototypeArgs(prototype) >= 2
+                    && !Boolean.TRUE.equals(args.getAnnotation("callEndedAfterCodeBlock"))
                     && !(args.elements.isEmpty() && isComma(TokenUtils.peek(parser)))) {
                 // Do not use TokenUtils.peek here: it runs Whitespace.skipWhitespace(), which
                 // processes NEWLINE and may fill in a pending << heredoc before arguments are done.
@@ -653,6 +653,11 @@ public class PrototypeArgs {
                     }
                 }
                 case '$' -> {
+                    boolean blockCanEndCall = codeReferenceBlockJustParsed && !hasParentheses;
+                    if (blockCanEndCall && isComma(TokenUtils.peek(parser))) {
+                        args.setAnnotation("callEndedAfterCodeBlock", true);
+                        return;
+                    }
                     handleScalarArgument(parser, args, isOptional, needComma);
                     needComma = true;
                     codeReferenceBlockJustParsed = false;

@@ -264,7 +264,12 @@ public class ViaLayer implements IOLayer {
         if (hasMethod("PUSHED", requestedPackage)) {
             return requestedPackage;
         }
-        tryRequire(requestedPackage);
+        // A short :via(name) refers to PerlIO::via::name. Trying name.pm
+        // first can execute an unrelated short-name file in the current @INC
+        // directory and reinitialize the already-loaded layer package.
+        if (requestedPackage.contains("::")) {
+            tryRequire(requestedPackage);
+        }
         if (hasMethod("PUSHED", requestedPackage)) {
             return requestedPackage;
         }

@@ -4,6 +4,7 @@ import org.perlonjava.backend.bytecode.InterpreterState;
 import org.perlonjava.runtime.ForkOpenCompleteException;
 import org.perlonjava.runtime.ForkOpenState;
 import org.perlonjava.runtime.io.IOHandle;
+import org.perlonjava.runtime.io.ClosedIOHandle;
 import org.perlonjava.runtime.io.LayeredIOHandle;
 import org.perlonjava.runtime.io.ProcessInputHandle;
 import org.perlonjava.runtime.io.StandardIO;
@@ -27,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import static org.perlonjava.runtime.runtimetypes.GlobalContext.encodeSpecialVar;
@@ -316,6 +318,12 @@ public class SystemOperator {
             } else if (element instanceof RuntimeList list) {
                 // Recursively flatten list elements
                 result.addAll(flattenToStringList(list.elements));
+            } else if (element instanceof RuntimeHash hash) {
+                // Hashes in list context expand to alternating key/value arguments.
+                for (Map.Entry<String, RuntimeScalar> entry : hash.elements.entrySet()) {
+                    result.add(entry.getKey());
+                    result.add(entry.getValue().toString());
+                }
             } else {
                 result.add(element.toString());
             }
@@ -1204,13 +1212,15 @@ public class SystemOperator {
         }
         RuntimeIO perlStdin = RuntimeIO.getStdin();
         IOHandle input = perlStdin == null ? null : perlStdin.ioHandle;
-        if (input == null || input instanceof StandardIO) {
+        if (input == null || input instanceof StandardIO || isClosedHandle(input)) {
             closeChildStdin(process);
             return;
         }
 
+        PerlRuntime runtime = PerlRuntime.current();
         Thread inputThread = new Thread(() -> {
-            try (OutputStream childInput = process.getOutputStream()) {
+            try (PerlRuntime.Binding ignored = runtime.bind();
+                 OutputStream childInput = process.getOutputStream()) {
                 while (true) {
                     String chunk = input.read(8192, StandardCharsets.ISO_8859_1).toString();
                     if (chunk.isEmpty()) {
@@ -1224,6 +1234,13 @@ public class SystemOperator {
         }, "perlonjava-child-stdin");
         inputThread.setDaemon(true);
         inputThread.start();
+    }
+
+    private static boolean isClosedHandle(IOHandle handle) {
+        while (handle instanceof LayeredIOHandle layered) {
+            handle = layered.getDelegate();
+        }
+        return handle instanceof ClosedIOHandle;
     }
 
     /**

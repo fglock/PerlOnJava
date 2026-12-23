@@ -10,6 +10,7 @@ our @EXPORT_OK = qw(
     bucket_ratio
     lock_keys unlock_keys
     lock_hash unlock_hash
+    lock_hashref unlock_hashref
     lock_value unlock_value
     lock_keys_plus
     hash_seed

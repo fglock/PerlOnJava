@@ -895,8 +895,17 @@ public class RuntimeIO extends RuntimeScalar {
                 // ">-" or just ">" means stdout
                 fh.replaceIOHandle(new CustomOutputStreamHandle(System.out));
             } else {
-                // "<-" or just "<" means stdin
-                fh.replaceIOHandle(new StandardIO(System.in));
+                // "<-" or just "<" follows the current Perl STDIN handle,
+                // which may have been reopened or redirected by the program.
+                RuntimeIO stdin = getGlobalIO("main::STDIN").getRuntimeIO();
+                if (stdin != null && stdin.ioHandle != null
+                        && !(stdin.ioHandle instanceof ClosedIOHandle)) {
+                    BorrowedIOHandle[] pair = BorrowedIOHandle.createPair(stdin.ioHandle);
+                    stdin.replaceIOHandle(pair[0]);
+                    fh.replaceIOHandle(pair[1]);
+                } else {
+                    fh.replaceIOHandle(new StandardIO(System.in));
+                }
             }
             return fh;
         } else {
@@ -1269,10 +1278,15 @@ public class RuntimeIO extends RuntimeScalar {
                         targetScalar.set(new RuntimeScalar());
                     }
                 } else if (mode.equals("+<")) {
-                    // Read/write and append modes need a writable referent too.
-                    // Besides enforcing that rule, this preserves tie FETCH/STORE
-                    // side effects at open time.
-                    targetScalar.set(targetScalar.toString());
+                    // Opening a read/write scalar handle reads the referent but
+                    // does not modify it. A read-only referent is valid here;
+                    // later writes through the handle still use scalar.set().
+                    // Tied scalars retain Perl's open-time FETCH/STORE magic.
+                    String value = targetScalar.toString();
+                    if (targetScalar instanceof TiedVariableBase
+                            || targetScalar.value instanceof TiedVariableBase) {
+                        targetScalar.set(value);
+                    }
                 }
             } catch (RuntimeException e) {
                 if (e.getMessage() != null && e.getMessage().contains("Modification of a read-only value attempted")) {

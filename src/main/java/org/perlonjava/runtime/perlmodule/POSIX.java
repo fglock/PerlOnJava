@@ -41,6 +41,7 @@ public class POSIX extends PerlModuleBase {
             module.registerMethod("_getgid", "getgid", null);
             module.registerMethod("_getegid", "getegid", null);
             module.registerMethod("_getgroups", "getgroups", null);
+            module.registerMethod("_getlogin", "getlogin", null);
             module.registerMethod("_setuid", "setuid", null);
             module.registerMethod("_setgid", "setgid", null);
             module.registerMethod("_pathconf", "pathconf", null);
@@ -432,7 +433,8 @@ public class POSIX extends PerlModuleBase {
             // mktime normalizes out-of-range fields (Time::Simple deliberately
             // passes hour-1 during DST), so construct from midnight and add the
             // supplied hour instead of rejecting hour == -1.
-            LocalDateTime ldt = LocalDateTime.of(actualYear, actualMon, mday, 0, 0, 0)
+            LocalDateTime ldt = LocalDateTime.of(actualYear, 1, 1, 0, 0, 0)
+                    .plusMonths(mon).plusDays((long) mday - 1)
                     .plusHours(hour).plusMinutes(min).plusSeconds(sec);
             ZonedDateTime zdt = ldt.atZone(Time.localZoneId());
             // Perl's mktime honors an explicitly supplied isdst flag.  Time::Simple
@@ -471,6 +473,10 @@ public class POSIX extends PerlModuleBase {
             return Time.alarm(ctx).getList();
         }
         return Time.alarm(ctx, args.get(0)).getList();
+    }
+
+    public static RuntimeList getlogin(RuntimeArray args, int ctx) {
+        return org.perlonjava.runtime.nativ.ExtendedNativeUtils.getlogin(ctx).getList();
     }
 
     public static RuntimeList getpid(RuntimeArray args, int ctx) {

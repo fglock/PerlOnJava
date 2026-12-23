@@ -14,7 +14,7 @@ if ($is_perlonjava) {
 ok(PerlOnJava::ProviderManifest->can('provider_for'), 'loaded provider manifest');
 
 my @providers = PerlOnJava::ProviderManifest->providers;
-is(scalar(@providers), 16, 'bundled-provider manifest has sixteen module entries');
+is(scalar(@providers), 17, 'bundled-provider manifest has seventeen module entries');
 
 my %expected = (
     DBI                  => [ '1.643',  'bundled-perl' ],
@@ -23,8 +23,9 @@ my %expected = (
     'Compress::Raw::Bzip2' => [ '2.224', 'java-xs' ],
     Moose                => [ '2.4000', 'compatibility-shim' ],
     'Crypt::PRNG'        => [ '0.089',  'compatibility-shim' ],
-    'HTML::Parser'       => [ '3.83',   'java-xs' ],
-    'HTML::Entities'     => [ '3.83',   'java-xs' ],
+    'HTML::Parser'       => [ '3.86',   'java-xs' ],
+    'HTML::Entities'     => [ '3.86',   'java-xs' ],
+    'Term::ReadKey'      => [ '2.38',   'java-xs' ],
     'XML::LibXML'        => [ '2.0210', 'java-xs' ],
     'XML::LibXSLT'       => [ '2.003000', 'java-xs' ],
     'Set::Object'        => [ '1.43',   'compatibility-shim' ],
@@ -50,7 +51,7 @@ is_deeply(
 );
 
 SKIP: {
-    skip 'CPAN integration and provider runtime smoke are PerlOnJava-specific', 48
+    skip 'CPAN integration and provider runtime smoke are PerlOnJava-specific', 54
         unless $is_perlonjava;
 
     require CPAN::Module;
@@ -141,6 +142,7 @@ SKIP: {
     SKIP: {
         skip 'full provider loading is covered by the JVM smoke gate', 24
             if $ENV{JPERL_INTERPRETER};
+        local @INC = ('jar:PERL5LIB');
         for my $module (sort keys %expected) {
             my $loaded = eval "require $module; 1";
             ok($loaded, "$module loads from a clean bundled runtime") or diag $@;

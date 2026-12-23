@@ -61,6 +61,8 @@ public class TermReadKey extends PerlModuleBase {
      */
     public static void initialize() {
         TermReadKey readkey = new TermReadKey();
+        GlobalVariable.getGlobalVariable("Term::ReadKey::VERSION")
+                .set(new RuntimeScalar("2.38"));
 
         // Initialize as an Exporter module
         readkey.initializeExporter();

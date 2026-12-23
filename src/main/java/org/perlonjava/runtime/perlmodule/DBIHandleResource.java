@@ -19,6 +19,7 @@ final class DBIHandleResource<T> implements ThreadCloneableResource {
     private final long ownerThreadId;
     private final long handleId;
     private final T resource;
+    private boolean restoreAutoCommitAfterTransaction;
 
     private DBIHandleResource(
             PerlRuntime owner, long ownerThreadId, long handleId, T resource) {
@@ -45,6 +46,18 @@ final class DBIHandleResource<T> implements ThreadCloneableResource {
 
     boolean isOwnedByCurrentRuntime() {
         return resource != null && PerlRuntime.currentOrNull() == owner;
+    }
+
+    void restoreAutoCommitAfterTransaction(boolean restore) {
+        restoreAutoCommitAfterTransaction = restore;
+    }
+
+    boolean shouldRestoreAutoCommitAfterTransaction() {
+        return restoreAutoCommitAfterTransaction;
+    }
+
+    void clearTransactionAutoCommitRestore() {
+        restoreAutoCommitAfterTransaction = false;
     }
 
     @Override

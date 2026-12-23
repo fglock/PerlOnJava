@@ -6,6 +6,7 @@ use Exporter ();
 
 our $VERSION = '1.37';
 our @ISA = qw(Exporter);
+our @EXPORT = qw(scan_deps);
 our @EXPORT_OK = qw(scan_deps);
 
 my %SKIP = map { $_ => 1 } qw(

@@ -56,22 +56,33 @@ public class ChownOperator {
 
         // If both are -1, nothing to do
         if (uid == -1 && gid == -1 && !SystemUtils.osIsWindows()) {
+            int successCount = 0;
             // Perl still performs its taint-security check on path arguments
             // before taking this no-op fast path.
             for (int i = 2; i < args.length; i++) {
                 for (RuntimeScalar fileArg : args[i]) {
                     RuntimeScalar pathArg = RuntimeScalar.dereferenceAndFetchOnce(fileArg);
                     RuntimeScalar.checkTaint(pathArg, "chown");
-                    if (pathArg.type != RuntimeScalarType.GLOB
-                            && pathArg.type != RuntimeScalarType.GLOBREFERENCE) {
+                    if (pathArg.type == RuntimeScalarType.GLOB
+                            || pathArg.type == RuntimeScalarType.GLOBREFERENCE) {
+                        RuntimeIO fileHandle = RuntimeIO.getRuntimeIO(pathArg);
+                        if (fileHandle == null
+                                || fileHandle.ioHandle instanceof org.perlonjava.runtime.io.ClosedIOHandle) {
+                            GlobalVariable.getGlobalVariable("main::!").set("Bad file descriptor");
+                            continue;
+                        }
+                        successCount++;
+                    } else {
                         Path path = RuntimeIO.resolvePath(pathArg.toString(), "chown");
                         if (path == null || !Files.exists(path)) {
                             GlobalVariable.getGlobalVariable("main::!").set(2); // ENOENT
+                        } else {
+                            successCount++;
                         }
                     }
                 }
             }
-            return new RuntimeScalar(0);
+            return new RuntimeScalar(successCount);
         }
 
         int successCount = 0;
@@ -95,10 +106,11 @@ public class ChownOperator {
                             continue;
                         }
                         if (fileHandle != null) {
-                            throw new PerlCompilerException("The fchown function is unimplemented");
+                            if (!supportsFilehandleOwnership(fileHandle)) {
+                                throw new PerlCompilerException("The fchown function is unimplemented");
+                            }
+                            result = changeFilehandleOwnership(fileHandle, uid, gid);
                         }
-                        // Handle filehandle case
-                        result = changeFilehandleOwnership(fileArg, uid, gid);
                     } else {// Regular filename case
                         if (SystemUtils.osIsWindows()) {
                             result = changeOwnershipWindows(fileArg.toString(), uid, gid);
@@ -258,19 +270,41 @@ public class ChownOperator {
     /**
      * Changes ownership for a filehandle (if supported)
      *
-     * @param filehandle RuntimeScalar containing the filehandle
+     * @param filehandle RuntimeIO containing the open filehandle
      * @param uid        User ID (-1 to leave unchanged)
      * @param gid        Group ID (-1 to leave unchanged)
      * @return true if successful, false otherwise
      */
-    private static boolean changeFilehandleOwnership(RuntimeScalar filehandle,
+    private static boolean changeFilehandleOwnership(RuntimeIO filehandle,
                                                      int uid, int gid) {
-        // Java doesn't have direct support for fchown(2) equivalent
-        // We would need to extract the file path from the filehandle
-        // For now, this is a placeholder that returns false
-
-        // TODO: Implement filehandle support when RuntimeGlob structure is available
+        if (filehandle.ioHandle instanceof org.perlonjava.runtime.io.CustomFileChannel channel) {
+            org.perlonjava.runtime.nativ.ffm.FFMPosixInterface.StatResult openedStat =
+                    channel.getOpenedStat();
+            if (openedStat != null
+                    && (uid == -1 || uid == openedStat.uid())
+                    && (gid == -1 || gid == openedStat.gid())) {
+                return true;
+            }
+            Path filePath = channel.getFilePath();
+            if (filePath != null) {
+                if (SystemUtils.osIsWindows()) {
+                    // Windows chown is a no-op for names, but this runtime's
+                    // open-handle contract only reports success when the
+                    // requested ownership already matches the opened file.
+                    return false;
+                }
+                // FileChannel exposes no native descriptor here, so ownership
+                // changes are limited to the path still naming the open file.
+                return changeOwnershipUnix(filePath.toString(), uid, gid);
+            }
+        }
         return false;
+    }
+
+    /** True when the open handle has a path-backed ownership operation. */
+    private static boolean supportsFilehandleOwnership(RuntimeIO filehandle) {
+        return filehandle.ioHandle instanceof org.perlonjava.runtime.io.CustomFileChannel channel
+                && channel.getFilePath() != null;
     }
 
     /**

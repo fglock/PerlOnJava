@@ -3,7 +3,7 @@ package HTML::Entities;
 use strict;
 use warnings;
 
-our $VERSION = '3.83';
+our $VERSION = '3.86';
 our (%entity2char, %char2entity);
 
 require Exporter;
