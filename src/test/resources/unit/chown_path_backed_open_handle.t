@@ -1,8 +1,13 @@
 use strict;
 use warnings;
-use Test::More tests => 2;
+use Test::More;
 use Config;
 use File::Temp qw(tempfile);
+
+if ($^O eq 'MSWin32') {
+    plan skip_all => 'path-backed ownership changes are unavailable on Windows';
+}
+plan tests => 2;
 
 my ($fh, $path) = tempfile();
 close $fh or die "close temporary file: $!";
