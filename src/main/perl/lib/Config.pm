@@ -206,6 +206,9 @@ my $startperl = $is_windows
     PERL_SUBVERSION => 2,
     d_fchdir => 'define',
     d_fchmod => 'define',
+    # Open path-backed CustomFileChannel handles support chown; anonymous
+    # descriptors still report fchown as unimplemented.
+    d_fchown => 'define',
 
     # User::pwent uses these Configure probes to expose only fields supported
     # by the active passwd structure. PerlOnJava's FFM adapter provides the

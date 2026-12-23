@@ -45,6 +45,20 @@ priorities and future plans.
   handler, so the `t/test.pl` `watchdog()` can be cancelled and no longer ends
   `re/pat_advanced.t` and `re/pat_advanced_thr.t` mid-run.
 - Test runner: `lib/croak.t` gets a 1200s timeout floor.
+- Bundle core `Pod::Functions`, recognize bundled `Term::ReadKey`, and restore the default `Module::ScanDeps::scan_deps` export.
+- `ExtUtils::MM->new` accepts hashref constructor attributes.
+- Normalize overflowing `POSIX::mktime` fields and provide the bundled `POSIX::getlogin` bridge.
+- Preserve Perl-compatible self-closing tag names in `HTML::Parser` callbacks.
+- Upgrade bundled `HTML::Parser`/`HTML::Entities` to 3.86, including entity self-reference and mutation semantics.
+- Add `Hash::Util::lock_hashref` and `unlock_hashref` support.
+- Preserve DBI `AutoCommit` state across `commit` and `rollback`.
+- Index pending strong releases by referent to avoid repeated scans.
+- Preserve filesystem byte semantics for `readdir` results.
+- Expand hashes in list-form I/O arguments and support read-write scalar handles for literal references.
+- Avoid an internal `fchown` error when an open file already has the requested owner and group.
+- Preserve `eof` lookahead and redirected `STDIN` behavior in diamond reads.
+- Resolve short `:via(name)` layers without loading a bare `name.pm` from `@INC`.
+- Parse punctuation hashes in subroutine calls, numeric-leading qualified package names, and `qr` expressions after prototyped blocks.
 - Run the full simple-fold interpreter contract without competing unit-test
   load, preserving its existing strict per-test timeout.
 - Tooling: added `make test-perl5-acceptance`, which runs the perl5 core suite

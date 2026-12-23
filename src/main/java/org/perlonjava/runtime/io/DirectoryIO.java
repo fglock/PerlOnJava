@@ -2,6 +2,7 @@ package org.perlonjava.runtime.io;
 
 import org.perlonjava.runtime.runtimetypes.*;
 
+import java.nio.charset.Charset;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -138,11 +139,12 @@ public class DirectoryIO {
             }
             String entry = allEntries.get(currentPosition);
             currentPosition++;
-            return new RuntimeScalar(entry).taintFromExternalInput();
+            return new RuntimeScalar(entry.getBytes(Charset.defaultCharset())).taintFromExternalInput();
         } else {
             RuntimeList result = new RuntimeList();
             while (currentPosition >= 0 && currentPosition < allEntries.size()) {
-                result.elements.add(new RuntimeScalar(allEntries.get(currentPosition))
+                result.elements.add(new RuntimeScalar(
+                        allEntries.get(currentPosition).getBytes(Charset.defaultCharset()))
                         .taintFromExternalInput());
                 currentPosition++;
             }
