@@ -304,7 +304,9 @@ public class MortalList {
      * acquire that identity before the queued temporary release can drain.
      */
     static boolean hasPendingStrongReleaseFor(RuntimeBase referent) {
-        return referent != null && state().hasPendingStrongRelease(referent);
+        if (referent == null) return false;
+        LifecycleRuntimeState state = state();
+        return !state.pending.isEmpty() && state.hasPendingStrongRelease(referent);
     }
 
     /** Whether this referent still has its first-bless mortal owner queued. */
