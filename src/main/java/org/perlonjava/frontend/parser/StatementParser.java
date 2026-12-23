@@ -1759,6 +1759,15 @@ public class StatementParser {
         // Get warning scope ID if "no warnings" was called (for runtime propagation)
         int warningScopeId = getLastScopeId();
         clearLastScopeId();
+        java.util.Set<String> disabledWarningCategories =
+                ctx.symbolTable.getDisabledWarningCategories();
+        if (warningScopeId == 0 && !disabledWarningCategories.isEmpty()) {
+            // An import method can consume the nested BEGIN wrapper's scope ID
+            // while leaving its lexical warning mask on the importing file.
+            warningScopeId = org.perlonjava.runtime.runtimetypes.WarningFlags
+                    .registerScopeWarnings(disabledWarningCategories);
+            clearLastScopeId();
+        }
         if (warningScopeId > 0) {
             parser.parsedLocal = true;
         }
