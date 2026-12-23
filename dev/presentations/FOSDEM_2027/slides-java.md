@@ -270,7 +270,7 @@ A **register-based bytecode interpreter**, written in Java, built from the same 
 <div class="takeaway">HotSpot combines an interpreter with compilers. PerlOnJava does the same, one level above HotSpot.</div>
 
 Note:
-On eval-string compilation PerlOnJava measured 1.4 times JRuby's throughput. It is the one workload where it leads; the chart is three slides ahead.
+The benchmark runner excludes interpreter-executed eval code from its JVM-only comparison.
 
 ---
 
@@ -330,23 +330,22 @@ Ask for a guess before the next slide: faster or slower than the C implementatio
 Throughput relative to the C implementation of Perl. A longer bar is faster.
 
 <div class="bars baseline">
-<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.24"><span>0.24</span></div><div class="bar other" style="--v:1.64"><span>1.64</span></div></div>
-<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.14"><span>0.14</span></div><div class="bar other" style="--v:3.09"><span>3.09</span></div></div>
-<div class="w">Method call, object state</div><div class="pair"><div class="bar" style="--v:0.29"><span>0.29</span></div><div class="bar other" style="--v:4.52"><span>4.52</span></div></div>
-<div class="w">String operations</div><div class="pair"><div class="bar" style="--v:0.27"><span>0.27</span></div><div class="bar other" style="--v:1.87"><span>1.87</span></div></div>
-<div class="w">Regex capture</div><div class="pair"><div class="bar" style="--v:0.27"><span>0.27</span></div><div class="bar other" style="--v:1.69"><span>1.69</span></div></div>
-<div class="w">Compile an <code>eval</code> string</div><div class="pair"><div class="bar" style="--v:0.40"><span>0.40</span></div><div class="bar other" style="--v:0.28"><span>0.28</span></div></div>
+<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.22"><span>0.22</span></div><div class="bar other" style="--v:1.62"><span>1.62</span></div></div>
+<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.10"><span>0.10</span></div><div class="bar other" style="--v:3.09"><span>3.09</span></div></div>
+<div class="w">Method call, object state</div><div class="pair"><div class="bar" style="--v:0.12"><span>0.12</span></div><div class="bar other" style="--v:4.71"><span>4.71</span></div></div>
+<div class="w">String operations</div><div class="pair"><div class="bar" style="--v:0.25"><span>0.25</span></div><div class="bar other" style="--v:1.92"><span>1.92</span></div></div>
+<div class="w">Regex capture</div><div class="pair"><div class="bar" style="--v:0.23"><span>0.23</span></div><div class="bar other" style="--v:1.23"><span>1.23</span></div></div>
 </div>
 
 <div class="legend"><i></i>PerlOnJava <i class="other"></i>JRuby <i class="line"></i> perl = 1.0</div>
 
-<p class="small muted">Warm JVM, startup excluded, checksum-verified. Perl 5.42.2, JRuby 10.1.3.0, Temurin 24.0.2, macOS arm64. Six synthetic microbenchmarks. They do not predict the speed of an application. Source: dev/bench/three_engine_comparison.md.</p>
+<p class="small muted">Warm JVM, startup excluded, checksum-verified. Perl 5.42.2, JRuby 10.1.3.1, Temurin 24.0.2, macOS arm64. Five eligible synthetic microbenchmarks, 2026-12-23; heavily loaded host. Source: dev/bench/three_engine_comparison.md.</p>
 
-<div class="takeaway">JRuby leads five workloads. On string eval, PerlOnJava reaches 1.4× JRuby’s throughput and 0.40× perl’s.</div>
+<div class="takeaway">JRuby leads these five workloads. String eval ran in the interpreter and was excluded by the JVM-only benchmark rule.</div>
 
 Note:
 Say the number plainly. The audience will respect a clear number more than an excuse.
-Point at the last row: the second engine is why eval is the one place PerlOnJava leads JRuby.
+The host was heavily loaded. String eval was excluded because the measured code ran in the interpreter.
 The Perl and Ruby workers express the same operations in their own language; usual cross-language caveats.
 
 ---
@@ -370,15 +369,15 @@ The Perl and Ruby workers express the same operations in their own language; usu
 
 - JRuby: about 20 years, and its team helped to design `invokedynamic`
 - PerlOnJava: less than three years; correctness had priority
-- Calls go through a runtime entry point that the JIT does not inline
-- One global method cache, not one per call site
+- Dynamic calls need runtime dispatch and context handling
+- Recent optimizations target calls and method lookup
 
 </div>
 </div>
 
-**Next:** skip per-call setup when the callee is proven not to need it · no allocation per call · per-site caches, then `invokedynamic` · constant-key map access.
+**Measure next:** profile representative applications and identify the remaining call and allocation costs.
 
-<div class="takeaway">Left column: the cost of idea 2, "one call shape". Right column: work that is not done yet.</div>
+<div class="takeaway">Perl semantics shape the call path. The measured cost depends on the implementation and workload.</div>
 
 Note:
 Evidence for the left column: jperl --disassemble on a two-line sub shows, per call, a frame push, a save-stack height read, a regex-state save, the argument array, the result list, and a deferred-release flush at each statement.

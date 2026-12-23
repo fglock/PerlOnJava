@@ -69,7 +69,7 @@ No C code from the Perl interpreter is involved. The scripts are unchanged; what
 
 <div class="ask">Should you switch to it?</div>
 
-<div class="answer fragment">If you do not need the JVM: <strong>no</strong>. perl is faster, more mature, and runs every XS module.</div>
+<div class="answer fragment">Choose based on your dependencies, deployment needs, and measurements. perl is more mature and supports XS modules.</div>
 
 <div class="takeaway">This is one more place Perl can run. It is not a replacement for perl.</div>
 
@@ -430,12 +430,12 @@ If asked about AI: AI-assisted commits are labelled in the commit message, revie
 ## What does not work, or does not work well
 
 - **`fork` is not implemented.** It returns `undef`. Prefork servers, `Parallel::ForkManager`, and tests that fork will fail. The design is written; the implementation is not started.
-- **It is slower than perl**, and every start includes the time to launch a JVM. Warm speed relative to perl (dashed line = 1.0):
+- **These workloads are slower than perl**, and every start includes the time to launch a JVM. Warm speed relative to perl (dashed line = 1.0):
 
 <div class="bars baseline" style="--max: 1.25">
-<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.14"><span>0.14</span></div></div>
-<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.24"><span>0.24</span></div></div>
-<div class="w">Compile an <code>eval</code> string</div><div class="pair"><div class="bar" style="--v:0.40"><span>0.40</span></div></div>
+<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.10"><span>0.10</span></div></div>
+<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.22"><span>0.22</span></div></div>
+<div class="w">String operations</div><div class="pair"><div class="bar" style="--v:0.25"><span>0.25</span></div></div>
 </div>
 
 - **XS modules without a Java port** do not load.
@@ -443,11 +443,11 @@ If asked about AI: AI-assisted commits are labelled in the commit message, revie
 
 **What comes next, in order:** compatibility · CPAN coverage · speed · `fork`.
 
-<div class="takeaway">The workshop showed one loop faster than perl. Since then the runtime gained destructors, threads, and exact scope cleanup. These are today's numbers.</div>
+<div class="takeaway">These warm microbenchmarks were measured on 2026-12-23, on a heavily loaded host. Measure your own workload.</div>
 
 Note:
-Dashed line: perl = 1.0. Three of six workloads shown; the other three are between 0.27 and 0.29. Source: dev/bench/three_engine_comparison.md, Perl 5.42.2, Temurin 24.0.2, macOS arm64, startup excluded.
-Be direct: the workshop showed a tight integer loop at 2.2 times perl's speed. That no longer holds; the numeric loop in the current benchmark is at 0.24.
+Dashed line: perl = 1.0. Three of five eligible workloads shown; method dispatch measured 0.12 and regex 0.23. String eval was excluded because its code ran in the interpreter. Source: dev/bench/three_engine_comparison.md, Perl 5.42.2, Temurin 24.0.2, macOS arm64, startup excluded.
+The heavy shared-host load limits comparison with earlier runs.
 The benchmark does not measure startup, so do not quote a startup figure.
 fork will be pseudo-processes on threads, the approach perl uses on Windows.
 
@@ -511,7 +511,7 @@ Modules installed by jcpan go to a PerlOnJava-specific directory, not into perl'
 <div><div class="n">3 · What does it cost?</div><code>git clone</code>, <code>make</code>, <code>jprove -r t/</code></div>
 </div>
 
-It is slower than perl today, and the numbers are published.
+The measured workloads are slower than perl, and the numbers are published.
 
 <div class="lead"><strong>github.com/fglock/PerlOnJava</strong><br>Thanks to everyone who wrote perl's tests and CPAN's test suites. This project depends on their work.</div>
 
