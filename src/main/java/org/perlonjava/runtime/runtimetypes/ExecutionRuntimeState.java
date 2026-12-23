@@ -105,6 +105,12 @@ public final class ExecutionRuntimeState {
     /** Explicit owners for staged arguments, retired by call completion or frame exit. */
     final ArrayList<RuntimeCode.CallArguments> callArgumentFrames =
             new ArrayList<>();
+    /**
+     * True while {@link #callArgumentFrames} is in non-decreasing order of
+     * argument depth, which lets a frame exit find the staging frames of
+     * deeper calls at the tail instead of scanning every active frame.
+     */
+    boolean callArgumentFramesDepthOrdered = true;
     /** Temporary chained-method invocant owners active in the generated caller. */
     final ArrayList<RuntimeCode.MethodInvocantLease> methodInvocantHolds = new ArrayList<>();
     public final Deque<RuntimeCode> activeCodeStack = new ArrayDeque<>();

@@ -169,18 +169,56 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         private final ExecutionRuntimeState ownerState;
         private int argumentDepth;
         private RuntimeArray materializedArguments;
+        /** Number of argument-stack entries that currently refer to this frame. */
+        private int argumentStackEntries;
+        /** Whether this frame is listed in its runtime's active staging frames. */
+        private boolean registered;
         private RuntimeCode deferredTarget;
 
         private CallArguments(int capacity, ExecutionRuntimeState executionState) {
             values = capacity <= 0 ? EMPTY_CALL_ARGUMENTS : new RuntimeBase[capacity];
             ownerState = executionState;
-            argumentDepth = ownerState.argsStack.size();
-            ownerState.callArgumentFrames.add(this);
+            register();
         }
 
         private void restartEmpty() {
+            register();
+        }
+
+        private void register() {
             argumentDepth = ownerState.argsStack.size();
-            ownerState.callArgumentFrames.add(this);
+            ArrayList<CallArguments> frames = ownerState.callArgumentFrames;
+            if (!frames.isEmpty()
+                    && frames.get(frames.size() - 1).argumentDepth > argumentDepth) {
+                ownerState.callArgumentFramesDepthOrdered = false;
+            }
+            frames.add(this);
+            registered = true;
+        }
+
+        /** Remove this frame; it is normally the most recently registered one. */
+        private void unregister() {
+            registered = false;
+            ArrayList<CallArguments> frames = ownerState.callArgumentFrames;
+            for (int i = frames.size() - 1; i >= 0; i--) {
+                if (frames.get(i) == this) {
+                    frames.remove(i);
+                    break;
+                }
+            }
+            if (frames.isEmpty()) ownerState.callArgumentFramesDepthOrdered = true;
+        }
+
+        /** Record one more argument-stack entry that refers to this frame. */
+        void enteredArgumentStack() {
+            argumentStackEntries++;
+            if (materializedArguments != null) materializedArguments.activeArgumentFrames++;
+        }
+
+        /** Record that one argument-stack entry for this frame was removed. */
+        void leftArgumentStack() {
+            argumentStackEntries--;
+            if (materializedArguments != null) materializedArguments.activeArgumentFrames--;
         }
 
         public void add(RuntimeBase value) {
@@ -316,6 +354,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             if (materializedArguments != null) return materializedArguments;
             RuntimeArray args = new RuntimeArray(size);
             materializedArguments = args;
+            args.stagingCallFrame = this;
+            args.activeArgumentFrames += argumentStackEntries;
             for (RuntimeBase value : argumentValues()) {
                 value.setArrayOfAlias(args);
             }
@@ -332,7 +372,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
 
         public void finish() {
-            ownerState.callArgumentFrames.remove(this);
+            unregister();
             Throwable failure = null;
             Set<RuntimeScalar> cleanedArgumentCells =
                     Collections.newSetFromMap(new IdentityHashMap<>());
@@ -340,6 +380,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             if (materializedArguments != null) {
                 RuntimeArray arguments = materializedArguments;
                 materializedArguments = null;
+                arguments.stagingCallFrame = null;
+                arguments.activeArgumentFrames -= argumentStackEntries;
                 if (arguments.ownedAliasElements != null) {
                     for (RuntimeScalar scalar : arguments.ownedAliasElements
                             .toArray(new RuntimeScalar[0])) {
@@ -3115,7 +3157,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             List<RuntimeScalar> pristineArguments = args.elements.isEmpty()
                             ? EMPTY_ARGUMENT_SNAPSHOT
                             : snapshotRequired
-                                    ? new java.util.ArrayList<>(args.elements)
+                                    ? new ArgumentSnapshot(args.elements)
                                     : args.elements;
             if (tailCallOwners != null) tailCallOwners.releaseRemaining();
 
@@ -3144,7 +3186,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private static void pushStagedArgs(CallArguments staged, ExecutionRuntimeState state) {
-        ArrayList<RuntimeScalar> original = new ArrayList<>(staged.size);
+        ArrayList<RuntimeScalar> original = new ArgumentSnapshot(staged.size);
         ArrayList<RuntimeScalar.ArgumentAliasOwner> aliases = new ArrayList<>();
         List<ArgumentContainerOwner> containers = null;
         boolean argsPushed = false, aliasesPushed = false, containersPushed = false;
@@ -3184,19 +3226,46 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
     }
 
+    /** A copy of one frame's arguments; each instance is pushed for a single frame. */
+    private static final class ArgumentSnapshot extends ArrayList<RuntimeScalar> {
+        ArgumentSnapshot(int capacity) {
+            super(capacity);
+        }
+
+        ArgumentSnapshot(java.util.Collection<RuntimeScalar> arguments) {
+            super(arguments);
+        }
+    }
+
     private static void popPristineArgs(ExecutionRuntimeState executionState) {
+        popPristineArgs(executionState, null);
+    }
+
+    /**
+     * @param exitedArgs the argument array popped with this frame, when known
+     */
+    private static void popPristineArgs(
+            ExecutionRuntimeState executionState, RuntimeArray exitedArgs) {
         Deque<List<RuntimeScalar>> stack = executionState.pristineArgsStack;
         if (stack.isEmpty()) return;
         List<RuntimeScalar> frame = stack.pop();
         // An index is built only when argument identity is queried. Without
         // one there is nothing to retire, even if the same frame is active
         // elsewhere on the stack (as with the shared empty snapshot).
-        if (!executionState.pristineArgsIdentityIndex.containsKey(frame)) return;
+        if (executionState.pristineArgsIdentityIndex.isEmpty()
+                || !executionState.pristineArgsIdentityIndex.containsKey(frame)) return;
+        // A snapshot is created for exactly one frame, and a live element
+        // list is pushed only together with its array, so the list can be
+        // active further down only while that array is on another frame.
         boolean stillActive = false;
-        for (List<RuntimeScalar> activeFrame : stack) {
-            if (activeFrame == frame) {
-                stillActive = true;
-                break;
+        boolean exitedArrayInactive = exitedArgs != null && exitedArgs.elements == frame
+                && !exitedArgs.threadShared && exitedArgs.activeArgumentFrames == 0;
+        if (!(frame instanceof ArgumentSnapshot) && !exitedArrayInactive) {
+            for (List<RuntimeScalar> activeFrame : stack) {
+                if (activeFrame == frame) {
+                    stillActive = true;
+                    break;
+                }
             }
         }
         if (!stillActive) executionState.pristineArgsIdentityIndex.remove(frame);
@@ -3280,21 +3349,23 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     private static List<ArgumentContainerOwner> takeStagedArgumentContainerOwners(
             RuntimeArray args, ExecutionRuntimeState executionState) {
-        for (int i = executionState.callArgumentFrames.size() - 1; i >= 0; i--) {
-            CallArguments frame = executionState.callArgumentFrames.get(i);
-            List<ArgumentContainerOwner> owners = frame.transferArgumentContainerOwners(args);
-            if (owners != null) return owners;
-        }
-        return null;
+        // Only the staging frame that materialized this array can hold its
+        // container owners, so no search through the active frames is needed.
+        CallArguments frame = args.stagingCallFrame;
+        if (frame == null || !frame.registered || frame.ownerState != executionState) return null;
+        return frame.transferArgumentContainerOwners(args);
     }
 
     private static void retainArgumentContainerOwners(
             RuntimeArray args, List<ArgumentContainerOwner> owners) {
         for (RuntimeScalar scalar : args.elements) {
             if (scalar == null) continue;
-            if (argumentAliasMagicProxy(scalar) == null
-                    && lastOwnerHolds(owners, argumentAliasContainer(scalar))) {
-                continue;
+            if (argumentAliasMagicProxy(scalar) == null) {
+                RuntimeBase container = argumentAliasContainer(scalar);
+                // The frame being entered keeps its own argument array on
+                // the argument stack until it exits, so a cell whose container
+                // is that array needs no second owner for the same lifetime.
+                if (container == args || lastOwnerHolds(owners, container)) continue;
             }
             ArgumentContainerOwner owner = retainArgumentContainerOwner(scalar);
             if (owner != null) owners.add(owner);
@@ -3438,16 +3509,30 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         // A return inside an argument expression can bypass the invocation
         // wrapper without throwing. Retire staging frames belonging to this
         // callee, preserving frames created in its still-active callers.
-        if (!executionState.callArgumentFrames.isEmpty()) {
-            for (CallArguments frame : executionState.callArgumentFrames.toArray(new CallArguments[0])) {
-                if (frame.argumentDepth > stack.size()) {
-                    failure = attemptCleanup(failure, frame::finish);
+        ArrayList<CallArguments> stagedFrames = executionState.callArgumentFrames;
+        if (!stagedFrames.isEmpty()) {
+            int depth = stack.size();
+            // In depth order the callee's frames form the tail of the list, so
+            // the scan stops at the first frame owned by a still-active caller.
+            int first = 0;
+            if (executionState.callArgumentFramesDepthOrdered) {
+                first = stagedFrames.size();
+                while (first > 0 && stagedFrames.get(first - 1).argumentDepth > depth) first--;
+            }
+            if (first < stagedFrames.size()) {
+                CallArguments[] candidates = stagedFrames.subList(first, stagedFrames.size())
+                        .toArray(new CallArguments[0]);
+                for (CallArguments frame : candidates) {
+                    if (frame.argumentDepth > depth) {
+                        failure = attemptCleanup(failure, frame::finish);
+                    }
                 }
             }
         }
         RuntimeArray argumentsToRelease = exitedArgs;
         if (!inheritedArgumentFrame && !executionState.pristineArgsStack.isEmpty()) {
-            failure = attemptCleanup(failure, () -> popPristineArgs(executionState));
+            failure = attemptCleanup(
+                    failure, () -> popPristineArgs(executionState, argumentsToRelease));
         }
         failure = attemptCleanup(failure, MortalList::drainDeferredArgumentOwnerReleases);
         failure = attemptCleanup(
@@ -3752,14 +3837,16 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             Iterator<RuntimeCode> codeIterator = activeCodeStack().iterator();
             Iterator<Integer> contextIterator = callContextStack().iterator();
             if (!codeIterator.hasNext() || !contextIterator.hasNext()) return null;
-            RuntimeCode previous = codeIterator.next();
+            // A logical frame is its innermost entry plus the wrappers paired
+            // with that entry. Pairing each wrapper with the entry before it
+            // instead would chain through every level of a recursive call.
+            RuntimeCode innermost = codeIterator.next();
             Integer outermostContext = contextIterator.next();
             while (codeIterator.hasNext() && contextIterator.hasNext()) {
                 RuntimeCode next = codeIterator.next();
                 Integer nextContext = contextIterator.next();
-                if (!isCompilerWrapperPair(next, previous)) break;
+                if (!isCompilerWrapperPair(next, innermost)) break;
                 outermostContext = nextContext;
-                previous = next;
             }
             return outermostContext;
         }
@@ -3768,14 +3855,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         int size = Math.min(codes.size(), contexts.size());
         int logicalIndex = 0;
         for (int i = 0; i < size; ) {
-            RuntimeCode previous = codes.get(i);
+            RuntimeCode innermost = codes.get(i);
             Integer outermostContext = contexts.get(i);
             int j = i + 1;
             while (j < size) {
                 RuntimeCode next = codes.get(j);
-                if (!isCompilerWrapperPair(next, previous)) break;
+                if (!isCompilerWrapperPair(next, innermost)) break;
                 outermostContext = contexts.get(j);
-                previous = next;
                 j++;
             }
             if (logicalIndex++ == logicalFrame) return outermostContext;

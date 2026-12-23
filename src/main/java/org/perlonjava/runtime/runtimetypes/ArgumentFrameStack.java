@@ -11,10 +11,21 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
 
     public void push(RuntimeArray arguments) {
         frames.push(Objects.requireNonNull(arguments));
+        arguments.activeArgumentFrames++;
     }
 
     void pushStaged(RuntimeCode.CallArguments arguments) {
         frames.push(Objects.requireNonNull(arguments));
+        arguments.enteredArgumentStack();
+    }
+
+    private static Object removed(Object frame) {
+        if (frame instanceof RuntimeArray array) {
+            array.activeArgumentFrames--;
+        } else {
+            ((RuntimeCode.CallArguments) frame).leftArgumentStack();
+        }
+        return frame;
     }
 
     public RuntimeArray peek() {
@@ -36,11 +47,11 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
     }
 
     public RuntimeArray pop() {
-        return materialize(frames.pop());
+        return materialize(removed(frames.pop()));
     }
 
     RuntimeArray popIfMaterialized() {
-        Object frame = frames.pop();
+        Object frame = removed(frames.pop());
         return frame instanceof RuntimeArray array ? array
                 : ((RuntimeCode.CallArguments) frame).materializedArgumentsIfPresent();
     }
@@ -61,9 +72,12 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
 
     @Override
     public boolean contains(Object value) {
-        if (value == null) return false;
+        if (!(value instanceof RuntimeArray array)) return false;
+        // An unshared array is confined to this thread, so a zero entry count
+        // proves absence without walking every active frame.
+        if (!array.threadShared && array.activeArgumentFrames == 0) return false;
         for (Object frame : frames) {
-            if (value instanceof RuntimeArray array && ownsMaterializedArray(frame, array)) return true;
+            if (ownsMaterializedArray(frame, array)) return true;
         }
         return false;
     }
@@ -77,9 +91,16 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
     public Iterator<RuntimeArray> iterator() {
         Iterator<Object> iterator = frames.iterator();
         return new Iterator<>() {
+            private Object last;
             public boolean hasNext() { return iterator.hasNext(); }
-            public RuntimeArray next() { return materialize(iterator.next()); }
-            public void remove() { iterator.remove(); }
+            public RuntimeArray next() {
+                last = iterator.next();
+                return materialize(last);
+            }
+            public void remove() {
+                iterator.remove();
+                removed(last);
+            }
         };
     }
 }

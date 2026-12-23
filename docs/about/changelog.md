@@ -6,6 +6,8 @@ priorities and future plans.
 
 ## Work in progress
 
+- Stop subroutine and method calls from retaining `@_` against itself, and keep
+  the cost of a call independent of the recursion depth.
 - Use identity counts to check pending strong releases without scanning the full queue.
 - Stop a list assignment such as `my ($x, $y) = f()` from slowing every
   statement in the calls that follow it in the same subroutine.
