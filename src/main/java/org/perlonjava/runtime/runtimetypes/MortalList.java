@@ -305,9 +305,7 @@ public class MortalList {
      */
     static boolean hasPendingStrongReleaseFor(RuntimeBase referent) {
         if (referent == null) return false;
-        LifecycleRuntimeState state = state();
-        if (state.pending.isEmpty()) return false;
-        for (RuntimeBase pending : state.pending) {
+        for (RuntimeBase pending : state().pending) {
             if (pending == referent) return true;
         }
         return false;
