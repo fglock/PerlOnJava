@@ -428,23 +428,23 @@ public class DBI extends PerlModuleBase {
             boolean isCommit = sqlUpper.startsWith("COMMIT") || sqlUpper.startsWith("END");
             boolean isRollback = sqlUpper.startsWith("ROLLBACK") && !sqlUpper.contains("SAVEPOINT");
 
-            Connection conn = connection(dbh, "execute");
+            DBIHandleResource<?> connectionResource = connectionResource(dbh, "execute");
+            Connection conn = connectionResource.requireCurrentOwner(
+                    handleClass(dbh), "execute", Connection.class);
 
             // Intercept transaction control SQL — use JDBC API instead of executing
             // as SQL, because JDBC drivers (especially SQLite) don't handle literal
             // BEGIN/COMMIT/ROLLBACK properly when autocommit is enabled
             if (isBegin || isCommit || isRollback) {
                 if (isBegin) {
+                    boolean restoreAutoCommit = dbh.get("AutoCommit").getBoolean();
                     conn.setAutoCommit(false);
                     dbh.put("AutoCommit", new RuntimeScalar(false));
+                    connectionResource.restoreAutoCommitAfterTransaction(restoreAutoCommit);
                 } else if (isCommit) {
-                    conn.commit();
-                    conn.setAutoCommit(true);
-                    dbh.put("AutoCommit", new RuntimeScalar(true));
+                    finishTransaction(dbh, conn, connectionResource, false);
                 } else {
-                    conn.rollback();
-                    conn.setAutoCommit(true);
-                    dbh.put("AutoCommit", new RuntimeScalar(true));
+                    finishTransaction(dbh, conn, connectionResource, true);
                 }
                 sth.put("Executed", scalarTrue);
                 dbh.put("Executed", scalarTrue);
@@ -1057,7 +1057,31 @@ public class DBI extends PerlModuleBase {
     }
 
     private static Connection connection(RuntimeHash handle, String operation) {
-        return resource(handle, handle.get("connection"), operation, Connection.class);
+        return connectionResource(handle, operation).requireCurrentOwner(
+                handleClass(handle), operation, Connection.class);
+    }
+
+    private static DBIHandleResource<?> connectionResource(RuntimeHash handle, String operation) {
+        RuntimeScalar slot = handle.get("connection");
+        if (slot == null || !(slot.value instanceof DBIHandleResource<?> owned)) {
+            throw new IllegalStateException("DBI " + operation + " has no active JDBC resource");
+        }
+        return owned;
+    }
+
+    private static void finishTransaction(
+            RuntimeHash dbh,
+            Connection conn,
+            DBIHandleResource<?> connectionResource,
+            boolean rollback) throws SQLException {
+        if (rollback) conn.rollback();
+        else conn.commit();
+
+        if (connectionResource.shouldRestoreAutoCommitAfterTransaction()) {
+            conn.setAutoCommit(true);
+            dbh.put("AutoCommit", new RuntimeScalar(true));
+        }
+        connectionResource.clearTransactionAutoCommitRestore();
     }
 
     private static <T> T resource(
@@ -1110,9 +1134,12 @@ public class DBI extends PerlModuleBase {
             if (ac != null && !ac.getBoolean()) {
                 throw new RuntimeException("begin_work invalidates a transaction already in progress");
             }
-            Connection conn = connection(dbh, "begin_work");
+            DBIHandleResource<?> connectionResource = connectionResource(dbh, "begin_work");
+            Connection conn = connectionResource.requireCurrentOwner(
+                    handleClass(dbh), "begin_work", Connection.class);
             conn.setAutoCommit(false);
             dbh.put("AutoCommit", new RuntimeScalar(false));
+            connectionResource.restoreAutoCommitAfterTransaction(true);
             return scalarTrue.getList();
         }, dbh, "begin_work");
     }
@@ -1121,8 +1148,10 @@ public class DBI extends PerlModuleBase {
         RuntimeHash dbh = args.get(0).hashDeref();
 
         return executeWithErrorHandling(() -> {
-            Connection conn = connection(dbh, "commit");
-            conn.commit();
+            DBIHandleResource<?> connectionResource = connectionResource(dbh, "commit");
+            Connection conn = connectionResource.requireCurrentOwner(
+                    handleClass(dbh), "commit", Connection.class);
+            finishTransaction(dbh, conn, connectionResource, false);
             return scalarTrue.getList();
         }, dbh, "commit");
     }
@@ -1131,8 +1160,10 @@ public class DBI extends PerlModuleBase {
         RuntimeHash dbh = args.get(0).hashDeref();
 
         return executeWithErrorHandling(() -> {
-            Connection conn = connection(dbh, "rollback");
-            conn.rollback();
+            DBIHandleResource<?> connectionResource = connectionResource(dbh, "rollback");
+            Connection conn = connectionResource.requireCurrentOwner(
+                    handleClass(dbh), "rollback", Connection.class);
+            finishTransaction(dbh, conn, connectionResource, true);
             return scalarTrue.getList();
         }, dbh, "rollback");
     }
