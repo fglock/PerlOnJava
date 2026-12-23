@@ -195,6 +195,7 @@ public class DBI extends PerlModuleBase {
             dbh.put("Active", new RuntimeScalar(true));
             dbh.put("Type", new RuntimeScalar("db"));
             dbh.put("Name", new RuntimeScalar(jdbcUrl));
+            dbh.put("jdbc_url", new RuntimeScalar(jdbcUrl));
 
             // Create blessed reference for Perl compatibility
             // Use createReferenceWithTrackedElements() for Java-created anonymous hashes.
@@ -680,8 +681,11 @@ public class DBI extends PerlModuleBase {
     }
 
     private static boolean isSqliteConnection(RuntimeHash dbh) {
-        RuntimeScalar name = dbh.get("Name");
-        return name != null && name.toString().toLowerCase().startsWith("jdbc:sqlite:");
+        RuntimeScalar jdbcUrl = dbh.get("jdbc_url");
+        if (jdbcUrl == null) {
+            jdbcUrl = dbh.get("Name");
+        }
+        return jdbcUrl != null && jdbcUrl.toString().toLowerCase().startsWith("jdbc:sqlite:");
     }
 
     /**
