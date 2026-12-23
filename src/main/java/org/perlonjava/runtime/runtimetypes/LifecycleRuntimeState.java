@@ -19,30 +19,6 @@ final class LifecycleRuntimeState {
     final AtomicBoolean boundaryWorkRegistered = new AtomicBoolean();
     boolean mortalActive = true;
     final ArrayList<RuntimeBase> pending = new ArrayList<>();
-    private final IdentityHashMap<RuntimeBase, Integer> pendingStrongReleaseCounts =
-            new IdentityHashMap<>();
-
-    void addPendingStrongRelease(RuntimeBase referent) {
-        if (referent != null) {
-            pendingStrongReleaseCounts.merge(referent, 1, Integer::sum);
-        }
-    }
-
-    void removePendingStrongRelease(RuntimeBase referent) {
-        if (referent == null) return;
-        Integer count = pendingStrongReleaseCounts.get(referent);
-        if (count == null) return;
-        if (count <= 1) pendingStrongReleaseCounts.remove(referent);
-        else pendingStrongReleaseCounts.put(referent, count - 1);
-    }
-
-    boolean hasPendingStrongRelease(RuntimeBase referent) {
-        return pendingStrongReleaseCounts.containsKey(referent);
-    }
-
-    void clearPendingStrongReleases() {
-        pendingStrongReleaseCounts.clear();
-    }
     // Parallel to pending.  A non-null entry retains trace-only provenance for
     // an owner token whose scalar was cleared when its decrement was queued.
     final ArrayList<RuntimeBase.PendingOwnerRelease> pendingOwnerReleases = new ArrayList<>();
@@ -572,7 +548,6 @@ final class LifecycleRuntimeState {
                     "LifecycleRuntimeState.clear");
         }
         pending.clear();
-        pendingStrongReleaseCounts.clear();
         pendingOwnerReleases.clear();
         pendingOwnerScalars.clear();
         pendingArgumentFrames.clear();
