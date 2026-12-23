@@ -41,6 +41,7 @@ our @ISA = ('DBD::JDBC');
             # into DBD::SQLite::db so ref($dbh) eq 'DBD::SQLite::db' and
             # any SQLite-specific method dispatch resolves on MRO.
             $dbh = bless $dbh, 'DBD::SQLite::db';
+            $dbh->{ImplementorClass} = ref($dbh);
             # Back-reference from dbh to its drh. Java's connect() doesn't
             # set this; without it, DBIx::Class::Storage::DBI::_determine_driver
             # can't read $dbh->{Driver}{Name} and falls back to the GenericSubQ
