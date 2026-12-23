@@ -107,8 +107,10 @@ public class MathOperators {
         if (scalar.type != DOUBLE) return null;
 
         double value = scalar.getDouble();
+        // Keep -2^63 on Perl's NV path: its range boundary handling depends
+        // on the rounded NV remaining distinguishable from nearby IVs.
         if (!Double.isFinite(value) || value != Math.rint(value)
-                || value < -0x1.0p63 || value >= 0x1.0p63) {
+                || value <= -0x1.0p63 || value >= 0x1.0p63) {
             return null;
         }
         long integer = (long) value;

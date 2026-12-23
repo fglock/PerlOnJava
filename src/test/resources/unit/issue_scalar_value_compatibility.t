@@ -1,5 +1,6 @@
 use strict;
 use warnings;
+use Config;
 use Test::More;
 
 {
@@ -70,6 +71,32 @@ use Test::More;
     my $fractional = 0.5 + 0.5;
     ok(B::svref_2object(\$fractional)->FLAGS & B::SVp_NOK(),
         'fractional operands retain NV flags when their sum is integral');
+}
+
+{
+    my $max_int = ~0 >> 1;
+    my $min_int = -1 - $max_int;
+
+    if (!$Config{d_nv_preserves_uv}) {
+        my $nv = $min_int - 1;
+        my $offset = 1;
+        while (($nv + $offset) == $min_int) {
+            $offset++;
+        }
+        $min_int += $offset;
+    }
+
+    for my $delta (-3 .. -1) {
+        my $range_failed;
+        eval {
+            my $limit = 0;
+            for ($min_int + $delta .. $min_int + 10) {
+                last if $limit++ > 100;
+            }
+        };
+        $range_failed = $@ ? 1 : 0;
+        ok($range_failed, "range rejects a lower bound below IV_MIN ($delta)");
+    }
 }
 
 {
