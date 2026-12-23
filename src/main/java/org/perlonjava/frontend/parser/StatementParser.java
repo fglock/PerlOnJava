@@ -1479,9 +1479,8 @@ public class StatementParser {
 
         StatementResolver.parseStatementTerminator(parser);
 
-        boolean evalRequireOverride = parser.parsingEvalString
-                && GlobalVariable.isGlobalCodeRefDefined("CORE::GLOBAL::require");
-        if (evalRequireOverride && fullName == null && versionNode != null) {
+        boolean requireOverrideInstalled = GlobalVariable.isGlobalCodeRefDefined("CORE::GLOBAL::require");
+        if (parser.parsingEvalString && requireOverrideInstalled && fullName == null && versionNode != null) {
             RuntimeArray requireArgs = new RuntimeArray();
             RuntimeArray.push(requireArgs, versionScalar);
             RuntimeCode.apply(GlobalVariable.getGlobalCodeRefForFreshLookup("CORE::GLOBAL::require"),
@@ -1516,7 +1515,7 @@ public class StatementParser {
                 // execute 'require(fullName)'
                 RuntimeScalar ret;
                 try {
-                    if (evalRequireOverride) {
+                    if (requireOverrideInstalled) {
                         RuntimeArray requireArgs = new RuntimeArray();
                         RuntimeArray.push(requireArgs, new RuntimeScalar(fullName));
                         RuntimeList result = RuntimeCode.apply(
