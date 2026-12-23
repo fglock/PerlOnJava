@@ -8,6 +8,7 @@ priorities and future plans.
 
 - Add bundled POSIX `strtol`, `fmax` and `fmin` compatibility.
 - Preserve exact integers and byte-string flags in scalar operations, `pack` and decimal version numification.
+- Restore bundled DBI compatibility for method discovery, SQLite handles, exports and convenience queries.
 
 - Add a constrained Java SPI for external parser keyword providers.
 - Add scalar `Variable::Magic` set callbacks for XS-dependent modules.
