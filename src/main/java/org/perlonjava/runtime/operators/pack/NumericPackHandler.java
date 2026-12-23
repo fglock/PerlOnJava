@@ -122,6 +122,14 @@ public class NumericPackHandler implements PackFormatHandler {
         return value.getBigint().longValue();
     }
 
+    /** Get the low 32 bits for the fixed-width signed {@code l} format. */
+    private static int getSigned32BitValue(RuntimeScalar value) {
+        if (value.type == RuntimeScalarType.INTEGER) {
+            return value.getBigint().intValue();
+        }
+        return (int) (long) value.getDouble();
+    }
+
     @Override
     public int pack(List<RuntimeScalar> values, int valueIndex, int count, boolean hasStar,
                     ParsedModifiers modifiers, PackBuffer output) {
@@ -186,10 +194,11 @@ public class NumericPackHandler implements PackFormatHandler {
                         }
                     } else {
                         // Standard long (4 bytes)
+                        int signedValue = getSigned32BitValue(value);
                         if (modifiers.bigEndian) {
-                            PackWriter.writeIntBigEndian(output, (long) value.getDouble());
+                            PackWriter.writeIntBigEndian(output, signedValue);
                         } else {
-                            PackWriter.writeIntLittleEndian(output, (long) value.getDouble());
+                            PackWriter.writeIntLittleEndian(output, signedValue);
                         }
                     }
                     break;

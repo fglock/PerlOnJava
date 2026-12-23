@@ -1076,7 +1076,9 @@ public class StringOperators {
                 WarnDie.warnWithCategory(new RuntimeScalar("Use of uninitialized value in join or string"),
                         RuntimeScalarCache.scalarEmptyString, "uninitialized");
             }
-            return recordJoinTaint(new RuntimeScalar(""));
+            RuntimeScalar empty = new RuntimeScalar("");
+            empty.type = BYTE_STRING;
+            return recordJoinTaint(empty);
         }
 
         // Fast path: 1 element -> return that element (no separator evaluation needed)

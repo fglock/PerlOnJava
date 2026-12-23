@@ -102,6 +102,44 @@ public class MathOperators {
         return (double) integer == value ? BigInteger.valueOf(integer) : null;
     }
 
+    private static BigInteger exactIntegerOperand(RuntimeScalar scalar) {
+        if (scalar.type == INTEGER) return scalar.getBigint();
+        if (scalar.type != DOUBLE) return null;
+
+        double value = scalar.getDouble();
+        if (!Double.isFinite(value) || value != Math.rint(value)
+                || value < -0x1.0p63 || value >= 0x1.0p63) {
+            return null;
+        }
+        long integer = (long) value;
+        return (double) integer == value ? BigInteger.valueOf(integer) : null;
+    }
+
+    private static RuntimeScalar exactIntegralSum(RuntimeScalar left, RuntimeScalar right) {
+        BigInteger leftInteger = exactIntegerOperand(left);
+        if (leftInteger == null) return null;
+        BigInteger rightInteger = exactIntegerOperand(right);
+        if (rightInteger == null) return null;
+        return integerResult(leftInteger.add(rightInteger));
+    }
+
+    private static RuntimeScalar exactIntegerPower(RuntimeScalar base, RuntimeScalar exponent) {
+        if (base.type != INTEGER || exponent.type != INTEGER) return null;
+        BigInteger exponentValue = exponent.getBigint();
+        if (exponentValue.signum() < 0) return null;
+
+        BigInteger baseValue = base.getBigint();
+        // Larger exponents only stay exact for 0, 1, and -1. Avoid building
+        // arbitrarily large BigIntegers before integerResult promotes to NV.
+        if (exponentValue.compareTo(BigInteger.valueOf(64)) > 0) {
+            if (baseValue.abs().compareTo(BigInteger.ONE) > 0) return null;
+            if (baseValue.equals(BigInteger.ONE)) return integerResult(BigInteger.ONE);
+            if (baseValue.signum() == 0) return integerResult(BigInteger.ZERO);
+            return integerResult(exponentValue.testBit(0) ? BigInteger.ONE.negate() : BigInteger.ONE);
+        }
+        return integerResult(baseValue.pow(exponentValue.intValue()));
+    }
+
     private static RuntimeScalar exactIntegralProduct(RuntimeScalar left,
                                                        RuntimeScalar right) {
         RuntimeScalar nativeProduct = exactLongProductOrNull(left, right);
@@ -428,6 +466,8 @@ public class MathOperators {
         arg2 = dynamicWarnings
                 ? numericOperandWarn(arg2, "addition (+)")
                 : numericOperand(arg2, "addition (+)");
+        RuntimeScalar exactSum = exactIntegralSum(arg1, arg2);
+        if (exactSum != null) return exactSum;
         // Perform addition based on the type of RuntimeScalar
         if (arg1.type == DOUBLE || arg2.type == DOUBLE) {
             return new RuntimeScalar(arg1.getDouble() + arg2.getDouble());
@@ -563,6 +603,8 @@ public class MathOperators {
         arg1 = arg1.getNumberWarn("addition (+)");
         arg2 = arg2.getNumberWarn("addition (+)");
 
+        RuntimeScalar exactSum = exactIntegralSum(arg1, arg2);
+        if (exactSum != null) return exactSum;
         // Perform addition based on the type of RuntimeScalar
         if (arg1.type == DOUBLE || arg2.type == DOUBLE) {
             return new RuntimeScalar(arg1.getDouble() + arg2.getDouble());
@@ -1654,6 +1696,8 @@ public class MathOperators {
             if (result != null) return result;
         }
 
+        RuntimeScalar exactPower = exactIntegerPower(arg1, arg2);
+        if (exactPower != null) return exactPower;
         return new RuntimeScalar(Math.pow(arg1.getDouble(), arg2.getDouble()));
     }
 
@@ -1684,6 +1728,8 @@ public class MathOperators {
         arg1 = arg1.getNumberWarn("exponentiation (**)");
         arg2 = arg2.getNumberWarn("exponentiation (**)");
 
+        RuntimeScalar exactPower = exactIntegerPower(arg1, arg2);
+        if (exactPower != null) return exactPower;
         return new RuntimeScalar(Math.pow(arg1.getDouble(), arg2.getDouble()));
     }
 
@@ -1900,6 +1946,14 @@ public class MathOperators {
     private static RuntimeScalar arith(RuntimeScalar a, RuntimeScalar b, int op) {
         a = a.getNumberNoOverload();
         b = b.getNumberNoOverload();
+        if (op == 0) {
+            RuntimeScalar exactSum = exactIntegralSum(a, b);
+            if (exactSum != null) return exactSum;
+        }
+        if (op == 5) {
+            RuntimeScalar exactPower = exactIntegerPower(a, b);
+            if (exactPower != null) return exactPower;
+        }
         if (a.type == DOUBLE || b.type == DOUBLE) {
             double x = a.getDouble();
             double y = b.getDouble();
