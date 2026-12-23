@@ -7,6 +7,7 @@ priorities and future plans.
 ## Work in progress
 
 - Add bundled POSIX `strtol`, `fmax` and `fmin` compatibility.
+- Preserve exact integers and byte-string flags in scalar operations, `pack` and decimal version numification.
 
 - Add a constrained Java SPI for external parser keyword providers.
 - Add scalar `Variable::Magic` set callbacks for XS-dependent modules.
