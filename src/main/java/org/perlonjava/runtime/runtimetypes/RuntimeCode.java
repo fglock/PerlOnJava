@@ -2172,6 +2172,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 index++;
             }
         }
+        if (removedStackEntry) MortalList.frameExited(lifecycleState, stack.size());
         // Remove the stack entry while its ACTIVE_CODE slot still owns the CV.
         // Releasing the slot then becomes the final, authoritative lifecycle
         // boundary instead of relying on a second stack-membership check.
