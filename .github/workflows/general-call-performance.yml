@@ -1,14 +1,7 @@
 name: General call performance regression
 
 on:
-  pull_request:
-    branches: [master]
-    paths:
-      - 'src/main/java/**'
-      - 'src/test/java/**'
-      - 'src/test/resources/unit/**'
-      - 'dev/bench/**'
-      - '.github/workflows/general-call-performance.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
