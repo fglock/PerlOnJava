@@ -30,6 +30,7 @@ priorities and future plans.
 - Preserve overloaded pre and post decrement dispatch for blessed objects.
 - Hide substitution replacement callbacks from caller and Carp stack frames.
 - Preserve list context for method calls assigned to an empty list.
+- Reject invalid rvalue hash-slice sources while preserving autovivification.
 - Restore bundled DBI compatibility for method discovery, SQLite handles, exports and convenience queries.
 - Preserve XML::LibXML entity text, default namespace prefixes and XML Schema validation.
 - Honor `CORE::GLOBAL::syswrite` and `CORE::GLOBAL::require` overrides and preserve lexical warning suppression during `use_ok`.
