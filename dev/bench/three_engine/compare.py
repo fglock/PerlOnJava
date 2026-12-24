@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare PerlOnJava, Perl, and JRuby on matched microbenchmarks."""
+"""Compare PerlOnJava, Perl, JRuby, and Groovy on matched microbenchmarks."""
 
 from __future__ import annotations
 
@@ -24,8 +24,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[3]
 WORKER_PERL = Path(__file__).with_name("worker.pl")
 WORKER_RUBY = Path(__file__).with_name("worker.rb")
+WORKER_GROOVY = Path(__file__).with_name("worker.groovy")
 WORKLOADS = ("numeric", "closure", "method", "string", "regex", "eval-string")
-ENGINES = ("perlonjava", "perl", "jruby")
+ENGINES = ("perlonjava", "perl", "jruby", "groovy")
 WORKLOAD_DESCRIPTIONS = {
     "numeric": "Increment a local integer and add each new value to a sink.",
     "closure": "Call a closure capturing 17; add its constant result, 18, to a sink.",
@@ -130,13 +131,25 @@ def run_is_eligible(run: dict[str, Any]) -> bool:
     return not run.get("fallback_notes") and not run.get("ineligible_reasons")
 
 
+def backend_ineligible_reasons(workload: str,
+                               unit_backends: dict[str, str]) -> list[str]:
+    expected_backends = {"eval_code": "interpreter"} if workload == "eval-string" else {}
+    return [
+        f"measured unit {name} has backend {backend}, expected {expected_backends.get(name, 'jvm')}"
+        for name, backend in sorted(unit_backends.items())
+        if backend != expected_backends.get(name, "jvm")
+    ]
+
+
 def command_for(engine: str, workload: str, args: argparse.Namespace) -> list[str]:
     if engine == "perlonjava":
         executable, worker = args.jperl, str(WORKER_PERL)
     elif engine == "perl":
         executable, worker = args.perl, str(WORKER_PERL)
-    else:
+    elif engine == "jruby":
         executable, worker = args.jruby, str(WORKER_RUBY)
+    else:
+        executable, worker = args.groovy, str(WORKER_GROOVY)
     return [args.timeout, str(args.process_timeout), executable, worker, workload]
 
 
@@ -199,11 +212,8 @@ def run_engine(
     unit_backends = measured_unit_backends(workload, warmup + measurements)
     ineligible_reasons = []
     if engine == "perlonjava":
-        ineligible_reasons.extend(
-            f"measured unit {name} has backend {backend}"
-            for name, backend in sorted(unit_backends.items()) if backend != "jvm"
-        )
-        if fallback_notes:
+        ineligible_reasons.extend(backend_ineligible_reasons(workload, unit_backends))
+        if fallback_notes and workload != "eval-string":
             ineligible_reasons.append("interpreter fallback was reported")
     return {
         "launch_order": order,
@@ -237,6 +247,8 @@ def summarize_pairs(pairs: list[dict[str, Any]], seed: int) -> dict[str, Any]:
         "perlonjava_over_perl": ("perlonjava", "perl"),
         "jruby_over_perl": ("jruby", "perl"),
         "perlonjava_over_jruby": ("perlonjava", "jruby"),
+        "groovy_over_perl": ("groovy", "perl"),
+        "perlonjava_over_groovy": ("perlonjava", "groovy"),
     }
     summary: dict[str, Any] = {
         "mean_operations_per_second": {},
@@ -273,12 +285,15 @@ def main() -> int:
     parser.add_argument("--perl", default="perl")
     parser.add_argument("--jperl", default=str(ROOT / "jperl"))
     parser.add_argument("--jruby", default="jruby")
+    parser.add_argument("--groovy", default="groovy")
     parser.add_argument("--timeout", default=shutil.which("timeout") or "timeout")
     parser.add_argument("--process-timeout", type=int, default=120)
     parser.add_argument("--pairs", type=int, default=7)
     parser.add_argument("--warmup-windows", type=int, default=5)
     parser.add_argument("--measurement-windows", type=int, default=7)
     parser.add_argument("--window-seconds", type=float, default=1.0)
+    parser.add_argument("--workloads", nargs="+", choices=WORKLOADS, default=list(WORKLOADS),
+                        help="workloads to run (default: all)")
     parser.add_argument("--seed", type=int, default=278341)
     args = parser.parse_args()
 
@@ -298,7 +313,7 @@ def main() -> int:
         parser.error("pairs and window counts must be positive")
     if args.window_seconds <= 0 or args.process_timeout <= 0:
         parser.error("window duration and process timeout must be positive")
-    for executable in (args.perl, args.jperl, args.jruby, args.timeout):
+    for executable in (args.perl, args.jperl, args.jruby, args.groovy, args.timeout):
         if not (Path(executable).is_file() or shutil.which(executable)):
             parser.error(f"executable not found: {executable}")
     jars = sorted((ROOT / "target").glob("perlonjava-*.jar"),
@@ -318,7 +333,7 @@ def main() -> int:
         ).strip(),
         "protocol": {
             "engines": list(ENGINES),
-            "workloads": list(WORKLOADS),
+            "workloads": list(args.workloads),
             "workload_descriptions": WORKLOAD_DESCRIPTIONS,
             "pairs": args.pairs,
             "warmup_windows_per_engine_per_pair": args.warmup_windows,
@@ -340,18 +355,21 @@ def main() -> int:
             "perl_configuration": run_text([args.perl, "-V"], env),
             "perlonjava_version": run_text([args.jperl, "-e", "print $^V"], env),
             "jruby_version": run_text([args.jruby, "-v"], env),
+            "groovy_version": run_text([args.groovy, "--version"], env),
             "java_version": run_text([str(java), "-version"], env),
             "java_home": str(args.java_home),
             "perlonjava_jar": str(perlonjava_jar),
             "perlonjava_jar_sha256": digest(perlonjava_jar),
             "worker_perl_sha256": digest(WORKER_PERL),
             "worker_ruby_sha256": digest(WORKER_RUBY),
+            "worker_groovy_sha256": digest(WORKER_GROOVY),
             "runner_sha256": digest(Path(__file__).resolve()),
         },
         "configuration": {
             "perl": args.perl,
             "jperl": args.jperl,
             "jruby": args.jruby,
+            "groovy": args.groovy,
             "timeout": args.timeout,
             "process_timeout_seconds": args.process_timeout,
             "output_path": str(args.output),
@@ -360,7 +378,7 @@ def main() -> int:
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
-    for workload_index, workload in enumerate(WORKLOADS):
+    for workload_index, workload in enumerate(args.workloads):
         workload_pairs = []
         orders = schedules.copy()
         rng.shuffle(orders)
@@ -389,9 +407,9 @@ def main() -> int:
             return f"{value:.3f}x" if value is not None else "ineligible"
         print(
             f"[{workload}] geometric mean: "
-            f"PerlOnJava/Perl={display_ratio('perlonjava_over_perl')}, "
-            f"JRuby/Perl={display_ratio('jruby_over_perl')}, "
-            f"PerlOnJava/JRuby={display_ratio('perlonjava_over_jruby')}",
+            + ", ".join(
+                f"{name}={display_ratio(name)}" for name in ratios
+            ),
             file=sys.stderr,
             flush=True,
         )

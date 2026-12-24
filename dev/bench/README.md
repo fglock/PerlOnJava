@@ -52,8 +52,8 @@ under PerlOnJava (and optionally system Perl for comparison). Use them to:
 | `benchmark_threads.pl` | Ithread snapshot, creation, scheduling, and join overhead |
 | `benchmark_three_engine_*.pl` | The three-engine worker loops timed with `Benchmark::timethis` |
 | `performance_over_perl.py` | Paired, warmup-aware Perl versus PerlOnJava workload measurements |
-| `three_engine/compare.py` | Paired PerlOnJava, Perl, and JRuby microbenchmarks |
-| `three_engine/worker.pl`, `three_engine/worker.rb` | Matching workload workers for the three-engine comparison |
+| `three_engine/compare.py` | Paired PerlOnJava, Perl, JRuby, and Groovy microbenchmarks |
+| `three_engine/worker.pl`, `three_engine/worker.rb`, `three_engine/worker.groovy` | Matching workload workers for the comparison |
 | `tests/test_performance_over_perl.py` | Unit tests for stability, checksums, eligibility, and paired statistics |
 
 ## Running
@@ -67,15 +67,15 @@ perl  dev/bench/benchmark_closure.pl
 ./jperl dev/bench/benchmark_closure.pl
 ```
 
-## Compare PerlOnJava, Perl, and JRuby
+## Compare PerlOnJava, Perl, JRuby, and Groovy
 
-The three-engine comparison measures numeric accumulation, captured-closure
+The comparison measures numeric accumulation, captured-closure
 calls, method dispatch, string operations, regex matching, and eval-string
 compilation. Each eval operation compiles a distinct source string. Each worker
-checks a workload-specific checksum. A fresh process triplet runs each
+checks a workload-specific checksum. Fresh processes run each
 workload; engine order is randomized, and the engines run sequentially so they
-do not compete with one another for CPU. PerlOnJava and JRuby use the same
-explicit JDK.
+do not compete with one another for CPU. PerlOnJava, JRuby, and Groovy use the
+same explicit JDK.
 
 ```sh
 python3 dev/bench/three_engine/compare.py \
@@ -83,7 +83,13 @@ python3 dev/bench/three_engine/compare.py \
   --output /tmp/three-engine-comparison.json
 ```
 
-The default run uses seven fresh-process triplets, five one-second warmup
+The runner requires `groovy` on `PATH` or a path passed with `--groovy`. Use a
+Groovy version supported by the selected JDK.
+PerlOnJava's eval-string workload uses its interpreter backend by design. The
+runner retains those samples when the main benchmark program is on the JVM.
+Pass `--workloads eval-string` to rerun only that workload.
+
+The default run uses seven fresh-process groups, five one-second warmup
 windows, and seven one-second measurement windows per engine. The JSON output
 contains raw samples and must stay outside the repository. The published
 summary and methodology are in
