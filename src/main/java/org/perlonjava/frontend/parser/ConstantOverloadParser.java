@@ -4,6 +4,7 @@ import org.perlonjava.frontend.astnode.IdentifierNode;
 import org.perlonjava.frontend.astnode.Node;
 import org.perlonjava.frontend.astnode.OperatorNode;
 import org.perlonjava.frontend.astnode.StringNode;
+import org.perlonjava.runtime.HintHashRegistry;
 import org.perlonjava.runtime.runtimetypes.GlobalContext;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeArray;
@@ -55,6 +56,14 @@ final class ConstantOverloadParser {
         }
 
         RuntimeHash hints = GlobalVariable.getGlobalHash(GlobalContext.encodeSpecialVar("H"));
+        boolean regexHook = "qr".equals(category);
+        int previousHintId = HintHashRegistry.getCallSiteHintHashId();
+        // This call originates at the literal being parsed, not the last
+        // emitted callsite. Regex hooks can inspect its lexical pragma hints
+        // with caller(), even through a helper invoked by the hook.
+        if (regexHook) {
+            HintHashRegistry.setCallSiteHintHashId(HintHashRegistry.snapshotCurrentHintHash());
+        }
         RuntimeScalar saved = hints.elements.remove(category);
         RuntimeScalar result;
         try {
@@ -66,6 +75,9 @@ final class ConstantOverloadParser {
         } finally {
             if (saved != null) {
                 hints.elements.put(category, saved);
+            }
+            if (regexHook) {
+                HintHashRegistry.setCallSiteHintHashId(previousHintId);
             }
         }
 
