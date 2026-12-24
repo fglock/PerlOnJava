@@ -1084,6 +1084,20 @@ public class Operator {
         return (RuntimeScalar) repeat(runtimeScalar, arg, SCALAR);
     }
 
+    /** Implements scalar {@code x=} assignment, including its mutator overload. */
+    public static RuntimeScalar repeatAssign(RuntimeScalar target, RuntimeScalar times) {
+        int blessId = RuntimeScalarType.blessedId(target);
+        if (blessId < 0) {
+            RuntimeScalar overloaded = OverloadContext.tryTwoArgumentAssignmentOverloadDirect(
+                    target, times, blessId, "(x=");
+            if (overloaded != null) {
+                return target.set(overloaded);
+            }
+        }
+        RuntimeScalar result = (RuntimeScalar) repeat(target, times, SCALAR);
+        return target.set(result);
+    }
+
     /**
      * Read the value of a symbolic link
      *
