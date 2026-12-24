@@ -212,13 +212,17 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         /** Record one more argument-stack entry that refers to this frame. */
         void enteredArgumentStack() {
             argumentStackEntries++;
-            if (materializedArguments != null) materializedArguments.activeArgumentFrames++;
+            if (materializedArguments != null && materializedArguments.argumentFramesTracked) {
+                materializedArguments.activeArgumentFrames++;
+            }
         }
 
         /** Record that one argument-stack entry for this frame was removed. */
         void leftArgumentStack() {
             argumentStackEntries--;
-            if (materializedArguments != null) materializedArguments.activeArgumentFrames--;
+            if (materializedArguments != null && materializedArguments.argumentFramesTracked) {
+                materializedArguments.activeArgumentFrames--;
+            }
         }
 
         public void add(RuntimeBase value) {
@@ -355,7 +359,6 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeArray args = new RuntimeArray(size);
             materializedArguments = args;
             args.stagingCallFrame = this;
-            args.activeArgumentFrames += argumentStackEntries;
             for (RuntimeBase value : argumentValues()) {
                 value.setArrayOfAlias(args);
             }
@@ -381,7 +384,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 RuntimeArray arguments = materializedArguments;
                 materializedArguments = null;
                 arguments.stagingCallFrame = null;
-                arguments.activeArgumentFrames -= argumentStackEntries;
+                if (arguments.argumentFramesTracked) {
+                    arguments.activeArgumentFrames -= argumentStackEntries;
+                }
                 if (arguments.ownedAliasElements != null) {
                     for (RuntimeScalar scalar : arguments.ownedAliasElements
                             .toArray(new RuntimeScalar[0])) {
@@ -3259,7 +3264,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         // active further down only while that array is on another frame.
         boolean stillActive = false;
         boolean exitedArrayInactive = exitedArgs != null && exitedArgs.elements == frame
-                && !exitedArgs.threadShared && exitedArgs.activeArgumentFrames == 0;
+                && !exitedArgs.threadShared
+                && (exitedArgs.argumentFramesTracked
+                        ? exitedArgs.activeArgumentFrames == 0
+                        : !executionState.argsStack.contains(exitedArgs));
         if (!(frame instanceof ArgumentSnapshot) && !exitedArrayInactive) {
             for (List<RuntimeScalar> activeFrame : stack) {
                 if (activeFrame == frame) {

@@ -1055,11 +1055,10 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
     /** Index of the most recent {@link #containsElementCell} hit; a locality hint only. */
     private int lastCellLookupIndex;
-    /**
-     * Upper bound on the argument-stack entries that currently use this array
-     * as {@code @_}. Zero proves that no frame of the owning thread does.
-     */
+    /** Number of active argument-stack entries, maintained only after a positive membership query. */
     int activeArgumentFrames;
+    /** Whether {@link #activeArgumentFrames} is being maintained for this array. */
+    boolean argumentFramesTracked;
     /** The call-staging frame that materialized this array as {@code @_}, while it is active. */
     RuntimeCode.CallArguments stagingCallFrame;
 

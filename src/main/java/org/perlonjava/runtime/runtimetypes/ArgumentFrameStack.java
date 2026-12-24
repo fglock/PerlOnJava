@@ -11,7 +11,7 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
 
     public void push(RuntimeArray arguments) {
         frames.push(Objects.requireNonNull(arguments));
-        arguments.activeArgumentFrames++;
+        if (arguments.argumentFramesTracked) arguments.activeArgumentFrames++;
     }
 
     void pushStaged(RuntimeCode.CallArguments arguments) {
@@ -21,7 +21,7 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
 
     private static Object removed(Object frame) {
         if (frame instanceof RuntimeArray array) {
-            array.activeArgumentFrames--;
+            if (array.argumentFramesTracked) array.activeArgumentFrames--;
         } else {
             ((RuntimeCode.CallArguments) frame).leftArgumentStack();
         }
@@ -73,13 +73,21 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
     @Override
     public boolean contains(Object value) {
         if (!(value instanceof RuntimeArray array)) return false;
-        // An unshared array is confined to this thread, so a zero entry count
-        // proves absence without walking every active frame.
-        if (!array.threadShared && array.activeArgumentFrames == 0) return false;
-        for (Object frame : frames) {
-            if (ownsMaterializedArray(frame, array)) return true;
+        // Most argument arrays are only checked after their frame exits. Avoid
+        // maintaining a counter for every call; start tracking only after a
+        // positive membership query, when later pushes and pops need O(1) updates.
+        if (!array.threadShared && array.argumentFramesTracked) {
+            return array.activeArgumentFrames > 0;
         }
-        return false;
+        int matches = 0;
+        for (Object frame : frames) {
+            if (ownsMaterializedArray(frame, array)) matches++;
+        }
+        if (matches > 0 && !array.threadShared) {
+            array.activeArgumentFrames = matches;
+            array.argumentFramesTracked = true;
+        }
+        return matches > 0;
     }
 
     @Override
