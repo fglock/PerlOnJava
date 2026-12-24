@@ -111,19 +111,17 @@ public class Universal extends PerlModuleBase {
 
         // Retrieve Perl class name
         String perlClassName;
-        // A bare glob and a handle bareword are both valid IO invocants in
-        // Perl.  Resolve an actual IO slot before the generic scalar path,
-        // which would otherwise treat *STDOUT or "STDOUT" as package names.
-        RuntimeIO runtimeIO = RuntimeIO.getRuntimeIO(object);
-        if (runtimeIO != null && object.value instanceof RuntimeBase runtimeBase
-                && runtimeBase.blessId != 0) {
-            // Blessed socket/filehandle objects retain their Perl class even
-            // though their storage is backed by RuntimeIO.  Resolve their
-            // methods from that class first (for example IO::Socket::IP's
-            // peerhost/peerport).
-            perlClassName = NameNormalizer.getBlessStr(runtimeBase.blessId);
-        } else if (runtimeIO != null) {
-            // Unblessed handles use the IO::Handle interface.
+        int objectBlessId = RuntimeScalarType.blessedId(object);
+        if (objectBlessId == 0 && object.type == GLOB
+                && object.value instanceof RuntimeBase globValue) {
+            objectBlessId = globValue.blessId;
+        }
+        if (objectBlessId != 0) {
+            // Method introspection uses the object's actual class. A glob
+            // conversion here could run an unrelated *{} overload.
+            perlClassName = NameNormalizer.getBlessStr(objectBlessId);
+        } else if (RuntimeIO.getRuntimeIO(object) != null) {
+            // Unblessed glob and bareword handles use IO::Handle.
             perlClassName = "IO::Handle";
         } else {
         switch (object.type) {
