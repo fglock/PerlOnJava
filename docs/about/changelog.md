@@ -6,6 +6,9 @@ priorities and future plans.
 
 ## Work in progress
 
+- Parse generated else boundaries and postfix array references in push and unshift correctly.
+- Preserve skipped HTML text, validate Time::Piece months and literal runs, and expose bundled core POD files to Pod::Find.
+
 - Compare PerlOnJava, Perl, JRuby, and Groovy with paired benchmark workloads.
 - Stop subroutine and method calls from retaining `@_` against itself, and keep
   the cost of a call independent of the recursion depth.
