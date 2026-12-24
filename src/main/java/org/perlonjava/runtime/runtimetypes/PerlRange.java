@@ -186,6 +186,17 @@ public class PerlRange extends RuntimeBase implements Iterable<RuntimeScalar> {
     }
 
     /**
+     * A range has no storage to alias, so an implicit-topic foreach iterates
+     * it directly. The iterator reads both endpoints when it is created, which
+     * gives the same membership snapshot as expanding the range first without
+     * allocating the expanded list.
+     */
+    @Override
+    public Iterator<RuntimeScalar> foreachAliasIterator() {
+        return iterator();
+    }
+
+    /**
      * Converts the range to a list of RuntimeScalar objects.
      *
      * @return A RuntimeList representing the range.
