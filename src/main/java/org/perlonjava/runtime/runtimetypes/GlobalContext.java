@@ -325,6 +325,7 @@ public class GlobalContext {
         // prerequisites without restarting.
         addUserLibraryPath(inc, resolvePerlOnJavaHome(System.getenv(), System.getProperty("user.home")));
         inc.add(new RuntimeScalar(JAR_PERLLIB));    // internal src/main/perl/lib (lowest priority)
+        inc.add(new RuntimeScalar(JAR_PERLLIB + "/Pod"));
 
         // Honor PERL_USE_UNSAFE_INC=1 (required by CPAN.pm / Module::Install-based
         // Makefile.PL scripts that expect `.` in @INC). Perl 5.26 removed `.` from
