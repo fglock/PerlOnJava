@@ -6,6 +6,15 @@ priorities and future plans.
 
 ## Work in progress
 
+- Fix YAML::PP parser delegation and preserve mode, including tied argument
+  values and aliases.
+- Improve CPAN script staging and MakeMaker test harness postambles.
+- Preserve localized code references, package deletion behavior, and caller
+  names for generated and eval-defined subroutines.
+- Correct regex capture and Unicode property handling, including lexical hints
+  for constant callbacks.
+- Fix I/O handle state and descriptor reuse, unpack EOF handling, and Config,
+  Hash::Util, substr, and UTF-8 compatibility.
 - Use identity counts to check pending strong releases without scanning the full queue.
 - Stop a list assignment such as `my ($x, $y) = f()` from slowing every
   statement in the calls that follow it in the same subroutine.
