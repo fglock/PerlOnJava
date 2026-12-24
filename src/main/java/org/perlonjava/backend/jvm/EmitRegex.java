@@ -325,12 +325,13 @@ public class EmitRegex {
         // Create the replacement regex (4-argument version with caller's @_).
         // Substitution carries lexical `use bytes` on the regex object so the
         // runtime can match a byte view and still write through the original lvalue.
-        String replacementFactory = emitterVisitor.ctx.symbolTable != null
-                && emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(Strict.HINT_BYTES)
-                ? "getBytesReplacementRegex" : "getReplacementRegex";
+        boolean bytesMode = emitterVisitor.ctx.symbolTable != null
+                && emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(Strict.HINT_BYTES);
+        emitterVisitor.ctx.mv.visitLdcInsn(emitterVisitor.ctx.symbolTable.getCurrentPackage());
+        emitterVisitor.ctx.mv.visitInsn(bytesMode ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
         emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                "org/perlonjava/runtime/regex/RuntimeRegex", replacementFactory,
-                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
+                "org/perlonjava/runtime/regex/RuntimeRegex", "getReplacementRegexInPackage",
+                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Ljava/lang/String;Z)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
 
         int regexSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
         boolean pooledRegex = regexSlot >= 0;

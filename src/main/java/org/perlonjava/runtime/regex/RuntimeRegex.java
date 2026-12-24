@@ -3741,6 +3741,25 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
         return result;
     }
 
+    /** Compile a JVM-emitted substitution under its lexical package for user properties. */
+    public static RuntimeScalar getReplacementRegexInPackage(RuntimeScalar patternString,
+                                                              RuntimeScalar replacement,
+                                                              RuntimeScalar modifiers,
+                                                              RuntimeArray callerArgs,
+                                                              String lexicalPackage,
+                                                              boolean bytesMode) {
+        RuntimeScalar currentPackage = InterpreterState.currentPackage.get();
+        String previousPackage = currentPackage.toString();
+        currentPackage.set(lexicalPackage);
+        try {
+            return bytesMode
+                    ? getBytesReplacementRegex(patternString, replacement, modifiers, callerArgs)
+                    : getReplacementRegex(patternString, replacement, modifiers, callerArgs);
+        } finally {
+            currentPackage.set(previousPackage);
+        }
+    }
+
     /** Create a replacement regex whose target and captures are viewed as UTF-8 octets. */
     public static RuntimeScalar getBytesReplacementRegex(RuntimeScalar patternString,
                                                          RuntimeScalar replacement,
