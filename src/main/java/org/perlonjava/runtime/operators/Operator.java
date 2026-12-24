@@ -797,6 +797,10 @@ public class Operator {
                 for (RuntimeScalar scalar : list) {
                     flattenedArgs.add(scalar);
                 }
+            } else if (arg instanceof RuntimeHash hash) {
+                for (RuntimeScalar scalar : hash) {
+                    flattenedArgs.add(scalar);
+                }
             } else if (arg instanceof RuntimeArray array) {
                 // Flatten RuntimeArray into individual elements
                 for (int i = 0; i < array.elements.size(); i++) {
