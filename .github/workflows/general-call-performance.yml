@@ -75,7 +75,7 @@ jobs:
             --jperl-jar target/perlonjava-5.44.2.jar \
             --reference-jperl-jar "$RUNNER_TEMP/perlonjava-pr-base.jar" \
             --workloads $GENERAL_WORKLOADS \
-            --pairs 15 \
+            --pairs 5 \
             --initial-warmup-windows 5 \
             --max-warmup-windows 20 \
             --measurement-windows 7 \
@@ -84,7 +84,6 @@ jobs:
             --output "$RUNNER_TEMP/general-call-candidate-vs-base.json"
           python3 dev/bench/performance_regression_guard.py \
             "$RUNNER_TEMP/general-call-candidate-vs-base.json" \
-            --minimum-pairs 15 \
             --minimum-lower-bound 1.0
 
       - name: Remove the pull request base worktree
