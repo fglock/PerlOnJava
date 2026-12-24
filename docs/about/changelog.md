@@ -9,6 +9,7 @@ priorities and future plans.
 - Parse generated else boundaries and postfix array references in push and unshift correctly.
 - Preserve null B::CV::START metadata for abstract forward declarations.
 - Preserve skipped HTML text, validate Time::Piece months and literal runs, and expose bundled core POD files to Pod::Find.
+- Define DFSEP for generated MakeMaker rules.
 
 - Compare PerlOnJava, Perl, JRuby, and Groovy with paired benchmark workloads.
 - Stop subroutine and method calls from retaining `@_` against itself, and keep
