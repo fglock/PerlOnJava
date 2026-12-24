@@ -4076,6 +4076,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             retainTiedScopeResultOwners(returned);
             return returned;
         }
+        if (returned instanceof RuntimeArraySizeLvalue sizeLvalue
+                && callContext != RuntimeContextType.VOID) {
+            // $#array is an lvalue proxy, but returning it as an rvalue must
+            // capture its current index before the array's lexical scope exits.
+            returned = new RuntimeScalar(sizeLvalue);
+        }
         if (!copyScalars || callContext == RuntimeContextType.VOID) return returned;
         // A CODE object can reach this path directly from a `do` block or
         // conditional expression without first passing through a RuntimeScalar.
