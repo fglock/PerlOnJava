@@ -693,10 +693,14 @@ public class EmitVariable {
                     emitterVisitor.pushCurrentPackage();
                     mv.visitInsn(node.getBooleanAnnotation("autovivificationHashSliceStore")
                             ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
+                    mv.visitInsn(emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(HINT_STRICT_REFS)
+                            ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
+                    mv.visitInsn(node.getBooleanAnnotation("autovivificationHashSliceUndefinedRead")
+                            ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
                     mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
                             "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
                             "hashDerefForSlice",
-                            "(Ljava/lang/String;Z)Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;",
+                            "(Ljava/lang/String;ZZZ)Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;",
                             false);
                 } else if (emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(HINT_STRICT_REFS)) {
                     node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));

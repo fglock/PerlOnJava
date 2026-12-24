@@ -1921,9 +1921,14 @@ public class Disassemble {
                         rs = interpretedCode.bytecode[pc++];
                         nameIdx = interpretedCode.bytecode[pc++];
                         int sliceStore = interpretedCode.bytecode[pc++];
+                        int sliceStrictRefs = interpretedCode.bytecode[pc++];
+                        int sliceAllowUndefinedRead = interpretedCode.bytecode[pc++];
                         sb.append("DEREF_HASH_FOR_SLICE r").append(rd).append(" = %{r")
                                 .append(rs).append("} pkg=").append(interpretedCode.stringPool[nameIdx])
-                                .append(sliceStore != 0 ? " store" : " fetch").append("\n");
+                                .append(sliceStore != 0 ? " store" : " fetch")
+                                .append(sliceStrictRefs != 0 ? " strict-refs" : " no-strict-refs")
+                                .append(sliceAllowUndefinedRead != 0 ? " allow-undef-read" : " reject-undef-read")
+                                .append("\n");
                         break;
                     case Opcodes.DEREF_HASH_NONSTRICT:
                         rd = interpretedCode.bytecode[pc++];

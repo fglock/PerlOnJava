@@ -6597,18 +6597,24 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     /** Hash dereference used as the source of a hash slice. */
-    public RuntimeHash hashDerefForSlice(String packageName, boolean storing) {
+    public RuntimeHash hashDerefForSlice(
+            String packageName, boolean storing, boolean strictRefs, boolean allowUndefinedRead) {
         if (type == RuntimeScalarType.UNDEF) {
             if (storing) {
                 if (org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
                     return new RuntimeHash();
                 }
+                return hashDerefNonStrict(packageName);
             } else if (org.perlonjava.runtime.perlmodule.Autovivification.suppresses(
                     org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
                 return new RuntimeHash();
+            } else if (allowUndefinedRead) {
+                return hashDerefNonStrict(packageName);
+            } else {
+                throw new PerlCompilerException("Can't use an undefined value as a HASH reference");
             }
         }
-        return hashDerefNonStrict(packageName);
+        return strictRefs ? hashDeref() : hashDerefNonStrict(packageName);
     }
 
     // Method to implement `$$v`

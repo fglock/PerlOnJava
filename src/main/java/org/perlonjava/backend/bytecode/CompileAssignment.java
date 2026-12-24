@@ -4413,6 +4413,8 @@ public class CompileAssignment {
                                 bytecodeCompiler.emitReg(scalarRefReg);
                                 bytecodeCompiler.emit(pkgIdx);
                                 bytecodeCompiler.emit(1);
+                                bytecodeCompiler.emit(bytecodeCompiler.isStrictRefsEnabled() ? 1 : 0);
+                                bytecodeCompiler.emit(0);
                             } else {
                                 bytecodeCompiler.throwCompilerException("Hash slice assignment requires identifier or reference");
                                 return;

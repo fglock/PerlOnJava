@@ -2250,6 +2250,7 @@ public class CompileOperator {
         if (operand instanceof OperatorNode hashDeref && hashDeref.operator.equals("%")) {
             hashDeref.setAnnotation("autovivificationHashSliceSource", true);
             hashDeref.setAnnotation("autovivificationHashSliceStore", false);
+            hashDeref.setAnnotation("autovivificationHashSliceUndefinedRead", true);
         }
     }
 
