@@ -13655,7 +13655,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeArray ownedArgs = marker.ownedArgs;
             String namedTarget = marker.namedTarget;
             if (namedTarget != null) {
-                codeRef = GlobalVariable.getGlobalCodeRefForFreshLookup(namedTarget);
+                // A named goto must see runtime changes made while unwinding.
+                // Stash deletion leaves already compiled references callable.
+                boolean retainedTarget = GlobalVariable.getVisibleGlobalCodeRefForDirectCall(namedTarget) == null
+                        && GlobalVariable.isCodeRefRemovedByStashDelete(namedTarget)
+                        && isCodeDefined(tailCodeRef);
+                if (!retainedTarget) {
+                    codeRef = GlobalVariable.getGlobalCodeRefForFreshLookup(namedTarget);
+                }
                 // A fresh missing stash entry can be represented either by an
                 // undefined CV or by a plain UNDEF scalar.  Both are an
                 // undefined named goto target; only an undefined CV with an
