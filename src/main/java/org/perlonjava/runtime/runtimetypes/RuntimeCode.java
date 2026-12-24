@@ -6703,12 +6703,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private static RuntimeScalar resolveDirectCallTarget(RuntimeScalar runtimeScalar, String subroutineName) {
-        String lookupName = subroutineName;
-        if ((lookupName == null || lookupName.isEmpty() || "tailcall".equals(lookupName))
-                && runtimeScalar != null
-                && runtimeScalar.globalCodeRefFqn != null) {
-            lookupName = runtimeScalar.globalCodeRefFqn;
-        }
+        // A saved coderef may still carry its original glob name for
+        // diagnostics. Only a source-level name or an actual displaced glob
+        // slot identifies a direct lookup through the localized binding.
+        String lookupName = "tailcall".equals(subroutineName) ? null : subroutineName;
         return GlobalVariable.getLocalizedCodeRefForDirectCall(lookupName, runtimeScalar);
     }
 
