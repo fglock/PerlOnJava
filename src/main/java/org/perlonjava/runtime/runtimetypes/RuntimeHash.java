@@ -360,8 +360,8 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         private final RuntimeHash owner;
         private Map<String, HashAliasCellOwner> hashAliasCellOwners;
         private IdentityHashMap<PerlOwnerSlot, String> hashAliasCellOwnerKeys;
-        private final IdentityHashMap<RuntimeScalar, Integer> valueIdentityCounts =
-                new IdentityHashMap<>(2);
+        private final IdentityTokenMap<RuntimeScalar, Integer> valueIdentityCounts =
+                new IdentityTokenMap<>();
         private Set<RuntimeScalar> destroyableValueCells;
         private long stableMethodFieldCacheRevision;
         private boolean stableMethodFieldCacheable = true;
@@ -396,7 +396,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
             if (valueIdentityCounts.containsKey(value)
                     && RuntimeHash.isDestroyableValue(value)) {
                 if (destroyableValueCells == null) {
-                    destroyableValueCells = Collections.newSetFromMap(new IdentityHashMap<>(2));
+                    destroyableValueCells = IdentityTokenMap.newSet();
                 }
                 destroyableValueCells.add(value);
             } else if (destroyableValueCells != null) {

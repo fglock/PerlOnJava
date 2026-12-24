@@ -1831,14 +1831,19 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
         private int removeLexicalCell(RuntimeBase cell) {
             if (cells == null || lexicalOwnerSlots == null) return 0;
-            for (Map.Entry<String, RuntimeBase> entry : new ArrayList<>(cells.entrySet())) {
+            // Find the name first: removal mutates the map, and a scope exit
+            // must not copy the whole pad to release one cell.
+            String name = null;
+            for (Map.Entry<String, RuntimeBase> entry : cells.entrySet()) {
                 if (entry.getValue() == cell
                         && lexicalOwnerSlots.containsKey(entry.getKey())) {
-                    remove(entry.getKey());
-                    return 1;
+                    name = entry.getKey();
+                    break;
                 }
             }
-            return 0;
+            if (name == null) return 0;
+            remove(name);
+            return 1;
         }
 
         private int removeAllLexicalCells(RuntimeBase cell) {
@@ -2983,16 +2988,19 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         if (currentFrame != null && currentFrame.removeLexicalCell(cell) != 0) {
             return true;
         }
-        for (Map.Entry<String, RuntimeBase> entry
-                : new ArrayList<>(state.topLevelLexicals.entrySet())) {
-            if (entry.getValue() != cell) continue;
-            state.topLevelLexicals.remove(entry.getKey());
-            PerlOwnerSlot ownerSlot = state.topLevelLexicalOwnerSlots.remove(entry.getKey());
-            if (ownerSlot != null) {
-                ownerSlot.release();
-                return true;
+        String topLevelName = null;
+        for (Map.Entry<String, RuntimeBase> entry : state.topLevelLexicals.entrySet()) {
+            if (entry.getValue() == cell) {
+                topLevelName = entry.getKey();
+                break;
             }
-            return false;
+        }
+        if (topLevelName == null) return false;
+        state.topLevelLexicals.remove(topLevelName);
+        PerlOwnerSlot ownerSlot = state.topLevelLexicalOwnerSlots.remove(topLevelName);
+        if (ownerSlot != null) {
+            ownerSlot.release();
+            return true;
         }
         return false;
     }
@@ -3232,7 +3240,17 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     /** A copy of one frame's arguments; each instance is pushed for a single frame. */
-    private static final class ArgumentSnapshot extends ArrayList<RuntimeScalar> {
+    private static final class ArgumentSnapshot extends ArrayList<RuntimeScalar>
+            implements IdentityTokenMap.TokenKey {
+        private int identityToken;
+
+        @Override
+        public int identityToken() {
+            int token = identityToken;
+            if (token == 0) identityToken = token = IdentityTokenMap.newKeyToken();
+            return token;
+        }
+
         ArgumentSnapshot(int capacity) {
             super(capacity);
         }

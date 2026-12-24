@@ -19,6 +19,9 @@ final class WeakIdentitySet<T> {
     }
 
     synchronized void remove(T value) {
+        // Nothing can match in an empty set; references still queued for
+        // already-removed entries are discarded by the next mutation.
+        if (entries.isEmpty()) return;
         drainCleared();
         entries.remove(new IdentityReference<>(value, null));
     }
@@ -55,7 +58,7 @@ final class WeakIdentitySet<T> {
 
         IdentityReference(T value, ReferenceQueue<T> queue) {
             super(value, queue);
-            identityHash = System.identityHashCode(value);
+            identityHash = IdentityTokenMap.hash(value);
         }
 
         @Override

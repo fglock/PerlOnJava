@@ -472,8 +472,14 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                                       boolean elementsOwned, boolean elementsAliased,
                                       Set<RuntimeScalar> ownedAliasElements, int blessId) {}
 
-    private static final class RuntimeArrayElementList extends ArrayList<RuntimeScalar> {
+    private static final class RuntimeArrayElementList extends ArrayList<RuntimeScalar>
+            implements IdentityTokenMap.TokenKey {
         private final RuntimeArray owner;
+
+        @Override
+        public int identityToken() {
+            return owner.identityToken();
+        }
 
         private RuntimeArrayElementList(RuntimeArray owner) {
             super();
@@ -738,8 +744,13 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
     /** Compact backing for the common one-argument method call plus invocant. */
     private static final class InlineMethodArgumentList extends AbstractList<RuntimeScalar>
-            implements RandomAccess {
+            implements RandomAccess, IdentityTokenMap.TokenKey {
         private final RuntimeArray owner;
+
+        @Override
+        public int identityToken() {
+            return owner.identityToken();
+        }
         private RuntimeScalar first;
         private RuntimeScalar second;
         private int inlineSize;

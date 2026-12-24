@@ -142,8 +142,8 @@ public final class ExecutionRuntimeState {
     final Map<String, PerlOwnerSlot> topLevelLexicalOwnerSlots = new LinkedHashMap<>();
     public final Deque<List<RuntimeScalar>> pristineArgsStack = new ArrayDeque<>();
     /** Identity membership for the argument cells captured when each frame entered. */
-    final IdentityHashMap<List<RuntimeScalar>, Set<RuntimeScalar>> pristineArgsIdentityIndex =
-            new IdentityHashMap<>();
+    final IdentityTokenMap<List<RuntimeScalar>, Set<RuntimeScalar>> pristineArgsIdentityIndex =
+            new IdentityTokenMap<>();
     /** Reusable one-scalar return lists, populated only after scalar extraction. */
     final Deque<RuntimeList> availableScalarResultLists = new ArrayDeque<>();
     final IdentityHashMap<RuntimeBase, Boolean> deferredArgumentAggregateCleanup =
