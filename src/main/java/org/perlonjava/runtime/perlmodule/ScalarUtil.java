@@ -368,11 +368,8 @@ public class ScalarUtil extends PerlModuleBase {
             try {
                 RuntimeGlob glob = arg.globDeref();
                 if (glob != null) {
-                    RuntimeScalar io = glob.getIO();
-                    if (io != null && io.value instanceof RuntimeIO runtimeIO) {
-                        if (!(runtimeIO.ioHandle instanceof ClosedIOHandle)) {
-                            return arg.getList();  // Return the original object
-                        }
+                    if (isOpenGlob(glob)) {
+                        return arg.getList();  // Return the original object
                     }
                 }
             } catch (Exception e) {
@@ -389,11 +386,13 @@ public class ScalarUtil extends PerlModuleBase {
     private static boolean isOpenGlob(Object value) {
         if (value instanceof RuntimeGlob glob) {
             RuntimeScalar io = glob.getIO();
-            if (io != null && io.value instanceof RuntimeIO runtimeIO) {
-                return !(runtimeIO.ioHandle instanceof ClosedIOHandle);
-            }
+            return io != null && isOpenGlob(io.value);
+        } else if (value instanceof TieHandle tie) {
+            RuntimeScalar handler = tie.getSelf();
+            return handler != null && RuntimeScalarType.isReference(handler)
+                    || isOpenGlob(tie.getPreviousValue());
         } else if (value instanceof RuntimeIO runtimeIO) {
-            return !(runtimeIO.ioHandle instanceof ClosedIOHandle);
+            return runtimeIO.ioHandle != null && !(runtimeIO.ioHandle instanceof ClosedIOHandle);
         }
         return false;
     }
