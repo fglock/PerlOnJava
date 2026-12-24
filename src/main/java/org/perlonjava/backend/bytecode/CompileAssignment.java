@@ -2366,7 +2366,7 @@ public class CompileAssignment {
                 && emptyTargets.elements.isEmpty()) {
             boolean contextSensitiveRhs = node.right instanceof TernaryOperatorNode
                     || node.right instanceof BinaryOperatorNode binary
-                    && (binary.operator.equals("(")
+                    && (binary.operator.equals("(") || binary.operator.equals("->")
                     || binary.operator.equals("||") || binary.operator.equals("or")
                     || binary.operator.equals("&&") || binary.operator.equals("and")
                     || binary.operator.equals("//") || binary.operator.equals("xor")

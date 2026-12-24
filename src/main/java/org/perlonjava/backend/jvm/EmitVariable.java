@@ -1252,7 +1252,7 @@ public class EmitVariable {
             // with the established regex and readline side-effect cases.
             boolean contextSensitiveRhs = right instanceof TernaryOperatorNode
                     || right instanceof BinaryOperatorNode binary
-                    && (binary.operator.equals("(")
+                    && (binary.operator.equals("(") || binary.operator.equals("->")
                     || binary.operator.equals("||") || binary.operator.equals("or")
                     || binary.operator.equals("&&") || binary.operator.equals("and")
                     || binary.operator.equals("//") || binary.operator.equals("xor")
