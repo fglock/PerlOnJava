@@ -391,6 +391,10 @@ public class Version extends PerlModuleBase {
         if (major.isEmpty()) {
             major = "0";
         }
+        BigInteger majorValue = new BigInteger(major);
+        if (majorValue.compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0) {
+            major = Integer.toString(Integer.MAX_VALUE);
+        }
         if (decimal.isEmpty()) {
             decimal = "0";
         }

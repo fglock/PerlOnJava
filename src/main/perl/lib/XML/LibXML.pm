@@ -1940,9 +1940,9 @@ sub new {
     return bless { uri => $uri, prefix => ($prefix // '') }, $class;
 }
 
-sub localname     { $_[0]->{prefix} }
-sub getLocalName  { $_[0]->{prefix} }
-sub declaredPrefix { $_[0]->{prefix} }
+sub localname     { defined($_[0]->{prefix}) && length($_[0]->{prefix}) ? $_[0]->{prefix} : undef }
+sub getLocalName  { localname($_[0]) }
+sub declaredPrefix { localname($_[0]) }
 sub declaredURI   { $_[0]->{uri} }
 sub getData       { $_[0]->{uri} }
 sub getValue      { $_[0]->{uri} }

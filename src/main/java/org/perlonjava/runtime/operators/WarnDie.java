@@ -2,6 +2,8 @@ package org.perlonjava.runtime.operators;
 
 import org.perlonjava.backend.bytecode.InterpreterState;
 import org.perlonjava.backend.jvm.ByteCodeSourceMapper;
+import org.perlonjava.frontend.parser.SpecialBlockParser;
+import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.runtime.perlmodule.Universal;
 import org.perlonjava.runtime.perlmodule.Warnings;
 import org.perlonjava.runtime.perlmodule.Guard;
@@ -665,6 +667,12 @@ public class WarnDie {
             String warningBitsOverride) {
         if (WarningFlags.areWarningsForcedOff()) {
             return CATEGORY_SUPPRESSED;
+        }
+        if (SpecialBlockParser.isCompileTimeCodeRunning()) {
+            ScopedSymbolTable compileScope = SpecialBlockParser.getCurrentScope();
+            if (compileScope != null && compileScope.isWarningCategoryDisabled(category)) {
+                return CATEGORY_SUPPRESSED;
+            }
         }
         // Perl-core helpers use `local $^W = 0` to suppress ordinary warnings
         // while probing numeric/string behavior. Warnings enabled by default

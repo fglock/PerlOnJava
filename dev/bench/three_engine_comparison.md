@@ -5,6 +5,25 @@ JVM backend, standard Perl, and JRuby. It records the benchmark source and
 artifact revision so the run can be repeated with
 [`dev/bench/three_engine/compare.py`](three_engine/compare.py).
 
+## FOSDEM refresh, 2026-12-23
+
+The six workloads below were rerun with the protocol described in this report. The host was heavily loaded throughout, so differences from the earlier run cannot be attributed to source changes alone. The values are geometric means of paired throughput ratios.
+
+| Workload | PerlOnJava / Perl | JRuby / Perl |
+|---|---:|---:|
+| numeric | 0.217x | 1.619x |
+| closure | 0.096x | 3.088x |
+| method | 0.118x | 4.712x |
+| string | 0.251x | 1.919x |
+| regex | 0.235x | 1.232x |
+| eval-string | Ineligible | 0.269x |
+
+The runner marked PerlOnJava string eval ineligible because the measured eval code ran in the interpreter. All retained samples passed their checksum checks. The main program ran on the JVM backend.
+
+Source commit `4f85417dd8fb942a8016d76364846ac1d3b718ed`, JAR SHA-256 `96e4332f201f3072e2397b3f99abf42785e155aece1ec58607bf21f1f68497a1`. Perl 5.42.2, JRuby 10.1.3.1, Temurin 24.0.2, macOS arm64, 16 logical CPUs. Load averages before the run were 22.5, 53.2 and 57.9 and afterward 37.4, 37.4 and 37.4. Raw data is in `/tmp/fosdem-2027-three-engine.json` on the measurement host.
+
+## Earlier comparison
+
 ## Results
 
 Each throughput value is the mean of seven fresh-process pair medians; each
