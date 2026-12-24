@@ -11,10 +11,21 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
 
     public void push(RuntimeArray arguments) {
         frames.push(Objects.requireNonNull(arguments));
+        if (arguments.argumentFramesTracked) arguments.activeArgumentFrames++;
     }
 
     void pushStaged(RuntimeCode.CallArguments arguments) {
         frames.push(Objects.requireNonNull(arguments));
+        arguments.enteredArgumentStack();
+    }
+
+    private static Object removed(Object frame) {
+        if (frame instanceof RuntimeArray array) {
+            if (array.argumentFramesTracked) array.activeArgumentFrames--;
+        } else {
+            ((RuntimeCode.CallArguments) frame).leftArgumentStack();
+        }
+        return frame;
     }
 
     public RuntimeArray peek() {
@@ -36,11 +47,11 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
     }
 
     public RuntimeArray pop() {
-        return materialize(frames.pop());
+        return materialize(removed(frames.pop()));
     }
 
     RuntimeArray popIfMaterialized() {
-        Object frame = frames.pop();
+        Object frame = removed(frames.pop());
         return frame instanceof RuntimeArray array ? array
                 : ((RuntimeCode.CallArguments) frame).materializedArgumentsIfPresent();
     }
@@ -61,11 +72,22 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
 
     @Override
     public boolean contains(Object value) {
-        if (value == null) return false;
-        for (Object frame : frames) {
-            if (value instanceof RuntimeArray array && ownsMaterializedArray(frame, array)) return true;
+        if (!(value instanceof RuntimeArray array)) return false;
+        // Most argument arrays are only checked after their frame exits. Avoid
+        // maintaining a counter for every call; start tracking only after a
+        // positive membership query, when later pushes and pops need O(1) updates.
+        if (!array.threadShared && array.argumentFramesTracked) {
+            return array.activeArgumentFrames > 0;
         }
-        return false;
+        int matches = 0;
+        for (Object frame : frames) {
+            if (ownsMaterializedArray(frame, array)) matches++;
+        }
+        if (matches > 0 && !array.threadShared) {
+            array.activeArgumentFrames = matches;
+            array.argumentFramesTracked = true;
+        }
+        return matches > 0;
     }
 
     @Override
@@ -77,9 +99,16 @@ public final class ArgumentFrameStack extends AbstractCollection<RuntimeArray> {
     public Iterator<RuntimeArray> iterator() {
         Iterator<Object> iterator = frames.iterator();
         return new Iterator<>() {
+            private Object last;
             public boolean hasNext() { return iterator.hasNext(); }
-            public RuntimeArray next() { return materialize(iterator.next()); }
-            public void remove() { iterator.remove(); }
+            public RuntimeArray next() {
+                last = iterator.next();
+                return materialize(last);
+            }
+            public void remove() {
+                iterator.remove();
+                removed(last);
+            }
         };
     }
 }

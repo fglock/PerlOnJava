@@ -554,23 +554,30 @@ public class GlobalVariable {
 
         @Override
         public T put(String key, T value) {
+            // Resolve the bound runtime and its table once: this runs for
+            // every iteration of an implicit-topic foreach.
             GlobalRuntimeState state = globalState();
-            boolean newKey = !delegate().containsKey(key);
+            Map<String, T> values = table.apply(state);
+            boolean scalarTable = (Object) values == state.scalarValues();
+            boolean newKey = !values.containsKey(key);
             markStashEntryVisible(key);
             // List operators own their current topic alias through the active
             // argument frame. Preserve the saved package slot for restoration,
             // and do not turn the temporary alias into a package owner.
             boolean temporaryScalarAlias = value instanceof RuntimeScalar scalar
-                    && (temporaryGlobalAliases().get(key) == scalar
-                    || foreachGlobalAliases().get(key) == scalar);
+                    && (state.temporaryScalarAliases().get(key) == scalar
+                    || state.foreachScalarAliases().get(key) == scalar);
             if (!temporaryScalarAlias) markPackageGlobalRoot(value);
-            T previous = delegate().put(key, value);
-            if (!temporaryScalarAlias) {
-                updatePackageScalarOwner(state, key,
-                        value instanceof RuntimeScalar scalar ? scalar : null);
+            T previous = values.put(key, value);
+            if (scalarTable) {
+                if (!temporaryScalarAlias) {
+                    updatePackageScalarOwner(state, key,
+                            value instanceof RuntimeScalar scalar ? scalar : null);
+                }
+                state.invalidateScalarBindingCache();
+            } else {
+                updatePackageAggregateOwner(state, key, value);
             }
-            updatePackageAggregateOwner(state, key, value);
-            noteScalarBindingMutation();
             if (newKey) {
                 invalidateStashEnumerationCache();
             }
@@ -2025,8 +2032,8 @@ public class GlobalVariable {
 
     public static void aliasGlobalVariable(String key, RuntimeScalar var) {
         clearForeachGlobalAlias(key);
-        RuntimeScalar previous = globalVariables.get(key);
         if (var instanceof RuntimeScalarReadOnly || var.type == RuntimeScalarType.READONLY_SCALAR) {
+            RuntimeScalar previous = globalVariables.get(key);
             if (var instanceof RuntimeScalarReadOnly readOnly) {
                 readOnly.installForeachRestore(key, previous);
             }
@@ -2096,8 +2103,8 @@ public class GlobalVariable {
 
     public static void aliasForeachGlobalVariable(String key, RuntimeScalar var) {
         clearForeachGlobalAlias(key);
-        RuntimeScalar previous = globalVariables.get(key);
         if (var instanceof RuntimeScalarReadOnly || var.type == RuntimeScalarType.READONLY_SCALAR) {
+            RuntimeScalar previous = globalVariables.get(key);
             if (var instanceof RuntimeScalarReadOnly readOnly) {
                 readOnly.installForeachRestore(key, previous);
             }

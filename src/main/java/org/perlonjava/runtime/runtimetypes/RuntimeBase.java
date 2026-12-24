@@ -332,6 +332,11 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
         return token;
     }
 
+    /** Whether {@link #identityToken()} has assigned this object's token. */
+    final boolean hasIdentityToken() {
+        return addressToken != 0;
+    }
+
     // Index to the class that this reference belongs
     public int blessId;
 

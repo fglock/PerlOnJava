@@ -74,9 +74,36 @@ class ArgumentFrameStackTest {
             RuntimeArray observed = stack.peek();
             assertSame(observed, stack.iterator().next());
             assertSame(argument, observed.elements.get(0));
+            assertFalse(observed.argumentFramesTracked);
             assertTrue(stack.contains(observed));
+            assertTrue(observed.argumentFramesTracked);
+            assertEquals(1, observed.activeArgumentFrames);
             assertSame(observed, stack.popIfMaterialized());
+            assertEquals(0, observed.activeArgumentFrames);
             staged.finish();
+        }
+    }
+
+    @Test
+    void directArrayFramesAreCountedOnlyAfterPositiveMembershipQuery() {
+        PerlRuntime runtime = new PerlRuntime();
+        try (PerlRuntime.Binding ignored = runtime.bind()) {
+            ArgumentFrameStack stack = runtime.executionState().argsStack;
+            RuntimeArray arguments = new RuntimeArray();
+
+            stack.push(arguments);
+            assertFalse(arguments.argumentFramesTracked);
+            assertEquals(0, arguments.activeArgumentFrames);
+            assertTrue(stack.contains(arguments));
+            assertEquals(1, arguments.activeArgumentFrames);
+
+            stack.push(arguments);
+            assertEquals(2, arguments.activeArgumentFrames);
+            assertSame(arguments, stack.popIfMaterialized());
+            assertEquals(1, arguments.activeArgumentFrames);
+            assertSame(arguments, stack.popIfMaterialized());
+            assertEquals(0, arguments.activeArgumentFrames);
+            assertFalse(stack.contains(arguments));
         }
     }
 }
