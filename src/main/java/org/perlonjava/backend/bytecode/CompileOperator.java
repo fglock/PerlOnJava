@@ -239,7 +239,8 @@ public class CompileOperator {
                 bc.emit(nameIdx);
                 return arrayReg;
             }
-        } else if (arrayOp.operand instanceof OperatorNode || arrayOp.operand instanceof BlockNode) {
+        } else if (arrayOp.operand != null) {
+            // Postfix dereferences can wrap any scalar reference expression.
             bc.compileNode(arrayOp.operand, -1, RuntimeContextType.SCALAR);
             int refReg = bc.lastResultReg;
             int arrayReg = bc.allocateRegister();
