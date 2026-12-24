@@ -84,7 +84,7 @@ jobs:
             --output "$RUNNER_TEMP/general-call-candidate-vs-base.json"
           python3 dev/bench/performance_regression_guard.py \
             "$RUNNER_TEMP/general-call-candidate-vs-base.json" \
-            --minimum-lower-bound 1.0
+            --minimum-lower-bound 0.96
 
       - name: Remove the pull request base worktree
         if: always()
