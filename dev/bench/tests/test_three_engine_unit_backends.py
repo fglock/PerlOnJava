@@ -46,6 +46,7 @@ class ThreeEngineUnitBackendTests(unittest.TestCase):
                            "ineligible_reasons": ["measured unit callee has backend interpreter"]},
             "perl": {"median_operations_per_second": 20},
             "jruby": {"median_operations_per_second": 30},
+            "groovy": {"median_operations_per_second": 40},
         }}]
         comparisons = compare.summarize_pairs(pairs, 1)["comparisons"]
         self.assertIsNone(comparisons["perlonjava_over_perl"]["geometric_mean"])

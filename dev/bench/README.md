@@ -50,9 +50,10 @@ under PerlOnJava (and optionally system Perl for comparison). Use them to:
 | `benchmark_refcount_store.pl` | Tracked reference stores after `weaken()` activates lifecycle bookkeeping |
 | `benchmark_string.pl` | String operations (concat, substr, etc.) |
 | `benchmark_threads.pl` | Ithread snapshot, creation, scheduling, and join overhead |
+| `benchmark_three_engine_*.pl` | The three-engine worker loops timed with `Benchmark::timethis` |
 | `performance_over_perl.py` | Paired, warmup-aware Perl versus PerlOnJava workload measurements |
-| `three_engine/compare.py` | Paired PerlOnJava, Perl, and JRuby microbenchmarks |
-| `three_engine/worker.pl`, `three_engine/worker.rb` | Matching workload workers for the three-engine comparison |
+| `three_engine/compare.py` | Paired PerlOnJava, Perl, JRuby, and Groovy microbenchmarks |
+| `three_engine/worker.pl`, `three_engine/worker.rb`, `three_engine/worker.groovy` | Matching workload workers for the comparison |
 | `tests/test_performance_over_perl.py` | Unit tests for stability, checksums, eligibility, and paired statistics |
 
 ## Running
@@ -66,15 +67,15 @@ perl  dev/bench/benchmark_closure.pl
 ./jperl dev/bench/benchmark_closure.pl
 ```
 
-## Compare PerlOnJava, Perl, and JRuby
+## Compare PerlOnJava, Perl, JRuby, and Groovy
 
-The three-engine comparison measures numeric accumulation, captured-closure
+The comparison measures numeric accumulation, captured-closure
 calls, method dispatch, string operations, regex matching, and eval-string
 compilation. Each eval operation compiles a distinct source string. Each worker
-checks a workload-specific checksum. A fresh process triplet runs each
+checks a workload-specific checksum. Fresh processes run each
 workload; engine order is randomized, and the engines run sequentially so they
-do not compete with one another for CPU. PerlOnJava and JRuby use the same
-explicit JDK.
+do not compete with one another for CPU. PerlOnJava, JRuby, and Groovy use the
+same explicit JDK.
 
 ```sh
 python3 dev/bench/three_engine/compare.py \
@@ -82,7 +83,13 @@ python3 dev/bench/three_engine/compare.py \
   --output /tmp/three-engine-comparison.json
 ```
 
-The default run uses seven fresh-process triplets, five one-second warmup
+The runner requires `groovy` on `PATH` or a path passed with `--groovy`. Use a
+Groovy version supported by the selected JDK.
+PerlOnJava's eval-string workload uses its interpreter backend by design. The
+runner retains those samples when the main benchmark program is on the JVM.
+Pass `--workloads eval-string` to rerun only that workload.
+
+The default run uses seven fresh-process groups, five one-second warmup
 windows, and seven one-second measurement windows per engine. The JSON output
 contains raw samples and must stay outside the repository. The published
 summary and methodology are in
@@ -90,6 +97,19 @@ summary and methodology are in
 Each PerlOnJava window records the backend of its main program and, for the
 closure and method workloads, the called subroutine. A run with a non-JVM,
 missing, or inconsistent measured-unit backend is excluded from comparisons.
+
+The `benchmark_three_engine_<workload>.pl` scripts run the same hot loops as
+`three_engine/worker.pl` under `Benchmark::timethis`, so results from the two
+harnesses can be compared on identical code. One `timethis` iteration is one
+1000-operation batch. Each script verifies the batch checksum and prints
+operations per CPU second and per wall second. `BENCH_CPU_SECONDS` sets the
+minimum CPU time (default 5). The scripts have no separate warmup phase, and
+the numeric workload resets its counter for each batch instead of each window.
+
+```sh
+perl  dev/bench/benchmark_three_engine_method.pl
+timeout 120 ./jperl dev/bench/benchmark_three_engine_method.pl
+```
 For the eval-string workload, the runner enables a runtime observation before
 timing and reads the backends actually executed after each window. An eval
 running through the interpreter makes the PerlOnJava result ineligible; string

@@ -360,8 +360,8 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         private final RuntimeHash owner;
         private Map<String, HashAliasCellOwner> hashAliasCellOwners;
         private IdentityHashMap<PerlOwnerSlot, String> hashAliasCellOwnerKeys;
-        private final IdentityHashMap<RuntimeScalar, Integer> valueIdentityCounts =
-                new IdentityHashMap<>(2);
+        private final IdentityTokenMap<RuntimeScalar, Integer> valueIdentityCounts =
+                new IdentityTokenMap<>();
         private Set<RuntimeScalar> destroyableValueCells;
         private long stableMethodFieldCacheRevision;
         private boolean stableMethodFieldCacheable = true;
@@ -396,7 +396,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
             if (valueIdentityCounts.containsKey(value)
                     && RuntimeHash.isDestroyableValue(value)) {
                 if (destroyableValueCells == null) {
-                    destroyableValueCells = Collections.newSetFromMap(new IdentityHashMap<>(2));
+                    destroyableValueCells = IdentityTokenMap.newSet();
                 }
                 destroyableValueCells.add(value);
             } else if (destroyableValueCells != null) {
@@ -1201,6 +1201,22 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
      * @return A RuntimeArray containing this hash (for method chaining or further operations).
      */
     public RuntimeArray setFromList(RuntimeList value) {
+        return assignFromList(value, true);
+    }
+
+    /**
+     * Assigns a list to this hash. When {@code wantResult} is false and the
+     * hash is a plain hash, the assigned key/value list is not built and the
+     * result is {@code null}: a void-context assignment never reads it.
+     * Subclasses customize {@link #setFromList(RuntimeList)}, so they always
+     * take that form.
+     */
+    final RuntimeArray setFromList(RuntimeList value, boolean wantResult) {
+        if (getClass() != RuntimeHash.class) return setFromList(value);
+        return assignFromList(value, wantResult);
+    }
+
+    private RuntimeArray assignFromList(RuntimeList value, boolean wantResult) {
         if (allHashValuesLocked || type == READONLY_HASH) {
             throw new PerlCompilerException("Modification of a read-only value attempted");
         }
@@ -1310,9 +1326,12 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
                     // Create a RuntimeArray that wraps this hash
                     // In list context: returns the deduplicated key-value pairs
                     // In scalar context: should return the original list size
-                    RuntimeArray result = new RuntimeArray(this);
-                    // Store the original size as an annotation for scalar context
-                    result.scalarContextSize = originalSize;
+                    RuntimeArray result = null;
+                    if (wantResult) {
+                        result = new RuntimeArray(this);
+                        // Store the original size as an annotation for scalar context
+                        result.scalarContextSize = originalSize;
+                    }
                     // Release displaced values created by this assignment, but
                     // preserve pending returns owned by the surrounding expression.
                     MortalList.flushAboveMark();
@@ -1327,7 +1346,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
             }
             case AUTOVIVIFY_HASH -> {
                 AutovivificationHash.vivify(this);
-                yield this.setFromList(value);
+                yield this.assignFromList(value, wantResult);
             }
             case TIED_HASH -> {
                 // First, fully materialize the right-hand side list

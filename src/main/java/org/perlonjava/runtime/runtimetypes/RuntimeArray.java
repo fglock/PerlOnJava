@@ -472,8 +472,14 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                                       boolean elementsOwned, boolean elementsAliased,
                                       Set<RuntimeScalar> ownedAliasElements, int blessId) {}
 
-    private static final class RuntimeArrayElementList extends ArrayList<RuntimeScalar> {
+    private static final class RuntimeArrayElementList extends ArrayList<RuntimeScalar>
+            implements IdentityTokenMap.TokenKey {
         private final RuntimeArray owner;
+
+        @Override
+        public int identityToken() {
+            return owner.identityToken();
+        }
 
         private RuntimeArrayElementList(RuntimeArray owner) {
             super();
@@ -738,8 +744,13 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
     /** Compact backing for the common one-argument method call plus invocant. */
     private static final class InlineMethodArgumentList extends AbstractList<RuntimeScalar>
-            implements RandomAccess {
+            implements RandomAccess, IdentityTokenMap.TokenKey {
         private final RuntimeArray owner;
+
+        @Override
+        public int identityToken() {
+            return owner.identityToken();
+        }
         private RuntimeScalar first;
         private RuntimeScalar second;
         private int inlineSize;
@@ -1055,6 +1066,12 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
     /** Index of the most recent {@link #containsElementCell} hit; a locality hint only. */
     private int lastCellLookupIndex;
+    /** Number of active argument-stack entries, maintained only after a positive membership query. */
+    int activeArgumentFrames;
+    /** Whether {@link #activeArgumentFrames} is being maintained for this array. */
+    boolean argumentFramesTracked;
+    /** The call-staging frame that materialized this array as {@code @_}, while it is active. */
+    RuntimeCode.CallArguments stagingCallFrame;
 
     /**
      * Identity membership test for an element cell. Lookups usually concern a

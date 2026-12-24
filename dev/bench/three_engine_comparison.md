@@ -1,13 +1,49 @@
-# PerlOnJava, Perl, and JRuby benchmark
+# PerlOnJava, Perl, JRuby, and Groovy benchmark
 
 This report compares six small, checksum-checked workloads on PerlOnJava's
-JVM backend, standard Perl, and JRuby. It records the benchmark source and
+JVM backend, standard Perl, JRuby, and Groovy. It records the benchmark source and
 artifact revision so the run can be repeated with
 [`dev/bench/three_engine/compare.py`](three_engine/compare.py).
 
+## Groovy comparison, 2026-12-24
+
+The paired run used seven fresh-process groups per workload, five one-second
+warmup windows, and seven one-second measurement windows per engine. Ratios
+are PerlOnJava throughput divided by Groovy throughput; intervals are paired
+95% bootstrap percentile intervals over the seven groups.
+
+| Workload | PerlOnJava / Groovy (95% interval) |
+|---|---:|
+| Numeric accumulation | 0.191x (0.184–0.201) |
+| Captured closure call | 0.073x (0.068–0.077) |
+| Method dispatch and object state | 0.054x (0.050–0.059) |
+| String transforms | 0.281x (0.260–0.302) |
+| Regex capture | 0.250x (0.232–0.269) |
+| Eval-string compilation | 68.597x (66.315–70.919) |
+
+PerlOnJava's eval-string code ran on the interpreter backend. That is its
+expected backend for this workload, so the seven checksum-valid pairs are
+included. The eval-string workload was rerun separately after the full
+comparison with the same seven-pair, warmup, and measurement settings. The
+host was heavily loaded before and during the full run, so treat these
+measurements as directional and specific to this workload set and host.
+
+The run used PerlOnJava source commit `050968d1c0991bcf14e3d42d5c9027ccbc1083c6`,
+JAR SHA-256 `a698633cbe5902f930164527be9a82b0e57341555dedac2c1888f5095455d9c6`,
+Groovy `4.0.33` from Gradle `9.9.3`, Perl `5.42.2`, and Temurin OpenJDK
+`24.0.2+12` on macOS `26.7.3` arm64. Load averages were `84.5, 53.4, 31.9`
+before and `11.1, 41.0, 68.1` after the run. Raw data is in
+`/tmp/three-engine-groovy-final.json` on the measurement host. The eval-string
+rerun used JAR SHA-256
+`e1a63cddcf52f9a2c602625e5dab36eb677663b81dccade88b19669dc11444ed`; its raw
+data is in `/tmp/three-engine-groovy-eval.json`.
+
 ## FOSDEM refresh, 2026-12-23
 
-The six workloads below were rerun with the protocol described in this report. The host was heavily loaded throughout, so differences from the earlier run cannot be attributed to source changes alone. The values are geometric means of paired throughput ratios.
+The PerlOnJava, Perl, and JRuby results below are a historical run from before
+Groovy was added to the harness. The host was heavily loaded throughout, so
+differences from the earlier run cannot be attributed to source changes alone.
+The values are geometric means of paired throughput ratios.
 
 | Workload | PerlOnJava / Perl | JRuby / Perl |
 |---|---:|---:|
@@ -49,7 +85,7 @@ synthetic microbenchmarks, not application-level performance predictions.
 Each workload uses matching operations and expected results, but the Perl and
 Ruby workers express those operations in their respective languages.
 
-## Method
+## Historical three-engine method
 
 The run used six workloads: local numeric accumulation; repeated calls to a
 closure capturing a value; method dispatch that updates two object fields;
@@ -58,11 +94,14 @@ string; a regex capture of four digits; and eval-string compilation. In the
 eval-string workload, every operation compiles a distinct source string whose
 monotonically increasing identifier appears in `1 + identifier - identifier`;
 each source evaluates to one. The worker process persists across warmup and
-measured windows, so identifiers are not reused. All three workers use the
+measured windows, so identifiers are not reused. All three workers in this
+historical run use the
 same workload semantics and one work unit per loop iteration.
 
-For each workload, seven fresh-process triplets run in randomized engine
-orders. The schedule covers all six possible orders before repeating one.
+For each workload, seven fresh-process groups run in randomized engine
+orders. The current four-engine schedule draws from all 24 possible orders
+before repeating one. The historical three-engine schedule covered all six
+possible orders before repeating one.
 Each engine runs alone, so the measured runtimes do not compete with each
 other for CPU. A persistent worker handles five one-second warmup windows and
 then seven one-second measured windows; startup and JVM initialization are
@@ -72,12 +111,12 @@ expected value before retaining any sample. All 1,512 windows passed those
 checks.
 
 For each process pair, throughput is the median of its measured windows. Each
-pairwise speedup is calculated from the two engines' medians in that triplet.
+pairwise speedup is calculated from the two engines' medians in that group.
 The table's pairwise result is the geometric mean of those seven ratios. The
 interval resamples the paired ratios with replacement. This design reduces
 order and short-term host-load effects, though it cannot remove them.
 
-## Environment and limits
+## Historical environment and limits
 
 - PerlOnJava source commit: `da0f0eb8de818cf4bea8b09a092ffc52c8d96546`
 - PerlOnJava JAR: `target/perlonjava-5.44.2.jar`

@@ -50,7 +50,19 @@ public class MyVarCleanupStack {
      */
     public static boolean isRegistered(Object var) {
         if (var == null) return false;
-        return registeredCounts().containsKey(var);
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        if (state.lastRegisteredMyVarQuery == var) {
+            return state.lastRegisteredMyVarQueryResult;
+        }
+        boolean registered = state.registeredMyVarCounts.containsKey(var);
+        // Cache positive hits only: their owning scope invalidates the cache
+        // when it unregisters the lexical, and this avoids retaining transient
+        // unregistered scalar cells in the runtime state.
+        if (registered) {
+            state.lastRegisteredMyVarQuery = var;
+            state.lastRegisteredMyVarQueryResult = true;
+        }
+        return registered;
     }
 
     /** Acquire owners for active lexical cells that already hold a glob being blessed. */
@@ -117,6 +129,7 @@ public class MyVarCleanupStack {
         stack().add(var);
         if (var != null) {
             registeredCounts().merge(var, 1, Integer::sum);
+            PerlRuntime.current().executionState().lastRegisteredMyVarQuery = null;
         }
         if (var instanceof RuntimeScalar scalar) scalar.refreshUntrackedReferenceOwner();
         if (var instanceof RuntimeBase base) {
@@ -192,6 +205,7 @@ public class MyVarCleanupStack {
                 stack.set(i, newVar);
                 decCount(registeredCounts, oldVar);
                 registeredCounts.merge(newVar, 1, Integer::sum);
+                PerlRuntime.current().executionState().lastRegisteredMyVarQuery = null;
                 if (oldVar instanceof RuntimeScalar scalar) {
                     scalar.refreshUntrackedReferenceOwner();
                 }
@@ -204,7 +218,9 @@ public class MyVarCleanupStack {
     }
 
     private static void decRegisteredCount(Object var) {
-        decCount(registeredCounts(), var);
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        decCount(state.registeredMyVarCounts, var);
+        state.lastRegisteredMyVarQuery = null;
     }
 
     private static void decCount(java.util.Map<Object, Integer> counts, Object var) {

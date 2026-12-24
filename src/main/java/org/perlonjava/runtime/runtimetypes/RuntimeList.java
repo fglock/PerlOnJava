@@ -853,7 +853,8 @@ public class RuntimeList extends RuntimeBase {
                     AutovivificationHash.vivify(runtimeHash);
                     RuntimeList remainingList = new RuntimeList();
                     remainingList.elements.addAll(remaining);
-                    RuntimeArray assignedHash = runtimeHash.setFromList(remainingList);
+                    RuntimeArray assignedHash =
+                            runtimeHash.setFromList(remainingList, result != null);
                     // setFromList releases displaced hash slots and acquires current
                     // HASH_ELEMENT identities. Its result also preserves tied-hash
                     // assignment behavior and the assigned key/value list.

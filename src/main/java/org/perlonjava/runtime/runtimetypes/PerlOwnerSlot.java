@@ -93,6 +93,16 @@ public final class PerlOwnerSlot {
     int identityToken() {
         return (int) (identity * 0x9E3779B97F4A7C15L >>> 32);
     }
+
+    /**
+     * Hash-based sets keyed by slots would otherwise request an identity hash
+     * for every freshly allocated slot, which leaves compiled code for the VM.
+     * Equality remains reference identity.
+     */
+    @Override
+    public int hashCode() {
+        return identityToken();
+    }
     private RuntimeBase referent;
     /** Scalar cell that owns an untracked value edge; weak to avoid retaining its source. */
     private WeakReference<RuntimeScalar> untrackedScalarOwner;

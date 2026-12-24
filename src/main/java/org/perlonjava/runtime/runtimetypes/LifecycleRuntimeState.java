@@ -468,12 +468,12 @@ final class LifecycleRuntimeState {
     final BitSet destroyClassesChecked = new BitSet();
     final ConcurrentHashMap<Integer, RuntimeScalar> destroyMethodCache = new ConcurrentHashMap<>();
     final Set<RuntimeBase> destroyableObjects =
-            Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+            Collections.synchronizedSet(IdentityTokenMap.newSet());
     // Track DESTROY-capable objects for global-shutdown checks without making
     // this registry an owner.
     final WeakIdentitySet<RuntimeBase> globalDestroyables = new WeakIdentitySet<>();
     final Set<RuntimeBase> statementBoundaryDestroyableObjects =
-            Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+            Collections.synchronizedSet(IdentityTokenMap.newSet());
     RuntimeBase currentDestroyTarget;
     boolean destroyTargetRescued;
     final List<RuntimeBase> rescuedObjects = Collections.synchronizedList(new ArrayList<>());
