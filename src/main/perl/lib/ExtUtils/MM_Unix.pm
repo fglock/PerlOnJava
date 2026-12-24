@@ -4,6 +4,18 @@ use warnings;
 
 our $VERSION = '7.78_perlonjava';
 
+sub init_DIRFILESEP {
+    my ($self) = @_;
+    $self->{DIRFILESEP} = '/';
+}
+
+sub constants {
+    my ($self) = @_;
+    $self->init_DIRFILESEP unless defined $self->{DIRFILESEP};
+    $self->{DFSEP} = '$(DIRFILESEP)';
+    return "DIRFILESEP = $self->{DIRFILESEP}\nDFSEP = $self->{DFSEP}\n";
+}
+
 # MM_Unix provides Unix-specific methods for ExtUtils::MakeMaker.
 # In PerlOnJava, we only implement the methods needed by CPAN.pm.
 
