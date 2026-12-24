@@ -175,9 +175,6 @@ public class GlobalVariable {
         globalState().noteCodeRefMutation();
         if (key == null) return;
         for (String related : compiledDirectCallSiteKeys(key)) {
-            if (RuntimeCode.isCodeDefined(replacement)) {
-                globalState().codeNamesUndefinedByPackageDeletion().remove(related);
-            }
             globalState().notifyCompiledDirectCallSites(related, previous, replacement);
         }
     }
@@ -192,9 +189,6 @@ public class GlobalVariable {
         String codeName = key != null ? key : slot == null ? null : slot.globalCodeRefFqn;
         if (codeName != null) {
             for (String related : compiledDirectCallSiteKeys(codeName)) {
-                if (RuntimeCode.isCodeDefined(slot)) {
-                    globalState().codeNamesUndefinedByPackageDeletion().remove(related);
-                }
                 globalState().notifyCompiledDirectCallSites(related, slot, slot);
             }
         }
@@ -205,19 +199,6 @@ public class GlobalVariable {
         String resolved = resolveAliasedFqn(key);
         return deletedCodeRefPins().contains(key)
                 || deletedCodeRefPins().contains(resolved);
-    }
-
-    /** A later-compiled interpreter closure must observe undef done by Symbol. */
-    public static void noteCodeNameUndefinedByPackageDeletion(String name) {
-        if (getVisibleGlobalCodeRefForDirectCall(name) != null) {
-            globalState().codeNamesUndefinedByPackageDeletion().add(name);
-        }
-    }
-
-    public static boolean isCodeNameUndefinedByPackageDeletion(String name) {
-        if (globalState().codeNamesUndefinedByPackageDeletion().isEmpty()) return false;
-        return globalState().codeNamesUndefinedByPackageDeletion().contains(name)
-                && !RuntimeCode.isCodeDefined(getVisibleGlobalCodeRefForDirectCall(name));
     }
 
     static void registerCompiledDirectCallSite(String key, CompiledDirectCallSite site) {

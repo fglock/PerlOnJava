@@ -2,7 +2,7 @@ use strict;
 use warnings;
 use threads;
 use Symbol ();
-use Test::More tests => 5;
+use Test::More tests => 6;
 
 {
     package LocalDeletedPackage;
@@ -14,10 +14,12 @@ use Test::More tests => 5;
 }
 
 my $child = threads->create(sub {
-    eval { LocalDeletedPackage::target(); };
-    return $@;
+    my $completed = eval { LocalDeletedPackage::target(); 1 };
+    return [$completed, $@];
 });
-like($child->join, qr/^Undefined subroutine &LocalDeletedPackage::target called/,
+my ($completed, $error) = @{$child->join};
+ok(!defined $completed, 'calling a deleted package sub aborts the eval');
+like($error, qr/^Undefined subroutine &LocalDeletedPackage::target called/,
     'deleted package disables an already-compiled named call in the child');
 require Storable;
 my $storable_child = threads->create(sub {

@@ -1731,15 +1731,10 @@ public class SlowOpcodeHandler {
         int labelIdx = bytecode[pc++];
         RuntimeScalar descriptor = (RuntimeScalar) code.constants[cacheIdx];
         String name = code.stringPool[nameIdx];
-        RuntimeScalar codeRef;
-        if (GlobalVariable.isCodeNameUndefinedByPackageDeletion(name)) {
-            codeRef = GlobalVariable.getGlobalCodeRefForFreshLookup(name);
-        } else if (descriptor.compiledDirectCallSiteName() == null) {
-            codeRef = GlobalVariable.getGlobalCodeRefForDirectCall(name, descriptor);
-        } else {
-            codeRef = RuntimeCode.resolveCompiledDirectCallForActive(
-                    name, null, descriptor.compiledDirectCallSiteIndex());
-        }
+        RuntimeScalar codeRef = descriptor.compiledDirectCallSiteName() == null
+                ? GlobalVariable.getGlobalCodeRefForDirectCall(name, descriptor)
+                : RuntimeCode.resolveCompiledDirectCallForActive(
+                        name, null, descriptor.compiledDirectCallSiteIndex());
         // The normal RuntimeCode.apply path owns ordinary direct-call errors.
         // Preflight only labelled statements, where the diagnostic needs the
         // parser-provided "close to label" hint.  A goto &name also reuses this
@@ -1747,6 +1742,15 @@ public class SlowOpcodeHandler {
         // its undefined-target diagnostic to that marker's resolver.
         if (labelIdx >= 0) {
             RuntimeCode.throwIfDirectCallUndefined(codeRef, name, code.stringPool[labelIdx]);
+        }
+        if (codeRef.type == RuntimeScalarType.UNDEF && codeRef.globalCodeRefFqn == null) {
+            // A compiled site can resolve to an empty scalar after its
+            // package slot was undefined and removed. Keep the source name
+            // so invocation reports an undefined subroutine.
+            RuntimeScalar undefinedTarget = new RuntimeScalar();
+            undefinedTarget.globalCodeRefFqn = name;
+            registers[rd] = undefinedTarget;
+            return pc;
         }
         if (classNameIdx < 0 && codeRef.type == RuntimeScalarType.CODE
                 && codeRef.value instanceof RuntimeCode runtimeCode
