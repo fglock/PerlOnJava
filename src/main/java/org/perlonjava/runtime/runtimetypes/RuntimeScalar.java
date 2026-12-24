@@ -7837,6 +7837,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 || !isUnstashedIoGlob(glob)) {
             return;
         }
+        // An @_ alias borrows the caller's durable IO owner. Returning from a
+        // subroutine that received the handle must not retire that owner when
+        // the argument itself is not part of the return value.
+        if (RuntimeCode.isCurrentArgumentAlias(owner)) return;
         boolean capturedOwner = owner.hasClosureCaptureOwner();
         boolean returnedOwner = false;
         if (returned != null) {
