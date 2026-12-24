@@ -50,6 +50,7 @@ under PerlOnJava (and optionally system Perl for comparison). Use them to:
 | `benchmark_refcount_store.pl` | Tracked reference stores after `weaken()` activates lifecycle bookkeeping |
 | `benchmark_string.pl` | String operations (concat, substr, etc.) |
 | `benchmark_threads.pl` | Ithread snapshot, creation, scheduling, and join overhead |
+| `benchmark_three_engine_*.pl` | The three-engine worker loops timed with `Benchmark::timethis` |
 | `performance_over_perl.py` | Paired, warmup-aware Perl versus PerlOnJava workload measurements |
 | `three_engine/compare.py` | Paired PerlOnJava, Perl, and JRuby microbenchmarks |
 | `three_engine/worker.pl`, `three_engine/worker.rb` | Matching workload workers for the three-engine comparison |
@@ -90,6 +91,19 @@ summary and methodology are in
 Each PerlOnJava window records the backend of its main program and, for the
 closure and method workloads, the called subroutine. A run with a non-JVM,
 missing, or inconsistent measured-unit backend is excluded from comparisons.
+
+The `benchmark_three_engine_<workload>.pl` scripts run the same hot loops as
+`three_engine/worker.pl` under `Benchmark::timethis`, so results from the two
+harnesses can be compared on identical code. One `timethis` iteration is one
+1000-operation batch. Each script verifies the batch checksum and prints
+operations per CPU second and per wall second. `BENCH_CPU_SECONDS` sets the
+minimum CPU time (default 5). The scripts have no separate warmup phase, and
+the numeric workload resets its counter for each batch instead of each window.
+
+```sh
+perl  dev/bench/benchmark_three_engine_method.pl
+timeout 120 ./jperl dev/bench/benchmark_three_engine_method.pl
+```
 For the eval-string workload, the runner enables a runtime observation before
 timing and reads the backends actually executed after each window. An eval
 running through the interpreter makes the PerlOnJava result ineligible; string
