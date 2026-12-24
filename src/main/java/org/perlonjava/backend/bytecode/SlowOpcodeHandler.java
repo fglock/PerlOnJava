@@ -1731,10 +1731,15 @@ public class SlowOpcodeHandler {
         int labelIdx = bytecode[pc++];
         RuntimeScalar descriptor = (RuntimeScalar) code.constants[cacheIdx];
         String name = code.stringPool[nameIdx];
-        RuntimeScalar codeRef = descriptor.compiledDirectCallSiteName() == null
-                ? GlobalVariable.getGlobalCodeRefForDirectCall(name, descriptor)
-                : RuntimeCode.resolveCompiledDirectCallForActive(
-                        name, null, descriptor.compiledDirectCallSiteIndex());
+        RuntimeScalar codeRef;
+        if (GlobalVariable.isCodeNameUndefinedByPackageDeletion(name)) {
+            codeRef = GlobalVariable.getGlobalCodeRefForFreshLookup(name);
+        } else if (descriptor.compiledDirectCallSiteName() == null) {
+            codeRef = GlobalVariable.getGlobalCodeRefForDirectCall(name, descriptor);
+        } else {
+            codeRef = RuntimeCode.resolveCompiledDirectCallForActive(
+                    name, null, descriptor.compiledDirectCallSiteIndex());
+        }
         // The normal RuntimeCode.apply path owns ordinary direct-call errors.
         // Preflight only labelled statements, where the diagnostic needs the
         // parser-provided "close to label" hint.  A goto &name also reuses this

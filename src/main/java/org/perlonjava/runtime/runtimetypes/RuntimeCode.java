@@ -12060,7 +12060,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return false;
     }
 
-    private static String localizedAnonymousCallerName(RuntimeCode code) {
+    static String localizedAnonymousCallerName(RuntimeCode code) {
         if (!isAnonymousCallerCode(code) || code.explicitlyRenamed || code.packageName == null) {
             return null;
         }
@@ -13664,8 +13664,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             if (namedTarget != null) {
                 // A named goto must see runtime changes made while unwinding.
                 // Stash deletion leaves already compiled references callable.
-                boolean retainedTarget = GlobalVariable.getVisibleGlobalCodeRefForDirectCall(namedTarget) == null
-                        && GlobalVariable.isCodeRefRemovedByStashDelete(namedTarget)
+                boolean retainedTarget = GlobalVariable.isCodeRefRemovedByStashDelete(namedTarget)
+                        && !isCodeDefined(GlobalVariable.getVisibleGlobalCodeRefForDirectCall(namedTarget))
                         && isCodeDefined(tailCodeRef);
                 if (!retainedTarget) {
                     codeRef = GlobalVariable.getGlobalCodeRefForFreshLookup(namedTarget);

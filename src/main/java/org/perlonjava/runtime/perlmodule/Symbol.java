@@ -100,7 +100,9 @@ public class Symbol extends PerlModuleBase {
             for (int i = 0; i < symbols.size(); i++) {
                 // Perl undefines each glob before deleting the stash. This
                 // invalidates compiled named calls without destroying saved CVs.
-                GlobalVariable.getGlobalIO(namespace + symbols.get(i).toString()).undefine();
+                String name = namespace + symbols.get(i).toString();
+                GlobalVariable.noteCodeNameUndefinedByPackageDeletion(name);
+                GlobalVariable.getGlobalIO(name).undefine();
             }
             RuntimeHash mainStash = GlobalVariable.getGlobalHash("main::");
             mainStash.delete(namespace);

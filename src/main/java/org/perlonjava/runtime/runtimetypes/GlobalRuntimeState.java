@@ -46,6 +46,7 @@ public final class GlobalRuntimeState {
     private final Map<String, RuntimeScalar> compactStashValues = new HashMap<>();
     private final Map<String, RuntimeScalar> pinnedCodeRefs = new HashMap<>();
     private final Set<String> deletedCodeRefPins = new HashSet<>();
+    private final Set<String> codeNamesUndefinedByPackageDeletion = new HashSet<>();
     private final Map<Integer, RuntimeScalar> compiledCodeRefs = new HashMap<>();
     /** Weak observers dispatch visible CODE-slot changes to their owning optrees. */
     private final Map<String, ArrayList<WeakReference<CompiledDirectCallSite>>>
@@ -225,6 +226,10 @@ public final class GlobalRuntimeState {
 
     Set<String> deletedCodeRefPins() {
         return deletedCodeRefPins;
+    }
+
+    Set<String> codeNamesUndefinedByPackageDeletion() {
+        return codeNamesUndefinedByPackageDeletion;
     }
 
     synchronized RuntimeScalar getCompiledCodeRef(int id) {
@@ -623,6 +628,7 @@ public final class GlobalRuntimeState {
         }
         pinnedCodeRefs.clear();
         deletedCodeRefPins.clear();
+        codeNamesUndefinedByPackageDeletion.clear();
         for (RuntimeScalar slot : compiledCodeRefs.values()) {
             if (slot != null) slot.releaseCodeSlotBinding();
         }
@@ -716,6 +722,7 @@ public final class GlobalRuntimeState {
         target.explicitGlobAssignments.putAll(explicitGlobAssignments);
         target.inheritedStashCodeAliases.putAll(inheritedStashCodeAliases);
         target.deletedCodeRefPins.addAll(deletedCodeRefPins);
+        target.codeNamesUndefinedByPackageDeletion.addAll(codeNamesUndefinedByPackageDeletion);
         target.hiddenIoSlotsAfterStashDelete.addAll(hiddenIoSlotsAfterStashDelete);
         target.anonymousStashPackages.addAll(anonymousStashPackages);
         target.freedStashPackages.addAll(freedStashPackages);
