@@ -32,6 +32,10 @@ import java.util.Stack;
  * </ul>
  */
 public class UnpackGroupProcessor {
+    private static boolean isInputExhausted(UnpackState state) {
+        return state.isCharacterMode() ? state.remainingCodePoints() == 0 : state.remainingBytes() == 0;
+    }
+
 
     /**
      * Parse and process a parenthesized group from the template.
@@ -159,11 +163,9 @@ public class UnpackGroupProcessor {
 
         // Process the group by calling unpack recursively for each repeat
         for (int rep = 0; rep < groupRepeatCount; rep++) {
-            // Check if we have more data
-            if (rep > 0 && state.remainingBytes() == 0 && !state.isCharacterMode()) {
-                break;
-            }
-            if (rep > 0 && state.remainingCodePoints() == 0 && state.isCharacterMode()) {
+            // A star group can execute zero times. A finite group still
+            // processes its first repetition, even if the input is empty.
+            if ((rep > 0 || groupRepeatCount == Integer.MAX_VALUE) && isInputExhausted(state)) {
                 break;
             }
 
@@ -280,8 +282,7 @@ public class UnpackGroupProcessor {
         List<Integer> positionHistory = new ArrayList<>();
 
         for (int rep = 0; rep < repeatCount; rep++) {
-            // If we're at the end of data and not on first iteration, stop
-            if (rep > 0 && state.remainingBytes() == 0) {
+            if ((rep > 0 || repeatCount == Integer.MAX_VALUE) && isInputExhausted(state)) {
                 break;
             }
 
