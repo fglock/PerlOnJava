@@ -936,6 +936,11 @@ sub _create_install_makefile {
         # Use ExtUtils::Command::MM::test_harness with undef *Test::Harness::Switches
         # to disable the default -w switch, matching standard MakeMaker behavior
         $test_cmd = qq{JPERL_OPTS="\$\${PERLONJAVA_TEST_JPERL_OPTS:-\$\$JPERL_OPTS}" PERL5LIB="\$(PERLONJAVA_TEST_PERL5LIB)" $perl "-MExtUtils::Command::MM" "-MTest::Harness" "-e" "undef *Test::Harness::Switches; test_harness(0, '\$(INST_LIB)', '\$(INST_ARCHLIB)')" \$(TEST_FILES)};
+        if (defined &MY::test_via_harness) {
+            $test_cmd = MY::test_via_harness($mm, '$(FULLPERLRUN)', '$(TEST_FILES)');
+            $test_cmd =~ s/\A\t//;
+            chomp $test_cmd;
+        }
     } elsif (-f 'test.pl') {
         # Legacy convention: some older CPAN dists use test.pl instead of t/*.t
         $test_cmd = qq{JPERL_OPTS="\$\${PERLONJAVA_TEST_JPERL_OPTS:-\$\$JPERL_OPTS}" PERL5LIB="\$(PERLONJAVA_TEST_PERL5LIB)" $perl test.pl};
@@ -2023,6 +2028,13 @@ sub test {
     my ($self) = @_;
     my $rule = $self->{_perlonjava_test_rule} || '';
     return wantarray ? split(/(?<=\n)/, $rule) : $rule;
+}
+sub test_via_harness {
+    my ($self, $perl, $tests) = @_;
+    # Postamble extensions consume the stock hook's tab-prefixed recipe.
+    my $command = qq{JPERL_OPTS="\$\${PERLONJAVA_TEST_JPERL_OPTS:-\$\$JPERL_OPTS}" PERL5LIB="\$(PERLONJAVA_TEST_PERL5LIB)" $perl};
+    require ExtUtils::MM_Any;
+    return ExtUtils::MM_Any::test_via_harness($self, $command, $tests);
 }
 sub top_targets { '' }
 
