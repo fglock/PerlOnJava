@@ -2793,8 +2793,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     ? new RuntimeScalar(scalar.toString()) : new RuntimeScalar();
         } else if (scalar instanceof RuntimeArraySizeLvalue sizeLvalue) {
             scalar = sizeLvalue.currentValue();
-        } else if (scalar.type == TIED_SCALAR) {
-            scalar = scalar.tiedFetch();
+        } else if (scalar.type == TIED_SCALAR || scalar instanceof TiedVariableBase) {
+            scalar = fetchTiedOnce(scalar);
         } else if (scalar.type == READONLY_SCALAR) {
             scalar = (RuntimeScalar) scalar.value;
         }
