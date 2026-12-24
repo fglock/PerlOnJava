@@ -8467,7 +8467,11 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
-        if (this.type != RuntimeScalarType.TIED_SCALAR) {
+        if (blessedId(this) == 0
+                && this.type != RuntimeScalarType.TIED_SCALAR
+                && this.type != RuntimeScalarType.STRING
+                && this.type != RuntimeScalarType.BYTE_STRING
+                && this.type != RuntimeScalarType.VSTRING) {
             double numericValue = getDouble();
             if (Double.isInfinite(numericValue) || Double.isNaN(numericValue)) {
                 this.type = RuntimeScalarType.DOUBLE;
@@ -8625,7 +8629,11 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
-        if (this.type != RuntimeScalarType.TIED_SCALAR) {
+        if (blessedId(this) == 0
+                && this.type != RuntimeScalarType.TIED_SCALAR
+                && this.type != RuntimeScalarType.STRING
+                && this.type != RuntimeScalarType.BYTE_STRING
+                && this.type != RuntimeScalarType.VSTRING) {
             double numericValue = getDouble();
             if (Double.isInfinite(numericValue) || Double.isNaN(numericValue)) {
                 this.type = RuntimeScalarType.DOUBLE;
