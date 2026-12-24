@@ -11,6 +11,7 @@ priorities and future plans.
 - Materialize returned array last-index values in scalar context.
 - Detect EOF on unread standard input.
 - Preserve anonymous filehandles owned by callers when helpers return.
+- Preserve multi-hash reverse order and nested hashref slices used by PadWalker.
 - Preserve skipped HTML text, validate Time::Piece months and literal runs, and expose bundled core POD files to Pod::Find.
 - Define DFSEP for generated MakeMaker rules.
 
