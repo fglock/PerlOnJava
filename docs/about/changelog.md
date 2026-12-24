@@ -26,6 +26,7 @@ priorities and future plans.
 - Add bundled POSIX `strtol`, `fmax` and `fmin` compatibility.
 - Preserve exact integers and byte-string flags in scalar operations, `pack` and decimal version numification.
 - Dispatch overloaded `x=` assignments through the overloaded class method on both execution backends.
+- Preserve UTF-8 data when form-encoding requests with SHA-based signatures.
 - Restore bundled DBI compatibility for method discovery, SQLite handles, exports and convenience queries.
 - Preserve XML::LibXML entity text, default namespace prefixes and XML Schema validation.
 - Honor `CORE::GLOBAL::syswrite` and `CORE::GLOBAL::require` overrides and preserve lexical warning suppression during `use_ok`.
