@@ -3265,9 +3265,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         boolean stillActive = false;
         boolean exitedArrayInactive = exitedArgs != null && exitedArgs.elements == frame
                 && !exitedArgs.threadShared
-                && (exitedArgs.argumentFramesTracked
-                        ? exitedArgs.activeArgumentFrames == 0
-                        : !executionState.argsStack.contains(exitedArgs));
+                && !isArgumentArrayActive(exitedArgs, executionState);
         if (!(frame instanceof ArgumentSnapshot) && !exitedArrayInactive) {
             for (List<RuntimeScalar> activeFrame : stack) {
                 if (activeFrame == frame) {
@@ -3341,7 +3339,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     private static void releaseExitedArgumentArrayContainerOwners(
             RuntimeArray args, ExecutionRuntimeState executionState) {
         if (args == null || args.threadShared
-                || executionState.argsStack.contains(args)
+                || isArgumentArrayActive(args, executionState)
                 || args.hasPerlStrongOwner()) {
             return;
         }
@@ -3353,6 +3351,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
         }
         rethrowCleanupFailure(failure);
+    }
+
+    /** Check membership without walking the active stack for staged arrays. */
+    private static boolean isArgumentArrayActive(
+            RuntimeArray args, ExecutionRuntimeState executionState) {
+        if (args.argumentFramesTracked) return args.activeArgumentFrames > 0;
+        CallArguments stagingFrame = args.stagingCallFrame;
+        if (stagingFrame != null && stagingFrame.ownerState == executionState
+                && stagingFrame.materializedArguments == args) {
+            return stagingFrame.argumentStackEntries > 0;
+        }
+        return executionState.argsStack.contains(args);
     }
 
     private static List<ArgumentContainerOwner> takeStagedArgumentContainerOwners(
