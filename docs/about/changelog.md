@@ -9,6 +9,7 @@ priorities and future plans.
 - Parse generated else boundaries and postfix array references in push and unshift correctly.
 - Preserve null B::CV::START metadata for abstract forward declarations.
 - Materialize returned array last-index values in scalar context.
+- Detect EOF on unread standard input.
 - Preserve skipped HTML text, validate Time::Piece months and literal runs, and expose bundled core POD files to Pod::Find.
 - Define DFSEP for generated MakeMaker rules.
 
