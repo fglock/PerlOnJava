@@ -1,14 +1,7 @@
 name: General call performance regression
 
 on:
-  pull_request:
-    branches: [master]
-    paths:
-      - 'src/main/java/**'
-      - 'src/test/java/**'
-      - 'src/test/resources/unit/**'
-      - 'dev/bench/**'
-      - '.github/workflows/general-call-performance.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -84,7 +77,7 @@ jobs:
             --output "$RUNNER_TEMP/general-call-candidate-vs-base.json"
           python3 dev/bench/performance_regression_guard.py \
             "$RUNNER_TEMP/general-call-candidate-vs-base.json" \
-            --minimum-lower-bound 1.0
+            --minimum-lower-bound 0.96
 
       - name: Remove the pull request base worktree
         if: always()

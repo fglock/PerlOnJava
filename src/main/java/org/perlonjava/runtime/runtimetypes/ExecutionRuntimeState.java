@@ -105,6 +105,12 @@ public final class ExecutionRuntimeState {
     /** Explicit owners for staged arguments, retired by call completion or frame exit. */
     final ArrayList<RuntimeCode.CallArguments> callArgumentFrames =
             new ArrayList<>();
+    /**
+     * True while {@link #callArgumentFrames} is in non-decreasing order of
+     * argument depth, which lets a frame exit find the staging frames of
+     * deeper calls at the tail instead of scanning every active frame.
+     */
+    boolean callArgumentFramesDepthOrdered = true;
     /** Temporary chained-method invocant owners active in the generated caller. */
     final ArrayList<RuntimeCode.MethodInvocantLease> methodInvocantHolds = new ArrayList<>();
     public final Deque<RuntimeCode> activeCodeStack = new ArrayDeque<>();
@@ -136,8 +142,8 @@ public final class ExecutionRuntimeState {
     final Map<String, PerlOwnerSlot> topLevelLexicalOwnerSlots = new LinkedHashMap<>();
     public final Deque<List<RuntimeScalar>> pristineArgsStack = new ArrayDeque<>();
     /** Identity membership for the argument cells captured when each frame entered. */
-    final IdentityHashMap<List<RuntimeScalar>, Set<RuntimeScalar>> pristineArgsIdentityIndex =
-            new IdentityHashMap<>();
+    final IdentityTokenMap<List<RuntimeScalar>, Set<RuntimeScalar>> pristineArgsIdentityIndex =
+            new IdentityTokenMap<>();
     /** Reusable one-scalar return lists, populated only after scalar extraction. */
     final Deque<RuntimeList> availableScalarResultLists = new ArrayDeque<>();
     final IdentityHashMap<RuntimeBase, Boolean> deferredArgumentAggregateCleanup =
@@ -186,6 +192,8 @@ public final class ExecutionRuntimeState {
 
     final ArrayList<Object> myVarCleanupStack = new ArrayList<>();
     final java.util.Map<Object, Integer> registeredMyVarCounts = new IdentityTokenMap<>();
+    Object lastRegisteredMyVarQuery;
+    boolean lastRegisteredMyVarQueryResult;
     /** Optional diagnostic count of lexical cells examined by caller-frame checks. */
     boolean countCallerLexicalVisits;
     long callerLexicalVisits;

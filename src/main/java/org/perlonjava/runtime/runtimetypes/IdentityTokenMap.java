@@ -19,7 +19,8 @@ import java.util.Set;
  * {@link System#identityHashCode(Object)}. Ownership bookkeeping hashes many
  * freshly allocated objects exactly once or twice, and the first identity hash
  * of an object leaves compiled code for the VM (on macOS/AArch64 this also
- * toggles W^X protection). Other key types fall back to the identity hash.
+ * toggles W^X protection). Keys implementing {@link TokenKey} supply their own
+ * token; other key types fall back to the identity hash.
  *
  * <p>Like {@code IdentityHashMap}, this class is not synchronized and its
  * iteration order is unspecified.
@@ -85,21 +86,50 @@ final class IdentityTokenMap<K, V> extends AbstractMap<K, V> {
         return Collections.newSetFromMap(new IdentityTokenMap<>());
     }
 
+    /** A key that supplies its own identity hash without asking the VM for one. */
+    interface TokenKey {
+        int identityToken();
+    }
+
+    private static final java.util.concurrent.atomic.AtomicInteger NEXT_KEY_TOKEN =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    /** A nonzero token for a {@link TokenKey} that has no owner to borrow one from. */
+    static int newKeyToken() {
+        int token;
+        do {
+            token = NEXT_KEY_TOKEN.incrementAndGet() * 0x9E3779B1;
+        } while (token == 0);
+        return token;
+    }
+
     static int hash(Object key) {
         int h;
         if (key instanceof RuntimeBase base) {
             h = base.identityToken();
         } else if (key instanceof PerlOwnerSlot slot) {
             h = slot.identityToken();
+        } else if (key instanceof TokenKey tokenKey) {
+            h = tokenKey.identityToken();
         } else {
             h = System.identityHashCode(key);
         }
         return h ^ (h >>> 16);
     }
 
+    /**
+     * Whether {@code key} can be present in any token map. Insertion hashes
+     * the key, which assigns its token, so a runtime value that has no token
+     * yet was never inserted. Lookups use this to avoid assigning a token to
+     * a freshly allocated value only to report that it is absent.
+     */
+    private static boolean neverHashed(Object key) {
+        return key instanceof RuntimeBase base && !base.hasIdentityToken();
+    }
+
     private Node<K, V> findNode(Object key) {
         Node<K, V>[] tab = table;
-        if (tab == null || size == 0) return null;
+        if (tab == null || size == 0 || neverHashed(key)) return null;
         int h = hash(key);
         for (Node<K, V> n = tab[h & (tab.length - 1)]; n != null; n = n.next) {
             if (n.key == key) return n;
@@ -179,7 +209,7 @@ final class IdentityTokenMap<K, V> extends AbstractMap<K, V> {
 
     private Node<K, V> removeNode(Object key) {
         Node<K, V>[] tab = table;
-        if (tab == null || size == 0) return null;
+        if (tab == null || size == 0 || neverHashed(key)) return null;
         int h = hash(key);
         int idx = h & (tab.length - 1);
         Node<K, V> prev = null;

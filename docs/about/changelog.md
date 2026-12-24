@@ -7,6 +7,10 @@ priorities and future plans.
 ## Work in progress
 
 - Compare PerlOnJava, Perl, JRuby, and Groovy with paired benchmark workloads.
+- Stop subroutine and method calls from retaining `@_` against itself, and keep
+  the cost of a call independent of the recursion depth.
+- Iterate a range in an implicit-topic `for (1 .. $n)` loop directly instead of
+  expanding it into a list at every loop entry.
 - Use identity counts to check pending strong releases without scanning the full queue.
 - Stop a list assignment such as `my ($x, $y) = f()` from slowing every
   statement in the calls that follow it in the same subroutine.
