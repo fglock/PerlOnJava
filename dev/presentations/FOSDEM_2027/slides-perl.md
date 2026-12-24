@@ -19,20 +19,20 @@ Pacing for a tired room: ask the question on the amber boxes, wait two seconds, 
 
 <!-- .slide: class="statement" data-background-color="#0b2f5c" -->
 
-## "From now on, we only use Java."
+## Can our billing module run inside the Java service?
 
-<div class="lead">What happens to the Perl code that the business depends on? Usually: rewrite it, or keep it on an old server that nobody may change.</div>
+<div class="lead">The billing rules live in a Perl module. Its test suite already describes what customers should be charged.</div>
 
 <div class="cards">
 <div><div class="n">1 · Does my code run?</div>Moose, DBI, threads, your CPAN dependencies</div>
 <div><div class="n">2 · How do you know?</div>perl's own tests, and a random sample of CPAN</div>
-<div><div class="n">3 · What does it cost to check?</div>ten minutes, and no Java knowledge</div>
+<div><div class="n">3 · What does it cost to check?</div>one existing test and its dependencies</div>
 </div>
 
 Three questions. This talk answers them in this order.
 
 Note:
-Open with hands: who has heard that sentence at work? Who has a Perl system that is not allowed to change?
+Ask who maintains a module whose test cases explain the business rules better than any design document. Return to Billing::Rules on the embedding slide.
 Say the three questions aloud. They come back on the checkpoint slide and on the last slide.
 
 ---
@@ -69,7 +69,7 @@ No C code from the Perl interpreter is involved. The scripts are unchanged; what
 
 <div class="ask">Should you switch to it?</div>
 
-<div class="answer fragment">If you do not need the JVM: <strong>no</strong>. perl is faster, more mature, and runs every XS module.</div>
+<div class="answer fragment">Choose based on your dependencies, deployment needs, and measurements. perl is more mature and supports XS modules.</div>
 
 <div class="takeaway">This is one more place Perl can run. It is not a replacement for perl.</div>
 
@@ -78,9 +78,7 @@ Say the "no" out loud. It makes everything after it more credible.
 
 ---
 
-## The JVM in 60 seconds, for people who have never compiled Java
-
-This slide is about Java in general. It is not about PerlOnJava.
+## What ships in a JAR?
 
 | In the Perl world | In the Java world |
 |---|---|
@@ -290,7 +288,7 @@ Web applications run in a single process on a bundled PSGI server; there is no p
 
 <div class="kicker">Question 1 · Does my code run?</div>
 
-## Moose
+## Can Moose still reject a bad constructor argument?
 
 ```perl
 use v5.36;
@@ -311,7 +309,7 @@ say "rejected: bad type" if $@;            # rejected: bad type
 
 <div class="answer fragment"><code>make_immutable</code>: it writes constructor source and compiles it with <code>eval</code>. It works.</div>
 
-<div class="takeaway">Moose uses the meta-object protocol, typeglobs, and string eval. If Moose works, many other modules work.</div>
+<div class="takeaway">Moose uses the meta-object protocol, typeglobs, and string eval. The bad argument exercises the type check in the generated constructor.</div>
 
 Note:
 Upstream Moose and Class::MOP ship in the JAR; their XS parts are implemented in Java.
@@ -380,7 +378,7 @@ This slide is what the audience takes back to their employer; spend the time on 
 
 <div class="kicker">Question 2 · How do you know?</div>
 
-## The evidence
+## Which tests passed?
 
 <div class="figure">
 <div><div class="n">575 / 575</div><div class="l">selected files from perl's own <code>t/</code> directory complete without unexpected failures</div></div>
@@ -432,12 +430,12 @@ If asked about AI: AI-assisted commits are labelled in the commit message, revie
 ## What does not work, or does not work well
 
 - **`fork` is not implemented.** It returns `undef`. Prefork servers, `Parallel::ForkManager`, and tests that fork will fail. The design is written; the implementation is not started.
-- **It is slower than perl**, and every start includes the time to launch a JVM. Warm speed relative to perl (dashed line = 1.0):
+- **These workloads are slower than perl**, and every start includes the time to launch a JVM. Warm speed relative to perl (dashed line = 1.0):
 
 <div class="bars baseline" style="--max: 1.25">
-<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.14"><span>0.14</span></div></div>
-<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.24"><span>0.24</span></div></div>
-<div class="w">Compile an <code>eval</code> string</div><div class="pair"><div class="bar" style="--v:0.40"><span>0.40</span></div></div>
+<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.10"><span>0.10</span></div></div>
+<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.22"><span>0.22</span></div></div>
+<div class="w">String operations</div><div class="pair"><div class="bar" style="--v:0.25"><span>0.25</span></div></div>
 </div>
 
 - **XS modules without a Java port** do not load.
@@ -445,44 +443,32 @@ If asked about AI: AI-assisted commits are labelled in the commit message, revie
 
 **What comes next, in order:** compatibility · CPAN coverage · speed · `fork`.
 
-<div class="takeaway">The workshop showed one loop faster than perl. Since then the runtime gained destructors, threads, and exact scope cleanup. These are today's numbers.</div>
+<div class="takeaway">These warm microbenchmarks were measured on 2026-12-23, on a heavily loaded host. Measure your own workload.</div>
 
 Note:
-Dashed line: perl = 1.0. Three of six workloads shown; the other three are between 0.27 and 0.29. Source: dev/bench/three_engine_comparison.md, Perl 5.42.2, Temurin 24.0.2, macOS arm64, startup excluded.
-Be direct: the workshop showed a tight integer loop at 2.2 times perl's speed. That no longer holds; the numeric loop in the current benchmark is at 0.24.
+Dashed line: perl = 1.0. Three of five eligible workloads shown; method dispatch measured 0.12 and regex 0.23. String eval was excluded because its code ran in the interpreter. Source: dev/bench/three_engine_comparison.md, Perl 5.42.2, Temurin 24.0.2, macOS arm64, startup excluded.
+The heavy shared-host load limits comparison with earlier runs.
 The benchmark does not measure startup, so do not quote a startup figure.
 fork will be pseudo-processes on threads, the approach perl uses on Windows.
 
 ---
 
-## Why speed is hard to predict on the JVM
+## How long does the billing run take?
 
-<div class="define"><strong>JIT</strong>: the JVM compiles code to machine code while it runs, most-used code first. <strong>Warm-up</strong>: the time before that has happened. <strong>Inlining</strong>: copying a small sub into its caller.</div>
+| What you deploy | What to time |
+|---|---|
+| A nightly command | Start a fresh process. Time the whole job, including module loading and the first database query. |
+| A long-running service | Load the module once. Record the first request separately, then time repeated requests in that process. |
 
-<div class="tiers">
-<div class="t own">Our interpreter<small>the fallback</small></div>
-<div class="r">Very large subs, over <strong>64 KB</strong> once compiled · <code>goto $label</code> and <code>last $label</code> with a computed label</div>
-<div class="t l0">JVM interpreter<small>slow, starts at once</small></div>
-<div class="r">Every sub starts here · a sub over <strong>8,000 bytes</strong> once compiled stays here permanently</div>
-<div class="t l1">Compiler "C1"<small>quick; faster code</small></div>
-<div class="r">After about <strong>200</strong> calls, or a loop that has run a few thousand times</div>
-<div class="t l2">Compiler "C2"<small>slow; much faster code</small></div>
-<div class="r">After about <strong>5,000</strong> calls, or a loop that has run tens of thousands of times</div>
-<div class="t l3">C2, with inlining<small>fastest</small></div>
-<div class="r">Up to <strong>35 bytes</strong>: always · up to <strong>325 bytes</strong>: only if called often · never more than <strong>15</strong> calls nested inside one another</div>
-</div>
+<div class="ask">What would a loop calling the same sub a million times leave out?</div>
 
-<p class="small muted">Bytes are the size of the compiled sub, not of your Perl source. The counts rise while the JVM is busy compiling, and when the JVM's assumption about the code is wrong, the sub goes back to the JVM interpreter.</p>
+<div class="answer fragment">Startup and module loading happen once. A nightly command pays for both on every run.</div>
 
-<div class="takeaway">The same sub can run in five ways, and a small edit can move it between them. Measure your own code, and run it long enough.</div>
+<div class="takeaway">Use the same invoices on both runtimes. Check that the totals agree before comparing elapsed times.</div>
 
 Note:
-Do not read the rules. The point is how many there are. One sentence: perl runs your sub the same way on the first call and the millionth; the JVM does not.
-This is why a short benchmark misleads in both directions: too short and nothing was compiled yet; a tight loop and everything was inlined.
-C1 and C2 are the names of the JVM's two compilers. C1 compiles quickly and optimises little; C2 compiles slowly and optimises a lot.
-JPERL_SHOW_FALLBACK=1 jperl script.pl prints a note when a sub went to PerlOnJava's own interpreter.
-Static goto LABEL is compiled normally; only the computed form falls back.
-Numbers are the defaults of the Java 24 JVM, read with java -XX:+PrintFlagsFinal.
+During repeated requests the JVM can compile frequently executed code to machine code. This is warm-up.
+Ask which timing matters to the people waiting for an invoice. A large batch may spend most of its time in the database on either runtime.
 
 ---
 
@@ -490,24 +476,23 @@ Numbers are the defaults of the Java 24 JVM, read with java -XX:+PrintFlagsFinal
 
 <div class="kicker">Question 3 · What does it cost to check?</div>
 
-## Check your own code in ten minutes
+## Run one existing test under both Perls
+
+From a PerlOnJava checkout with JDK 24 or later:
 
 ```bash
-java -version                          # 24 or later? If not, install a JDK (for example Eclipse Temurin)
-
-git clone https://github.com/fglock/PerlOnJava
-cd PerlOnJava && make                  # one command; builds the JAR and runs its tests
-
+nice -n 19 make
+poj=$PWD
 cd ~/src/my-project
-~/PerlOnJava/jcpan install Some::Dependency     # only what is not bundled
-~/PerlOnJava/jprove -r t/                       # your own test suite
+prove -l t/billing.t
+"$poj/jprove" -l t/billing.t
 ```
 
-1. Run your tests under `jprove`. Compare with `prove`.
-2. If a dependency fails, look it up in the published CPAN report; it may already be known.
-3. Report what differs. A short script that prints different output under `perl` and `jperl` is the most useful bug report.
+- Substitute a test from your project. Start with one that passes on perl.
+- Missing a module? Install the dependency with `"$poj/jcpan" install Module::Name` and rerun.
+- A different total? Reduce that invoice to a small input and report both outputs.
 
-<div class="takeaway">The only Java step is installing it. It is installed next to perl and does not change your perl installation.</div>
+<div class="takeaway">Once the focused test agrees, compare the full suite with <code>prove -lr t/</code> and <code>jprove -lr t/</code>.</div>
 
 Note:
 A JDK is the Java package that includes the tools the build needs; it is a normal package on every distribution.
@@ -522,11 +507,11 @@ Modules installed by jcpan go to a PerlOnJava-specific directory, not into perl'
 
 <div class="cards">
 <div><div class="n">1 · Does my code run?</div>DESTROY, threads, regex, Moose, DBI, Dancer2: yes. <code>fork</code>: no.</div>
-<div><div class="n">2 · How do you know?</div>575 of 575 selected core test files. 70.9% of a random CPAN sample.</div>
+<div><div class="n">2 · How do you know?</div>575 of 575 selected core test files. 5,447 of 7,686 sampled modules green on perl also passed here.</div>
 <div><div class="n">3 · What does it cost?</div><code>git clone</code>, <code>make</code>, <code>jprove -r t/</code></div>
 </div>
 
-It is slower than perl today, and the numbers are published.
+The measured workloads are slower than perl, and the numbers are published.
 
 <div class="lead"><strong>github.com/fglock/PerlOnJava</strong><br>Thanks to everyone who wrote perl's tests and CPAN's test suites. This project depends on their work.</div>
 

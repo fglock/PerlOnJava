@@ -19,9 +19,9 @@ Pacing for a tired room: ask the question on the amber boxes, wait two seconds, 
 
 <!-- .slide: class="statement" data-background-color="#0b2f5c" -->
 
-## If you have built OpenSSL or the Linux kernel, you have run Perl.
+## What must survive a Perl function call?
 
-<div class="lead">It is on almost every Unix machine. Nobody designed it to run on a JVM.</div>
+<div class="lead">Two closures share a counter. The function that created them has returned. Where does the counter live?</div>
 
 <div class="cards">
 <div><div class="n">1 · Boxes</div>what a Perl variable becomes</div>
@@ -29,12 +29,10 @@ Pacing for a tired room: ask the question on the amber boxes, wait two seconds, 
 <div><div class="n">3 · Two engines</div>how code that appears at run time gets executed</div>
 </div>
 
-Three ideas. If you remember only these three, you have understood the talk.
-
 Note:
-Open with hands: who has written Perl? Who has a Perl script somewhere in a build or deploy pipeline they would rather not touch?
-OpenSSL's Configure script and many Linux kernel build scripts are Perl.
-Say the three ideas aloud. They come back on the checkpoint slide and on the last slide.
+Ask where the audience would store mutable state shared by two Java lambdas.
+Keep that answer in mind for the counter example. Then ask what happens when the second closure arrives as a string compiled at run time.
+
 
 ---
 
@@ -116,7 +114,7 @@ Engine 2 gets its own slide.
 
 <div class="kicker">Idea 1 · Boxes</div>
 
-## A Perl variable is a box: a heap object, not a value
+## Why a Perl scalar needs an address
 
 ```perl
 my $x = "10";      # a string
@@ -133,7 +131,7 @@ class RuntimeScalar { int type; Object value; ... }   // one heap object per var
 
 <div class="answer fragment">Because it can be referenced, aliased, and captured. It needs <strong>identity</strong>, and a local slot has none.</div>
 
-<div class="takeaway">A Perl <code>my $x</code> behaves like an <code>AtomicReference&lt;Object&gt;</code>, not like a Java local variable.</div>
+<div class="takeaway">The reference and the variable give the program two ways to update the same storage.</div>
 
 Note:
 "Scalar" is the Perl word for the single-value variable.
@@ -256,14 +254,14 @@ The compiler therefore stays available for the whole run, with the symbol table 
 
 <div class="kicker">Idea 3 · Two engines</div>
 
-## So there is a second engine
+## String eval can skip JVM class loading
 
 A **register-based bytecode interpreter**, written in Java, built from the same AST.
 
 | Problem with JVM classes | What the interpreter does |
 |---|---|
 | `eval` of a string must define and load a class | Compiles to a compact array of opcodes, no class |
-| A JVM method is limited to 64 KB of bytecode; generated Perl subs exceed it | No size limit; automatic fallback |
+| A JVM method is limited to 64 KB of bytecode; generated Perl subs exceed it | Falls back to interpreter opcodes outside the JVM method-size limit |
 | New code starts slowly | Starts executing immediately |
 
 - Both engines share the whole runtime and call each other. A program cannot detect which engine ran a sub.
@@ -272,7 +270,7 @@ A **register-based bytecode interpreter**, written in Java, built from the same 
 <div class="takeaway">HotSpot combines an interpreter with compilers. PerlOnJava does the same, one level above HotSpot.</div>
 
 Note:
-On eval-string compilation PerlOnJava measured 1.4 times JRuby's throughput. It is the one workload where it leads; the chart is three slides ahead.
+The benchmark runner excludes interpreter-executed eval code from its JVM-only comparison.
 
 ---
 
@@ -332,23 +330,22 @@ Ask for a guess before the next slide: faster or slower than the C implementatio
 Throughput relative to the C implementation of Perl. A longer bar is faster.
 
 <div class="bars baseline">
-<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.24"><span>0.24</span></div><div class="bar other" style="--v:1.64"><span>1.64</span></div></div>
-<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.14"><span>0.14</span></div><div class="bar other" style="--v:3.09"><span>3.09</span></div></div>
-<div class="w">Method call, object state</div><div class="pair"><div class="bar" style="--v:0.29"><span>0.29</span></div><div class="bar other" style="--v:4.52"><span>4.52</span></div></div>
-<div class="w">String operations</div><div class="pair"><div class="bar" style="--v:0.27"><span>0.27</span></div><div class="bar other" style="--v:1.87"><span>1.87</span></div></div>
-<div class="w">Regex capture</div><div class="pair"><div class="bar" style="--v:0.27"><span>0.27</span></div><div class="bar other" style="--v:1.69"><span>1.69</span></div></div>
-<div class="w">Compile an <code>eval</code> string</div><div class="pair"><div class="bar" style="--v:0.40"><span>0.40</span></div><div class="bar other" style="--v:0.28"><span>0.28</span></div></div>
+<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.22"><span>0.22</span></div><div class="bar other" style="--v:1.62"><span>1.62</span></div></div>
+<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.10"><span>0.10</span></div><div class="bar other" style="--v:3.09"><span>3.09</span></div></div>
+<div class="w">Method call, object state</div><div class="pair"><div class="bar" style="--v:0.12"><span>0.12</span></div><div class="bar other" style="--v:4.71"><span>4.71</span></div></div>
+<div class="w">String operations</div><div class="pair"><div class="bar" style="--v:0.25"><span>0.25</span></div><div class="bar other" style="--v:1.92"><span>1.92</span></div></div>
+<div class="w">Regex capture</div><div class="pair"><div class="bar" style="--v:0.23"><span>0.23</span></div><div class="bar other" style="--v:1.23"><span>1.23</span></div></div>
 </div>
 
 <div class="legend"><i></i>PerlOnJava <i class="other"></i>JRuby <i class="line"></i> perl = 1.0</div>
 
-<p class="small muted">Warm JVM, startup excluded, checksum-verified. Perl 5.42.2, JRuby 10.1.3.0, Temurin 24.0.2, macOS arm64. Six synthetic microbenchmarks. They do not predict the speed of an application. Source: dev/bench/three_engine_comparison.md.</p>
+<p class="small muted">Warm JVM, startup excluded, checksum-verified. Perl 5.42.2, JRuby 10.1.3.1, Temurin 24.0.2, macOS arm64. Five eligible synthetic microbenchmarks, 2026-12-23; heavily loaded host. Source: dev/bench/three_engine_comparison.md.</p>
 
-<div class="takeaway">PerlOnJava is 2.5 to 7 times slower than perl. JRuby is faster than perl. Same JVM. Why?</div>
+<div class="takeaway">JRuby leads these five workloads. String eval ran in the interpreter and was excluded by the JVM-only benchmark rule.</div>
 
 Note:
 Say the number plainly. The audience will respect a clear number more than an excuse.
-Point at the last row: the second engine is why eval is the one place PerlOnJava leads JRuby.
+The host was heavily loaded. String eval was excluded because the measured code ran in the interpreter.
 The Perl and Ruby workers express the same operations in their own language; usual cross-language caveats.
 
 ---
@@ -372,15 +369,15 @@ The Perl and Ruby workers express the same operations in their own language; usu
 
 - JRuby: about 20 years, and its team helped to design `invokedynamic`
 - PerlOnJava: less than three years; correctness had priority
-- Calls go through a runtime entry point that the JIT does not inline
-- One global method cache, not one per call site
+- Dynamic calls need runtime dispatch and context handling
+- Recent optimizations target calls and method lookup
 
 </div>
 </div>
 
-**Next:** skip per-call setup when the callee is proven not to need it · no allocation per call · per-site caches, then `invokedynamic` · constant-key map access.
+**Measure next:** profile representative applications and identify the remaining call and allocation costs.
 
-<div class="takeaway">Left column: the cost of idea 2, "one call shape". Right column: work that is not done yet.</div>
+<div class="takeaway">Perl semantics shape the call path. The measured cost depends on the implementation and workload.</div>
 
 Note:
 Evidence for the left column: jperl --disassemble on a two-line sub shows, per call, a frame push, a save-stack height read, a regex-state save, the argument array, the result list, and a deferred-release flush at each statement.
@@ -389,32 +386,20 @@ Project rule: a speed claim needs a repeatable, checksum-verified, paired measur
 
 ---
 
-## One Perl sub, five ways to run
+## Who compiles the counter?
 
-<div class="tiers">
-<div class="t own">PerlOnJava interpreter<small>never a JVM method</small></div>
-<div class="r">Sub over <strong>64 KB</strong> of bytecode, the JVM method limit · <code>goto EXPR</code> and <code>last</code>/<code>next</code>/<code>redo EXPR</code> with a computed label · generated class fails verification</div>
-<div class="t l0">HotSpot interpreter<small>tier 0</small></div>
-<div class="r">Every method starts here · over <strong>8,000 bytes</strong> of bytecode it stays here permanently <span class="flag">DontCompileHugeMethods</span></div>
-<div class="t l1">C1<small>tier 3, with profiling</small></div>
-<div class="r"><strong>200</strong> calls, or 2,000 calls + loop iterations with at least 100 calls · a loop still running: 60,000 iterations, replaced on the stack <span class="flag">Tier3*Threshold</span></div>
-<div class="t l2">C2<small>tier 4</small></div>
-<div class="r"><strong>5,000</strong> calls, or 15,000 calls + loop iterations with at least 600 calls · a loop still running: 40,000 iterations <span class="flag">Tier4*Threshold</span></div>
-<div class="t l3">C2, callee inlined<small>the fastest</small></div>
-<div class="r">Callee up to <strong>35 bytes</strong>: always · up to <strong>325 bytes</strong>: only if the call site runs at least once per four runs of its caller · not if the callee is already compiled to more than 2,500 bytes of machine code · at most <strong>15</strong> calls nested inside one another <span class="flag">MaxInlineSize FreqInlineSize InlineSmallCode MaxInlineLevel</span></div>
-</div>
+| Decision | What happens to the counter closure |
+|---|---|
+| PerlOnJava emits a class | The closure body becomes an `apply` method. Its captured counter lives in a separate object. |
+| HotSpot profiles the running code | Repeated calls can make the generated method a candidate for JIT compilation. |
+| HotSpot can inline the call | With the body visible inside its caller, the JIT can optimize across the call boundary. |
 
-<p class="small muted">The rules also change at run time: the call thresholds rise while many methods wait for the compiler threads · when a compiler assumption is wrong, the method goes back to tier 0. Defaults of HotSpot 24; some differ per platform.</p>
-
-<div class="takeaway">These limits were chosen for hand-written Java. A Perl sub is one generated method, and it can exceed each of them. Its speed cannot be predicted from the source; it has to be measured.</div>
+<div class="takeaway">For a closure run by PerlOnJava’s interpreter, HotSpot sees the Java dispatch loop. There is no generated closure method for it to inline.</div>
 
 Note:
-Do not read the rules. One sentence: the same Perl sub can land on any of these five rows, and a small edit to the Perl source can move it from one row to another.
-Why this affects generated code: one Perl sub becomes one apply method, and each Perl call passes through several small runtime methods, each of which uses one of the 15 inlining levels.
-Row 1 is the second engine from earlier. It is itself Java code, so HotSpot compiles the interpreter loop; a sub there is not necessarily slower than a JVM method that stays in tier 0.
-Before falling back at 64 KB, the compiler first tries to move a large block into its own method.
-Numbers read from java -XX:+PrintFlagsFinal on Temurin 24.0.2. "Runs at least once per four runs of its caller" is InlineFrequencyRatio = 0.25, taken from the C1 profile.
-If asked about -Xcomp or ahead-of-time compilation: they skip tier 0, but compile without a profile, so the inlining decisions are worse, not better.
+Return to the pair of closures. Their observable result stays the same whichever engine executes them.
+Separate the language compiler's choice of representation from HotSpot's later decisions about machine code.
+If asked about large subs, distinguish the JVM class-file method size limit from HotSpot's heuristics for compiling and inlining legal methods.
 
 ---
 
@@ -522,7 +507,7 @@ Async/await was implemented with suspension and resumption, which is related exp
 <div><div class="n">3 · Two engines</div>JVM classes, plus an interpreter for special cases.</div>
 </div>
 
-It passes 575 selected files of Perl's core tests, and 70.9% of a random CPAN sample. Not solved yet: `fork`, and call performance.
+The open JVM question: how could a child resume inside a Perl call whose active frames are Java frames?
 
 <div class="lead"><strong>github.com/fglock/PerlOnJava</strong><br><code>git clone</code>, <code>make</code>, <code>./jperl -E 'say "hello"'</code></div>
 
