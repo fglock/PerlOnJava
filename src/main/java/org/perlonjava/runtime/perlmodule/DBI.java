@@ -195,6 +195,7 @@ public class DBI extends PerlModuleBase {
             dbh.put("Active", new RuntimeScalar(true));
             dbh.put("Type", new RuntimeScalar("db"));
             dbh.put("Name", new RuntimeScalar(jdbcUrl));
+            dbh.put("jdbc_url", new RuntimeScalar(jdbcUrl));
 
             // Create blessed reference for Perl compatibility
             // Use createReferenceWithTrackedElements() for Java-created anonymous hashes.
@@ -680,8 +681,11 @@ public class DBI extends PerlModuleBase {
     }
 
     private static boolean isSqliteConnection(RuntimeHash dbh) {
-        RuntimeScalar name = dbh.get("Name");
-        return name != null && name.toString().toLowerCase().startsWith("jdbc:sqlite:");
+        RuntimeScalar jdbcUrl = dbh.get("jdbc_url");
+        if (jdbcUrl == null) {
+            jdbcUrl = dbh.get("Name");
+        }
+        return jdbcUrl != null && jdbcUrl.toString().toLowerCase().startsWith("jdbc:sqlite:");
     }
 
     /**
@@ -1604,13 +1608,25 @@ public class DBI extends PerlModuleBase {
         try {
             Enumeration<Driver> driverList = DriverManager.getDrivers();
             while (driverList.hasMoreElements()) {
-                Driver driver = driverList.nextElement();
-                RuntimeArray.push(drivers, new RuntimeScalar(driver.getClass().getName()));
+                String driverClass = driverList.nextElement().getClass().getName();
+                String driverName = perlDriverName(driverClass);
+                if (driverName != null) {
+                    RuntimeArray.push(drivers, new RuntimeScalar(driverName));
+                }
             }
         } catch (Exception e) {
             // Return empty list if error occurs
         }
         return drivers.getList();
+    }
+
+    private static String perlDriverName(String driverClass) {
+        String normalized = driverClass.toLowerCase();
+        if (normalized.contains("sqlite")) return "SQLite";
+        if (normalized.contains("postgresql")) return "Pg";
+        if (normalized.contains("mysql")) return "mysql";
+        if (normalized.contains("h2")) return "H2";
+        return null;
     }
 
     public static RuntimeList data_sources(RuntimeArray args, int ctx) {

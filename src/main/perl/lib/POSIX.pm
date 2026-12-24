@@ -61,7 +61,63 @@ sub strtod {
     return (0 + $1, length($2));
 }
 
+sub strtol {
+    my ($input, $base) = @_;
+    return unless defined($base) && ($base == 0 || ($base >= 2 && $base <= 36));
+
+    my $text = defined($input) ? "$input" : '';
+    my $length = length($text);
+    my $position = 0;
+    $position++ while $position < $length && substr($text, $position, 1) =~ /\s/;
+
+    my $negative = 0;
+    if ($position < $length && substr($text, $position, 1) =~ /[+-]/) {
+        $negative = substr($text, $position, 1) eq '-';
+        $position++;
+    }
+
+    if (($base == 0 || $base == 16)
+            && substr($text, $position, 2) =~ /^0[xX]$/
+            && $position + 2 < $length
+            && substr($text, $position + 2, 1) =~ /[0-9a-fA-F]/) {
+        $base = 16;
+        $position += 2;
+    } elsif ($base == 0) {
+        $base = substr($text, $position, 1) eq '0' ? 8 : 10;
+    }
+
+    my $digits_start = $position;
+    my $number = 0;
+    while ($position < $length) {
+        my $character = substr($text, $position, 1);
+        my $digit = index('0123456789abcdefghijklmnopqrstuvwxyz', lc($character));
+        last if $digit < 0 || $digit >= $base;
+        $number = $number * $base + $digit;
+        $position++;
+    }
+
+    return (0, $length) if $position == $digits_start;
+    $number = -$number if $negative;
+    return ($number, $length - $position);
+}
+
 # C99 floating-point helpers exposed by current core POSIX releases.
+sub fmax {
+    my ($left, $right) = @_;
+    return $right if $left != $left;
+    return $left if $right != $right;
+    return 0 if $left == 0 && $right == 0;
+    return $left > $right ? $left : $right;
+}
+
+sub fmin {
+    my ($left, $right) = @_;
+    return $right if $left != $left;
+    return $left if $right != $right;
+    return -0.0 if $left == 0 && $right == 0;
+    return $left < $right ? $left : $right;
+}
+
 sub cbrt {
     my ($number) = @_;
     return $number < 0 ? -((-$number) ** (1 / 3)) : $number ** (1 / 3);
@@ -137,9 +193,9 @@ our @EXPORT_OK = qw(
     getgrent setgrent endgrent
 
     # Math functions
-    abs acos asin atan atan2 cbrt ceil cos cosh exp fabs floor fmod frexp
+    abs acos asin atan atan2 cbrt ceil cos cosh exp fabs fmax fmin floor fmod frexp
     isfinite isinf isnan isnormal signbit
-    ldexp log log10 log2 modf pow sin sinh sqrt tan tanh strtod
+    ldexp log log10 log2 modf pow sin sinh sqrt tan tanh strtod strtol
     HUGE_VAL
 
     # String functions

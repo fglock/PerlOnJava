@@ -1479,9 +1479,8 @@ public class StatementParser {
 
         StatementResolver.parseStatementTerminator(parser);
 
-        boolean evalRequireOverride = parser.parsingEvalString
-                && GlobalVariable.isGlobalCodeRefDefined("CORE::GLOBAL::require");
-        if (evalRequireOverride && fullName == null && versionNode != null) {
+        boolean requireOverrideInstalled = GlobalVariable.isGlobalCodeRefDefined("CORE::GLOBAL::require");
+        if (parser.parsingEvalString && requireOverrideInstalled && fullName == null && versionNode != null) {
             RuntimeArray requireArgs = new RuntimeArray();
             RuntimeArray.push(requireArgs, versionScalar);
             RuntimeCode.apply(GlobalVariable.getGlobalCodeRefForFreshLookup("CORE::GLOBAL::require"),
@@ -1516,7 +1515,7 @@ public class StatementParser {
                 // execute 'require(fullName)'
                 RuntimeScalar ret;
                 try {
-                    if (evalRequireOverride) {
+                    if (requireOverrideInstalled) {
                         RuntimeArray requireArgs = new RuntimeArray();
                         RuntimeArray.push(requireArgs, new RuntimeScalar(fullName));
                         RuntimeList result = RuntimeCode.apply(
@@ -1760,6 +1759,15 @@ public class StatementParser {
         // Get warning scope ID if "no warnings" was called (for runtime propagation)
         int warningScopeId = getLastScopeId();
         clearLastScopeId();
+        java.util.Set<String> disabledWarningCategories =
+                ctx.symbolTable.getDisabledWarningCategories();
+        if (warningScopeId == 0 && !disabledWarningCategories.isEmpty()) {
+            // An import method can consume the nested BEGIN wrapper's scope ID
+            // while leaving its lexical warning mask on the importing file.
+            warningScopeId = org.perlonjava.runtime.runtimetypes.WarningFlags
+                    .registerScopeWarnings(disabledWarningCategories);
+            clearLastScopeId();
+        }
         if (warningScopeId > 0) {
             parser.parsedLocal = true;
         }

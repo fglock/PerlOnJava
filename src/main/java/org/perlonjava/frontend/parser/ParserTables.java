@@ -37,7 +37,7 @@ public class ParserTables {
             "length", "localtime", "log", "pop",
             "oct", "open",
             "rand", "readline", "readpipe", "rename", "require",
-            "send",
+            "send", "syswrite",
             "sleep", "sqrt",
             "stat", "system",
             "time", "gmtime",

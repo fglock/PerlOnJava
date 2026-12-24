@@ -9,6 +9,11 @@ priorities and future plans.
 - Use identity counts to check pending strong releases without scanning the full queue.
 - Stop a list assignment such as `my ($x, $y) = f()` from slowing every
   statement in the calls that follow it in the same subroutine.
+- Add bundled POSIX `strtol`, `fmax` and `fmin` compatibility.
+- Preserve exact integers and byte-string flags in scalar operations, `pack` and decimal version numification.
+- Restore bundled DBI compatibility for method discovery, SQLite handles, exports and convenience queries.
+- Preserve XML::LibXML entity text, default namespace prefixes and XML Schema validation.
+- Honor `CORE::GLOBAL::syswrite` and `CORE::GLOBAL::require` overrides and preserve lexical warning suppression during `use_ok`.
 - Add a constrained Java SPI for external parser keyword providers.
 - Add scalar `Variable::Magic` set callbacks for XS-dependent modules.
 - Release exception payloads when `Syntax::Keyword::Try` catch variables leave
