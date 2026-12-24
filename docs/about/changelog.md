@@ -7,6 +7,7 @@ priorities and future plans.
 ## Work in progress
 
 - Parse generated else boundaries and postfix array references in push and unshift correctly.
+- Preserve null B::CV::START metadata for abstract forward declarations.
 - Preserve skipped HTML text, validate Time::Piece months and literal runs, and expose bundled core POD files to Pod::Find.
 
 - Compare PerlOnJava, Perl, JRuby, and Groovy with paired benchmark workloads.
