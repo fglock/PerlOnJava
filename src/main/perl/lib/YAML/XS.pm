@@ -14,7 +14,7 @@ package YAML::XS;
 #
 # Limitations:
 #  - YAML::XS configuration globals ($Boolean, $Indent, $LoadCode,
-#    $DumpCode, $UseCode, $LoadBlessed, $ForbidDuplicateKeys,
+#    $DumpCode, $UseCode, $LoadBlessed,
 #    $QuoteNumericStrings, $coderef2text, $glob2hash) are accepted but
 #    have no effect.
 #  - !!perl/code, !!perl/regexp and !!perl/glob round-tripping is not
@@ -47,14 +47,10 @@ $ForbidDuplicateKeys = 0;
 $QuoteNumericStrings = 1;
 
 use YAML::PP ();
+use YAML::XS::LibYAML ();
 use Scalar::Util qw(openhandle);
-use Encode qw(decode);
 
-sub Load {
-    my ($yaml) = @_;
-    $yaml = decode('UTF-8', $yaml) unless utf8::is_utf8($yaml);
-    return YAML::PP::Load($yaml);
-}
+sub Load { goto &YAML::XS::LibYAML::Load }
 sub Dump { YAML::PP::Dump(@_) }
 
 sub LoadFile {
@@ -68,7 +64,7 @@ sub LoadFile {
             or die "Can't open '$filename' for input:\n$!";
     }
     my $yaml = do { local $/; scalar <$IN> };
-    return YAML::PP::Load($yaml);
+    return Load($yaml);
 }
 
 sub DumpFile {

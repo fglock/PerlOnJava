@@ -12,7 +12,7 @@ our @EXPORT_OK = qw(
     lock_hash unlock_hash
     lock_hashref unlock_hashref
     lock_value unlock_value
-    lock_keys_plus
+    lock_keys_plus lock_ref_keys lock_ref_keys_plus
     hash_seed
     hashref_locked hash_locked
     legal_keys all_keys

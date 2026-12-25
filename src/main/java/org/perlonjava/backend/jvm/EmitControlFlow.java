@@ -799,7 +799,10 @@ public class EmitControlFlow {
 
         if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("visit(goto &sub): Emitting TAILCALL marker");
 
-        subNode.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+        Node codeReference = subNode instanceof OperatorNode op && op.operator.equals("&")
+                && op.operand instanceof IdentifierNode && op.getAnnotation("parseTimeCodeRef") != null
+                ? new OperatorNode("\\", op, tokenIndex) : subNode;
+        codeReference.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
         int codeRefSlot = ctx.javaClassInfo.acquireSpillSlot();
         boolean pooledCodeRef = codeRefSlot >= 0;
         if (!pooledCodeRef) {
