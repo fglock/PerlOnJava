@@ -191,14 +191,14 @@ public class Base extends PerlModuleBase {
             derivedAttributes = derivedAttributesValue.arrayDeref();
         }
         ensureArraySize(derivedAttributes, 1);
-        derivedAttributes.set(0, new RuntimeScalar(baseAttributes.size()));
+        derivedAttributes.elements.set(0, new RuntimeScalar(baseAttributes.size()));
 
         for (String field : baseFields.elements.keySet()) {
             int slot = baseFields.get(field).getInt();
             ensureArraySize(derivedAttributes, slot + 1);
             int baseAttribute = slot < baseAttributes.size() ? baseAttributes.get(slot).getInt() : 1;
             if ((baseAttribute & 2) != 0) {
-                derivedAttributes.set(slot, new RuntimeScalar(6));
+                derivedAttributes.elements.set(slot, new RuntimeScalar(6));
                 continue;
             }
             RuntimeScalar existingSlot = derivedFields.get(field);
@@ -207,13 +207,13 @@ public class Base extends PerlModuleBase {
                 throw new PerlCompilerException("Inherited fields can't override existing fields");
             }
             derivedFields.put(field, baseFields.get(field));
-            derivedAttributes.set(slot, new RuntimeScalar(baseAttribute | 4));
+            derivedAttributes.elements.set(slot, new RuntimeScalar(baseAttribute | 4));
         }
     }
 
     private static void ensureArraySize(RuntimeArray array, int size) {
         while (array.size() < size) {
-            array.elements.add(new RuntimeScalar(null));
+            array.elements.add(new RuntimeScalar((Object) null));
         }
     }
 }
