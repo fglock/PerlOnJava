@@ -79,6 +79,26 @@ sub _install_shared_subs {
     }
 }
 
+sub _install_shared_vars {
+    my ($self) = @_;
+    my $namespace = $self->{namespace};
+    return unless $namespace =~ /\A[A-Za-z_]\w*(?:::\w+)*\z/;
+
+    no strict 'refs';
+    for my $source_package (keys %{$self->{shared_vars} // {}}) {
+        next unless $source_package =~ /\A[A-Za-z_]\w*(?:::\w+)*\z/;
+        for my $requested_name (keys %{$self->{shared_vars}{$source_package}}) {
+            my ($sigil, $name) = $requested_name =~ /\A([\$\@%])([A-Za-z_]\w*)\z/;
+            next unless defined $sigil;
+            my $source = "${source_package}::${name}";
+            my $target = "${namespace}::${name}";
+            *{$target} = $sigil eq '$' ? \${$source}
+                : $sigil eq '@' ? \@{$source}
+                : \%{$source};
+        }
+    }
+}
+
 sub reval {
     my ($self, $code, $strict) = @_;
 
@@ -93,6 +113,7 @@ sub reval {
     # Install only explicitly shared subs into the compartment stash, then
     # evaluate there so strict subs resolves those names without exposing the
     # rest of the caller's package.
+    _install_shared_vars($self);
     _install_shared_subs($self);
     my $eval_package = $self->{namespace};
     $eval_package = 'Safe'
@@ -121,6 +142,16 @@ sub reval_list {
     }
     
     return @result;
+}
+
+sub erase {
+    my ($self) = @_;
+    my $namespace = $self->{namespace};
+    return 1 unless $namespace =~ /\A[A-Za-z_]\w*(?:::\w+)*\z/;
+
+    no strict 'refs';
+    %{"${namespace}::"} = ();
+    return 1;
 }
 
 # Compile code (returns code ref)
@@ -176,9 +207,13 @@ sub share {
     my $source_package = caller;
     for my $requested_name (@vars) {
         my $name = $requested_name;
-        $name =~ s/^&//;
-        next unless $name =~ /\A[A-Za-z_]\w*\z/;
-        $self->{shared_subs}{$source_package}{$name} = 1;
+        if (my ($sigil, $varname) = $name =~ /\A([\$\@%])([A-Za-z_]\w*)\z/) {
+            $self->{shared_vars}{$source_package}{"$sigil$varname"} = 1;
+        } else {
+            $name =~ s/\A&//;
+            next unless $name =~ /\A[A-Za-z_]\w*\z/;
+            $self->{shared_subs}{$source_package}{$name} = 1;
+        }
     }
     push @{$self->{share} //= []}, @vars;
     return $self;
@@ -188,9 +223,13 @@ sub share_from {
     my ($self, $pkg, $vars) = @_;
     for my $requested_name (@$vars) {
         my $name = $requested_name;
-        $name =~ s/^&//;
-        next unless $name =~ /\A[A-Za-z_]\w*\z/;
-        $self->{shared_subs}{$pkg}{$name} = 1;
+        if (my ($sigil, $varname) = $name =~ /\A([\$\@%])([A-Za-z_]\w*)\z/) {
+            $self->{shared_vars}{$pkg}{"$sigil$varname"} = 1;
+        } else {
+            $name =~ s/\A&//;
+            next unless $name =~ /\A[A-Za-z_]\w*\z/;
+            $self->{shared_subs}{$pkg}{$name} = 1;
+        }
     }
     push @{$self->{share_from}{$pkg} //= []}, @$vars;
     return $self;
