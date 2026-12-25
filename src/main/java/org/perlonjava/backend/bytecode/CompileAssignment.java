@@ -12,6 +12,7 @@ import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
 import org.perlonjava.runtime.runtimetypes.PerlCompilerException;
+import org.perlonjava.runtime.operators.WarnDie;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,18 +51,10 @@ public class CompileAssignment {
         if (!bc.symbolTable.isWarningCategoryEnabled("experimental::refaliasing")) {
             return;
         }
-        int messageReg = bc.allocateRegister();
-        bc.emit(Opcodes.LOAD_STRING);
-        bc.emitReg(messageReg);
-        bc.emit(bc.addToStringPool("Aliasing via reference is experimental"));
-        int locationReg = bc.allocateRegister();
-        bc.emit(Opcodes.LOAD_STRING);
-        bc.emitReg(locationReg);
         String location = bc.errorUtil != null ? bc.errorUtil.warningLocation(tokenIndex) : "";
-        bc.emit(bc.addToStringPool(location));
-        bc.emitWithToken(Opcodes.WARN, tokenIndex);
-        bc.emitReg(messageReg);
-        bc.emitReg(locationReg);
+        WarnDie.warn(
+                new RuntimeScalar("Aliasing via reference is experimental"),
+                new RuntimeScalar(location));
     }
 
     private static boolean isLexicalSubStorage(OperatorNode scalar) {
