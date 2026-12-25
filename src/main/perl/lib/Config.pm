@@ -79,11 +79,11 @@ my $core_archlib = _catdir($file_separator, $core_privlib, "java-$java_version-$
 _ensure_dir(_catdir($file_separator, $core_archlib, 'CORE'));
 _ensure_core_probe_file(
     _catdir($file_separator, $core_privlib, 'strict.pm'),
-    "# PerlOnJava core-library probe marker.\n# The real strict.pm is loaded from jar:PERL5LIB.\n1;\n",
+    "# PerlOnJava core-library probe marker.\n# The real strict.pm is loaded from jar-resource:/PERL5LIB.\n1;\n",
 );
 _ensure_core_probe_file(
     _catdir($file_separator, $core_privlib, 'File', 'Find.pm'),
-    "# PerlOnJava core-library probe marker.\n# The real File::Find is loaded from jar:PERL5LIB.\n1;\n",
+    "# PerlOnJava core-library probe marker.\n# The real File::Find is loaded from jar-resource:/PERL5LIB.\n1;\n",
 );
 my @core_keywords = split ' ', <<'END_CORE_KEYWORDS';
 NULL __FILE__ __LINE__ __PACKAGE__ __CLASS__ __DATA__ __END__ __SUB__ ADJUST AUTOLOAD
@@ -433,8 +433,8 @@ tie %Config, 'Config', {
     installsiteman3dir => _catdir($file_separator, $perlonjava_home, 'man', 'man3'),
     
     # Core installation paths (read-only, in JAR)
-    installprivlib => 'jar:PERL5LIB',
-    installarchlib => 'jar:PERL5LIB',
+    installprivlib => 'jar-resource:/PERL5LIB',
+    installarchlib => 'jar-resource:/PERL5LIB',
     installbin => 'jar:PERL5BIN',
     installscript => 'jar:PERL5BIN',
     installman1dir => _catdir($file_separator, $perlonjava_home, 'man', 'man1'),

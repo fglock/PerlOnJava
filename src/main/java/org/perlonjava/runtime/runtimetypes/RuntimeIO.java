@@ -1079,7 +1079,7 @@ public class RuntimeIO extends RuntimeScalar {
                 return IOOperator.openFileHandleDup(fileName, mode);
             }
 
-            // Handle JAR resource paths (e.g., "jar:PERL5LIB/DBI.pm")
+            // Handle JAR resource paths (e.g., "jar-resource:/PERL5LIB/DBI.pm")
             if (Jar.isJarPath(fileName)) {
                 if (!mode.equals("<") && !mode.isEmpty()) {
                     // JAR resources are read-only

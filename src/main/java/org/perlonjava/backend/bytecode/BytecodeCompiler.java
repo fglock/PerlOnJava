@@ -8434,7 +8434,7 @@ public class BytecodeCompiler implements Visitor {
         // sourceName is synthetic.
         String deparseSourceName = loc.fileName() == null
                 ? sourceName : loc.fileName();
-        // #line can assign virtual labels such as jar:PERL5LIB/strict.pm or
+        // #line can assign virtual labels such as jar-resource:/PERL5LIB/strict.pm or
         // Test::Builder's "(eval in cmp_ok) <caller-file>". They identify
         // source locations, but are not host paths that B::Deparse can read.
         if (deparseSourceName == null || deparseSourceName.startsWith("(eval ")

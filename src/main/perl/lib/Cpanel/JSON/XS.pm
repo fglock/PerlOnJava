@@ -6,7 +6,7 @@
 # (the same backend used by bundled L<JSON>) — see L<JSON> in this tree.
 #
 # When a full CPAN Cpanel/JSON/XS.pm is earlier in @INC (e.g. from ./jcpan),
-# it calls XSLoader::load; XSLoader then evals this file from jar:PERL5LIB to
+# it calls XSLoader::load; XSLoader then evals this file from jar-resource:/PERL5LIB to
 # wire JSON::PP as the implementation parent.
 #
 # Features that depend on the real C XS extension are not implemented here:

@@ -241,7 +241,7 @@ public class XSLoader extends PerlModuleBase {
                 return scalarTrue.getList();
             }
             // Last-ditch fallback: if PerlOnJava bundles a pure-Perl shim
-            // for this module under jar:PERL5LIB (src/main/perl/lib/...),
+            // for this module under jar-resource:/PERL5LIB (src/main/perl/lib/...),
             // eval it now. The shim is responsible for installing the subs
             // the XS bootstrap would normally have provided. This is how
             // we support XS-only CPAN modules whose dist .pm sits earlier

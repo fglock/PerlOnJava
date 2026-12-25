@@ -13,7 +13,7 @@ delete $INC{'Module/Build/Tiny.pm'};
 my $shim_file = abs_path(__FILE__);
 my $loaded;
 for my $inc_path (@INC) {
-    next if $inc_path =~ /^jar:/;
+    next if $inc_path =~ /^(?:jar:|jar-resource:)/;
     next unless -d $inc_path;
     my $file = "$inc_path/Module/Build/Tiny.pm";
     next unless -f $file;

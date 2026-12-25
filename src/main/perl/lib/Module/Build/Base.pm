@@ -16,7 +16,7 @@ delete $INC{'Module/Build/Base.pm'};
 my $loaded = 0;
 my $shim_file = abs_path(__FILE__);
 for my $inc_path (@INC) {
-    next if $inc_path =~ /^jar:/;  # Skip jar entries (that's where our stub is)
+    next if $inc_path =~ /^(?:jar:|jar-resource:)/;  # Skip embedded resource entries
     next unless -d $inc_path;
     my $file = "$inc_path/Module/Build/Base.pm";
     if (-f $file) {
@@ -91,7 +91,7 @@ if (!$loaded) {
         # Module::Build's generated helper scripts run in a fresh jperl
         # process.  Dependency paths that Build.PL added directly to @INC
         # are otherwise lost when that child receives only PERL5LIB.
-        push @added, grep { defined $_ && length $_ && $_ !~ /^jar:/ && -d $_ } @INC;
+        push @added, grep { defined $_ && length $_ && $_ !~ /^(?:jar:|jar-resource:)/ && -d $_ } @INC;
         my $sep   = $self->config('path_sep');
         my %seen;
         my @parts = grep { !$seen{$_}++ } @added;

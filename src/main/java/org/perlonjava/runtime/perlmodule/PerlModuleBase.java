@@ -36,7 +36,7 @@ public abstract class PerlModuleBase {
     /**
      * Initializes the Perl module by setting the %INC hash to indicate
      * that the module is loaded.
-     * If a .pm stub file exists in the JAR, use the jar:PERL5LIB path format
+     * If a .pm stub file exists in the JAR, use the jar-resource:/PERL5LIB path format
      * so that code opening %INC entries can find a real file.
      */
     private void initializeModule() {
@@ -47,7 +47,7 @@ public abstract class PerlModuleBase {
         String resourcePath = "/lib/" + pmFileName;
         URL resource = PerlModuleBase.class.getResource(resourcePath);
         if (resource != null) {
-            // Use jar:PERL5LIB path format - this can be opened by the runtime
+            // Use jar-resource:/PERL5LIB path format - the runtime can open it.
             incValue = GlobalContext.JAR_PERLLIB + "/" + pmFileName;
         } else {
             // No .pm stub file - use simple name (backwards compatible)

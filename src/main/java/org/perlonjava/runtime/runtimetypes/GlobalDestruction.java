@@ -436,7 +436,8 @@ public class GlobalDestruction {
                     // The bundled fallback has no Perl-visible standard-handle
                     // destructor semantics.  Dispatch only an application/module
                     // definition, such as the override exercised by op/ref.t.
-                    || code.cvStartFile.startsWith("jar:")) return;
+                    || code.cvStartFile.startsWith("jar:")
+                    || code.cvStartFile.startsWith("jar-resource:")) return;
             stdout.setBlessId(blessId);
         }
         if (!visited.add(stdout)) return;
