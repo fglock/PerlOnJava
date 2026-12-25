@@ -75,6 +75,13 @@ or downloadable CI artifacts.
   `benchmark/gh7094-speed-up-keys-on-empty-hash.t` (host-relative throughput);
   and `perf/opcount.t` and `perf/optree.t` (native Perl optree introspection).
   See the exclusion policy in [the runner](../../dev/tools/perl_test_runner.pl).
+- The portable list and argument behavior represented by the two excluded
+  stack tests is covered in bounded form by
+  [`portable_bigmem_stack_semantics.t`](../../src/test/resources/unit/portable_bigmem_stack_semantics.t).
+  The project test does not represent their native-only `XS::APItest`
+  assertions (`wide_marks`, `xs_items`, `eval_sv`, and `call_sv`), C-level
+  value-stack/MARK offsets, multi-gigabyte allocations, or the 32-bit MARK
+  overflow check performed on a 64-bit Perl build.
 - The runner sets `PERL_SKIP_BIG_MEM_TESTS=1`. Other platform, optional-module,
   and capability skips and TODOs remain part of the reported counts.
 - This was not a complete forced-interpreter run. Focused forced-interpreter
