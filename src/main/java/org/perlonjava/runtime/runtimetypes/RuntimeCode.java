@@ -10883,7 +10883,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     result.firstFrameFromInterpreter()
                             ? Math.max(0, originalFrame - interpreterEvalFramesBefore)
                             : trackedOriginalFrame);
-            if (isEvalStringImplementationFrame(locationFrameInfo)) {
+            if (isEvalStringImplementationFrame(locationFrameInfo)
+                    && locationFrameInfo.size() > 3
+                    && "(eval)".equals(locationFrameInfo.get(3))) {
                 // Eval code can change package before calling a subroutine.
                 // Its compiled frame keeps the package used to start the eval,
                 // while the call-site frame records the package active at the
