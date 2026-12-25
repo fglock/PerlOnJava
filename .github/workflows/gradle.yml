@@ -24,13 +24,47 @@ jobs:
         timeout-minutes: 10
         uses: actions/checkout@v7
 
+      - name: Download Temurin 24 on Linux
+        id: download-jdk-linux
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/OpenJDK24U-jdk_x64_linux_hotspot_24.0.2_12.tar.gz"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            'https://github.com/adoptium/temurin24-binaries/releases/download/jdk-24.0.2%2B12/OpenJDK24U-jdk_x64_linux_hotspot_24.0.2_12.tar.gz' \
+            --output "$archive"
+          echo 'aea1cc55e51cf651c85f2f00ad021603fe269c4bb6493fa97a321ad770c9b096  '"$archive" \
+            | sha256sum --check --status
+          echo "path=$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Download Temurin 24 on Windows
+        id: download-jdk-windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'OpenJDK24U-jdk_x64_windows_hotspot_24.0.2_12.zip'
+          Invoke-WebRequest `
+            -Uri 'https://github.com/adoptium/temurin24-binaries/releases/download/jdk-24.0.2%2B12/OpenJDK24U-jdk_x64_windows_hotspot_24.0.2_12.zip' `
+            -OutFile $archive
+          $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne '3890b8ed5af12224b80ee8a3b2476edc9e0e7276ce2cd35a50952e4fd7b68b4f') {
+            throw "Temurin 24 archive checksum mismatch: $actual"
+          }
+          "path=$archive" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
       - name: Set up JDK 24
         id: setup-java
         timeout-minutes: 10
         uses: actions/setup-java@v6
         with:
-          java-version: '24'
-          distribution: 'temurin'
+          java-version: '24.0.2+12'
+          distribution: 'jdkfile'
+          architecture: x64
+          jdk-file: ${{ runner.os == 'Windows' && steps.download-jdk-windows.outputs.path || steps.download-jdk-linux.outputs.path }}
 
       - name: Setup Gradle
         id: setup-gradle
