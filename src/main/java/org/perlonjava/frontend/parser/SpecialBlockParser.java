@@ -591,6 +591,9 @@ public class SpecialBlockParser {
                             new OperatorNode("package",
                                     new IdentifierNode(packageName, tokenIndex), tokenIndex));
                 } else {
+                    if (!"BEGIN".equals(blockPhase) && entry.name().startsWith("$")) {
+                        parser.noteDeferredPhaserCapture(entry);
+                    }
                     OperatorNode ast = entry.ast();
                     isFromOuterScope = ast == null || RuntimeCode.evalBeginIds().containsKey(ast);
                     int beginId = RuntimeCode.evalBeginId(entry);

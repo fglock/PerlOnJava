@@ -239,7 +239,8 @@ public class CompileOperator {
                 bc.emit(nameIdx);
                 return arrayReg;
             }
-        } else if (arrayOp.operand instanceof OperatorNode || arrayOp.operand instanceof BlockNode) {
+        } else if (arrayOp.operand != null) {
+            // Postfix dereferences can wrap any scalar reference expression.
             bc.compileNode(arrayOp.operand, -1, RuntimeContextType.SCALAR);
             int refReg = bc.lastResultReg;
             int arrayReg = bc.allocateRegister();
@@ -2307,7 +2308,10 @@ public class CompileOperator {
                 if (callTarget instanceof OperatorNode opNode && opNode.operator.equals("&")) {
                     // This is goto &sub - create a TAILCALL marker and return it
                     int outerContext = bc.currentCallContext;
-                    bc.compileNode(callTarget, -1, RuntimeContextType.SCALAR);
+                    Node codeReference = opNode.operand instanceof IdentifierNode
+                            && opNode.getAnnotation("parseTimeCodeRef") != null
+                            ? new OperatorNode("\\", opNode, opNode.tokenIndex) : callTarget;
+                    bc.compileNode(codeReference, -1, RuntimeContextType.SCALAR);
                     int codeRefReg = bc.lastResultReg;
                     int argsReg;
                     boolean currentArgs = isAtUnderscore(callNode.right);

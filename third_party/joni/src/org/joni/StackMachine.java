@@ -505,17 +505,15 @@ abstract class StackMachine extends Matcher implements StackType {
         // (for example, a palindrome's enclosing character backreference).
         // Deliberately do not restore ordinary open or unset slots: their
         // final state belongs to the successful nested path. Multiplex named
-        // definitions are different: a value introduced only by the nested
-        // call must not remain a candidate for a caller's same-name
-        // backreference after that call returns.
+        // definitions restore both endpoints even when a caller capture was
+        // open or unset. An open capture must retain its start so it can close
+        // after the call, while an unset capture must not inherit a value that
+        // could satisfy a caller's same-name backreference.
         for (int mem = 1; mem < count; mem++) {
-            if (snapshot[mem] != INVALID_INDEX
-                    && snapshot[count + mem] != INVALID_INDEX) {
+            if (regex.isMultiplexNamedGroup(mem)
+                    || (snapshot[mem] != INVALID_INDEX && snapshot[count + mem] != INVALID_INDEX)) {
                 repeatStk[memStartStk + mem] = snapshot[mem];
                 repeatStk[memEndStk + mem] = snapshot[count + mem];
-            } else if (regex.isMultiplexNamedGroup(mem)) {
-                repeatStk[memStartStk + mem] = INVALID_INDEX;
-                repeatStk[memEndStk + mem] = INVALID_INDEX;
             }
         }
 

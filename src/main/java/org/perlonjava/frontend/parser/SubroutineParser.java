@@ -3442,15 +3442,20 @@ public class SubroutineParser {
         int enclosingBlockStart = enclosingBlockStart(parser, parser.tokenIndex);
         boolean priorMutation = isBeginBlock(parser, enclosingBlockStart)
                 && parser.hasPriorLexicalMutationBefore(capturedNames, enclosingBlockStart);
+        String capturedName = capturedNames.size() == 1 ? capturedNames.iterator().next() : null;
+        SymbolTable.SymbolEntry capturedLexical = simpleLexical && capturedName != null
+                ? parser.ctx.symbolTable.getSymbolEntry(capturedName) : null;
         if (simpleLexical && !priorCapture && !priorMutation && !refaliasLexical
+                && !parser.hasDeferredPhaserCapture(capturedLexical)
                 && !(optimizedLexical && unsafeLexical)) {
             node.setAnnotation("simpleLexicalConstantCandidate", true);
             if (optimizedLexical) {
                 node.setAnnotation("optimizedLexicalConstantCandidate", true);
             }
             node.setAnnotation("simpleLexicalConstantCaptures", Set.copyOf(capturedNames));
-            if (capturedNames.size() == 1) {
-                parser.noteLexicalConstantCandidate(owner, capturedNames.iterator().next(), node);
+            if (capturedName != null) {
+                parser.noteLexicalConstantCandidate(owner, capturedName, node);
+                parser.notePhaserLexicalConstantCandidate(capturedLexical, node);
             }
             if (unsafeLexical) {
                 node.setAnnotation("deferredConstantCvError",

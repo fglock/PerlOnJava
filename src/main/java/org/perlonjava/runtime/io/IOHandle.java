@@ -8,6 +8,8 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Base interface for all I/O handle implementations in PerlOnJava.
@@ -48,8 +50,8 @@ public interface IOHandle {
     int SEEK_CUR = 1;  // Seek from current position
     int SEEK_END = 2;  // Seek from end of file
 
-    // Buffer for pushed-back byte values
-    ThreadLocal<Deque<Integer>> ungetBuffer = ThreadLocal.withInitial(ArrayDeque::new);
+    // Keep pushback separate for each stream, without retaining disposed handles.
+    ThreadLocal<Map<IOHandle, Deque<Integer>>> ungetBuffers = new ThreadLocal<>();
 
     /**
      * Explicit ithread inheritance contract. Resource-backed implementations
@@ -139,24 +141,32 @@ public interface IOHandle {
             return new RuntimeScalar(0); // Cannot push back EOF
         }
         // Store the byte value directly - no validation needed for 0-255 range
-        ungetBuffer.get().addFirst(byteValue);
+        Map<IOHandle, Deque<Integer>> buffers = ungetBuffers.get();
+        if (buffers == null) {
+            buffers = new WeakHashMap<>();
+            ungetBuffers.set(buffers);
+        }
+        buffers.computeIfAbsent(this, handle -> new ArrayDeque<>()).addFirst(byteValue);
         return new RuntimeScalar(byteValue);
     }
 
-    // Helper method to check if there are buffered bytes
-    default boolean hasBufferedChar() {
-        return !ungetBuffer.get().isEmpty();
+    default int pendingPushbackBytes() {
+        Deque<Integer> buffer = getUngetBuffer();
+        return buffer != null ? buffer.size() : 0;
     }
 
-    // Helper method to get next buffered byte value
-    default int getBufferedChar() {
-        Deque<Integer> buffer = ungetBuffer.get();
-        return buffer.isEmpty() ? -1 : buffer.removeFirst();
+    private Deque<Integer> getUngetBuffer() {
+        Map<IOHandle, Deque<Integer>> buffers = ungetBuffers.get();
+        return buffers != null ? buffers.get(this) : null;
     }
 
     // Clear the unget buffer (useful for seek operations, etc.)
     default void clearUngetBuffer() {
-        ungetBuffer.get().clear();
+        Map<IOHandle, Deque<Integer>> buffers = ungetBuffers.get();
+        if (buffers != null) {
+            buffers.remove(this);
+            if (buffers.isEmpty()) ungetBuffers.remove();
+        }
     }
 
     // Public read methods that check unget buffer first
@@ -165,9 +175,9 @@ public interface IOHandle {
     }
 
     default RuntimeScalar read(int maxBytes, Charset charset) {
-        Deque<Integer> buffer = ungetBuffer.get();
+        Deque<Integer> buffer = getUngetBuffer();
 
-        if (buffer.isEmpty()) {
+        if (buffer == null || buffer.isEmpty()) {
             // No buffered values, delegate to actual read implementation
             return doRead(maxBytes, charset);
         }
@@ -184,6 +194,9 @@ public interface IOHandle {
             bytesUsed++;
         }
 
+        if (buffer.isEmpty()) {
+            clearUngetBuffer();
+        }
         // If we still have byte capacity, read from source
         if (bytesUsed < maxBytes) {
             RuntimeScalar sourceRead = doRead(maxBytes - bytesUsed, charset);

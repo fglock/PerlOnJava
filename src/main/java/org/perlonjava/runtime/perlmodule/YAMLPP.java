@@ -383,6 +383,10 @@ public class YAMLPP extends PerlModuleBase {
             return null;
         }
 
+        if (scalar instanceof ScalarSpecialVariable special) {
+            return convertRuntimeScalarToYaml(special.getValueAsScalar(), seen);
+        }
+
         if (seen.containsKey(scalar.value)) {
             return seen.get(scalar.value);
         }

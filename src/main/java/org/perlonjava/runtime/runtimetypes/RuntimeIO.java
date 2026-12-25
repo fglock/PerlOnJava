@@ -471,6 +471,27 @@ public class RuntimeIO extends RuntimeScalar {
         registry.nextFileno.updateAndGet(current -> Math.max(current, fd + 1));
     }
 
+    /** Assign the destination descriptor after duplicating into a standard handle. */
+    void moveToStandardDescriptor(int fd) {
+        IOHandle handle = ioHandle;
+        while (handle instanceof LayeredIOHandle layered) {
+            handle = layered.getDelegate();
+        }
+        if (handle instanceof DupIOHandle dup && dup.getFd() != fd) {
+            // Dup initially opens a temporary synthetic descriptor. Move the
+            // same open stream to the standard descriptor and release its
+            // temporary number from both registries.
+            unregisterFileno();
+            dup.moveToDescriptor(fd);
+        } else if (handle instanceof CustomFileChannel && getAssignedFileno() != fd) {
+            // Regular files eagerly receive a synthetic number so they can be
+            // used before a fileno() call. The destination's standard number
+            // replaces that number, just as it does for a dup.
+            unregisterFileno();
+        }
+        registerExternalFd(fd);
+    }
+
     /**
      * Unregisters this RuntimeIO from the fileno registry and returns
      * the fd to the recycle pool for reuse by future {@link #assignFileno()} calls.
@@ -2008,6 +2029,7 @@ public class RuntimeIO extends RuntimeScalar {
         removeHandle(ioHandle);
         unregisterFileno();
         ioHandle.flush();
+        ioHandle.clearUngetBuffer();
         RuntimeScalar ret = ioHandle.close();
         if (ioError) {
             return scalarFalse;
@@ -2045,7 +2067,12 @@ public class RuntimeIO extends RuntimeScalar {
      */
     public RuntimeScalar tell() {
         setLastAccessedHandle(this);
-        return ioHandle.tell();
+        RuntimeScalar position = ioHandle.tell();
+        int pending = ioHandle.pendingPushbackBytes();
+        if (pending == 0 || !position.getDefinedBoolean() || position.getLong() < 0) {
+            return position;
+        }
+        return new RuntimeScalar(position.getLong() - pending);
     }
 
     /**
@@ -2056,9 +2083,18 @@ public class RuntimeIO extends RuntimeScalar {
      * @return RuntimeScalar indicating success/failure
      */
     public RuntimeScalar seek(long pos) {
+        return seek(pos, IOHandle.SEEK_SET);
+    }
+
+    public RuntimeScalar seek(long pos, int whence) {
         setLastAccessedHandle(this);
         slurpReadAttempted = false;
-        return ioHandle.seek(pos);
+        long offset = whence == IOHandle.SEEK_CUR ? pos - ioHandle.pendingPushbackBytes() : pos;
+        RuntimeScalar result = ioHandle.seek(offset, whence);
+        if (result.getBoolean()) {
+            ioHandle.clearUngetBuffer();
+        }
+        return result;
     }
 
     /**

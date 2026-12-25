@@ -1743,6 +1743,15 @@ public class SlowOpcodeHandler {
         if (labelIdx >= 0) {
             RuntimeCode.throwIfDirectCallUndefined(codeRef, name, code.stringPool[labelIdx]);
         }
+        if (codeRef.type == RuntimeScalarType.UNDEF && codeRef.globalCodeRefFqn == null) {
+            // A compiled site can resolve to an empty scalar after its
+            // package slot was undefined and removed. Keep the source name
+            // so invocation reports an undefined subroutine.
+            RuntimeScalar undefinedTarget = new RuntimeScalar();
+            undefinedTarget.globalCodeRefFqn = name;
+            registers[rd] = undefinedTarget;
+            return pc;
+        }
         if (classNameIdx < 0 && codeRef.type == RuntimeScalarType.CODE
                 && codeRef.value instanceof RuntimeCode runtimeCode
                 && runtimeCode.subroutine == null

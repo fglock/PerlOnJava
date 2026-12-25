@@ -205,47 +205,28 @@ public class Utf8 extends PerlModuleBase {
 
         String string = scalar.toString();
 
-        // Check if the string can be represented in ISO-8859-1
-        try {
-            // Convert the string to ISO-8859-1 bytes
-            byte[] bytes = string.getBytes(StandardCharsets.ISO_8859_1);
-            // Convert back to string to ensure the conversion is valid
-            String decoded = new String(bytes, StandardCharsets.ISO_8859_1);
-
-            // If the original string matches the decoded string, conversion is successful
-            if (string.equals(decoded)) {
-                // Don't modify read-only scalars (e.g., string literals).
-                // The string is already representable in ISO-8859-1, so the downgrade
-                // is logically successful even if we can't modify the scalar in-place.
-                if (!(scalar instanceof RuntimeScalarReadOnly)) {
-                    // Ensure the UTF-8 flag is off by using the ISO-8859-1 encoding.
-                    // A substr lvalue of a read-only literal can throw while trying
-                    // to propagate the unchanged bytes back to its parent; Perl treats
-                    // utf8::downgrade($that, 1) as successful when the value itself
-                    // is representable, so keep the proxy's local byte-string state.
-                    String decodedBytes = new String(bytes, StandardCharsets.ISO_8859_1);
-                    try {
-                        scalar.set(decodedBytes);
-                    } catch (PerlCompilerException e) {
-                        scalar.value = decodedBytes;
-                    }
-                    scalar.tainted = wasTainted;
-                    scalar.type = BYTE_STRING;
-                }
-                return new RuntimeScalar(true).getList();
-            } else {
-                // If the strings do not match, the conversion failed
-                if (failOk) {
-                    return new RuntimeScalar(false).getList();
-                }
-                throw new IllegalArgumentException("String contains characters that cannot be represented in ISO-8859-1");
-            }
-        } catch (Exception e) {
+        // A round trip detects characters outside the native byte range.
+        String decoded = new String(string.getBytes(StandardCharsets.ISO_8859_1),
+                StandardCharsets.ISO_8859_1);
+        if (!string.equals(decoded)) {
             if (failOk) {
-                return new RuntimeScalar(false).getList();
+                return RuntimeScalarCache.scalarFalse.getList();
             }
-            throw new IllegalArgumentException("String cannot be represented in native encoding", e);
+            throw new PerlCompilerException("Wide character in subroutine entry");
         }
+
+        // A substr lvalue of a read-only literal can throw while propagating
+        // the unchanged bytes back to its parent. Keep its local byte value.
+        if (!(scalar instanceof RuntimeScalarReadOnly)) {
+            try {
+                scalar.set(decoded);
+            } catch (PerlCompilerException e) {
+                scalar.value = decoded;
+            }
+            scalar.tainted = wasTainted;
+            scalar.type = BYTE_STRING;
+        }
+        return RuntimeScalarCache.scalarTrue.getList();
     }
 
 

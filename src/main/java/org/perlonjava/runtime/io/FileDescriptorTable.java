@@ -142,6 +142,14 @@ public class FileDescriptorTable {
         }
     }
 
+    /** Remove the descriptor only if it still refers to the supplied handle. */
+    public static void unregister(int fd, IOHandle owner) {
+        IORuntimeRegistryState state = state();
+        if (state.fdToHandle.remove(fd, owner)) {
+            state.handleToFd.remove(System.identityHashCode(owner), fd);
+        }
+    }
+
     /**
      * Check if a read-end handle has data available without blocking.
      * Returns true if the handle is "ready for reading".

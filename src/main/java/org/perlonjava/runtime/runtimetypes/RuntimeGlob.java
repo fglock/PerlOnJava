@@ -685,6 +685,13 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
      * @throws IllegalStateException if the typeglob assignment is not implemented for the given type.
      */
     public RuntimeScalar set(RuntimeScalar value) {
+        if (symbolGensym && value.type == HASHREFERENCE && value.value instanceof RuntimeHash hash
+                && RuntimeScalarType.blessedId(value) == 0) {
+            // Gensym owns its slots after its stash entry has been deleted.
+            // Assign the hash to that glob rather than reintroducing a global slot.
+            this.hashSlot = hash;
+            return value;
+        }
         markGlobAsAssigned();
 
         switch (value.type) {
@@ -1866,20 +1873,20 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
             RuntimeIO oldSelected = existingIO == RuntimeIO.getSelectedHandle() ? existingIO : null;
             // Scalar filehandles use anonymous globs. Reopening the same scalar
             // preserves its PVIO identity for aliases, but Perl closes the old
-            // open file description before installing the replacement. Release
-            // it here so descriptor state and advisory locks do not leak. Named
-            // globs keep their established redirection path: fork-open and
-            // standard-handle routing transfer that state separately.
-            if (this.globName == null
+            // open file description before installing the replacement. The
+            // standard handles also keep their PVIO while dropping the previous
+            // stream. Other named globs keep their existing fork-open path.
+            Integer standardFd = standardFdForGlobName(this.globName);
+            if ((this.globName == null || standardFd != null)
                     && existingIO.ioHandle != null
+                    && existingIO.ioHandle != io.ioHandle
                     && !(existingIO.ioHandle instanceof ClosedIOHandle)) {
                 existingIO.close();
             }
             existingIO.replaceStateFrom(io);
             existingIO.globName = this.globName;
-            Integer standardFd = standardFdForGlobName(this.globName);
             if (standardFd != null) {
-                existingIO.registerExternalFd(standardFd);
+                existingIO.moveToStandardDescriptor(standardFd);
             }
             if (oldSelected != null) {
                 RuntimeIO.setSelectedHandle(existingIO);
