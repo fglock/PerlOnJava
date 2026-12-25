@@ -54,6 +54,14 @@ my @negative = (
     ['duplicate step identity', sub {
         step($_[0], 'setup-java')->{id} = 'checkout-source';
     }, qr/duplicate step id/],
+    ['unverified Linux JDK archive', sub {
+        step($_[0], 'download-jdk-linux')->{run}
+            =~ s/sha256sum --check --status/sha256sum --check/;
+    }, qr/download-jdk-linux checksum verification changed/],
+    ['changed Windows JDK archive digest', sub {
+        step($_[0], 'download-jdk-windows')->{run}
+            =~ s/3890b8ed5af12224b80ee8a3b2476edc9e0e7276ce2cd35a50952e4fd7b68b4f/0000/;
+    }, qr/download-jdk-windows pinned checksum changed/],
 );
 
 for my $case (@negative) {
@@ -129,7 +137,8 @@ sub validate_contract {
         push @error, 'steps are not an array';
         return @error;
     }
-    my @expected_order = qw(checkout-source setup-java setup-gradle prioritize-java-windows build-windows
+    my @expected_order = qw(checkout-source download-jdk-linux download-jdk-windows
+        setup-java setup-gradle prioritize-java-windows build-windows
         threads-windows build-linux checkout-perl5 threads-linux sbom-linux
         upload-sbom upload-failure);
     my %seen;
@@ -167,6 +176,8 @@ sub validate_contract {
     # and accept any version tag that starts with @v followed by a number.
     my %expected = (
         'checkout-source' => ['Checkout source', '', 'actions/checkout', ''],
+        'download-jdk-linux' => ['Download Temurin 24 on Linux', q{runner.os == 'Linux'}, '', undef],
+        'download-jdk-windows' => ['Download Temurin 24 on Windows', q{runner.os == 'Windows'}, '', undef],
         'setup-java' => ['Set up JDK 24', '', 'actions/setup-java', ''],
         'setup-gradle' => ['Setup Gradle', '', 'gradle/actions/setup-gradle', ''],
         'prioritize-java-windows' => ['Prioritize JDK 24 on Windows PATH', q{runner.os == 'Windows'}, '', '"$env:JAVA_HOME\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append'],
@@ -190,7 +201,11 @@ sub validate_contract {
         push @error, "$id condition changed" unless ($step->{if} // '') eq $condition;
         push @error, "$id action changed"
             unless action_matches($step->{uses} // '', $uses);
-        push @error, "$id run changed" unless ($step->{run} // '') eq $run;
+        if (defined $run) {
+            push @error, "$id run changed" unless ($step->{run} // '') eq $run;
+        } elsif (!length($step->{run} // '')) {
+            push @error, "$id run is missing";
+        }
     }
 
     my $java = first_step($steps, 'setup-java');
@@ -199,8 +214,42 @@ sub validate_contract {
         if exists $source_checkout->{with};
     push @error, 'setup-java contract changed'
         unless ref($java->{with}) eq 'HASH'
-            && ($java->{with}{'java-version'} // '') eq '24'
-            && ($java->{with}{distribution} // '') eq 'temurin';
+            && ($java->{with}{'java-version'} // '') eq '24.0.2+12'
+            && ($java->{with}{distribution} // '') eq 'jdkfile'
+            && ($java->{with}{architecture} // '') eq 'x64'
+            && ($java->{with}{'jdk-file'} // '')
+                eq q{${{ runner.os == 'Windows' && steps.download-jdk-windows.outputs.path || steps.download-jdk-linux.outputs.path }}};
+    my %jdk_download_contract = (
+        'download-jdk-linux' => {
+            shell => 'bash',
+            url => 'https://github.com/adoptium/temurin24-binaries/releases/download/jdk-24.0.2%2B12/OpenJDK24U-jdk_x64_linux_hotspot_24.0.2_12.tar.gz',
+            checksum => 'aea1cc55e51cf651c85f2f00ad021603fe269c4bb6493fa97a321ad770c9b096',
+            verify => 'sha256sum --check --status',
+            output => 'GITHUB_OUTPUT',
+        },
+        'download-jdk-windows' => {
+            shell => 'pwsh',
+            url => 'https://github.com/adoptium/temurin24-binaries/releases/download/jdk-24.0.2%2B12/OpenJDK24U-jdk_x64_windows_hotspot_24.0.2_12.zip',
+            checksum => '3890b8ed5af12224b80ee8a3b2476edc9e0e7276ce2cd35a50952e4fd7b68b4f',
+            verify => 'Get-FileHash -Path $archive -Algorithm SHA256',
+            output => 'GITHUB_OUTPUT',
+        },
+    );
+    for my $id (keys %jdk_download_contract) {
+        my $step = first_step($steps, $id);
+        my $contract = $jdk_download_contract{$id};
+        my $run = $step->{run} // '';
+        push @error, "$id shell changed"
+            unless ($step->{shell} // '') eq $contract->{shell};
+        push @error, "$id official release URL changed"
+            unless index($run, $contract->{url}) >= 0;
+        push @error, "$id pinned checksum changed"
+            unless index($run, $contract->{checksum}) >= 0;
+        push @error, "$id checksum verification changed"
+            unless index($run, $contract->{verify}) >= 0;
+        push @error, "$id output path changed"
+            unless index($run, $contract->{output}) >= 0;
+    }
     for my $id (qw(build-windows threads-windows)) {
         my $step = first_step($steps, $id);
         push @error, "$id Windows shell contract changed"

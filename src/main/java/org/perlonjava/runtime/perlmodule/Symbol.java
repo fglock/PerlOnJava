@@ -95,8 +95,15 @@ public class Symbol extends PerlModuleBase {
             packageName = packageName.substring(0, packageName.length() - 2);
         }
         if (!packageName.isEmpty()) {
+            String namespace = packageName + "::";
+            RuntimeArray symbols = GlobalVariable.getGlobalHash(namespace).keys();
+            for (int i = 0; i < symbols.size(); i++) {
+                // Perl undefines each glob before deleting the stash. This
+                // invalidates compiled named calls without destroying saved CVs.
+                GlobalVariable.getGlobalIO(namespace + symbols.get(i).toString()).undefine();
+            }
             RuntimeHash mainStash = GlobalVariable.getGlobalHash("main::");
-            mainStash.delete(packageName + "::");
+            mainStash.delete(namespace);
         }
         return new RuntimeScalar().getList();
     }

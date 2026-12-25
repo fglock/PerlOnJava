@@ -963,6 +963,11 @@ public class RuntimeList extends RuntimeBase {
             RuntimeScalar[] rhsValues = new RuntimeScalar[Math.min(lhsSize, rhsSize)];
             for (int i = 0; i < rhsValues.length; i++) {
                 RuntimeScalar elem = rhsElements.get(i);
+                if (elem instanceof TiedVariableBase tied) {
+                    // A stored argument alias can hold the bare proxy. Fetch it
+                    // now because this list assignment copies values, not aliases.
+                    elem = tied.tiedFetch();
+                }
                 rhsValues[i] = (elem == null) ? new RuntimeScalar() : new RuntimeScalar(elem);
             }
 

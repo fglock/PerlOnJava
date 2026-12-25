@@ -6825,12 +6825,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private static RuntimeScalar resolveDirectCallTarget(RuntimeScalar runtimeScalar, String subroutineName) {
-        String lookupName = subroutineName;
-        if ((lookupName == null || lookupName.isEmpty() || "tailcall".equals(lookupName))
-                && runtimeScalar != null
-                && runtimeScalar.globalCodeRefFqn != null) {
-            lookupName = runtimeScalar.globalCodeRefFqn;
-        }
+        // A saved coderef may still carry its original glob name for
+        // diagnostics. Only a source-level name or an actual displaced glob
+        // slot identifies a direct lookup through the localized binding.
+        String lookupName = "tailcall".equals(subroutineName) ? null : subroutineName;
         return GlobalVariable.getLocalizedCodeRefForDirectCall(lookupName, runtimeScalar);
     }
 
@@ -10818,14 +10816,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
         RuntimeCode preSkipActiveCode = activeCodeAtCallerFrame(activeCodeFrameForCaller(originalFrame));
         boolean currentEvalFrameHasPerlName = preSkipActiveCode != null
-                && preSkipActiveCode.explicitlyRenamed;
-        if (preSkipActiveCode != null && preSkipActiveCode.packageName != null) {
-            RuntimeGlob anonGlob = GlobalVariable.peekGlobalIO(preSkipActiveCode.packageName + "::__ANON__");
-            currentEvalFrameHasPerlName |= (preSkipActiveCode.subName == null
-                    || preSkipActiveCode.subName.isEmpty())
-                    && anonGlob != null
-                    && anonGlob.nameOverride != null && !anonGlob.nameOverride.isEmpty();
-        }
+                && (preSkipActiveCode.explicitlyRenamed
+                    || localizedAnonymousCallerName(preSkipActiveCode) != null);
         boolean currentFrameIsVirtualEval = frame < stackTraceSize
                 && isVirtualEvalFrame(stackTrace.get(frame));
         boolean currentFrameIsEvalString = currentFrameIsInterpreter
@@ -11242,6 +11234,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 subName = applyAnonNameOverride(subName);
                 if (currentFrameIsEvalString) {
                     subName = "(eval)";
+                }
+                String localizedAnonName = localizedAnonymousCallerName(activeCode);
+                if (localizedAnonName != null && (subName.endsWith("::__ANON__")
+                        || insideDieHandler && subName.equals("(eval)"))) {
+                    subName = localizedAnonName;
                 }
                 subName = normalizeCallerSubName(subName);
 
@@ -12069,12 +12066,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             ArrayList<ArrayList<String>> stackTrace) {
         for (int i = 0; i < stackTrace.size(); i++) {
             ArrayList<String> frame = stackTrace.get(i);
-            if (!isEvalStringImplementationFrame(frame)) {
+            if (!isEvalStringImplementationFrame(frame) || isSubFrameInEvalString(frame)) {
                 continue;
             }
             int callSiteIndex = i + 1;
             while (callSiteIndex < stackTrace.size()
-                    && isEvalStringImplementationFrame(stackTrace.get(callSiteIndex))) {
+                    && isEvalStringImplementationFrame(stackTrace.get(callSiteIndex))
+                    && !isSubFrameInEvalString(stackTrace.get(callSiteIndex))) {
                 callSiteIndex++;
             }
             if (callSiteIndex >= stackTrace.size()) {
@@ -12182,6 +12180,15 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
         }
         return false;
+    }
+
+    static String localizedAnonymousCallerName(RuntimeCode code) {
+        if (!isAnonymousCallerCode(code) || code.explicitlyRenamed || code.packageName == null) {
+            return null;
+        }
+        String anonymousName = code.packageName + "::__ANON__";
+        String localizedName = applyAnonNameOverride(anonymousName);
+        return anonymousName.equals(localizedName) ? null : localizedName;
     }
 
     private static String applyAnonNameOverride(String subName) {
@@ -13777,7 +13784,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeArray ownedArgs = marker.ownedArgs;
             String namedTarget = marker.namedTarget;
             if (namedTarget != null) {
-                codeRef = GlobalVariable.getGlobalCodeRefForFreshLookup(namedTarget);
+                // A named goto must see runtime changes made while unwinding.
+                // Stash deletion leaves already compiled references callable.
+                boolean retainedTarget = GlobalVariable.isCodeRefRemovedByStashDelete(namedTarget)
+                        && !isCodeDefined(GlobalVariable.getVisibleGlobalCodeRefForDirectCall(namedTarget))
+                        && isCodeDefined(tailCodeRef);
+                if (!retainedTarget) {
+                    codeRef = GlobalVariable.getGlobalCodeRefForFreshLookup(namedTarget);
+                }
                 // A fresh missing stash entry can be represented either by an
                 // undefined CV or by a plain UNDEF scalar.  Both are an
                 // undefined named goto target; only an undefined CV with an

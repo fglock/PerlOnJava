@@ -85,26 +85,55 @@ sub DumpFile {
 # and so load_string in scalar context returns the first document (matches
 # the CPAN YAML::PP contract).
 {
+    my $orig_new         = \&new;
     my $orig_load_string = \&load_string;
     my $orig_load_file   = \&load_file;
+    my $orig_dump_string = \&dump_string;
     my $orig_dump_file   = \&dump_file;
 
     no warnings 'redefine';
+    *new = sub {
+        my ($class, %options) = @_;
+        if ($options{parser} || $options{preserve}) {
+            # Custom parsers emit YAML::PP events, and preservation needs the
+            # matching constructor and emitter to retain formatting and aliases.
+            require YAML::PP::PerlBackend;
+            my $backend = YAML::PP::PerlBackend->new(%options);
+            return bless { _perl_backend => $backend }, $class;
+        }
+        return $orig_new->(@_);
+    };
     *load_string = sub {
         my ($self, $yaml) = @_;
+        if (my $backend = $self->{_perl_backend}) {
+            return $backend->load_string($yaml);
+        }
         my @docs = $orig_load_string->($self, $yaml);
         return wantarray ? @docs : $docs[0];
     };
     *load_file = sub {
         my ($self, $file) = @_;
+        if (my $backend = $self->{_perl_backend}) {
+            return $backend->load_file($file);
+        }
         if (_is_filehandle($file)) {
             return $self->load_string(_slurp_fh($file));
         }
         my @docs = $orig_load_file->($self, $file);
         return wantarray ? @docs : $docs[0];
     };
+    *dump_string = sub {
+        my ($self, @data) = @_;
+        if (my $backend = $self->{_perl_backend}) {
+            return $backend->dump_string(@data);
+        }
+        return $orig_dump_string->($self, @data);
+    };
     *dump_file = sub {
         my ($self, $file, @data) = @_;
+        if (my $backend = $self->{_perl_backend}) {
+            return $backend->dump_file($file, @data);
+        }
         if (_is_filehandle($file)) {
             my $yaml = $self->dump_string(@data);
             print { $file } $yaml;
@@ -146,7 +175,8 @@ YAML::PP - YAML 1.2 processor
 
 =head1 DESCRIPTION
 
-YAML::PP is a YAML 1.2 processor that uses SnakeYAML for parsing and emitting YAML.
-It supports multiple YAML schemas and provides both OO and functional interfaces.
+YAML::PP uses SnakeYAML to parse and emit YAML by default. When C<new> receives
+a custom C<parser> or enables C<preserve>, it uses the upstream Perl loader and
+dumper so parser events, styles, anchors, and aliases can be preserved.
 
 =cut

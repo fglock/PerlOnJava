@@ -384,6 +384,14 @@ public class ExceptionFormatter {
                             }
 
                             String subName = frame.subroutineName();
+                            if (!frame.virtualEvalFrame() && frame.code().hasBodyDefinition) {
+                                String localizedAnonName = RuntimeCode.localizedAnonymousCallerName(frame.code());
+                                if (localizedAnonName != null) {
+                                    // An anonymous CV compiled by eval can have the
+                                    // same default frame label as the eval body.
+                                    subName = localizedAnonName;
+                                }
+                            }
                             // Don't add package prefix if subName already contains "::" or is a special name like "(eval)".
                             // Explicitly renamed eval closures keep their original source package for location
                             // reporting, but caller()[3] must use the rename target's package.

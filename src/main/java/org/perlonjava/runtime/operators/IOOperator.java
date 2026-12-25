@@ -594,8 +594,7 @@ public class IOOperator {
                     whence = runtimeList.elements.get(1).scalar().getInt();
                 }
 
-                RuntimeIO.setLastAccessedHandle(runtimeIO);
-                return runtimeIO.ioHandle.seek(position, whence);
+                return runtimeIO.seek(position, whence);
             } else {
                 return RuntimeIO.handleIOError("No file handle available for seek");
             }

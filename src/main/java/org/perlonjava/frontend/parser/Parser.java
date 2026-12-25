@@ -12,6 +12,7 @@ import org.perlonjava.frontend.astnode.IdentifierNode;
 import org.perlonjava.frontend.astnode.Node;
 import org.perlonjava.frontend.lexer.LexerToken;
 import org.perlonjava.frontend.lexer.LexerTokenType;
+import org.perlonjava.frontend.semantic.SymbolTable;
 import org.perlonjava.runtime.runtimetypes.ErrorMessageUtil;
 import org.perlonjava.runtime.runtimetypes.PerlCompilerException;
 import org.perlonjava.runtime.runtimetypes.PerlParserException;
@@ -23,6 +24,7 @@ import org.perlonjava.runtime.perlmodule.Strict;
 
 import java.util.ArrayList;
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.HashSet;
@@ -69,6 +71,8 @@ public class Parser {
     // Round 23: lazy-initialized — allocate only when an anonymous sub is parsed.
     private Map<LexicalSubWarningFrame, Set<String>> anonymousClosureCaptures;
     private Map<LexicalSubWarningFrame, Map<String, List<Node>>> lexicalConstantCandidates;
+    private Map<SymbolTable.SymbolEntry, List<Node>> phaserLexicalConstantCandidates;
+    private Set<SymbolTable.SymbolEntry> deferredPhaserCaptures;
     private Map<LexicalSubWarningFrame, Set<String>> refaliasLexicals;
     private Map<String, Integer> priorLexicalMutations;
 
@@ -111,6 +115,36 @@ public class Parser {
                 .computeIfAbsent(name, ignored -> new ArrayList<>()).add(node);
     }
 
+    boolean hasDeferredPhaserCapture(SymbolTable.SymbolEntry lexical) {
+        return deferredPhaserCaptures != null && deferredPhaserCaptures.contains(lexical);
+    }
+
+    void notePhaserLexicalConstantCandidate(SymbolTable.SymbolEntry lexical, Node candidate) {
+        if (lexical == null) return;
+        if (phaserLexicalConstantCandidates == null) {
+            phaserLexicalConstantCandidates = new IdentityHashMap<>();
+        }
+        phaserLexicalConstantCandidates.computeIfAbsent(lexical, ignored -> new ArrayList<>())
+                .add(candidate);
+    }
+
+    void noteDeferredPhaserCapture(SymbolTable.SymbolEntry lexical) {
+        // A deferred phaser keeps the same pad cell alive. Key candidates by
+        // declaration so that a phaser capturing a shadowed name has no effect.
+        if (deferredPhaserCaptures == null) {
+            deferredPhaserCaptures = Collections.newSetFromMap(new IdentityHashMap<>());
+        }
+        if (deferredPhaserCaptures.add(lexical) && phaserLexicalConstantCandidates != null) {
+            List<Node> candidates = phaserLexicalConstantCandidates.remove(lexical);
+            if (candidates != null) {
+                for (Node candidate : candidates) {
+                    candidate.setAnnotation("simpleLexicalConstantCandidate", false);
+                    candidate.setAnnotation("deferredConstantCvError", null);
+                }
+            }
+        }
+    }
+
     public void noteRefaliasLexical(String name) {
         if (name == null || lexicalSubWarningFrames == null) return;
         for (LexicalSubWarningFrame frame : lexicalSubWarningFrames) {
@@ -139,7 +173,8 @@ public class Parser {
                     : lexicalConstantCandidates.getOrDefault(frame, Map.of()).get(name);
             if (candidates == null) return;
             for (Node candidate : candidates) {
-                if (candidate instanceof AbstractNode annotated) {
+                if (candidate instanceof AbstractNode annotated
+                        && annotated.getBooleanAnnotation("simpleLexicalConstantCandidate")) {
                     if (annotated.getBooleanAnnotation("optimizedLexicalConstantCandidate")) {
                         annotated.setAnnotation("simpleLexicalConstantCandidate", false);
                     } else {
