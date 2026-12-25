@@ -139,12 +139,6 @@ sub _perl_launcher_suffix {
     return '.bat';
 }
 
-sub _shell_single_quote {
-    my ($value) = @_;
-    $value =~ s/'/'"'"'/g;
-    return "'$value'";
-}
-
 # Best-effort hostname; falls back to "localhost" if Java doesn't expose it.
 my $host_name = eval {
     require Sys::Hostname;
@@ -184,12 +178,7 @@ my $system_cc = do {
 $os_name = _perl_os_name($os_name);
 my $is_windows = $os_name eq 'MSWin32';
 my $perl_launcher_suffix = _perl_launcher_suffix($is_windows, $^X);
-my $startperl = $is_windows
-    ? '#!' . $^X
-    : "#!/bin/sh\n"
-        . 'eval "exec ' . _shell_single_quote($^X) . ' -x \"\$0\" \"\$@\""' . "\n"
-        . "    if 0;\n"
-        . "#!perl";
+my $startperl = '#!' . $^X;
 
 sub TIEHASH  { bless $_[1], $_[0] }
 sub FETCH    { $_[0]->{$_[1]} }
