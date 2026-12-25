@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     name: build (${{ matrix.os }})
-    # The longest platform path budgets 155 minutes across bounded steps.
+    # The longest platform path budgets 165 minutes across bounded steps.
     timeout-minutes: 180
 
     # Define a matrix to run the job on multiple operating systems
