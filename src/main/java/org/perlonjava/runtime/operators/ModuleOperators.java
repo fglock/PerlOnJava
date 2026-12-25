@@ -762,7 +762,7 @@ public class ModuleOperators {
                         RuntimeIO.sanitizePathname("@INC entry for require", dirName);
                         continue;
                     }
-                    if (dirName.equals(GlobalContext.JAR_PERLLIB)) {
+                    if (Jar.isPerlLibDirectory(dirName)) {
                         // Try to find in jar at "src/main/perl/lib"
                         String resourcePath = "/lib/" + searchFileName;
                         URL resource = RuntimeScalar.class.getResource(resourcePath);

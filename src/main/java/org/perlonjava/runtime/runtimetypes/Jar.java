@@ -39,6 +39,12 @@ public class Jar {
             || GlobalContext.JAR_PERLBIN.equals(filename);
     }
 
+    /** Checks whether an @INC entry names either spelling of the Perl library resource root. */
+    public static boolean isPerlLibDirectory(String filename) {
+        return GlobalContext.JAR_PERLLIB.equals(filename)
+            || LEGACY_JAR_PERLLIB.equals(filename);
+    }
+
     /**
      * Checks if a filename is a path under a JAR virtual directory.
      * E.g., "jar-resource:/PERL5LIB/DBI.pm", legacy "jar:PERL5LIB/DBI.pm", or "jar:PERL5BIN/cpan"

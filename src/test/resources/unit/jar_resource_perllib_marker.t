@@ -3,14 +3,19 @@ use warnings;
 use Test::More;
 use Config ();
 use Cwd ();
+use File::Path ();
 use File::Spec ();
+use File::Temp ();
 
 my $canonical = 'jar-resource:/PERL5LIB';
 my $legacy = 'jar:PERL5LIB';
+package File::Copy;
+our $PERLONJAVA_LEGACY_SENTINEL;
+package main;
 my $is_perlonjava = grep { $_ eq $canonical || $_ eq $legacy } @INC;
 
 SKIP: {
-    skip 'embedded JAR resource paths are PerlOnJava-specific', 11
+    skip 'embedded JAR resource paths are PerlOnJava-specific', 12
         unless $is_perlonjava;
 
     is_deeply([grep { $_ eq $canonical } @INC], [$canonical],
@@ -20,8 +25,8 @@ SKIP: {
 
     my $module_path = "$canonical/Text/ParseWords.pm";
     ok(-f $module_path, 'new resource marker works with file tests');
-    ok(File::Spec->file_name_is_absolute($module_path),
-        'new resource marker is an absolute Perl path');
+    like($module_path, qr{\A\Q$canonical\E/},
+        'new resource marker uses a rooted virtual path');
     is(Cwd::abs_path($module_path), $module_path,
         'abs_path preserves an existing embedded resource path');
 
@@ -42,15 +47,25 @@ SKIP: {
 
     ok(-f "$legacy/File/Copy.pm",
         'legacy resource marker remains readable');
+    my $sentinel_root = File::Temp::tempdir(CLEANUP => 1);
+    my $sentinel_dir = File::Spec->catdir($sentinel_root, 'File');
+    File::Path::make_path($sentinel_dir);
+    my $sentinel_module = File::Spec->catfile($sentinel_dir, 'Copy.pm');
+    open my $sentinel_fh, '>', $sentinel_module or die "open $sentinel_module: $!";
+    print {$sentinel_fh} "package File::Copy;\nour \$PERLONJAVA_LEGACY_SENTINEL = 1;\n1;\n";
+    close $sentinel_fh or die "close $sentinel_module: $!";
+    delete $INC{'File/Copy.pm'};
     my $legacy_required = eval {
-        local @INC = ($legacy);
+        local @INC = ($legacy, $sentinel_root);
         require File::Copy;
         1;
     };
     ok($legacy_required, 'require still accepts the legacy marker')
         or diag $@;
     is($INC{'File/Copy.pm'}, "$canonical/File/Copy.pm",
-        'legacy require load canonicalizes its path in %INC');
+        'legacy @INC marker takes precedence and canonicalizes %INC');
+    ok(!$File::Copy::PERLONJAVA_LEGACY_SENTINEL,
+        'later filesystem @INC entry does not override the bundled module');
 }
 
 done_testing();
