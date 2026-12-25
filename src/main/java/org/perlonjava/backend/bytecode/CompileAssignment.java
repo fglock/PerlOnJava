@@ -2913,13 +2913,23 @@ public class CompileAssignment {
                             bytecodeCompiler.emitReg(reg);
                         }
 
+                        // SET_FROM_LIST consumes the RHS. Save its count first
+                        // so scalar-context consumers receive one scalar result.
+                        int countReg = -1;
+                        if (outerContext == RuntimeContextType.SCALAR) {
+                            countReg = bytecodeCompiler.allocateRegister();
+                            bytecodeCompiler.emit(Opcodes.LIST_TO_COUNT);
+                            bytecodeCompiler.emitReg(countReg);
+                            bytecodeCompiler.emitReg(rhsListReg);
+                        }
+
                         int resultReg = bytecodeCompiler.allocateRegister();
                         bytecodeCompiler.emit(Opcodes.SET_FROM_LIST);
                         bytecodeCompiler.emitReg(resultReg);
                         bytecodeCompiler.emitReg(lhsListReg);
                         bytecodeCompiler.emitReg(rhsListReg);
 
-                        bytecodeCompiler.lastResultReg = resultReg;
+                        bytecodeCompiler.lastResultReg = countReg >= 0 ? countReg : resultReg;
                         return;
                     }
                 }

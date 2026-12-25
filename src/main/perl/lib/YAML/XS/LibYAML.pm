@@ -12,7 +12,7 @@ package YAML::XS::LibYAML;
 #
 # Limitations:
 #  - YAML::XS-specific globals such as $YAML::XS::Boolean, $LoadCode,
-#    $DumpCode, $UseCode, $LoadBlessed, $ForbidDuplicateKeys, $Indent
+#    $DumpCode, $UseCode, $LoadBlessed, $Indent
 #    are accepted (the upstream YAML::XS.pm declares them) but are not
 #    honoured here.
 #  - Code, regexp and glob round-tripping (the !!perl/code, !!perl/regexp,
@@ -30,10 +30,18 @@ our @EXPORT_OK = qw(Load Dump);
 use YAML::PP ();
 use Encode qw(decode);
 
+my @loaders;
+
 sub Load {
     my ($yaml) = @_;
     $yaml = decode('UTF-8', $yaml) unless utf8::is_utf8($yaml);
-    return YAML::PP::Load($yaml);
+    # Cache separate loaders so a localized strictness setting takes effect
+    # without changing the loader used by another call.
+    no warnings 'once';
+    my $allow_duplicates = $YAML::XS::ForbidDuplicateKeys ? 0 : 1;
+    my $loader = $loaders[$allow_duplicates]
+        ||= YAML::PP->new(duplicate_keys => $allow_duplicates);
+    return $loader->load_string($yaml);
 }
 
 sub Dump {

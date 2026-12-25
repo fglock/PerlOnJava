@@ -188,15 +188,6 @@ public class PipeOutputChannel implements IOHandle {
 
     private void setupProcess(ProcessBuilder processBuilder, Map<String, String> environmentOverrides)
             throws IOException {
-        // Capture the destinations before IOOperator installs this pipe into
-        // the target glob.  For `open STDOUT, '|-'`, looking up STDOUT from the
-        // pump thread later would find this same pipe and feed child output
-        // back into its stdin instead of forwarding it to the saved stdout.
-        outputDestination = borrowedDestination(
-                GlobalVariable.getGlobalIO("main::STDOUT").getRuntimeIO());
-        errorDestination = borrowedDestination(
-                GlobalVariable.getGlobalIO("main::STDERR").getRuntimeIO());
-
         // Set working directory to current directory
         String userDir = org.perlonjava.runtime.runtimetypes.RuntimeEnvironment.currentDirectory();
         processBuilder.directory(new File(userDir));
@@ -207,6 +198,14 @@ public class PipeOutputChannel implements IOHandle {
 
         // Start the process
         process = processBuilder.start();
+
+        // Retain the current destinations before IOOperator installs this pipe
+        // into the target glob. Reopening STDOUT can close its previous stream,
+        // so the pump needs an owned borrow until it has drained the child.
+        outputDestination = borrowedDestination(
+                GlobalVariable.getGlobalIO("main::STDOUT").getRuntimeIO());
+        errorDestination = borrowedDestination(
+                GlobalVariable.getGlobalIO("main::STDERR").getRuntimeIO());
 
         // Create writer for stdin
         writer = new BufferedWriter(new OutputStreamWriter(process.getOutputStream()));
@@ -267,9 +266,20 @@ public class PipeOutputChannel implements IOHandle {
 
     private static RuntimeIO borrowedDestination(RuntimeIO destination) {
         if (destination == null) return null;
-        RuntimeIO borrowed = new RuntimeIO(destination.ioHandle);
+        BorrowedIOHandle[] pair = BorrowedIOHandle.createPair(destination.ioHandle);
+        destination.replaceIOHandle(pair[0]);
+        RuntimeIO borrowed = new RuntimeIO(pair[1]);
         borrowed.globName = destination.globName;
         return borrowed;
+    }
+
+    private void releaseBorrowedDestinations() {
+        RuntimeIO stdout = outputDestination;
+        RuntimeIO stderr = errorDestination;
+        outputDestination = null;
+        errorDestination = null;
+        if (stdout != null) stdout.close();
+        if (stderr != null) stderr.close();
     }
 
     /**
@@ -360,6 +370,7 @@ public class PipeOutputChannel implements IOHandle {
             }
             joinPump(outputThread);
             joinPump(errorThread);
+            releaseBorrowedDestinations();
             getGlobalVariable("main::?").set(ProcessExitStatus.toPerlWaitStatus(exitCode));
 
             isClosed = true;

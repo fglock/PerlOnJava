@@ -41,6 +41,8 @@ public class HashUtil extends PerlModuleBase {
             hashUtil.registerMethod("lock_value", "lock_value", "\\%$");
             hashUtil.registerMethod("unlock_value", "unlock_value", "\\%$");
             hashUtil.registerMethod("lock_keys_plus", "lock_keys_plus", "\\%;@");
+            hashUtil.registerMethod("lock_ref_keys", "lock_keys", null);
+            hashUtil.registerMethod("lock_ref_keys_plus", "lock_keys_plus", null);
             hashUtil.registerMethod("hashref_locked", "hashref_locked", null);
             hashUtil.registerMethod("hash_locked", "hash_locked", "\\%");
             hashUtil.registerMethod("hash_unlocked", "hash_unlocked", "\\%");

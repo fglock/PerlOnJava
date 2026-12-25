@@ -387,7 +387,7 @@ public class Operator {
         int strLength = PerlUtfString.codePointCountPerl(str);
 
         int size = args.length;
-        BigInteger offsetValue = ((RuntimeScalar) args[1]).getSignedBigint();
+        BigInteger offsetValue = ((RuntimeScalar) args[1]).getNumberWarn("substr").getSignedBigint();
         // If length is not provided, use the rest of the string
         boolean hasExplicitLength = size > 2;
         boolean hasReplacement = size > 3;
@@ -397,13 +397,8 @@ public class Operator {
                     new RuntimeScalar("Attempt to use reference as lvalue in substr"),
                     RuntimeScalarCache.scalarEmptyString, "substr");
         }
-        if (hasExplicitLength && ((RuntimeScalar) args[2]).type == RuntimeScalarType.UNDEF) {
-            WarnDie.warnWithCategory(
-                    new RuntimeScalar("Use of uninitialized value in substr"),
-                    RuntimeScalarCache.scalarEmptyString, "uninitialized");
-        }
         BigInteger lengthValue = hasExplicitLength
-                ? ((RuntimeScalar) args[2]).getSignedBigint() : null;
+                ? ((RuntimeScalar) args[2]).getNumberWarn("substr").getSignedBigint() : null;
         String replacement = hasReplacement ? args[3].toString() : null;
         RuntimeScalar replacementScalar = hasReplacement ? (RuntimeScalar) args[3] : null;
 

@@ -6669,6 +6669,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // Dereferencing a glob reference (e.g., $${\*Foo::bar}) returns the glob itself
                 // This is Perl semantics: $$glob_ref returns the glob, not the scalar slot
                 if (value instanceof RuntimeGlob glob) {
+                    // A detached gensym owns its slots. Keep it as the lvalue
+                    // so assignment installs a slot on the retained glob.
+                    if (glob.symbolGensym) yield glob;
                     RuntimeScalar result = new RuntimeScalar();
                     result.type = RuntimeScalarType.GLOB;
                     result.value = glob;
@@ -6781,6 +6784,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // Dereferencing a glob reference (e.g., $${\*Foo::bar}) returns the glob itself
                 // This is Perl semantics: $$glob_ref returns the glob, not the scalar slot
                 if (value instanceof RuntimeGlob glob) {
+                    if (glob.symbolGensym) yield glob;
                     RuntimeScalar result = new RuntimeScalar();
                     result.type = RuntimeScalarType.GLOB;
                     result.value = glob;

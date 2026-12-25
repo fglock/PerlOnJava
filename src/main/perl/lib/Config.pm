@@ -191,8 +191,19 @@ my $startperl = $is_windows
         . "    if 0;\n"
         . "#!perl";
 
-# tie returns the object, so the value returned to require will be true.
-%Config = (
+sub TIEHASH  { bless $_[1], $_[0] }
+sub FETCH    { $_[0]->{$_[1]} }
+sub EXISTS   { exists $_[0]->{$_[1]} }
+sub FIRSTKEY { my $count = keys %{$_[0]}; each %{$_[0]} }
+sub NEXTKEY  { each %{$_[0]} }
+sub SCALAR   { scalar %{$_[0]} }
+
+# CPAN's configure fallback updates feature flags through the public hash.
+sub STORE    { $_[0]->{$_[1]} = $_[2] }
+sub DELETE   { delete $_[0]->{$_[1]} }
+sub CLEAR    { %{$_[0]} = () }
+
+tie %Config, 'Config', {
     archname => "java-$java_version-$os_arch",
     myarchname => "$os_arch-$os_name",
     myuname => "$os_name $os_version $os_arch",
@@ -262,6 +273,7 @@ my $startperl = $is_windows
 
     # Standard Perl paths. The core exp paths must be real directories because
     # CPAN build helpers such as ExtUtils::CBuilder probe $archlibexp/CORE.
+    archlib => $core_archlib,
     archlibexp => $core_archlib,
     privlibexp => $core_privlib,
     sitearchexp => 'perlonjava/lib/perl5/site_perl/5.44.2/' . "java-$java_version-$os_arch",
@@ -464,7 +476,7 @@ my $startperl = $is_windows
     # File operations
     d_truncate => 'define',  # We have truncate support
     d_ftruncate => 'define',
-);
+};
 
 sub non_bincompat_options() {}
 sub bincompat_options() {}

@@ -82,7 +82,7 @@ public class DupIOHandle implements IOHandle {
     /** Per-instance closed flag. Once true, all I/O operations on THIS dup return errors. */
     private boolean closed = false;
     /** Synthetic fd number unique to this dup, assigned by FileDescriptorTable. */
-    private final int fd;
+    private int fd;
 
     /**
      * Creates a DupIOHandle wrapping the given delegate with a shared refcount.
@@ -162,6 +162,15 @@ public class DupIOHandle implements IOHandle {
      */
     public int getFd() {
         return fd;
+    }
+
+    /** Transfer this open wrapper to a different descriptor without closing its stream. */
+    public void moveToDescriptor(int newFd) {
+        if (fd != newFd) {
+            FileDescriptorTable.unregister(fd, this);
+            fd = newFd;
+            FileDescriptorTable.registerAt(fd, this);
+        }
     }
 
     /**
@@ -303,7 +312,7 @@ public class DupIOHandle implements IOHandle {
                     "Handle is already closed.");
         }
         closed = true;
-        FileDescriptorTable.unregister(fd);
+        FileDescriptorTable.unregister(fd, this);
 
         int remaining = refCount.decrementAndGet();
         if (remaining <= 0) {

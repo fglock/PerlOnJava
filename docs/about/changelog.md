@@ -14,7 +14,15 @@ priorities and future plans.
 - Preserve multi-hash reverse order and nested hashref slices used by PadWalker.
 - Preserve skipped HTML text, validate Time::Piece months and literal runs, and expose bundled core POD files to Pod::Find.
 - Define DFSEP for generated MakeMaker rules.
-
+- Fix YAML::PP parser delegation and preserve mode, including tied argument
+  values and aliases.
+- Improve CPAN script staging and MakeMaker test harness postambles.
+- Preserve localized code references, package deletion behavior, and caller
+  names for generated and eval-defined subroutines.
+- Correct regex capture and Unicode property handling, including lexical hints
+  for constant callbacks.
+- Fix I/O handle state, descriptor reuse and pipe output draining, unpack EOF
+  handling, and Config, Hash::Util, substr, and UTF-8 compatibility.
 - Compare PerlOnJava, Perl, JRuby, and Groovy with paired benchmark workloads.
 - Stop subroutine and method calls from retaining `@_` against itself, and keep
   the cost of a call independent of the recursion depth.

@@ -293,7 +293,7 @@ public class UnicodeResolver {
      * The format is hex ranges separated by tabs/newlines:
      * - "0009\t000D\n0020" means ranges U+0009 to U+000D and single char U+0020
      * - Lines starting with # are comments
-     * - Lines starting with + add another property
+     * - Lines starting with + add a property or a literal code point/range
      * - Lines starting with - or ! remove a property
      * - Lines starting with & intersect with a property
      *
@@ -318,17 +318,18 @@ public class UnicodeResolver {
 
             // Handle property references
             if (line.startsWith("+")) {
-                // Add another property
                 String propName = stripDefinitionComment(line.substring(1));
-                LongRangeSet propSet = resolvePropertyReferenceAsRanges(
-                        propName, recursionSet, propertyName);
-                resultSet.addAll(propSet);
+                if (!applyHexRange(resultSet, propName, false)) {
+                    LongRangeSet propSet = resolvePropertyReferenceAsRanges(
+                            propName, recursionSet, propertyName);
+                    resultSet.addAll(propSet);
+                }
             } else if (line.startsWith("-")) {
                 // Remove a property
                 String propName = stripDefinitionComment(line.substring(1));
                 // A leading minus may subtract a literal code point/range,
                 // e.g. "-61" in a consonant property definition.
-                if (!removeHexRange(resultSet, propName)) {
+                if (!applyHexRange(resultSet, propName, true)) {
                     LongRangeSet propSet = resolvePropertyReferenceAsRanges(
                             propName, recursionSet, propertyName);
                     resultSet.removeAll(propSet);
@@ -413,7 +414,7 @@ public class UnicodeResolver {
         return (comment >= 0 ? propertyReference.substring(0, comment) : propertyReference).trim();
     }
 
-    private static boolean removeHexRange(LongRangeSet target, String definition) {
+    private static boolean applyHexRange(LongRangeSet target, String definition, boolean remove) {
         String[] endpoints = definition.split("\\t+|\\s+");
         if (endpoints.length < 1 || endpoints.length > 2) return false;
         for (String endpoint : endpoints) {
@@ -423,7 +424,11 @@ public class UnicodeResolver {
             long start = Long.parseLong(endpoints[0], 16);
             long end = endpoints.length == 1 ? start : Long.parseLong(endpoints[1], 16);
             if (start > end) return false;
-            target.remove(start, end);
+            if (remove) {
+                target.remove(start, end);
+            } else {
+                target.add(start, end);
+            }
             return true;
         } catch (NumberFormatException invalidHex) {
             return false;
