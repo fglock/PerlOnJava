@@ -695,7 +695,7 @@ public class EmitVariable {
                             ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
                     mv.visitInsn(emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(HINT_STRICT_REFS)
                             ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
-                    mv.visitInsn(node.getBooleanAnnotation("autovivificationHashSliceUndefinedRead")
+                    mv.visitInsn(isLvalueHashSliceSource(node.operand)
                             ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
                     mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
                             "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
@@ -2190,6 +2190,14 @@ public class EmitVariable {
                 && (binary.right instanceof ListNode
                 || binary.right instanceof BinaryOperatorNode call
                 && call.operator.equals("("));
+    }
+
+    private static boolean isLvalueHashSliceSource(Node source) {
+        while (source instanceof BlockNode block && block.elements.size() == 1) {
+            source = block.elements.getFirst();
+        }
+        return org.perlonjava.frontend.analysis.LValueVisitor.getContext(source)
+                != RuntimeContextType.VOID;
     }
 
     private static boolean isReferenceAliasListAssignment(Node left) {

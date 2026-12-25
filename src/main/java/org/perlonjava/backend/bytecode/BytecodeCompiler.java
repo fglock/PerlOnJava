@@ -3413,7 +3413,7 @@ public class BytecodeCompiler implements Visitor {
                     || currentCallContext == RuntimeContextType.LVALUE
                     || currentCallContext == RuntimeContextType.LVALUE_LIST ? 1 : 0);
             emit(isStrictRefsEnabled() ? 1 : 0);
-            emit(0);
+            emit(isLvalueHashSliceSource(leftOp.operand) ? 1 : 0);
         } else if (leftOp.operand instanceof BlockNode blockNode) {
             // Hash dereference slice with block: @{$hashref}{keys}
             // Compile the block to get the hash reference
@@ -3434,7 +3434,7 @@ public class BytecodeCompiler implements Visitor {
                     || currentCallContext == RuntimeContextType.LVALUE
                     || currentCallContext == RuntimeContextType.LVALUE_LIST ? 1 : 0);
             emit(isStrictRefsEnabled() ? 1 : 0);
-            emit(0);
+            emit(isLvalueHashSliceSource(blockNode) ? 1 : 0);
         } else {
             throwCompilerException("Hash slice requires hash variable or reference");
             return;
@@ -7584,6 +7584,14 @@ public class BytecodeCompiler implements Visitor {
         if (!dereference) return;
         access.setAnnotation("autovivificationStoreTarget", true);
         markCallArgumentStoreDereferences(access.left);
+    }
+
+    private static boolean isLvalueHashSliceSource(Node source) {
+        while (source instanceof BlockNode block && block.elements.size() == 1) {
+            source = block.elements.getFirst();
+        }
+        return org.perlonjava.frontend.analysis.LValueVisitor.getContext(source)
+                != RuntimeContextType.VOID;
     }
 
     void compileNode(Node node, int targetReg, int callContext) {
