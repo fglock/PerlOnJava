@@ -2079,7 +2079,7 @@ public class IOOperator {
                     if (fh != null) {
                         fh.close();
                     }
-                    getGlobalVariable("main::!").set(e.getMessage());
+                    RuntimeIO.handleIOException(e, "sysopen failed");
                     return scalarUndef;
                 }
             }
