@@ -13,6 +13,7 @@ priorities and future plans.
 - Preserve Safe compartment sharing and erase, regex provenance through read-only
   interpolation, unmaterialized shared references, compile-time warning handlers,
   inherited `fields` metadata, and the `Net::Pcap` datalink export tag.
+- Use an explicit `jar-resource:/PERL5LIB` marker for bundled module paths.
 - Fix YAML::PP parser delegation and preserve mode, including tied argument
   values and aliases.
 - Improve CPAN script staging and MakeMaker test harness postambles.
