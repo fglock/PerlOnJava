@@ -10,6 +10,9 @@ priorities and future plans.
   sysopen ENOENT and closed-pipe EPIPE reporting, IO::Socket::SSL inet4 imports,
   compiled Safe exit denial, CPAN resolver failure classification, decimal-zero
   range endpoints, and Math::BigInt fallback when XS is unavailable.
+- Preserve Safe compartment sharing and erase, regex provenance through read-only
+  interpolation, unmaterialized shared references, compile-time warning handlers,
+  and inherited `fields` metadata.
 - Fix YAML::PP parser delegation and preserve mode, including tied argument
   values and aliases.
 - Improve CPAN script staging and MakeMaker test harness postambles.
