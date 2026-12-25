@@ -6675,29 +6675,20 @@ public class BytecodeCompiler implements Visitor {
                 // Check strict refs at compile time — mirrors JVM path in EmitVariable.java
                 compileNode(block, -1, RuntimeContextType.SCALAR);
                 int blockResultReg = lastResultReg;
-                // A block may return a typeglob assignment such as
-                // `${*name = \$value}`.  Block-scope register recycling can
-                // immediately reuse a temporary which is also the scalar-slot
-                // referent.  Materialize the result as a scalar first, just as
-                // assigning that glob result to a lexical does, before the
-                // dereference reads its slot.
-                int stableBlockResultReg = allocateRegister();
-                emit(Opcodes.LOAD_UNDEF);
-                emitReg(stableBlockResultReg);
-                emit(Opcodes.SET_SCALAR);
-                emitReg(stableBlockResultReg);
-                emitReg(blockResultReg);
-                blockResultReg = stableBlockResultReg;
+                // The block's result register is allocated outside its lexical
+                // scope and already retains the result alias. Keep that alias:
+                // copying it to a scalar loses an undefined lexical lvalue
+                // before `${$scalar_ref}` can autovivify it.
                 int rd = allocateOutputRegister();
                 if (isStrictRefsEnabled()) {
                     // strict refs: scalarDeref() — throws for non-refs
-                    emitWithToken(Opcodes.DEREF_SCALAR_STRICT_TEMP, node.getIndex());
+                    emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
                     emitReg(rd);
                     emitReg(blockResultReg);
                 } else {
                     // no strict refs: scalarDerefNonStrict(pkg) — allows symrefs
                     int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT_TEMP, node.getIndex());
+                    emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
                     emitReg(rd);
                     emitReg(blockResultReg);
                     emit(pkgIdx);
