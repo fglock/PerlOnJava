@@ -17,36 +17,43 @@ our $VERSION = '2.44_perlonjava';
 
 my $root_counter = 0;
 
-sub new {
-    my ($class, $namespace) = @_;
-    $namespace //= "Safe::Root" . $root_counter++;
-    bless {
-        namespace => $namespace,
-        permit    => {},
-        deny      => {},
-        mask_mode => 'none',
-    }, $class;
-}
-
 my %restricted_op = map { $_ => 1 } qw(
     accept bind chdir chmod chown connect exec fcntl fork ioctl kill
     link listen lstat mkdir open readlink rename rmdir shutdown socket
     stat symlink sysopen system truncate unlink
 );
 
+# Establish a default operation mask while keeping explicit mask calls able to
+# add operations that are not in the conservative built-in scan list.
+my %default_denied_op = (%restricted_op, exit => 1);
+
+sub new {
+    my ($class, $namespace) = @_;
+    $namespace //= "Safe::Root" . $root_counter++;
+    bless {
+        namespace => $namespace,
+        permit    => {},
+        deny      => { %default_denied_op },
+        mask_mode => 'deny',
+    }, $class;
+}
+
 my %browse_op = map { $_ => 1 } qw(lstat readlink stat);
 
 sub _masked_operation {
     my ($self, $code) = @_;
-    return if ($self->{mask_mode} // 'none') eq 'none';
+    my $mode = $self->{mask_mode} // 'none';
+    return if $mode eq 'none';
 
     # PerlOnJava does not expose Perl's internal op tree. Conservatively scan
-    # for security-sensitive builtins so permit_only(':default') still rejects
-    # filesystem/process operations. Explicit op names extend the permit mask;
-    # :browse additionally allows read-only filesystem metadata probes.
-    for my $op (keys %restricted_op) {
+    # for security-sensitive builtins, and include explicitly named mask ops
+    # even when they are not in the built-in scan list.
+    my %ops_to_scan = %restricted_op;
+    $ops_to_scan{$_} = 1 for keys %{$self->{deny} // {}};
+    $ops_to_scan{$_} = 1 for keys %{$self->{permit} // {}};
+    for my $op (keys %ops_to_scan) {
         next unless $code =~ /\b\Q$op\E\b/;
-        if ($self->{mask_mode} eq 'deny') {
+        if ($mode eq 'deny') {
             return $op if $self->{deny}{$op};
             next;
         }
