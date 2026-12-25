@@ -41,7 +41,8 @@ public class XSLoader extends PerlModuleBase {
             "Exporter",
             "DynaLoader",
             "AutoLoader",
-            "XSLoader"
+            "XSLoader",
+            "Math::BigInt::Lib"
     );
 
     /**

@@ -1,5 +1,6 @@
 package org.perlonjava.runtime.io;
 
+import org.perlonjava.runtime.runtimetypes.ErrnoVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalarCache;
 
@@ -39,6 +40,7 @@ public class ProcessOutputHandle implements IOHandle {
             outputStream.write(bytes);
             return RuntimeScalarCache.getScalarInt(bytes.length);
         } catch (IOException e) {
+            getGlobalVariable("main::!").set(ErrnoVariable.EPIPE());
             return RuntimeScalarCache.scalarFalse;
         }
     }
@@ -66,6 +68,7 @@ public class ProcessOutputHandle implements IOHandle {
             outputStream.flush();
             return RuntimeScalarCache.scalarTrue;
         } catch (IOException e) {
+            getGlobalVariable("main::!").set(ErrnoVariable.EPIPE());
             return RuntimeScalarCache.scalarFalse;
         }
     }
@@ -103,7 +106,7 @@ public class ProcessOutputHandle implements IOHandle {
             outputStream.flush();
             return new RuntimeScalar(bytes.length);
         } catch (IOException e) {
-            getGlobalVariable("main::!").set(e.getMessage());
+            getGlobalVariable("main::!").set(ErrnoVariable.EPIPE());
             return new RuntimeScalar(); // undef
         }
     }

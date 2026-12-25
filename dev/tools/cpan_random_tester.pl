@@ -890,6 +890,7 @@ sub parse_all_module_results {
     # --- Pass 3: catch modules that never reached the test phase ---
     # (configure failures, build failures, etc.)
     my %pending_skip;
+    my %dependency_failures;
     for my $line (split /\n/, $output) {
         if ($line =~ /Running (?:test|install) for module '([^']+)'/) {
             $last_mod = $1;
@@ -902,6 +903,25 @@ sub parse_all_module_results {
             $last_mod = ($canonical_modules && $canonical_modules->{$1})
                 || $dist_to_mod{$1}
                 if $dist_to_mod{$1} || ($canonical_modules && $canonical_modules->{$1});
+        }
+
+        if ($last_mod && $line =~ /one dependency not OK\s*\(([^)]+)\)/i) {
+            $dependency_failures{$last_mod} = $1;
+        } elsif ($last_mod && $line =~ /\d+\s+dependencies missing\s*\(([^)]+)\)/i) {
+            $dependency_failures{$last_mod} = $1;
+        }
+
+        # CPAN reports a recursive resolver failure before any build or test
+        # block exists. Keep it as a target failure so the Perl oracle can
+        # classify the same resolver outcome.
+        if ($last_mod && !$seen{$last_mod}
+            && $line =~ /\[depend\]\s*--\s*NOT OK/i) {
+            $seen{$last_mod}++;
+            push @results, {
+                module => $last_mod, status => 'FAIL',
+                tests => undef, pass_count => undef,
+                error => 'Dependency resolution failed', reason => '',
+            };
         }
 
         # Configure failed
@@ -961,6 +981,14 @@ sub parse_all_module_results {
             error => '', reason => $pending_skip{$mod},
         );
         push @results, \%r;
+    }
+
+    for my $result (@results) {
+        next unless ($result->{status} // '') eq 'FAIL';
+        my $module = $result->{module} // '';
+        if (exists $dependency_failures{$module}) {
+            $result->{error} = 'Dependency fail: ' . $dependency_failures{$module};
+        }
     }
 
     return @results;
@@ -1051,6 +1079,16 @@ sub parse_all_module_results_from_file {
                 } elsif ($marker eq 'Dependency fail') {
                     $dependency_failures{$marked_module} = $dependency;
                 }
+            }
+
+            if ($last_mod && !$seen{$last_mod}
+                && $line =~ /\[depend\]\s*--\s*NOT OK/i) {
+                $seen{$last_mod}++;
+                push @results, {
+                    module => $last_mod, status => 'FAIL',
+                    tests => undef, pass_count => undef,
+                    error => 'Dependency resolution failed', reason => '',
+                };
             }
 
             if ($last_mod && !$seen{$last_mod}
@@ -2602,6 +2640,8 @@ sub failure_marker_from_log_line {
             && $line =~ /This module contains XS\/C code\. PerlOnJava cannot compile native code\./i;
     return ('Dependency fail', $current_module, $1)
         if $current_module && $line =~ /one dependency not OK\s*\(([^)]+)\)/i;
+    return ('Dependency fail', $current_module, $1)
+        if $current_module && $line =~ /\d+\s+dependencies missing\s*\(([^)]+)\)/i;
     return;
 }
 

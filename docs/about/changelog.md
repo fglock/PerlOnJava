@@ -6,6 +6,10 @@ priorities and future plans.
 
 ## Work in progress
 
+- Fix function-form readpipe overrides, chained array deletion through hash references,
+  sysopen ENOENT and closed-pipe EPIPE reporting, IO::Socket::SSL inet4 imports,
+  compiled Safe exit denial, CPAN resolver failure classification, decimal-zero
+  range endpoints, and Math::BigInt fallback when XS is unavailable.
 - Fix YAML::PP parser delegation and preserve mode, including tied argument
   values and aliases.
 - Improve CPAN script staging and MakeMaker test harness postambles.
