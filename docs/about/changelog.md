@@ -15,6 +15,9 @@ priorities and future plans.
   for constant callbacks.
 - Fix I/O handle state, descriptor reuse and pipe output draining, unpack EOF
   handling, and Config, Hash::Util, substr, and UTF-8 compatibility.
+- Keep `Config{startperl}` on the executable native launcher line so
+  CPAN-Static 0.006 passes its unchanged staged-script shebang check; this is
+  separate from #2205's test-child interpreter selection.
 - Compare PerlOnJava, Perl, JRuby, and Groovy with paired benchmark workloads.
 - Stop subroutine and method calls from retaining `@_` against itself, and keep
   the cost of a call independent of the recursion depth.
