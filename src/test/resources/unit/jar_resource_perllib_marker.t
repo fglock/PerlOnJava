@@ -49,8 +49,8 @@ SKIP: {
     };
     ok($legacy_required, 'require still accepts the legacy marker')
         or diag $@;
-    is($INC{'File/Copy.pm'}, "$legacy/File/Copy.pm",
-        'legacy require records its original path in %INC');
+    is($INC{'File/Copy.pm'}, "$canonical/File/Copy.pm",
+        'legacy require load canonicalizes its path in %INC');
 }
 
 done_testing();
