@@ -14,7 +14,7 @@ snappy-java = "1.1.10.12"
 sqlite-jdbc = "3.55.0.0"
 tomlj = "2.2.0"
 zstd-jni = "1.6.0-2"
-zxing = "3.5.4"
+zxing = "3.6.0"
 
 [libraries]
 asm = { module = "org.ow2.asm:asm", version.ref = "asm" }
