@@ -10,7 +10,7 @@ XSLoader::load('IO::Socket::SSL', $VERSION);
 use base qw(IO::Socket::IP);
 
 use Carp qw(croak);
-use Exporter qw(import);
+use Exporter ();
 
 # SSL verification modes (match OpenSSL constants)
 use constant SSL_VERIFY_NONE                 => 0x00;
@@ -51,6 +51,19 @@ our %EXPORT_TAGS = (
                SSL_WANT_READ SSL_WANT_WRITE SSL_WANT_X509_LOOKUP
                SSL_WANT_CONNECT SSL_WANT_ACCEPT)],
 );
+
+# inet4 is an IO::Socket::SSL import directive, not an exported symbol.
+sub import {
+    my $class = shift;
+    my $inet4 = grep { /^inet4$/i } @_;
+    @_ = grep { !/^inet4$/i } @_;
+    if ($inet4) {
+        require IO::Socket::INET;
+        @ISA = ('IO::Socket::INET');
+    }
+    unshift @_, $class;
+    goto &Exporter::import;
+}
 
 # Error string accessor (class method)
 sub errstr { return $SSL_ERROR }
