@@ -1242,7 +1242,8 @@ public class HTMLParser extends PerlModuleBase {
                             && !Character.isWhitespace(html.charAt(i))) {
                         i++;
                     }
-                    String tagName = html.substring(nameStart, i).toLowerCase();
+                    String rawTagName = html.substring(nameStart, i);
+                    String tagName = rawTagName.toLowerCase();
 
                     // Parse attributes
                     RuntimeHash attrs = new RuntimeHash();
@@ -1325,8 +1326,10 @@ public class HTMLParser extends PerlModuleBase {
                     }
 
                     String origText = html.substring(tagStart, i);
+                    String reportedTagName = pstate.get("case_sensitive").getBoolean()
+                            ? rawTagName : tagName;
                     String callbackTagName = selfClosing && attrs.elements.isEmpty()
-                            ? tagName + "/" : tagName;
+                            ? reportedTagName + "/" : reportedTagName;
 
                     boolean ignoreElement = !selfClosing && isIgnoredElement(pstate, tagName);
                     if (ignoreElement) {
