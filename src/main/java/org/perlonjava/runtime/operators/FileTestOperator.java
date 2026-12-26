@@ -646,9 +646,9 @@ public class FileTestOperator {
         // Handle JAR virtual directory and JAR resource paths
         // Note: Check filename != null first to avoid NPE
         // Also use simple string check to avoid loading Jar class early
-        if (filename != null && filename.startsWith("jar:")) {
+        if (filename != null && (filename.startsWith("jar:") || filename.startsWith("jar-resource:"))) {
             if (Jar.isJarDirectory(filename)) {
-                // "jar:PERL5LIB" - the virtual directory
+                // "jar-resource:/PERL5LIB" - the virtual directory
                 updateLastJarStat(fileHandle, true, 0);
                 return switch (operator) {
                     case "-d", "-e", "-r", "-x" -> scalarTrue;  // It's a readable, executable directory
@@ -657,7 +657,7 @@ public class FileTestOperator {
                     default -> scalarUndef;
                 };
             }
-            // JAR resource path (e.g., "jar:PERL5LIB/DBI.pm")
+            // JAR resource path (e.g., "jar-resource:/PERL5LIB/DBI.pm")
             if (Jar.exists(filename)) {
                 // Check if it's a directory entry (not a file)
                 if (Jar.isResourceDirectory(filename)) {

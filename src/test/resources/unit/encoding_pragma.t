@@ -16,12 +16,12 @@ use Encode qw(is_utf8);
 # and clearing any cached `encoding.pm` so the test passes under both
 # `./jperl` and system `prove`.
 BEGIN {
-    # Under PerlOnJava, the bundled stub is available from `jar:PERL5LIB`
+    # Under PerlOnJava, the bundled stub is available from `jar-resource:/PERL5LIB`
     # in @INC, so a normal `require encoding` finds our stub. Under system
     # perl + `prove`, we need to force-load OUR stub instead of CPAN's
     # `encoding.pm` (which dies on bare `use encoding;`). We detect "running
-    # under system perl" by the absence of `jar:PERL5LIB` in @INC.
-    if (!grep { /^jar:/ } @INC) {
+    # under system perl" by the absence of the embedded resource marker in @INC.
+    if (!grep { /^(?:jar:|jar-resource:)/ } @INC) {
         require File::Spec;
         require Cwd;
         # Walk up from the cwd looking for src/main/perl/lib (works whether

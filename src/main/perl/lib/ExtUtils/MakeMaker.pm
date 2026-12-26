@@ -362,10 +362,10 @@ sub _handle_xs_module {
     print "\n";
     
     # For XS modules, exclude .pm files that already have a PerlOnJava shim
-    # in the JAR (jar:PERL5LIB).  The JAR shim provides proper fallback logic
+    # in the JAR (jar-resource:/PERL5LIB).  The JAR shim provides proper fallback logic
     # (e.g. inheriting from a pure-Perl parent), while the CPAN version would
     # call XSLoader::load at the top level and die fatally.  Since
-    # The selected PerlOnJava home lib/ comes before jar:PERL5LIB in @INC, installing the
+    # The selected PerlOnJava home lib/ comes before jar-resource:/PERL5LIB in @INC, installing the
     # CPAN version would shadow the working shim.
     $args->{_xs_module} = 1;
     
@@ -618,7 +618,7 @@ sub _install_pure_perl {
     }
     
     # Skip .pm files that already exist in PerlOnJava's bundled JAR.
-    # The selected PerlOnJava home lib/ has higher @INC priority than jar:PERL5LIB, so
+    # The selected PerlOnJava home lib/ has higher @INC priority than jar-resource:/PERL5LIB, so
     # installing a CPAN version would shadow the bundled module.  This
     # protects Java-backed shims (IO::Socket::SSL, Net::SSLeay, etc.)
     # from being overwritten by incompatible CPAN versions, while still
@@ -643,7 +643,7 @@ sub _install_pure_perl {
     for my $src (sort keys %pm) {
         my $dest = $pm{$src};
         (my $rel = $dest) =~ s{^\Q$INSTALL_BASE\E/?}{};
-        if ($rel && -f "jar:PERL5LIB/$rel") {
+        if ($rel && -f "jar-resource:/PERL5LIB/$rel") {
             print "  SKIP: $rel (bundled in PerlOnJava JAR)\n";
             if ($rel eq $primary_rel) {
                 $primary_pm_bundled = 1;
@@ -1511,7 +1511,7 @@ sub _configure_subdirs {
     my @inc;
     for my $inc (@INC) {
         next if ref $inc;
-        next if $inc eq 'jar:PERL5LIB';
+        next if $inc eq 'jar-resource:/PERL5LIB' || $inc eq 'jar:PERL5LIB';
         push @inc, File::Spec->file_name_is_absolute($inc)
             ? $inc
             : File::Spec->rel2abs($inc);

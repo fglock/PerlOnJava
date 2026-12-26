@@ -8,7 +8,7 @@ import java.net.URL;
  * Helper class for handling JAR-embedded Perl resources.
  * 
  * PerlOnJava bundles Perl modules and scripts inside the JAR:
- * - /lib/ contains modules (accessed via jar:PERL5LIB)
+ * - /lib/ contains modules (accessed via jar-resource:/PERL5LIB)
  * - /bin/ contains scripts (accessed via jar:PERL5BIN)
  * 
  * This class provides utilities for:
@@ -18,30 +18,40 @@ import java.net.URL;
  * - File test operations on JAR resources
  * 
  * Path formats:
- * - "jar:PERL5LIB/DBI.pm" maps to JAR resource "/lib/DBI.pm"
+ * - "jar-resource:/PERL5LIB/DBI.pm" maps to JAR resource "/lib/DBI.pm"
  * - "jar:PERL5BIN/cpan" maps to JAR resource "/bin/cpan"
  */
 public class Jar {
 
     // Cached path prefixes to avoid string concatenation on every call
     private static final String JAR_PERLLIB_PREFIX = GlobalContext.JAR_PERLLIB + "/";
+    private static final String LEGACY_JAR_PERLLIB = "jar:PERL5LIB";
+    private static final String LEGACY_JAR_PERLLIB_PREFIX = LEGACY_JAR_PERLLIB + "/";
     private static final String JAR_PERLBIN_PREFIX = GlobalContext.JAR_PERLBIN + "/";
 
     /**
      * Checks if a filename is a JAR virtual directory marker.
-     * These appear in @INC as "jar:PERL5LIB" or in $Config{scriptdirexp} as "jar:PERL5BIN".
+     * These appear in @INC as "jar-resource:/PERL5LIB" or in $Config{scriptdirexp} as "jar:PERL5BIN".
      */
     public static boolean isJarDirectory(String filename) {
         return GlobalContext.JAR_PERLLIB.equals(filename) 
+            || LEGACY_JAR_PERLLIB.equals(filename)
             || GlobalContext.JAR_PERLBIN.equals(filename);
+    }
+
+    /** Checks whether an @INC entry names either spelling of the Perl library resource root. */
+    public static boolean isPerlLibDirectory(String filename) {
+        return GlobalContext.JAR_PERLLIB.equals(filename)
+            || LEGACY_JAR_PERLLIB.equals(filename);
     }
 
     /**
      * Checks if a filename is a path under a JAR virtual directory.
-     * E.g., "jar:PERL5LIB/DBI.pm" or "jar:PERL5BIN/cpan"
+     * E.g., "jar-resource:/PERL5LIB/DBI.pm", legacy "jar:PERL5LIB/DBI.pm", or "jar:PERL5BIN/cpan"
      */
     public static boolean isJarPath(String filename) {
         return filename.startsWith(JAR_PERLLIB_PREFIX)
+            || filename.startsWith(LEGACY_JAR_PERLLIB_PREFIX)
             || filename.startsWith(JAR_PERLBIN_PREFIX);
     }
 
@@ -55,13 +65,17 @@ public class Jar {
     /**
      * Converts a JAR path to a resource path that can be used with getResource().
      * 
-     * @param filename The JAR path (e.g., "jar:PERL5LIB/DBI.pm" or "jar:PERL5BIN/cpan")
+     * @param filename The JAR path (e.g., "jar-resource:/PERL5LIB/DBI.pm" or "jar:PERL5BIN/cpan")
      * @return The resource path (e.g., "/lib/DBI.pm" or "/bin/cpan"), or null if not a JAR path
      */
     public static String toResourcePath(String filename) {
         if (filename.startsWith(JAR_PERLLIB_PREFIX)) {
-            // "jar:PERL5LIB/DBI.pm" -> "/lib/DBI.pm"
+            // "jar-resource:/PERL5LIB/DBI.pm" -> "/lib/DBI.pm"
             String relativePath = filename.substring(GlobalContext.JAR_PERLLIB.length());
+            return "/lib" + relativePath;
+        }
+        if (filename.startsWith(LEGACY_JAR_PERLLIB_PREFIX)) {
+            String relativePath = filename.substring(LEGACY_JAR_PERLLIB.length());
             return "/lib" + relativePath;
         }
         if (filename.startsWith(JAR_PERLBIN_PREFIX)) {

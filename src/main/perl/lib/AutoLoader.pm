@@ -96,9 +96,11 @@ sub find_filename {
 	    # looked for 'lib/lib/auto/foo/bar.al', given @INC = ('lib').
 
 	    if (defined $filename and -r $filename) {
-		# jar:PERL5LIB is an explicit virtual path understood by require;
+		# Bundled-resource markers are explicit virtual paths understood by require;
 		# unlike a relative filesystem path it must not gain a ./ prefix.
-		unless ($filename =~ m|^/|s || $filename =~ m|^jar:PERL5LIB/|s) {
+		unless ($filename =~ m|^/|s
+		    || $filename =~ m|^jar-resource:/PERL5LIB/|s
+		    || $filename =~ m|^jar:PERL5LIB/|s) {
 		    if ($is_dosish) {
 			unless ($filename =~ m{^([a-z]:)?[\\/]}is) {
 			    if ($^O ne 'NetWare') {

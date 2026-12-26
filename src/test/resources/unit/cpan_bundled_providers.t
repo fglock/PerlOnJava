@@ -142,7 +142,7 @@ SKIP: {
     SKIP: {
         skip 'full provider loading is covered by the JVM smoke gate', 24
             if $ENV{JPERL_INTERPRETER};
-        local @INC = ('jar:PERL5LIB');
+        local @INC = ('jar-resource:/PERL5LIB');
         for my $module (sort keys %expected) {
             my $loaded = eval "require $module; 1";
             ok($loaded, "$module loads from a clean bundled runtime") or diag $@;

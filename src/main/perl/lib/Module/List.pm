@@ -16,7 +16,7 @@ sub list_modules {
     my %mods;
 
     for my $inc (@INC) {
-        next if !defined $inc || $inc eq '' || $inc =~ /^jar:/;
+        next if !defined $inc || $inc eq '' || $inc =~ /^(?:jar:|jar-resource:)/;
         my $root = length($rel_prefix) ? "$inc/$rel_prefix" : $inc;
         next unless -d $root;
 

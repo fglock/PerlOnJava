@@ -41,7 +41,13 @@ our @EXPORT = (
     map { "pcap_$_" } @FUNCTIONS,
 );
 our @EXPORT_OK = (@FUNCTIONS, @EXPORT);
-our %EXPORT_TAGS = (functions => [@FUNCTIONS]);
+our %EXPORT_TAGS = (
+    functions => [@FUNCTIONS],
+    datalink => [qw(
+        DLT_NULL DLT_EN10MB DLT_PPP DLT_RAW DLT_IEEE802_11 DLT_LINUX_SLL
+        DLT_IEEE802_11_RADIO DLT_ERF
+    )],
+);
 
 sub UNSAFE_SIGNALS (&) { $_[0]->() }
 
