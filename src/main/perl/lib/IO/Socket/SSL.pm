@@ -30,6 +30,7 @@ use constant SSL_WANT_CONNECT      => 7;
 use constant SSL_WANT_ACCEPT       => 8;
 
 our $SSL_ERROR = '';
+our %GLOBAL_SSL_DEFAULTS;
 
 our @EXPORT = qw(
     SSL_WANT_READ SSL_WANT_WRITE
@@ -42,7 +43,7 @@ our @EXPORT_OK = qw(
     SSL_VERIFY_NONE SSL_VERIFY_PEER
     SSL_VERIFY_FAIL_IF_NO_PEER_CERT SSL_VERIFY_CLIENT_ONCE
     SSL_WANT_READ SSL_WANT_WRITE SSL_WANT_X509_LOOKUP
-    SSL_WANT_CONNECT SSL_WANT_ACCEPT
+    SSL_WANT_CONNECT SSL_WANT_ACCEPT set_ctx_defaults
 );
 
 our %EXPORT_TAGS = (
@@ -67,6 +68,24 @@ sub import {
 
 # Error string accessor (class method)
 sub errstr { return $SSL_ERROR }
+
+# Set defaults for SSL parameters used by subsequently created sockets.
+sub set_ctx_defaults {
+    my %args = @_;
+    for my $key (keys %args) {
+        my $ssl_key = $key;
+        if ($ssl_key !~ /^SSL_/) {
+            if ($ssl_key eq 'name' || $ssl_key eq 'scheme') {
+                $ssl_key = "SSL_verifycn_$ssl_key";
+            } elsif ($ssl_key eq 'callback' || $ssl_key eq 'mode') {
+                $ssl_key = "SSL_verify_$ssl_key";
+            } else {
+                $ssl_key = "SSL_$ssl_key";
+            }
+        }
+        $GLOBAL_SSL_DEFAULTS{$ssl_key} = $args{$key};
+    }
+}
 
 # Provide default_ca — if we return a truthy value, LWP won't require Mozilla::CA
 # Java uses its own cacerts trust store which includes standard CAs
@@ -100,7 +119,7 @@ sub configure {
     delete $cnf->{Timeout};  # in case it's still there
 
     # Store SSL options on the glob
-    ${*$self}{_ssl_opts} = \%ssl_opts;
+    ${*$self}{_ssl_opts} = { %GLOBAL_SSL_DEFAULTS, %ssl_opts };
 
     # Save the original PeerAddr/PeerHost for SNI hostname resolution
     # (peerhost() returns the IP address, not the hostname)
@@ -190,7 +209,7 @@ sub start_SSL {
             $ssl_opts{$key} = $args{$key};
         }
     }
-    ${*$sock}{_ssl_opts} = \%ssl_opts;
+    ${*$sock}{_ssl_opts} = { %GLOBAL_SSL_DEFAULTS, %ssl_opts };
 
     # Perform SSL handshake
     unless ($sock->connect_SSL) {
