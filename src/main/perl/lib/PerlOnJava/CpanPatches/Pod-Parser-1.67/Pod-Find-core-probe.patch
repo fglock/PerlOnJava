@@ -22,7 +22,7 @@
  
 +sub _perlonjava_core_probe_path {
 +  my ($path) = @_;
-+  return $path unless $path =~ m{\Ajar:PERL5LIB/(.+)\z};
++  return $path unless $path =~ m{\A(?:jar-resource:/PERL5LIB|jar:PERL5LIB)/(.+)\z};
 +
 +  require Config;
 +  return $path unless $Config::Config{perlonjava};

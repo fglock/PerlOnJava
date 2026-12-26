@@ -6,7 +6,7 @@ use File::Path qw(make_path);
 use File::Temp qw(tempdir);
 
 plan skip_all => 'Compress::Zlib is not bundled in this runtime'
-    unless -f 'jar:PERL5LIB/Compress/Zlib.pm';
+    unless -f 'jar-resource:/PERL5LIB/Compress/Zlib.pm';
 
 my $orig_dir = getcwd();
 my $tmpdir = tempdir(CLEANUP => 1);

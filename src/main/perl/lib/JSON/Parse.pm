@@ -1,7 +1,7 @@
 # Pure-Perl compatibility implementation for the XS-backed JSON::Parse.
 #
 # When a CPAN-installed JSON::Parse calls XSLoader, PerlOnJava evaluates this
-# file from jar:PERL5LIB.  Keep the public API in Perl and delegate JSON
+# file from jar-resource:/PERL5LIB.  Keep the public API in Perl and delegate JSON
 # decoding to the bundled JSON::PP implementation.
 
 package JSON::Parse;

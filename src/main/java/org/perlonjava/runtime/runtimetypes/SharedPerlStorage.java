@@ -123,6 +123,9 @@ public final class SharedPerlStorage {
         if (root == null) {
             throw new IllegalArgumentException("share requires a scalar, array, or hash reference");
         }
+        if (root instanceof RuntimeArray array && array.type == RuntimeArray.AUTOVIVIFY_ARRAY) {
+            AutovivificationArray.vivify(array);
+        }
         validateShareRoot(root);
 
         // Perl's public share() initializes shared storage. It preserves a

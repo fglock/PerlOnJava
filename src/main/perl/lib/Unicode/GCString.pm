@@ -9,7 +9,7 @@ package Unicode::GCString;
 #
 # If a CPAN install of Unicode::LineBreak would otherwise overwrite
 # this file with the XS-needing version, MakeMaker.pm in PerlOnJava
-# detects the bundled copy in jar:PERL5LIB/Unicode/GCString.pm and
+# detects the bundled copy in jar-resource:/PERL5LIB/Unicode/GCString.pm and
 # skips it, preserving this shim.
 #
 # If you need the full functionality, please open an issue.

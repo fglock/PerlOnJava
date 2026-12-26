@@ -298,10 +298,14 @@ public final class RuntimeRegexTemplate {
     /** Return the regex value represented directly or through a reference. */
     static RuntimeScalar unwrapFirstClassRegex(RuntimeScalar scalar) {
         RuntimeScalar candidate = scalar;
-        for (int depth = 0; depth < 8
-                && candidate.type == RuntimeScalarType.REFERENCE
-                && candidate.value instanceof RuntimeScalar referent; depth++) {
-            candidate = referent;
+        for (int depth = 0; depth < 8; depth++) {
+            if ((candidate.type == RuntimeScalarType.REFERENCE
+                    || candidate.type == RuntimeScalarType.READONLY_SCALAR)
+                    && candidate.value instanceof RuntimeScalar referent) {
+                candidate = referent;
+            } else {
+                break;
+            }
         }
         RuntimeRegex scalarizedRegex = candidate.firstClassRegexValue();
         if (scalarizedRegex != null) return new RuntimeScalar(scalarizedRegex);

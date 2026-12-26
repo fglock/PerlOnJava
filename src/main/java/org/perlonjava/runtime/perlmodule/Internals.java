@@ -1190,11 +1190,11 @@ public class Internals extends PerlModuleBase {
      */
     public static RuntimeList abs_path(RuntimeArray args, int ctx) {
         String path = args.size() > 0 ? args.get(0).toString() : ".";
-        // jar:PERL5LIB & jar:PERL5LIB/… paths live in the embedded Perl library.
+        // jar-resource:/PERL5LIB and legacy jar:PERL5LIB paths live in the embedded Perl library.
         // File.exists/canonicalPath cannot see them, but FileTestOperator and @INC do.
         // Inline::derive_minus_I maps abs_path over @INC entries; returning undef here
         // produced bare "-I" flags and broke Inline's config subprocess.
-        if (path.startsWith("jar:")) {
+        if (path.startsWith("jar:") || path.startsWith("jar-resource:")) {
             if (Jar.isJarDirectory(path) || Jar.exists(path)) {
                 // The embedded library path is echoed back unchanged; it carries
                 // no operating-system data of its own, so only the caller's taint

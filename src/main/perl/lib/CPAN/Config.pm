@@ -439,7 +439,7 @@ sub _bootstrap_patches {
         my $dest_dir = File::Spec->catpath('', (File::Spec->splitpath($dest))[0,1]);
         File::Path::make_path($dest_dir) unless -d $dest_dir;
 
-        # Locate the source file in @INC (finds either jar:PERL5LIB/… at
+        # Locate the source file in @INC (finds jar-resource:/PERL5LIB/… at
         # runtime or src/main/perl/lib/… during make/test).
         my $src = $find_source->($src_rel);
         my $content = defined $src ? $slurp->($src) : undef;

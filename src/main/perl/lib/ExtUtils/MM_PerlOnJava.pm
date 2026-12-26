@@ -25,7 +25,7 @@ sub init_main {
     my $self = shift;
     $self->SUPER::init_main(@_);
     
-    # Don't try to write perllocal.pod or .packlist to jar:PERL5LIB
+    # Don't try to write perllocal.pod or .packlist to jar-resource:/PERL5LIB
     # (which is not a real filesystem path)
     $self->{NO_PERLLOCAL} = 1;
     $self->{NO_PACKLIST} = 1;

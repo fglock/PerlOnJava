@@ -44,7 +44,7 @@ sub break {
 #   * `use Unicode::GCString` works without first loading
 #     Unicode::LineBreak (e.g. String::Print does this);
 #   * the MakeMaker SKIP-bundled-file logic detects
-#     jar:PERL5LIB/Unicode/GCString.pm and refuses to overwrite the
+#     jar-resource:/PERL5LIB/Unicode/GCString.pm and refuses to overwrite the
 #     pure-Perl shim with the XS-needing version from CPAN's
 #     Unicode-LineBreak distribution.
 require Unicode::GCString;

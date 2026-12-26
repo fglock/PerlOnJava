@@ -251,7 +251,7 @@ sub _filtered_inc {
 
     # PerlOnJava: Filter out jar: paths - these are internal markers for
     # modules bundled in the JAR and don't exist as filesystem directories
-    @inc = grep { !/^jar:/ } @inc;
+    @inc = grep { !/^(?:jar:|jar-resource:)/ } @inc;
 
     if (IS_VMS) {
 
@@ -311,7 +311,7 @@ sub _filtered_inc {
         # Avoid using -l for the benefit of Perl 6
         chomp( @inc = `"$perl" -e "print join qq[\\n], \@INC, q[]"` );
         # PerlOnJava: Filter out jar: paths from default @INC
-        @inc = grep { !/^jar:/ } @inc;
+        @inc = grep { !/^(?:jar:|jar-resource:)/ } @inc;
         return @inc;
     }
 }

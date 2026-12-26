@@ -10870,6 +10870,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     || interpreterFrameBeforeEvalString
                     ? stackTrace.get(frame + 1)
                     : frameInfo;
+            String callerFramePackage = locationFrameInfo.getFirst();
             int syntheticOwnSubFramesBefore = countSyntheticOwnSubFramesBefore(stackTrace, frame);
             int trackedOriginalFrame = Math.max(0, originalFrame - syntheticOwnSubFramesBefore);
             // Interpreter stack traces may contain a synthetic entry for the
@@ -10882,9 +10883,21 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     result.firstFrameFromInterpreter()
                             ? Math.max(0, originalFrame - interpreterEvalFramesBefore)
                             : trackedOriginalFrame);
+            if (isEvalStringImplementationFrame(locationFrameInfo)
+                    && locationFrameInfo.size() > 3
+                    && "(eval)".equals(locationFrameInfo.get(3))) {
+                // Eval code can change package before calling a subroutine.
+                // Its compiled frame keeps the package used to start the eval,
+                // while the call-site frame records the package active at the
+                // actual call (including a package statement inside the eval).
+                String evalCallSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
+                if (evalCallSitePackage != null && !evalCallSitePackage.isEmpty()) {
+                    callerFramePackage = evalCallSitePackage;
+                }
+            }
             // Runtime stack trace
             if (scalarContext) {
-                String pkg = locationFrameInfo.getFirst();
+                String pkg = callerFramePackage;
                 RuntimeCode reportedCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
                 if (isAnonymousCallerCode(reportedCode)
                         && pkg.equals(reportedCode.packageName)) {
@@ -10925,7 +10938,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 res.add(new RuntimeScalar(normalizeCallerPackage(pkg)));
             } else {
                 int trackedArgsFrame = Math.max(0, argsFrame - syntheticOwnSubFramesBefore);
-                String pkg = locationFrameInfo.get(0);
+                String pkg = callerFramePackage;
                 String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
                 RuntimeCode reportedCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
                 if (isAnonymousCallerCode(reportedCode)

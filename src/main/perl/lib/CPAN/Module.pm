@@ -702,7 +702,7 @@ sub parse_version {
     # alarm here merely turns temporary CPU starvation into a false "module
     # not installed" result, which can send CPAN into recursive core-module
     # dependency resolution.  Keep the safety timeout for ordinary files.
-    my $use_alarm = ALARM_IMPLEMENTED && $parsefile !~ /^jar:/;
+    my $use_alarm = ALARM_IMPLEMENTED && $parsefile !~ /^(?:jar:|jar-resource:)/;
     if ($use_alarm) {
         my $timeout = (exists($CPAN::Config{'version_timeout'}))
                             ? $CPAN::Config{'version_timeout'}

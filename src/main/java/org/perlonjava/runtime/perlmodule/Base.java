@@ -27,6 +27,7 @@ public class Base extends PerlModuleBase {
         Base base = new Base();
         try {
             base.registerMethod("import", "importBase", ";$");
+            base.registerMethod("inherit_fields", "inheritFields", "$$");
             // Set $VERSION so CPAN.pm can detect our bundled version
             GlobalVariable.getGlobalVariable("base::VERSION").set(new RuntimeScalar("2.27"));
         } catch (NoSuchMethodException e) {
@@ -145,10 +146,74 @@ public class Base extends PerlModuleBase {
 
         // Add all the bases to @ISA at the end (like Perl's base.pm line 138)
         RuntimeArray isa = getGlobalArray(inheritor + "::ISA");
+        String fieldsBase = null;
         for (String baseClassName : basesToAdd) {
             RuntimeArray.push(isa, new RuntimeScalar(baseClassName));
+            RuntimeHash baseFields = GlobalVariable.getGlobalHash(baseClassName + "::FIELDS");
+            if (!baseFields.elements.isEmpty()) {
+                if (fieldsBase != null) {
+                    throw new PerlCompilerException("Can't multiply inherit fields");
+                }
+                fieldsBase = baseClassName;
+            }
+        }
+        if (fieldsBase != null) {
+            inheritFields(inheritor, fieldsBase);
         }
 
         return new RuntimeList();
+    }
+
+    /** Inherit the public field names from one base class. */
+    public static RuntimeList inheritFields(RuntimeArray args, int ctx) {
+        if (args.size() < 2) {
+            throw new PerlCompilerException("Not enough arguments for base::inherit_fields");
+        }
+        inheritFields(args.get(0).toString(), args.get(1).toString());
+        return new RuntimeList();
+    }
+
+    private static void inheritFields(String derived, String base) {
+        RuntimeHash baseFields = GlobalVariable.getGlobalHash(base + "::FIELDS");
+        RuntimeHash derivedFields = GlobalVariable.getGlobalHash(derived + "::FIELDS");
+        RuntimeHash attributes = GlobalVariable.getGlobalHash("fields::attr");
+        RuntimeScalar baseAttributesValue = attributes.get(base);
+        if (baseAttributesValue == null || !baseAttributesValue.getDefinedBoolean()) {
+            return;
+        }
+        RuntimeArray baseAttributes = baseAttributesValue.arrayDeref();
+        RuntimeScalar derivedAttributesValue = attributes.get(derived);
+        RuntimeArray derivedAttributes;
+        if (derivedAttributesValue == null || !derivedAttributesValue.getDefinedBoolean()) {
+            derivedAttributes = new RuntimeArray();
+            attributes.put(derived, derivedAttributes.createAnonymousReference());
+        } else {
+            derivedAttributes = derivedAttributesValue.arrayDeref();
+        }
+        ensureArraySize(derivedAttributes, 1);
+        derivedAttributes.elements.set(0, new RuntimeScalar(baseAttributes.size()));
+
+        for (String field : baseFields.elements.keySet()) {
+            int slot = baseFields.get(field).getInt();
+            ensureArraySize(derivedAttributes, slot + 1);
+            int baseAttribute = slot < baseAttributes.size() ? baseAttributes.get(slot).getInt() : 1;
+            if ((baseAttribute & 2) != 0) {
+                derivedAttributes.elements.set(slot, new RuntimeScalar(6));
+                continue;
+            }
+            RuntimeScalar existingSlot = derivedFields.get(field);
+            if (existingSlot != null && existingSlot.getDefinedBoolean()
+                    && existingSlot.getInt() != slot) {
+                throw new PerlCompilerException("Inherited fields can't override existing fields");
+            }
+            derivedFields.put(field, baseFields.get(field));
+            derivedAttributes.elements.set(slot, new RuntimeScalar(baseAttribute | 4));
+        }
+    }
+
+    private static void ensureArraySize(RuntimeArray array, int size) {
+        while (array.size() < size) {
+            array.elements.add(new RuntimeScalar((Object) null));
+        }
     }
 }
