@@ -15,6 +15,16 @@ priorities and future plans.
   inherited `fields` metadata, and the `Net::Pcap` datalink export tag.
 - Use an explicit `jar-resource:/PERL5LIB` marker for bundled module paths.
 - Preserve bundled module lookup through legacy `PERL5LIB` markers on Windows.
+- Match Perl operator and sort behavior for overloaded comparisons, numeric
+  formatting, localized aliases, and custom comparators.
+- Honor IO::Socket::SSL context defaults and system trust roots, and apply
+  preset dictionaries to auto-detected zlib streams.
+- Preserve UTF-16BE encoding aliases, CP1251 locale matching, and HTML::Parser
+  case-sensitive tag callbacks.
+- Bundle `Text::LevenshteinXS` and `dumpvar.pl`, define `Config{sig_size}`, and
+  support Perl callbacks registered as SQLite functions.
+- Preserve lexical capture in `given`/`when` closures, dynamic indirect
+  constructors, `require` caller context, and supplementary-plane identifiers.
 - Preserve sparse array alias behavior for negative indices and short slice assignment.
 - Preserve JSON::PP numeric values when serializing through YAML::PP.
 - Preserve the active eval call-site package for nested imports and skip
