@@ -762,13 +762,14 @@ public class ModuleOperators {
                         RuntimeIO.sanitizePathname("@INC entry for require", dirName);
                         continue;
                     }
-                    if (dirName.equals(GlobalContext.JAR_PERLLIB)
-                            || dirName.startsWith(GlobalContext.JAR_PERLLIB + "/")) {
+                    String jarDirectory = jarPerlLibPath(dirName);
+                    if (jarDirectory != null) {
                         // JAR-backed @INC entries may name a nested directory,
-                        // such as jar:PERL5LIB/Pod. Resolve them as resources
-                        // instead of passing the virtual path to the host filesystem.
-                        String resourceDirectory = dirName.equals(GlobalContext.JAR_PERLLIB)
-                                ? "/lib" : Jar.toResourcePath(dirName);
+                        // such as jar:PERL5LIB/Pod, optionally prefixed by a
+                        // temporary host path. Resolve them as resources instead
+                        // of passing the virtual path to the host filesystem.
+                        String resourceDirectory = jarDirectory.equals(GlobalContext.JAR_PERLLIB)
+                                ? "/lib" : Jar.toResourcePath(jarDirectory);
                         String resourcePath = resourceDirectory + "/" + searchFileName;
                         URL resource = RuntimeScalar.class.getResource(resourcePath);
                         // Case-variant fallback: macOS builds store Sys/ioctl.ph but
@@ -1077,6 +1078,22 @@ public class ModuleOperators {
             // A resource that cannot be classified will be handled by the normal read path.
         }
         return false;
+    }
+
+    /** Return the bundled-library JAR entry embedded in a host @INC path, if present. */
+    private static String jarPerlLibPath(String directory) {
+        int markerIndex = directory.indexOf(GlobalContext.JAR_PERLLIB);
+        if (markerIndex < 0) return null;
+        if (markerIndex > 0) {
+            char previous = directory.charAt(markerIndex - 1);
+            if (previous != '/' && previous != '\\') return null;
+        }
+        int afterMarker = markerIndex + GlobalContext.JAR_PERLLIB.length();
+        if (afterMarker < directory.length()) {
+            char next = directory.charAt(afterMarker);
+            if (next != '/' && next != '\\') return null;
+        }
+        return directory.substring(markerIndex).replace('\\', '/');
     }
 
     /**
