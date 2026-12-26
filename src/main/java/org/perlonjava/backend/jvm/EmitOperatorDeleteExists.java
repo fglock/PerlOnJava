@@ -114,8 +114,10 @@ public class EmitOperatorDeleteExists {
                         }
                         case "[" -> {
                             // Check if this is a compound expression like $hash->{key}[index]
-                            if (binop.left instanceof BinaryOperatorNode leftBinop && leftBinop.operator.equals("->")) {
-                                // Handle compound hash->array dereference for exists/delete
+                            // or $hash{key}[index].
+                            if (binop.left instanceof BinaryOperatorNode leftBinop
+                                    && (leftBinop.operator.equals("->") || leftBinop.operator.equals("{"))) {
+                                // Handle compound hash->array dereferences for exists/delete
                                 // First evaluate the hash dereference to get the array
                                 leftBinop.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
 

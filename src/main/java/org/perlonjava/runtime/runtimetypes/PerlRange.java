@@ -119,7 +119,7 @@ public class PerlRange extends RuntimeBase implements Iterable<RuntimeScalar> {
         }
         String startString = start.toString();
         if (ScalarUtils.looksLikeNumber(start) && ScalarUtils.looksLikeNumber(end)) {
-            if (startString.length() > 1 && startString.startsWith("0")) {
+            if (startString.matches("0[0-9]+")) {
                 // "01" is String-like
             } else {
                 return new PerlRangeIntegerIterator();

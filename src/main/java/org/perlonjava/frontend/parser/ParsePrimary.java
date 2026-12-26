@@ -301,8 +301,7 @@ public class ParsePrimary {
                     return new BinaryOperatorNode("(", codeRef,
                             new ListNode(startIndex), startIndex);
                 }
-                if (!operator.equals("readpipe")
-                        && coreGlobalOverride) {
+                if (coreGlobalOverride) {
                     // Example: 'BEGIN { *CORE::GLOBAL::hex = sub { 456 } } print hex("123"), "\n"'
                     
                     // Special handling for 'require' - need to convert bareword module name to string
