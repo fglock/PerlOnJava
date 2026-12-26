@@ -1082,18 +1082,24 @@ public class ModuleOperators {
 
     /** Return the bundled-library JAR entry embedded in a host @INC path, if present. */
     private static String jarPerlLibPath(String directory) {
-        int markerIndex = directory.indexOf(GlobalContext.JAR_PERLLIB);
+        String marker = GlobalContext.JAR_PERLLIB;
+        int markerIndex = directory.indexOf(marker);
+        if (markerIndex < 0) {
+            marker = "jar:PERL5LIB";
+            markerIndex = directory.indexOf(marker);
+        }
         if (markerIndex < 0) return null;
         if (markerIndex > 0) {
             char previous = directory.charAt(markerIndex - 1);
             if (previous != '/' && previous != '\\') return null;
         }
-        int afterMarker = markerIndex + GlobalContext.JAR_PERLLIB.length();
+        int afterMarker = markerIndex + marker.length();
         if (afterMarker < directory.length()) {
             char next = directory.charAt(afterMarker);
             if (next != '/' && next != '\\') return null;
         }
-        return directory.substring(markerIndex).replace('\\', '/');
+        return GlobalContext.JAR_PERLLIB
+                + directory.substring(afterMarker).replace('\\', '/');
     }
 
     /**

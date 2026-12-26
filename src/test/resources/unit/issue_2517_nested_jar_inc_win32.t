@@ -3,6 +3,8 @@ use warnings;
 use Config;
 use Test::More;
 
+my $canonical = 'jar-resource:/PERL5LIB';
+
 SKIP: {
     skip 'Windows-only @INC path regression', 1 unless $^O eq 'MSWin32';
     require File::Spec::Win32;
@@ -21,8 +23,8 @@ SKIP: {
         local @INC = ($prefixed_jar_inc, @INC);
         require 'Functions.pm';
     }
-    is($INC{'Functions.pm'}, "$prefixed_jar_inc/Functions.pm",
-        'nested bundled @INC entry loads from the prefixed host temp path');
+    is($INC{'Functions.pm'}, "$canonical/Functions.pm",
+        'nested bundled @INC entry loads and records the canonical path');
 }
 
 done_testing;
