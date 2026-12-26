@@ -409,8 +409,8 @@ public class FileSpec extends PerlModuleBase {
             throw new IllegalStateException("Bad number of arguments for file_name_is_absolute() method");
         }
         String path = args.get(1).toString();
-        // PerlOnJava: Also recognize jar: paths as absolute
-        if (path.startsWith("jar:")) {
+        // PerlOnJava: Also recognize embedded resource paths as absolute.
+        if (path.startsWith("jar:") || path.startsWith("jar-resource:")) {
             return new RuntimeScalar(true).getList();
         }
         boolean isAbsolute = Paths.get(path).isAbsolute();
@@ -668,8 +668,8 @@ public class FileSpec extends PerlModuleBase {
         String path = args.get(1).toString();
         String base = args.size() == 3 ? args.get(2).toString() : RuntimeEnvironment.currentDirectory();
 
-        // PerlOnJava: jar: paths are already absolute, return as-is
-        if (path.startsWith("jar:")) {
+        // PerlOnJava: embedded resource paths are already absolute, return as-is.
+        if (path.startsWith("jar:") || path.startsWith("jar-resource:")) {
             return new RuntimeScalar(path).getList();
         }
 

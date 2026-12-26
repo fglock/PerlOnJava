@@ -60,8 +60,9 @@ public class GlobalContext {
     }
 
     // Virtual directory names for JAR-embedded Perl resources
-    // E.g., @INC contains "jar:PERL5LIB", %INC contains "jar:PERL5LIB/DBI.pm"
-    public static final String JAR_PERLLIB = "jar:PERL5LIB";   // maps to /lib/ in JAR
+    // E.g., @INC contains "jar-resource:/PERL5LIB", %INC contains
+    // "jar-resource:/PERL5LIB/DBI.pm". Jar also accepts the legacy jar: spelling.
+    public static final String JAR_PERLLIB = "jar-resource:/PERL5LIB"; // maps to /lib/ in JAR
     public static final String JAR_PERLBIN = "jar:PERL5BIN";   // maps to /bin/ in JAR
 
     /**

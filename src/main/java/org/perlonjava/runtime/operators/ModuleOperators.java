@@ -105,7 +105,7 @@ public class ModuleOperators {
             String overrideCode = new String(
                     overrideStream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             EvalStringHandler.evalString(overrideCode, new RuntimeBase[0],
-                    "jar:PERL5LIB/PerlOnJava/RuntimeOverrides/" + modulePath, 1);
+                    GlobalContext.JAR_PERLLIB + "/PerlOnJava/RuntimeOverrides/" + modulePath, 1);
         } catch (IOException e) {
             APPLIED_RUNTIME_OVERRIDES.remove(modulePath);
             throw new IllegalStateException(
@@ -279,7 +279,7 @@ public class ModuleOperators {
         String code = null;
         String actualFileName = null;
 
-        /** Raw bytes from {@code jar:PERL5LIB} before decoding — decoded once {@link CompilerOptions} exists. */
+        /** Raw bytes from {@code jar-resource:/PERL5LIB} before decoding — decoded once {@link CompilerOptions} exists. */
         byte[] jarPrefetchedBytes = null;
 
         // Variables for handling array references with state
@@ -570,7 +570,7 @@ public class ModuleOperators {
 
             // AutoLoader derives generated-method paths from %INC.  Bundled
             // modules therefore legitimately require an explicit
-            // jar:PERL5LIB/... path instead of searching that virtual
+            // jar-resource:/PERL5LIB/... path instead of searching that virtual
             // directory through @INC again.
             if (Jar.isJarPath(searchFileName)) {
                 URL resource = Jar.getResource(searchFileName);
@@ -762,7 +762,7 @@ public class ModuleOperators {
                         RuntimeIO.sanitizePathname("@INC entry for require", dirName);
                         continue;
                     }
-                    if (dirName.equals(GlobalContext.JAR_PERLLIB)) {
+                    if (Jar.isPerlLibDirectory(dirName)) {
                         // Try to find in jar at "src/main/perl/lib"
                         String resourcePath = "/lib/" + searchFileName;
                         URL resource = RuntimeScalar.class.getResource(resourcePath);
@@ -777,7 +777,7 @@ public class ModuleOperators {
                             resource = RuntimeScalar.class.getResource("/lib/" + alt);
                         }
                         if (resource != null && !isDirectoryResource(resource)) {
-                            // Use "jar:PERL5LIB/DBI.pm" format for %INC - matches catfile output
+                            // Use the canonical bundled-resource format for %INC.
                             actualFileName = GlobalContext.JAR_PERLLIB + "/" + searchFileName;
                             fullName = Paths.get(resourcePath);  // Just for compatibility
 
@@ -851,7 +851,7 @@ public class ModuleOperators {
             try {
                 // Bundled and @INC-hook sources can already have their bytes
                 // while carrying a virtual source label such as
-                // jar:PERL5LIB/strict.pm. Resolve a filesystem path only when
+                // jar-resource:/PERL5LIB/strict.pm. Resolve a filesystem path only when
                 // source bytes still need to be read; Windows rejects the
                 // colon in that virtual label as a path character.
                 if (Jar.isJarPath(parsedArgs.fileName)) {

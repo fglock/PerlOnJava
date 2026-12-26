@@ -451,7 +451,7 @@ public class DebugHooks {
 
     private static boolean isDebuggerBootstrapFile(String filename) {
         return filename != null
-                && (filename.startsWith("jar:")
+                && (filename.startsWith("jar:") || filename.startsWith("jar-resource:")
                 || filename.contains("/Devel/")
                 || filename.contains("\\Devel\\"));
     }

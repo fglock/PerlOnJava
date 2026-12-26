@@ -45,7 +45,7 @@ my $result = PerlOnJava::Process::run_process(
 ok(!$result->{timed_out} && $result->{exit_code} == 0,
    'bounded child jperl keeps bundled IO modules ahead of CPAN blib shadows');
 
-is($result->{output}, "handle=jar:PERL5LIB/IO/Handle.pm\nfile=jar:PERL5LIB/IO/File.pm\n",
+is($result->{output}, "handle=jar-resource:/PERL5LIB/IO/Handle.pm\nfile=jar-resource:/PERL5LIB/IO/File.pm\n",
    'IO::Handle and IO::File both resolve to bundled sources');
 
 done_testing;

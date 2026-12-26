@@ -7416,8 +7416,13 @@ sub import {
                 my $lib = $libs[$i];
                 eval "require $lib";
                 unless ($@) {
-                    $LIB = $lib;
-                    last;
+                    # Some optional providers are importable even when their
+                    # native methods are unavailable. A usable backend must
+                    # at least provide the constructor required by new().
+                    if (UNIVERSAL::can($lib, '_new')) {
+                        $LIB = $lib;
+                        last;
+                    }
                 }
             }
 
