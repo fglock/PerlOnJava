@@ -2,16 +2,13 @@ use strict;
 use warnings;
 use utf8;
 use Test::More tests => 2;
-use Digest::HMAC;
-use Digest::SHA1;
+use Digest::SHA qw(hmac_sha1_hex);
 use JSON::PP qw(encode_json decode_json);
 use URI;
 use URI::Escape qw(uri_unescape);
 
 my $body = 'マイゲンゴde日本語';
-my $hmac = Digest::HMAC->new('priv', 'Digest::SHA1');
-$hmac->add('1798149960');
-my $signature = $hmac->hexdigest;
+my $signature = hmac_sha1_hex('1798149960', 'priv');
 ok(!utf8::is_utf8($signature), 'HMAC hex digest is an unflagged byte string');
 
 my $data = encode_json({ job => { body_src => $body } });
