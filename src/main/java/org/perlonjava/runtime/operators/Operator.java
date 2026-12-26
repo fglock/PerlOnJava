@@ -792,6 +792,10 @@ public class Operator {
                 for (RuntimeScalar scalar : list) {
                     flattenedArgs.add(scalar);
                 }
+            } else if (arg instanceof RuntimeHash hash) {
+                for (RuntimeScalar scalar : hash) {
+                    flattenedArgs.add(scalar);
+                }
             } else if (arg instanceof RuntimeArray array) {
                 // Flatten RuntimeArray into individual elements
                 for (int i = 0; i < array.elements.size(); i++) {
@@ -1073,6 +1077,20 @@ public class Operator {
 
     public static RuntimeScalar repeat(RuntimeScalar runtimeScalar, RuntimeScalar arg) {
         return (RuntimeScalar) repeat(runtimeScalar, arg, SCALAR);
+    }
+
+    /** Implements scalar {@code x=} assignment, including its mutator overload. */
+    public static RuntimeScalar repeatAssign(RuntimeScalar target, RuntimeScalar times) {
+        int blessId = RuntimeScalarType.blessedId(target);
+        if (blessId < 0) {
+            RuntimeScalar overloaded = OverloadContext.tryTwoArgumentAssignmentOverloadDirect(
+                    target, times, blessId, "(x=");
+            if (overloaded != null) {
+                return target.set(overloaded);
+            }
+        }
+        RuntimeScalar result = (RuntimeScalar) repeat(target, times, SCALAR);
+        return target.set(result);
     }
 
     /**

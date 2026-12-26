@@ -6,6 +6,14 @@ priorities and future plans.
 
 ## Work in progress
 
+- Parse generated else boundaries and postfix array references in push and unshift correctly.
+- Preserve null B::CV::START metadata for abstract forward declarations.
+- Materialize returned array last-index values in scalar context.
+- Detect EOF on unread standard input.
+- Preserve anonymous filehandles owned by callers when helpers return.
+- Preserve multi-hash reverse order and nested hashref slices used by PadWalker.
+- Preserve skipped HTML text, validate Time::Piece months and literal runs, and expose bundled core POD files to Pod::Find.
+- Define DFSEP for generated MakeMaker rules.
 - Fix function-form readpipe overrides, chained array deletion through hash references,
   sysopen ENOENT and closed-pipe EPIPE reporting, IO::Socket::SSL inet4 imports,
   compiled Safe exit denial, CPAN resolver failure classification, decimal-zero
@@ -32,6 +40,12 @@ priorities and future plans.
   statement in the calls that follow it in the same subroutine.
 - Add bundled POSIX `strtol`, `fmax` and `fmin` compatibility.
 - Preserve exact integers and byte-string flags in scalar operations, `pack` and decimal version numification.
+- Dispatch overloaded `x=` assignments through the overloaded class method on both execution backends.
+- Preserve UTF-8 data when form-encoding requests with SHA-based signatures.
+- Preserve overloaded pre and post decrement dispatch for blessed objects.
+- Hide substitution replacement callbacks from caller and Carp stack frames.
+- Preserve list context for method calls assigned to an empty list.
+- Reject invalid rvalue hash-slice sources while preserving autovivification.
 - Restore bundled DBI compatibility for method discovery, SQLite handles, exports and convenience queries.
 - Preserve XML::LibXML entity text, default namespace prefixes and XML Schema validation.
 - Honor `CORE::GLOBAL::syswrite` and `CORE::GLOBAL::require` overrides and preserve lexical warning suppression during `use_ok`.

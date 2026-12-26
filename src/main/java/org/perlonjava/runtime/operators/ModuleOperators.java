@@ -762,9 +762,14 @@ public class ModuleOperators {
                         RuntimeIO.sanitizePathname("@INC entry for require", dirName);
                         continue;
                     }
-                    if (dirName.equals(GlobalContext.JAR_PERLLIB)) {
-                        // Try to find in jar at "src/main/perl/lib"
-                        String resourcePath = "/lib/" + searchFileName;
+                    if (dirName.equals(GlobalContext.JAR_PERLLIB)
+                            || dirName.startsWith(GlobalContext.JAR_PERLLIB + "/")) {
+                        // JAR-backed @INC entries may name a nested directory,
+                        // such as jar:PERL5LIB/Pod. Resolve them as resources
+                        // instead of passing the virtual path to the host filesystem.
+                        String resourceDirectory = dirName.equals(GlobalContext.JAR_PERLLIB)
+                                ? "/lib" : Jar.toResourcePath(dirName);
+                        String resourcePath = resourceDirectory + "/" + searchFileName;
                         URL resource = RuntimeScalar.class.getResource(resourcePath);
                         // Case-variant fallback: macOS builds store Sys/ioctl.ph but
                         // Perl code expects sys/ioctl.ph (lowercase). Try swapping
@@ -774,11 +779,11 @@ public class ModuleOperators {
                             String alt = first.equals(first.toLowerCase())
                                     ? first.toUpperCase() + searchFileName.substring(1)
                                     : first.toLowerCase() + searchFileName.substring(1);
-                            resource = RuntimeScalar.class.getResource("/lib/" + alt);
+                            resource = RuntimeScalar.class.getResource(resourceDirectory + "/" + alt);
                         }
                         if (resource != null && !isDirectoryResource(resource)) {
-                            // Use "jar:PERL5LIB/DBI.pm" format for %INC - matches catfile output
-                            actualFileName = GlobalContext.JAR_PERLLIB + "/" + searchFileName;
+                            // Preserve the virtual include root in %INC.
+                            actualFileName = dirName + "/" + searchFileName;
                             fullName = Paths.get(resourcePath);  // Just for compatibility
 
                             try (InputStream is = resource.openStream()) {

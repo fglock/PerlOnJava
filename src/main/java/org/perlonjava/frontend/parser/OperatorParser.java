@@ -1889,7 +1889,7 @@ public class OperatorParser {
                     operatorNode.operand = op;
                 }
             }
-            if (!(op instanceof OperatorNode operatorNode && operatorNode.operator.equals("@"))) {
+            if (!isArrayOperationTarget(op)) {
                 // Perl 5.24+: pushing/unshifting onto scalar variable or expression is forbidden
                 // But literals get a different error message
                 String argumentKind = arrayOperationArgumentKind(parser, op);
@@ -1911,6 +1911,20 @@ public class OperatorParser {
         }
 
         return new BinaryOperatorNode(token.text, separator, operand, currentIndex);
+    }
+
+    private static boolean isArrayOperationTarget(Node operand) {
+        if (operand instanceof OperatorNode operatorNode) {
+            if (operatorNode.operator.equals("@")) {
+                return true;
+            }
+            // Unary plus disambiguates a postfix dereference from the
+            // surrounding list without changing its array lvalue semantics.
+            if (operatorNode.operator.equals("+")) {
+                return isArrayOperationTarget(operatorNode.operand);
+            }
+        }
+        return false;
     }
 
     /** Return Perl's diagnostic category for a non-array array-operation operand. */

@@ -2366,7 +2366,7 @@ public class CompileAssignment {
                 && emptyTargets.elements.isEmpty()) {
             boolean contextSensitiveRhs = node.right instanceof TernaryOperatorNode
                     || node.right instanceof BinaryOperatorNode binary
-                    && (binary.operator.equals("(")
+                    && (binary.operator.equals("(") || binary.operator.equals("->")
                     || binary.operator.equals("||") || binary.operator.equals("or")
                     || binary.operator.equals("&&") || binary.operator.equals("and")
                     || binary.operator.equals("//") || binary.operator.equals("xor")
@@ -4423,6 +4423,8 @@ public class CompileAssignment {
                                 bytecodeCompiler.emitReg(scalarRefReg);
                                 bytecodeCompiler.emit(pkgIdx);
                                 bytecodeCompiler.emit(1);
+                                bytecodeCompiler.emit(bytecodeCompiler.isStrictRefsEnabled() ? 1 : 0);
+                                bytecodeCompiler.emit(0);
                             } else {
                                 bytecodeCompiler.throwCompilerException("Hash slice assignment requires identifier or reference");
                                 return;

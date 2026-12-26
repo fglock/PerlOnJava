@@ -693,10 +693,14 @@ public class EmitVariable {
                     emitterVisitor.pushCurrentPackage();
                     mv.visitInsn(node.getBooleanAnnotation("autovivificationHashSliceStore")
                             ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
+                    mv.visitInsn(emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(HINT_STRICT_REFS)
+                            ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
+                    mv.visitInsn(isLvalueHashSliceSource(node.operand)
+                            ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
                     mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
                             "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
                             "hashDerefForSlice",
-                            "(Ljava/lang/String;Z)Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;",
+                            "(Ljava/lang/String;ZZZ)Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;",
                             false);
                 } else if (emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(HINT_STRICT_REFS)) {
                     node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
@@ -1252,7 +1256,7 @@ public class EmitVariable {
             // with the established regex and readline side-effect cases.
             boolean contextSensitiveRhs = right instanceof TernaryOperatorNode
                     || right instanceof BinaryOperatorNode binary
-                    && (binary.operator.equals("(")
+                    && (binary.operator.equals("(") || binary.operator.equals("->")
                     || binary.operator.equals("||") || binary.operator.equals("or")
                     || binary.operator.equals("&&") || binary.operator.equals("and")
                     || binary.operator.equals("//") || binary.operator.equals("xor")
@@ -2186,6 +2190,14 @@ public class EmitVariable {
                 && (binary.right instanceof ListNode
                 || binary.right instanceof BinaryOperatorNode call
                 && call.operator.equals("("));
+    }
+
+    private static boolean isLvalueHashSliceSource(Node source) {
+        while (source instanceof BlockNode block && block.elements.size() == 1) {
+            source = block.elements.getFirst();
+        }
+        return org.perlonjava.frontend.analysis.LValueVisitor.getContext(source)
+                != RuntimeContextType.VOID;
     }
 
     private static boolean isReferenceAliasListAssignment(Node left) {
