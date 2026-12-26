@@ -785,7 +785,7 @@ public class OpcodeHandlerExtended {
     public static int executeRequire(int[] bytecode, int pc, RuntimeBase[] registers) {
         int rd = bytecode[pc++];
         int rs = bytecode[pc++];
-        registers[rd] = ModuleOperators.require((RuntimeScalar) registers[rs]);
+        registers[rd] = ModuleOperators.requireAtRuntime((RuntimeScalar) registers[rs]);
         return pc;
     }
 
