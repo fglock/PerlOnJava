@@ -14,6 +14,9 @@ priorities and future plans.
   interpolation, unmaterialized shared references, compile-time warning handlers,
   inherited `fields` metadata, and the `Net::Pcap` datalink export tag.
 - Use an explicit `jar-resource:/PERL5LIB` marker for bundled module paths.
+- Preserve bundled module lookup through legacy `PERL5LIB` markers on Windows.
+- Preserve sparse array alias behavior for negative indices and short slice assignment.
+- Preserve JSON::PP numeric values when serializing through YAML::PP.
 - Preserve the active eval call-site package for nested imports and skip
   unavailable optional `Math::BigInt` providers.
 - Fix YAML::PP parser delegation and preserve mode, including tied argument
