@@ -1439,12 +1439,13 @@ public class UnicodeResolver {
             throw new PerlCompilerException(
                     "Unknown user-defined property name \\p{" + qualified + "}");
         }
+        boolean isPrefixedProperty = looseIsShortcutValue(property) != null;
         property = canonicalPerlPosixPropertyAlias(property);
         property = normalizePerlIsPropertyAssignment(property);
         int assignment = propertyValueDelimiter(property);
         if (assignment <= 0 || assignment == property.length() - 1) {
             UnicodeSet upperOrLowerProperty =
-                    resolveUpperOrLowerProperty(property);
+                    resolveUpperOrLowerProperty(property, isPrefixedProperty);
             if (upperOrLowerProperty != null) {
                 if (caseInsensitive) {
                     upperOrLowerProperty = simpleCaseFoldClosure(
@@ -1730,10 +1731,6 @@ public class UnicodeResolver {
             // Perl-only compatibility aliases are handled below.
         }
         return switch (property) {
-            case "IsUpper" -> resolveStandardPropertyAsSet(
-                    "Uppercase", new LinkedHashSet<>());
-            case "IsLower" -> resolveStandardPropertyAsSet(
-                    "Lowercase", new LinkedHashSet<>());
             case "Uppercase", "XPosixLower", "XPosixUpper" ->
                     resolveStandardPropertyAsSet(
                             property, new LinkedHashSet<>());
@@ -1746,9 +1743,16 @@ public class UnicodeResolver {
         };
     }
 
-    private static UnicodeSet resolveUpperOrLowerProperty(String property) {
+    private static UnicodeSet resolveUpperOrLowerProperty(
+            String property, boolean isPrefixedProperty) {
         String value = looseIsShortcutValue(property);
         String alias = loosePropertyName(value == null ? property : value);
+        if (value == null && !isPrefixedProperty
+                && !alias.equals("lu") && !alias.equals("ll")
+                && !alias.equals("uppercaseletter")
+                && !alias.equals("lowercaseletter")) {
+            return null;
+        }
         return switch (alias) {
             case "upper", "uppercase", "xposixupper" ->
                     resolveStandardPropertyAsSet("Uppercase", new LinkedHashSet<>());
