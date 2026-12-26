@@ -176,6 +176,8 @@ public final class CClassNode extends Node {
         copy.debugCaseFolded = debugCaseFolded;
         copy.debugOptimizationSafe = debugOptimizationSafe;
         copy.debugHighUnbounded = debugHighUnbounded;
+        copy.perlReverseFoldOptimizationUnsafe =
+                perlReverseFoldOptimizationUnsafe;
         copy.propertyFoldMask = propertyFoldMask == null
                 ? null : propertyFoldMask.copy();
         if (deferredProperties != null) {

@@ -3516,6 +3516,7 @@ final class Analyser extends Parser {
 
     private Node addPerlReverseFoldClassFullFolds(CClassNode charClass) {
         if (charClass.isNot() || charClass.isPerlExtendedClass()
+                || charClass.isPerlReverseFoldOptimizationUnsafe()
                 || enc.isSingleByte()) return charClass;
         ListNode[] alternatives = new ListNode[2];
         Set<String> seenFolds = new HashSet<>();

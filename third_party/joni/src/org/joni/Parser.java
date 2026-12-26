@@ -3711,6 +3711,10 @@ class Parser extends Lexer {
     private void addCharProperty(CClassNode cc, CClassNode ascCc,
                                  CClassNode foldCc, CharProperty property,
                                  boolean not) {
+        // Perl property classes carry resolver-defined scalar semantics. Do
+        // not let reverse full-fold sequence expansion reinterpret one class
+        // member as multiple pattern characters.
+        cc.markPerlReverseFoldOptimizationUnsafe();
         markDebugOptimizationUnsafe(cc, ascCc, foldCc);
         cc.markDebugHasProperty();
         if (property.debugAny && !not) cc.markDebugPropertyAny();

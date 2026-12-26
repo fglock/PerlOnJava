@@ -1443,6 +1443,15 @@ public class UnicodeResolver {
         property = normalizePerlIsPropertyAssignment(property);
         int assignment = propertyValueDelimiter(property);
         if (assignment <= 0 || assignment == property.length() - 1) {
+            UnicodeSet upperOrLowerProperty =
+                    resolveUpperOrLowerProperty(property);
+            if (upperOrLowerProperty != null) {
+                if (caseInsensitive) {
+                    upperOrLowerProperty = simpleCaseFoldClosure(
+                            upperOrLowerProperty);
+                }
+                return joniPropertyResult(upperOrLowerProperty, false);
+            }
             UnicodeSet foldableBareProperty = resolvePerlCaseFoldableBareProperty(
                     property, caseInsensitive);
             if (foldableBareProperty != null) {
@@ -1721,6 +1730,10 @@ public class UnicodeResolver {
             // Perl-only compatibility aliases are handled below.
         }
         return switch (property) {
+            case "IsUpper" -> resolveStandardPropertyAsSet(
+                    "Uppercase", new LinkedHashSet<>());
+            case "IsLower" -> resolveStandardPropertyAsSet(
+                    "Lowercase", new LinkedHashSet<>());
             case "Uppercase", "XPosixLower", "XPosixUpper" ->
                     resolveStandardPropertyAsSet(
                             property, new LinkedHashSet<>());
@@ -1731,6 +1744,37 @@ public class UnicodeResolver {
             case "PosixUpper" -> new UnicodeSet('A', 'Z').freeze();
             default -> null;
         };
+    }
+
+    private static UnicodeSet resolveUpperOrLowerProperty(String property) {
+        String value = looseIsShortcutValue(property);
+        String alias = loosePropertyName(value == null ? property : value);
+        return switch (alias) {
+            case "upper", "uppercase", "xposixupper" ->
+                    resolveStandardPropertyAsSet("Uppercase", new LinkedHashSet<>());
+            case "lower", "lowercase", "xposixlower" ->
+                    resolveStandardPropertyAsSet("Lowercase", new LinkedHashSet<>());
+            case "lu", "uppercaseletter" ->
+                    PerlUnicodeGeneralCategoryData.resolve("Lu");
+            case "ll", "lowercaseletter" ->
+                    PerlUnicodeGeneralCategoryData.resolve("Ll");
+            default -> null;
+        };
+    }
+
+    /**
+     * Closes an upper/lower property over one-code-point case folds. Perl's
+     * case-insensitive property classes fold scalars such as {@code s} and
+     * {@code S}, but do not let the full fold {@code ss} stand for a class
+     * member such as U+00DF.
+     */
+    private static UnicodeSet simpleCaseFoldClosure(UnicodeSet propertySet) {
+        UnicodeSet folded = new UnicodeSet(propertySet)
+                .closeOver(UnicodeSet.CASE_INSENSITIVE);
+        for (String string : new ArrayList<>(folded.strings())) {
+            folded.remove(string);
+        }
+        return folded.freeze();
     }
 
     private static UnicodeSet perlCasedPropertySet() {
