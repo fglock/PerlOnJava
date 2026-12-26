@@ -263,6 +263,15 @@ public class VariableCollectorVisitor implements Visitor {
         if (node.operand != null) {
             node.operand.accept(this);
         }
+
+        // A matched when clause stores its implicit result on the synthetic
+        // `last` node rather than leaving the result in the block's children.
+        // The result is still executable code and can contain lexical reads
+        // that an enclosing closure must capture.
+        Object implicitGivenResult = node.getAnnotation("implicitGivenResult");
+        if (implicitGivenResult instanceof Node result) {
+            result.accept(this);
+        }
     }
 
     private boolean evalMayReadRuntimeLexicals(OperatorNode node) {

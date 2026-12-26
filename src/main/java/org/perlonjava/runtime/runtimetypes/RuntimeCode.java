@@ -7283,6 +7283,33 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         pushSyntheticCallerFrame(packageName, filename, line, "(eval)", "virtual-eval");
     }
 
+    /**
+     * Adds the Perl-visible eval frame for the file-scope body executed by require.
+     *
+     * <p>The host runtime executes a loaded file through an anonymous wrapper,
+     * while Perl exposes the file-scope frame as {@code (eval)} to caller().
+     */
+    public static void pushRequiredFileCallerFrame(String packageName, String filename, int line) {
+        pushSyntheticCallerFrame(packageName, filename, line, "(eval)", "required-file-eval");
+    }
+
+    /** Removes the caller frame installed for a required file. */
+    public static void popRequiredFileCallerFrame() {
+        popSyntheticEvalCallerFrame();
+    }
+
+    /** Updates the package of the active required-file frame at a nested compile site. */
+    public static void updateRequiredFileCallerPackage(String packageName) {
+        if (packageName == null || packageName.isEmpty()) return;
+        for (Iterator<ArrayList<String>> it = syntheticCallerFrames().descendingIterator(); it.hasNext();) {
+            ArrayList<String> frame = it.next();
+            if (frame.size() > 4 && "required-file-eval".equals(frame.get(4))) {
+                frame.set(0, packageName);
+                return;
+            }
+        }
+    }
+
     private static boolean pushEvalCompilationCallerFrame() {
         ArrayList<ArrayList<String>> callers =
                 ExceptionFormatter.formatStackDetailed(
@@ -10777,6 +10804,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             javaClassNames = extractJavaClassNames(t);
         }
         ArrayList<ArrayList<String>> stackTrace = result.frames();
+        RuntimeCode executingCode = activeCodeAtCallerFrame(activeCodeFrameForCaller(originalFrame));
         if (!syntheticFrames.isEmpty()) {
             int baseSkip = result.firstFrameFromInterpreter() ? 0 : 1;
             int insertAt = Math.min(baseSkip + 1, stackTrace.size());
@@ -10786,7 +10814,24 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 if (isSyntheticOwnSubFrame(syntheticFrame)) {
                     stackTrace.add(syntheticOwnSubInsertAt(stackTrace, syntheticFrame), syntheticFrame);
                 } else if (isVirtualEvalFrame(syntheticFrame)) {
-                    stackTrace.add(virtualEvalInsertAt(stackTrace), syntheticFrame);
+                    if (syntheticFrame.size() > 4
+                            && "required-file-eval".equals(syntheticFrame.get(4))) {
+                        if (executingCode != null && isAnonymousCallerCode(executingCode)) {
+                            // File-scope blocks are emitted as anonymous CVs.
+                            // Their caller is the synthetic require eval frame.
+                            if (executingCode.packageName != null
+                                    && !executingCode.packageName.isEmpty()) {
+                                syntheticFrame.set(0, executingCode.packageName);
+                            }
+                            stackTrace.add(virtualEvalInsertAt(stackTrace), syntheticFrame);
+                        } else {
+                            // Nested imports must see the required file's
+                            // source frame before its outer require boundary.
+                            stackTrace.add(syntheticOwnSubInsertAt(stackTrace, syntheticFrame), syntheticFrame);
+                        }
+                    } else {
+                        stackTrace.add(virtualEvalInsertAt(stackTrace), syntheticFrame);
+                    }
                 } else if (syntheticFrame.size() > 4
                         && "eval-compile".equals(syntheticFrame.get(4))) {
                     // JVM frame zero is the hook's own source position. The
@@ -12050,6 +12095,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     private static boolean isVirtualEvalFrame(ArrayList<String> frame) {
         return frame.size() > 4
                 && ("virtual-eval".equals(frame.get(4))
+                || "required-file-eval".equals(frame.get(4))
                 || "interpreter-virtual-eval".equals(frame.get(4)));
     }
 

@@ -931,6 +931,12 @@ public class ModuleOperators {
         // only when the active package is still main/unknown.
         parsedArgs.initialPackage = initialPackageForLoad(
                 savedPackage, explicitInitialPackage, callerPackage);
+        if (isRequire && explicitInitialPackage != null) {
+            // Compile-time `use` and nested requires can change the active
+            // package before runtime package state is updated. Keep the
+            // required-file caller frame aligned with that source context.
+            RuntimeCode.updateRequiredFileCallerPackage(explicitInitialPackage);
+        }
         
         // Save and clear %^H (hints hash) to prevent hint leakage into required modules.
         // In Perl >= 5.11 (which we emulate), hints don't leak into require'd files.
@@ -961,7 +967,23 @@ public class ModuleOperators {
             // Clear the hints hash for a fresh compilation context
             hintHash.clearForHintHashContextTransfer();
 
-            result = PerlLanguageProvider.executePerlCode(parsedArgs, false, ctx);
+            // File-scope code in a required file is exposed as an `(eval)`
+            // caller frame by Perl. The host executes the compiled unit
+            // through an anonymous wrapper, so provide that boundary explicitly.
+            boolean requiredFileCallerFrame = isRequire;
+            if (requiredFileCallerFrame) {
+                RuntimeCode.pushRequiredFileCallerFrame(
+                        callerPackage,
+                        loadCaller == null ? null : loadCaller.filename(),
+                        loadCaller == null ? 0 : loadCaller.line());
+            }
+            try {
+                result = PerlLanguageProvider.executePerlCode(parsedArgs, false, ctx);
+            } finally {
+                if (requiredFileCallerFrame) {
+                    RuntimeCode.popRequiredFileCallerFrame();
+                }
+            }
             ScopedSymbolTable loadedScope = PerlLanguageProvider.takeLastNestedCompilationScope();
             if (loadedScope != null) {
                 LAST_LOADED_SCOPE.set(loadedScope);
