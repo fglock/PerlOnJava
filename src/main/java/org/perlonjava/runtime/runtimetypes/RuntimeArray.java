@@ -2124,10 +2124,10 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         int originalIndex = index;
         if (index < 0) {
             index = elements.size() + index; // Handle negative indices
-            // Perl's aliased sparse-slot path retains the hole immediately
-            // before the ordinary negative-index position (perl #118691).
-            // This matters when the resulting lvalue is passed through @_.
-            if (elements.size() > 1 && index > 0 && index < elements.size()
+            // On a source array, Perl's aliased sparse-slot path retains the
+            // hole immediately before the negative-index position (perl #118691).
+            // An alias array still indexes its final positional argument.
+            if (!elementsAliased && elements.size() > 1 && index > 0 && index < elements.size()
                     && isEmptySlot(elements.get(index))) {
                 index--;
             }
@@ -2169,7 +2169,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         int originalIndex = index;
         if (index < 0) {
             index = elements.size() + index;
-            if (elements.size() > 1 && index > 0 && index < elements.size()
+            if (!elementsAliased && elements.size() > 1 && index > 0 && index < elements.size()
                     && isEmptySlot(elements.get(index))) {
                 index--;
             }
@@ -2303,7 +2303,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         int originalIndex = index;
         if (index < 0) {
             index = elements.size() + index; // Handle negative indices
-            if (elements.size() > 1 && index > 0 && index < elements.size()
+            if (!elementsAliased && elements.size() > 1 && index > 0 && index < elements.size()
                     && isEmptySlot(elements.get(index))) {
                 index--;
             }
@@ -3036,10 +3036,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         // Iterate through indices and values in parallel
         Iterator<RuntimeBase> valueIter = values.elements.iterator();
         for (RuntimeScalar index : indices) {
-            if (!valueIter.hasNext()) {
-                break;  // No more values to assign
-            }
-            RuntimeBase value = valueIter.next();
+            RuntimeBase value = valueIter.hasNext() ? valueIter.next() : new RuntimeScalar();
             // Get the element at index and set its value
             this.get(index).set((RuntimeScalar) value);
         }
