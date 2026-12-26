@@ -65,6 +65,11 @@ our @ISA = ('DBD::JDBC');
         my ($dbh) = @_;
         return $dbh->selectrow_array('SELECT last_insert_rowid()');
     }
+
+    sub sqlite_create_function {
+        my ($dbh, $name, $num_args, $callback) = @_;
+        return DBI::_jdbc_sqlite_create_function($dbh, $name, $num_args, $callback);
+    }
 }
 
 {
