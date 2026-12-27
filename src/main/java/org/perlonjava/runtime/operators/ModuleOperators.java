@@ -989,7 +989,7 @@ public class ModuleOperators {
                     && (runtimeRequire || explicitInitialPackage != null);
             if (requiredFileCallerFrame) {
                 RuntimeCode.pushRequiredFileCallerFrame(
-                        callerPackage,
+                        parsedArgs.initialPackage,
                         loadCaller == null ? null : loadCaller.filename(),
                         loadCaller == null ? 0 : loadCaller.line());
             }
