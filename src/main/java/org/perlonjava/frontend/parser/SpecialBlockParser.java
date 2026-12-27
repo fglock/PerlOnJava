@@ -37,6 +37,11 @@ public class SpecialBlockParser {
     private static final ThreadLocal<Deque<ActiveBeginSource>> activeBeginSources =
             ThreadLocal.withInitial(ArrayDeque::new);
 
+    /** Whether a user BEGIN body is currently executing during compilation. */
+    public static boolean isExecutingBeginBlock() {
+        return !activeBeginSources.get().isEmpty();
+    }
+
     /** Whether the reported caller location belongs to an active user BEGIN body. */
     public static boolean isExecutingBeginCallSite(String fileName, String lineText) {
         if (fileName == null || lineText == null) return false;

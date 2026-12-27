@@ -2517,10 +2517,16 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     /** Whether the current Perl call originates in a file-scope code block. */
     public static boolean isCurrentFileScope() {
         RuntimeCode active = getActiveCodeAt(0);
-        return active == null || (activeCodeStack().size() <= 1
+        boolean anonymousActiveCode = active != null
                 && (active.subName == null || active.subName.isBlank()
                     || "<anonymous>".equals(active.subName)
-                    || "__ANON__".equals(active.subName)));
+                    || "__ANON__".equals(active.subName));
+        boolean activeFileCode = active == null || (activeCodeStack().size() <= 1
+                && anonymousActiveCode);
+        boolean beginFileCode = anonymousActiveCode
+                && SpecialBlockParser.isExecutingBeginBlock();
+        boolean beginCallSite = isExecutingBeginCallSite(0);
+        return activeFileCode || beginFileCode || beginCallSite;
     }
 
     /** True when the current Perl call chain is executing a sort BLOCK comparator. */
@@ -10956,12 +10962,39 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 if (isAnonymousCallerCode(reportedCode)
                         && pkg.equals(reportedCode.packageName)) {
                     String callSitePackage = null;
-                    for (int sourceFrameIndex = frame + 1; sourceFrameIndex < stackTraceSize; sourceFrameIndex++) {
-                        String sourcePackage = stackTrace.get(sourceFrameIndex).getFirst();
-                        if (sourcePackage != null && !sourcePackage.isEmpty()
-                                && !sourcePackage.equals(reportedCode.packageName)) {
-                            callSitePackage = sourcePackage;
-                            break;
+                    if (currentFrameIsInterpreter) {
+                        for (int sourceFrameIndex = frame + 1;
+                                sourceFrameIndex < stackTraceSize; sourceFrameIndex++) {
+                            ArrayList<String> sourceFrame = stackTrace.get(sourceFrameIndex);
+                            String sourcePackage = sourceFrame.getFirst();
+                            if (sourcePackage != null && !sourcePackage.isEmpty()
+                                    && !"main".equals(sourcePackage)
+                                    && !sourcePackage.equals(reportedCode.packageName)) {
+                                callSitePackage = sourcePackage;
+                                break;
+                            }
+                        }
+                        if (callSitePackage == null) {
+                            for (int sourceFrameIndex = frame + 1;
+                                    sourceFrameIndex < stackTraceSize; sourceFrameIndex++) {
+                                ArrayList<String> sourceFrame = stackTrace.get(sourceFrameIndex);
+                                if (sourceFrame.size() > 4
+                                        && "required-file-eval".equals(sourceFrame.get(4))
+                                        && Objects.equals(sourceFrame.getFirst(), callerFramePackage)) {
+                                    callSitePackage = sourceFrame.getFirst();
+                                    break;
+                                }
+                            }
+                        }
+                    } else {
+                        for (int sourceFrameIndex = frame + 1;
+                                sourceFrameIndex < stackTraceSize; sourceFrameIndex++) {
+                            String sourcePackage = stackTrace.get(sourceFrameIndex).getFirst();
+                            if (sourcePackage != null && !sourcePackage.isEmpty()
+                                    && !sourcePackage.equals(reportedCode.packageName)) {
+                                callSitePackage = sourcePackage;
+                                break;
+                            }
                         }
                     }
                     if (callSitePackage == null) {
@@ -11006,7 +11039,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 String pkg = callerFramePackage;
                 String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
                 RuntimeCode reportedCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
-                if (isAnonymousCallerCode(reportedCode)
+                if (!currentFrameIsInterpreter && isAnonymousCallerCode(reportedCode)
                         && pkg.equals(reportedCode.packageName)
                         && callSitePackage != null && !callSitePackage.isEmpty()) {
                     pkg = callSitePackage;
