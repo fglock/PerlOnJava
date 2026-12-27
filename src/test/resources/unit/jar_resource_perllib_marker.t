@@ -15,7 +15,7 @@ package main;
 my $is_perlonjava = grep { $_ eq $canonical || $_ eq $legacy } @INC;
 
 SKIP: {
-    skip 'embedded JAR resource paths are PerlOnJava-specific', 14
+    skip 'embedded JAR resource paths are PerlOnJava-specific', 16
         unless $is_perlonjava;
 
     is_deeply([grep { $_ eq $canonical } @INC], [$canonical],
@@ -79,6 +79,18 @@ SKIP: {
         or diag $@;
     is($INC{'Pod/Usage.pm'}, "$canonical/Pod/Usage.pm",
         'host-prefixed nested resource path records the canonical %INC path');
+
+    delete $INC{'Pod/Usage.pm'};
+    my $windows_jar_inc = $sentinel_root . '\\jar-resource:\\PERL5LIB\\Pod';
+    my $windows_required = eval {
+        local @INC = ($windows_jar_inc);
+        require Pod::Usage;
+        1;
+    };
+    ok($windows_required, 'require accepts a Windows-shaped host-prefixed resource path')
+        or diag $@;
+    is($INC{'Pod/Usage.pm'}, "$canonical/Pod/Usage.pm",
+        'Windows-shaped resource path records canonical %INC');
 }
 
 done_testing();
