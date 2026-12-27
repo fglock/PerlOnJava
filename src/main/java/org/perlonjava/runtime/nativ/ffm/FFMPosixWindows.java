@@ -465,9 +465,9 @@ public class FFMPosixWindows implements FFMPosixInterface {
             ensureFdOpsInitialized();
             long rawHandle = (long) winGetOsfHandle.invokeExact(fd);
             MemorySegment handle;
-            if (rawHandle == -1L && fd == 0) {
-                // The JVM may provide stdin as a native process pipe without
-                // registering it in the MSVCRT descriptor table.
+            if (fd == 0) {
+                // The process standard handle tracks redirected stdin. The
+                // CRT descriptor can remain valid while referring elsewhere.
                 handle = (MemorySegment) winGetStdHandle.invokeExact(-10); // STD_INPUT_HANDLE
                 if (handle.address() == 0L || handle.address() == -1L) return false;
             } else {
