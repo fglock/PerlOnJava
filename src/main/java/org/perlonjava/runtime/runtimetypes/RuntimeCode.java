@@ -2514,6 +2514,15 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     || "<anonymous>".equals(active.subName)));
     }
 
+    /** Whether the current Perl call originates in a file-scope code block. */
+    public static boolean isCurrentFileScope() {
+        RuntimeCode active = getActiveCodeAt(0);
+        return active == null || (activeCodeStack().size() <= 1
+                && (active.subName == null || active.subName.isBlank()
+                    || "<anonymous>".equals(active.subName)
+                    || "__ANON__".equals(active.subName)));
+    }
+
     /** True when the current Perl call chain is executing a sort BLOCK comparator. */
     public static boolean hasActiveSortComparator() {
         for (RuntimeCode active : activeCodeStack()) {

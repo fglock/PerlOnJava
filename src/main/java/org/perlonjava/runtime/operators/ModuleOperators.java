@@ -986,7 +986,8 @@ public class ModuleOperators {
             // path without an explicit initial package. Direct require calls
             // carry it from the call site and need the Perl-visible eval frame.
             boolean requiredFileCallerFrame = isRequire
-                    && (runtimeRequire || explicitInitialPackage != null);
+                    && (runtimeRequire || explicitInitialPackage != null)
+                    && RuntimeCode.isCurrentFileScope();
             if (requiredFileCallerFrame) {
                 RuntimeCode.pushRequiredFileCallerFrame(
                         parsedArgs.initialPackage,
