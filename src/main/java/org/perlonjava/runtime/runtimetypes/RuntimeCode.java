@@ -10955,7 +10955,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 RuntimeCode reportedCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
                 if (isAnonymousCallerCode(reportedCode)
                         && pkg.equals(reportedCode.packageName)) {
-                    String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
+                    String callSitePackage = null;
+                    for (int sourceFrameIndex = frame + 1; sourceFrameIndex < stackTraceSize; sourceFrameIndex++) {
+                        String sourcePackage = stackTrace.get(sourceFrameIndex).getFirst();
+                        if (sourcePackage != null && !sourcePackage.isEmpty()
+                                && !sourcePackage.equals(reportedCode.packageName)) {
+                            callSitePackage = sourcePackage;
+                            break;
+                        }
+                    }
+                    if (callSitePackage == null) {
+                        callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
+                    }
                     if (callSitePackage != null && !callSitePackage.isEmpty()) {
                         pkg = callSitePackage;
                     }
