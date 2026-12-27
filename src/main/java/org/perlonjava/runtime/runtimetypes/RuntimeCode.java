@@ -10833,11 +10833,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                             && "required-file-eval".equals(syntheticFrame.get(4))) {
                         if (executingCode != null && isAnonymousCallerCode(executingCode)) {
                             // File-scope blocks are emitted as anonymous CVs.
-                            // Their caller is the synthetic require eval frame.
-                            if (executingCode.packageName != null
-                                    && !executingCode.packageName.isEmpty()) {
-                                syntheticFrame.set(0, executingCode.packageName);
-                            }
+                            // Keep the frame package captured at the require call site: a
+                            // package declaration in the loaded file does not change caller().
                             stackTrace.add(virtualEvalInsertAt(stackTrace), syntheticFrame);
                         } else {
                             // Nested imports must see the required file's
@@ -10966,24 +10963,22 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         for (int sourceFrameIndex = frame + 1;
                                 sourceFrameIndex < stackTraceSize; sourceFrameIndex++) {
                             ArrayList<String> sourceFrame = stackTrace.get(sourceFrameIndex);
+                            if (sourceFrame.size() > 4
+                                    && "required-file-eval".equals(sourceFrame.get(4))) {
+                                callSitePackage = sourceFrame.getFirst();
+                                break;
+                            }
+                        }
+                        for (int sourceFrameIndex = frame + 1;
+                                callSitePackage == null && sourceFrameIndex < stackTraceSize;
+                                sourceFrameIndex++) {
+                            ArrayList<String> sourceFrame = stackTrace.get(sourceFrameIndex);
                             String sourcePackage = sourceFrame.getFirst();
                             if (sourcePackage != null && !sourcePackage.isEmpty()
                                     && !"main".equals(sourcePackage)
                                     && !sourcePackage.equals(reportedCode.packageName)) {
                                 callSitePackage = sourcePackage;
                                 break;
-                            }
-                        }
-                        if (callSitePackage == null) {
-                            for (int sourceFrameIndex = frame + 1;
-                                    sourceFrameIndex < stackTraceSize; sourceFrameIndex++) {
-                                ArrayList<String> sourceFrame = stackTrace.get(sourceFrameIndex);
-                                if (sourceFrame.size() > 4
-                                        && "required-file-eval".equals(sourceFrame.get(4))
-                                        && Objects.equals(sourceFrame.getFirst(), callerFramePackage)) {
-                                    callSitePackage = sourceFrame.getFirst();
-                                    break;
-                                }
                             }
                         }
                     } else {

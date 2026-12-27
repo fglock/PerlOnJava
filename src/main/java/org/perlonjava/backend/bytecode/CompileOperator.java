@@ -1666,6 +1666,7 @@ public class CompileOperator {
                 bytecodeCompiler.emit(Opcodes.REQUIRE);
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(operandReg);
+                bytecodeCompiler.emitInt(node.getBooleanAnnotation("requireFileScope") ? 1 : 0);
                 bytecodeCompiler.lastResultReg = rd;
             }
             case "pos" -> {

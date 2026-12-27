@@ -780,12 +780,14 @@ public class OpcodeHandlerExtended {
 
     /**
      * Execute require operation.
-     * Format: REQUIRE rd rs
+     * Format: REQUIRE rd rs fileScopeCallSite
      */
     public static int executeRequire(int[] bytecode, int pc, RuntimeBase[] registers) {
         int rd = bytecode[pc++];
         int rs = bytecode[pc++];
-        registers[rd] = ModuleOperators.requireAtRuntime((RuntimeScalar) registers[rs]);
+        boolean fileScopeCallSite = bytecode[pc++] != 0;
+        registers[rd] = ModuleOperators.requireAtRuntime(
+                (RuntimeScalar) registers[rs], fileScopeCallSite);
         return pc;
     }
 

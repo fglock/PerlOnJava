@@ -183,15 +183,27 @@ public class ModuleOperators {
      * current package as a fallback (see doFileInPackage above).
      */
     public static RuntimeScalar requireInPackage(RuntimeScalar runtimeScalar, String callerPackage) {
+        return requireInPackage(runtimeScalar, callerPackage, RuntimeCode.isCurrentFileScope());
+    }
+
+    /** JVM-backend require with file-scope information captured at the call site. */
+    public static RuntimeScalar requireInPackage(RuntimeScalar runtimeScalar, String callerPackage,
+                                                  boolean fileScopeCallSite) {
         try (PerlRuntime.Binding ignored = PerlRuntime.current().bind()) {
-            return require(runtimeScalar, callerPackage, true);
+            return require(runtimeScalar, callerPackage, true, fileScopeCallSite);
         }
     }
 
     /** Interpreter runtime require, distinct from compile-time `use` loads. */
     public static RuntimeScalar requireAtRuntime(RuntimeScalar runtimeScalar) {
+        return requireAtRuntime(runtimeScalar, RuntimeCode.isCurrentFileScope());
+    }
+
+    /** Interpreter runtime require with file-scope information captured at the call site. */
+    public static RuntimeScalar requireAtRuntime(RuntimeScalar runtimeScalar,
+                                                  boolean fileScopeCallSite) {
         try (PerlRuntime.Binding ignored = PerlRuntime.current().bind()) {
-            return require(runtimeScalar, null, true);
+            return require(runtimeScalar, null, true, fileScopeCallSite);
         }
     }
 
@@ -259,6 +271,13 @@ public class ModuleOperators {
 
     private static RuntimeBase doFile(RuntimeScalar runtimeScalar, boolean setINC, boolean isRequire, int ctx,
                                       String explicitInitialPackage, boolean runtimeRequire) {
+        return doFile(runtimeScalar, setINC, isRequire, ctx, explicitInitialPackage, runtimeRequire,
+                RuntimeCode.isCurrentFileScope());
+    }
+
+    private static RuntimeBase doFile(RuntimeScalar runtimeScalar, boolean setINC, boolean isRequire, int ctx,
+                                      String explicitInitialPackage, boolean runtimeRequire,
+                                      boolean fileScopeCallSite) {
         List<String> incEntriesChecked = INC_ENTRIES_CHECKED.get();
         incEntriesChecked.clear();
         if (runtimeScalar == null || !runtimeScalar.getDefinedBoolean()
@@ -987,7 +1006,7 @@ public class ModuleOperators {
             // carry it from the call site and need the Perl-visible eval frame.
             boolean requiredFileCallerFrame = isRequire
                     && (runtimeRequire || explicitInitialPackage != null)
-                    && RuntimeCode.isCurrentFileScope();
+                    && fileScopeCallSite;
             if (requiredFileCallerFrame) {
                 RuntimeCode.pushRequiredFileCallerFrame(
                         parsedArgs.initialPackage,
@@ -1160,6 +1179,12 @@ public class ModuleOperators {
 
     private static RuntimeScalar require(RuntimeScalar runtimeScalar, String explicitInitialPackage,
                                          boolean runtimeRequire) {
+        return require(runtimeScalar, explicitInitialPackage, runtimeRequire,
+                RuntimeCode.isCurrentFileScope());
+    }
+
+    private static RuntimeScalar require(RuntimeScalar runtimeScalar, String explicitInitialPackage,
+                                         boolean runtimeRequire, boolean fileScopeCallSite) {
         LAST_LOADED_SCOPE.remove();
         // https://perldoc.perl.org/functions/require
 
@@ -1220,7 +1245,7 @@ public class ModuleOperators {
         // Call doFile with require-specific behavior - set %INC optimistically
         // require always runs in scalar context
         RuntimeBase baseResult = doFile(runtimeScalar, true, true, RuntimeContextType.SCALAR,
-                explicitInitialPackage, runtimeRequire);
+                explicitInitialPackage, runtimeRequire, fileScopeCallSite);
         RuntimeScalar result = baseResult.scalar();
 
         String requireDebug = System.getenv("JPERL_REQUIRE_DEBUG");
