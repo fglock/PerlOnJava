@@ -1022,7 +1022,8 @@ public class SocketIO implements IOHandle {
             datagramErrorPending = true;
             return new RuntimeScalar(data.length());
         } catch (IOException e) {
-            return handleIOException(e, "syswrite operation failed");
+            handleIOException(e, "syswrite operation failed");
+            return scalarUndef;
         }
     }
 
@@ -1364,6 +1365,22 @@ public class SocketIO implements IOHandle {
      * @return true if the option was set successfully, false otherwise
      */
     public boolean setSocketOption(int level, int optname, int value) {
+        if (level == org.perlonjava.runtime.perlmodule.Socket.SOL_SOCKET
+                && optname == org.perlonjava.runtime.perlmodule.Socket.SO_LINGER) {
+            try {
+                if (socketChannel != null) {
+                    socketChannel.setOption(StandardSocketOptions.SO_LINGER, value);
+                    return true;
+                }
+                if (socket != null) {
+                    socket.setSoLinger(value >= 0, Math.max(value, 0));
+                    return true;
+                }
+                return false;
+            } catch (Exception e) {
+                return false;
+            }
+        }
         try {
             // Try to use Java's native socket option support first
             SocketOption<?> javaOption = mapToJavaSocketOption(level, optname);
@@ -1438,7 +1455,13 @@ public class SocketIO implements IOHandle {
                 } else if (javaOption == StandardSocketOptions.SO_SNDBUF) {
                     Integer value = socketChannel.getOption(StandardSocketOptions.SO_SNDBUF);
                     return value != null ? value : 0;
+                } else if (javaOption == StandardSocketOptions.SO_LINGER) {
+                    Integer value = socketChannel.getOption(StandardSocketOptions.SO_LINGER);
+                    return value != null ? value : -1;
                 }
+            }
+            if (javaOption == StandardSocketOptions.SO_LINGER && socket != null) {
+                return socket.getSoLinger();
             }
         } catch (Exception e) {
             // Fall back to manual storage
@@ -1461,6 +1484,7 @@ public class SocketIO implements IOHandle {
         if (level == org.perlonjava.runtime.perlmodule.Socket.SOL_SOCKET) {
             if (optname == org.perlonjava.runtime.perlmodule.Socket.SO_REUSEADDR) return StandardSocketOptions.SO_REUSEADDR;
             if (optname == org.perlonjava.runtime.perlmodule.Socket.SO_KEEPALIVE) return StandardSocketOptions.SO_KEEPALIVE;
+            if (optname == org.perlonjava.runtime.perlmodule.Socket.SO_LINGER) return StandardSocketOptions.SO_LINGER;
             if (optname == org.perlonjava.runtime.perlmodule.Socket.SO_RCVBUF) return StandardSocketOptions.SO_RCVBUF;
             if (optname == org.perlonjava.runtime.perlmodule.Socket.SO_SNDBUF) return StandardSocketOptions.SO_SNDBUF;
         } else if (level == org.perlonjava.runtime.perlmodule.Socket.IPPROTO_TCP) {
