@@ -311,6 +311,22 @@ public class Time {
         return sleepInternal(runtimeScalar, true);
     }
 
+    public static RuntimeScalar sleepNanoseconds(long delay) {
+        RuntimeIO.flushAllHandles();
+        if (delay == 0) {
+            return getScalarInt(0);
+        }
+        long startTime = System.nanoTime();
+        try {
+            TimeUnit.NANOSECONDS.sleep(delay);
+        } catch (InterruptedException e) {
+            long elapsed = System.nanoTime() - startTime;
+            handleInterruptedSleep();
+            return new RuntimeScalar(elapsed);
+        }
+        return new RuntimeScalar(System.nanoTime() - startTime);
+    }
+
     private static RuntimeScalar sleepInternal(RuntimeScalar runtimeScalar, boolean preciseReturn) {
         RuntimeIO.flushAllHandles();
 
@@ -330,18 +346,19 @@ public class Time {
         try {
             TimeUnit.MILLISECONDS.sleep(s);
         } catch (InterruptedException e) {
-            // Sleep was interrupted (likely by alarm())
-            // Process any pending signals through the signal queue
-            PerlSignalQueue.checkPendingSignals();
-            // A queued signal handler may itself change $!. Perl reports the
-            // interrupted sleep errno after dispatching that handler.
-            getGlobalVariable("main::!").set(ErrnoVariable.EAGAIN());
-            // If the signal handler threw an exception (die), it will propagate from checkPendingSignals()
+            handleInterruptedSleep();
         }
         long endTime = System.nanoTime();
         long actualSleepTime = endTime - startTime;
         double sleptSeconds = actualSleepTime / 1_000_000_000.0;
         return new RuntimeScalar(preciseReturn ? sleptSeconds : Math.floor(sleptSeconds));
+    }
+
+    private static void handleInterruptedSleep() {
+        // A queued signal handler may itself change $!. Report the interrupted
+        // sleep errno after dispatching that handler.
+        PerlSignalQueue.checkPendingSignals();
+        getGlobalVariable("main::!").set(ErrnoVariable.EAGAIN());
     }
 
     /**

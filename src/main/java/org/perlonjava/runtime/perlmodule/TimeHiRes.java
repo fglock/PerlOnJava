@@ -3,6 +3,7 @@ package org.perlonjava.runtime.perlmodule;
 import org.perlonjava.runtime.operators.MathOperators;
 import org.perlonjava.runtime.operators.Stat;
 import org.perlonjava.runtime.operators.Time;
+import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeArray;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
@@ -56,9 +57,14 @@ public class TimeHiRes extends PerlModuleBase {
     }
 
     public static RuntimeList nanosleep(RuntimeArray args, int ctx) {
-        return Time.sleepPrecise(
-                MathOperators.divide(args.get(0), new RuntimeScalar(1E9))
-        ).getList();
+        RuntimeScalar argument = args.get(0);
+        double delay = argument.getDouble();
+        if (delay < 0) {
+            return WarnDie.die(new RuntimeScalar("Time::HiRes::nanosleep("
+                    + argument + "): negative time not invented yet"), new RuntimeScalar())
+                    .getList();
+        }
+        return Time.sleepNanoseconds((long) delay).getList();
     }
 
     public static RuntimeList gettimeofday(RuntimeArray args, int ctx) {
