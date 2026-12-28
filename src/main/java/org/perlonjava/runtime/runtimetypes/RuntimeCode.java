@@ -4349,6 +4349,15 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * return values retain their existing identity and DESTROY/refcount timing.
      */
     public static RuntimeBase materializeReturnedIoAliases(RuntimeBase value) {
+        if (value instanceof RuntimeScalar scalar) {
+            int context = currentRawCallContext();
+            if (context == RuntimeContextType.LVALUE || context == RuntimeContextType.LVALUE_LIST) {
+                return value;
+            }
+            RuntimeScalar ioCopy = RuntimeScalar.copyReturnedIoAlias(scalar);
+            return ioCopy == null ? value : ioCopy;
+        }
+
         java.util.List<? extends RuntimeBase> source;
         if (value instanceof RuntimeArray array) source = array.elements;
         else if (value instanceof RuntimeList list) source = list.elements;
