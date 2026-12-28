@@ -1066,12 +1066,15 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     private void markPackageRootedValues(int fromIndex) {
         if (!isPackageGlobalRoot) return;
         for (int i = Math.max(0, fromIndex); i < elements.size(); i++) {
-            RuntimeScalar value = elements.get(i);
-            markPackageRootedValue(value);
-            if (value != null) {
-                value.markPrepopulatedPackageAggregateOwner(this);
-                value.refreshUntrackedReferenceOwner();
-            }
+            markPackageRootedValueAndRefresh(elements.get(i));
+        }
+    }
+
+    private void markPackageRootedValueAndRefresh(RuntimeScalar value) {
+        markPackageRootedValue(value);
+        if (value != null) {
+            value.markPrepopulatedPackageAggregateOwner(this);
+            value.refreshUntrackedReferenceOwner();
         }
     }
 
@@ -1670,20 +1673,53 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         return switch (runtimeArray.type) {
             case PLAIN_ARRAY -> {
                 boolean wasAliased = runtimeArray.elementsAliased;
-                RuntimeArray arr = new RuntimeArray();
-                RuntimeArray.push(arr, value);
-                runtimeArray.elements.addAll(0, arr.elements);
-                runtimeArray.markPackageRootedValues(0);
-                if (wasAliased) {
-                    for (RuntimeScalar elem : arr.elements) {
-                        runtimeArray.markOwnedAliasElement(elem);
-                    }
-                    runtimeArray.elementsAliased = true;
-                } else {
-                    runtimeArray.elementsOwned = true;
-                    runtimeArray.elementsAliased = false;
-                    runtimeArray.ownedAliasElements = null;
+                List<RuntimeScalar> plainCopies = runtimeArray.threadShared
+                        ? null : plainValueCopies(value);
+                if (plainCopies != null) {
+                    runtimeArray.activateBlessedAggregateTrackingFor(plainCopies);
+                    runtimeArray.elements.addAll(0, plainCopies);
+                    runtimeArray.finishPrependedSlots(0, plainCopies.size(), wasAliased);
+                    yield getScalarInt(runtimeArray.elements.size());
                 }
+                RuntimeArray staged = new RuntimeArray();
+                value.addToArray(staged);
+                PerlOwnerSlot.Kind ownerKind = wasAliased
+                        ? PerlOwnerSlot.Kind.SCALAR_CELL : PerlOwnerSlot.Kind.ARRAY_ELEMENT;
+                if (runtimeArray.threadShared) {
+                    // Like push, publish each validated shared slot before
+                    // validating the next so an accepted prefix is retained.
+                    for (int i = 0; i < staged.elements.size(); i++) {
+                        RuntimeScalar element = staged.elements.get(i);
+                        SharedPerlStorage.validateStoredValue(element);
+                        SharedPerlStorage.publishBlessing(element);
+                        if (!wasAliased && runtimeArray.hasDurableElementLifetime()) {
+                            RuntimeScalar.retainUnstashedIoForDurableSlot(element);
+                        }
+                        int index = i;
+                        RuntimeScalar.transitionContainerSlots(
+                                List.of(), element == null ? List.of() : Collections.singletonList(element),
+                                ownerKind, runtimeArray, () -> {
+                                    runtimeArray.lastCellLookupIndex = index;
+                                    runtimeArray.elements.add(index, element);
+                                    runtimeArray.finishPrependedSlots(index, index + 1, wasAliased);
+                                }, null);
+                    }
+                } else {
+                    if (!wasAliased && runtimeArray.hasDurableElementLifetime()) {
+                        for (RuntimeScalar element : staged.elements) {
+                            RuntimeScalar.retainUnstashedIoForDurableSlot(element);
+                        }
+                    }
+                    RuntimeScalar.transitionContainerSlots(
+                            List.of(), staged.elements, ownerKind, runtimeArray, () -> {
+                                // The inserted prefix is already known. Avoid
+                                // a membership search from the old tail.
+                                runtimeArray.lastCellLookupIndex = 0;
+                                runtimeArray.elements.addAll(0, staged.elements);
+                                runtimeArray.finishPrependedSlots(0, staged.elements.size(), wasAliased);
+                            }, null);
+                }
+                staged.elements.clear();
                 yield getScalarInt(runtimeArray.elements.size());
             }
             case AUTOVIVIFY_ARRAY -> {
@@ -1694,6 +1730,23 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
             case READONLY_ARRAY -> throw new PerlCompilerException("Modification of a read-only value attempted");
             default -> throw new IllegalStateException("Unknown array type: " + runtimeArray.type);
         };
+    }
+
+    private void finishPrependedSlots(int start, int end, boolean wasAliased) {
+        if (isPackageGlobalRoot || wasAliased) {
+            for (int index = start; index < end; index++) {
+                RuntimeScalar value = elements.get(index);
+                if (isPackageGlobalRoot) markPackageRootedValueAndRefresh(value);
+                if (wasAliased) markOwnedAliasElement(value);
+            }
+        }
+        if (wasAliased) {
+            elementsAliased = true;
+        } else {
+            elementsOwned = true;
+            elementsAliased = false;
+            ownedAliasElements = null;
+        }
     }
 
     public RuntimeScalar shift() {
