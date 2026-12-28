@@ -13806,8 +13806,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                     CallArguments args,
                                     int callContext) {
         try {
-            return apply(runtimeScalar, subroutineName,
-                    (RuntimeBase) args.toRuntimeArray(), callContext);
+            // Let the general named call materialize the staging array once
+            // so its active frame can recognize the original argument owner.
+            return apply(runtimeScalar, subroutineName, (RuntimeBase) args, callContext);
         } finally {
             args.finish();
         }
