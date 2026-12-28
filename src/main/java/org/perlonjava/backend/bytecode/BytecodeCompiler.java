@@ -10694,6 +10694,15 @@ public class BytecodeCompiler implements Visitor {
     public void visit(ListNode node) {
         // Handle ListNode - represents (expr1, expr2, ...) in Perl
 
+        if (node.getBooleanAnnotation("statementSequence")) {
+            for (int i = 0; i < node.elements.size() - 1; i++) {
+                compileNode(node.elements.get(i), -1, RuntimeContextType.VOID);
+                emit(Opcodes.MORTAL_STATEMENT_FLUSH);
+            }
+            compileNode(node.elements.getLast(), -1, currentCallContext);
+            return;
+        }
+
         // Fast path: empty list
         if (node.elements.isEmpty()) {
             // In SCALAR context, return undef; in LIST context, return empty list

@@ -1318,7 +1318,7 @@ public class StatementResolver {
                             if (bodyHoistedMyDecl != null) hoisted.add(bodyHoistedMyDecl);
                             hoisted.addAll(hoistedMyDecls);
                             hoisted.add(result);
-                            yield new ListNode(hoisted, parser.tokenIndex);
+                            yield foreachModifierSequence(hoisted, parser.tokenIndex);
                         }
                         yield result;
                     }
@@ -1331,7 +1331,7 @@ public class StatementResolver {
                         if (bodyHoistedMyDecl != null) hoisted.add(bodyHoistedMyDecl);
                         hoisted.addAll(hoistedMyDecls);
                         hoisted.add(result);
-                        yield new ListNode(hoisted, parser.tokenIndex);
+                        yield foreachModifierSequence(hoisted, parser.tokenIndex);
                     }
                     yield result;
                 }
@@ -1384,6 +1384,13 @@ public class StatementResolver {
 
         parseStatementTerminator(parser);
         return expression;
+    }
+
+    private static ListNode foreachModifierSequence(List<Node> statements, int tokenIndex) {
+        ListNode sequence = new ListNode(statements, tokenIndex);
+        // Hoisted declarations share the enclosing scope and have no value of their own.
+        sequence.setAnnotation("statementSequence", true);
+        return sequence;
     }
 
     private static boolean isPodDirective(LexerToken token) {
