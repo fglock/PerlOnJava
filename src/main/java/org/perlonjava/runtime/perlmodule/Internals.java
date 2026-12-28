@@ -1327,7 +1327,7 @@ public class Internals extends PerlModuleBase {
                     new RuntimeScalar(op.privateFlags()), new RuntimeScalar(op.first()),
                     new RuntimeScalar(op.sibling()), new RuntimeScalar(op.next()),
                     new RuntimeScalar(op.file() == null ? "-e" : op.file()), new RuntimeScalar(op.line()),
-                    new RuntimeScalar(++identity));
+                    new RuntimeScalar(++identity), new RuntimeScalar(0), new RuntimeScalar(op.other()));
             rows.push(row.createReference());
         }
         return rows.createReference().getList();

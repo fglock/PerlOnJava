@@ -18,7 +18,7 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
 
     /** Links are one-based indices in the tree. Zero denotes the missing operation. */
     public record Operation(String name, String lexical, int privateFlags, int first,
-                            int sibling, int next, String file, int line) {}
+                            int sibling, int next, int other, String file, int line) {}
 
     public static CvOptree fromBody(Node body, ErrorMessageUtil locations) {
         return body == null ? null : new Projector(locations).project(body, "leavesub");
@@ -46,24 +46,18 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
         private final ArrayList<Integer> evaluationOrder = new ArrayList<>();
         private final ErrorMessageUtil locations;
         private boolean branching;
+        private boolean unsupportedFlow;
 
         private Projector(ErrorMessageUtil locations) {
             this.locations = locations;
         }
 
         private CvOptree project(Node body, String root) {
-            add(root, null, 0, body, List.of(body));
-            // Straight-line code has a single evaluation chain. Structural
-            // walking works for branches without approximating their targets.
-            if (!branching) {
-                for (int i = 0; i + 1 < evaluationOrder.size(); i++) {
-                    int current = evaluationOrder.get(i);
-                    Operation op = operations.get(current - 1);
-                    operations.set(current - 1, new Operation(op.name, op.lexical, op.privateFlags,
-                            op.first, op.sibling, evaluationOrder.get(i + 1), op.file, op.line));
-                }
-            }
-            int start = evaluationOrder.size() < 2 ? 1 : evaluationOrder.getFirst();
+            int rootIndex = add(root, null, 0, body, List.of(body));
+            // Some control operations have no projected execution links yet.
+            // Leave their CV's structural tree available without guessing.
+            int start = unsupportedFlow ? evaluationOrder.getFirst() : link(rootIndex, 0);
+
             return new CvOptree(List.copyOf(operations), start, !branching,
                     NEXT_IDENTITY.getAndAdd(operations.size() + 1L));
         }
@@ -80,17 +74,16 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
                 case NumberNode number -> add("const", null, 0, number, List.of());
                 case StringNode string -> add("const", null, 0, string, List.of());
                 case IdentifierNode identifier -> add("const", null, 0, identifier, List.of());
-                case IfNode branch -> emitBranch(branch, "cond_expr",
-                        branch.condition, branch.thenBranch, branch.elseBranch);
+                case IfNode branch -> emitIf(branch);
                 case TernaryOperatorNode conditional -> emitBranch(conditional, "cond_expr",
                         conditional.condition, conditional.trueExpr, conditional.falseExpr);
-                case For1Node loop -> emitBranch(loop, "leaveloop", loop.variable,
+                case For1Node loop -> emitUnsupportedFlow(loop, "leaveloop", loop.variable,
                         loop.list, loop.body, loop.continueBlock);
-                case For3Node loop -> emitBranch(loop, "leaveloop", loop.initialization,
+                case For3Node loop -> emitUnsupportedFlow(loop, "leaveloop", loop.initialization,
                         loop.condition, loop.body, loop.increment, loop.continueBlock);
-                case TryNode attempt -> emitBranch(attempt, "entertrycatch", attempt.tryBlock,
+                case TryNode attempt -> emitUnsupportedFlow(attempt, "entertrycatch", attempt.tryBlock,
                         attempt.catchParameter, attempt.catchBlock, attempt.finallyBlock);
-                case DeferNode defer -> emitBranch(defer, "defer", defer.block);
+                case DeferNode defer -> emitUnsupportedFlow(defer, "defer", defer.block);
                 default -> add("custom", null, 0, node, List.of());
             };
         }
@@ -182,9 +175,60 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
                     ? nonNull(op.right, op.left) : nonNull(op.left, op.right));
         }
 
+        private int emitIf(IfNode branch) {
+            boolean unless = branch.operator.equals("unless");
+            if (branch.elseBranch == null) {
+                return emitBranch(branch, unless ? "or" : "and", branch.condition, branch.thenBranch);
+            }
+            return emitBranch(branch, "cond_expr", branch.condition,
+                    unless ? branch.elseBranch : branch.thenBranch,
+                    unless ? branch.thenBranch : branch.elseBranch);
+        }
+
         private int emitBranch(Node node, String name, Node... children) {
             branching = true;
             return add(name, null, 0, node, nonNull(children));
+        }
+
+        private int emitUnsupportedFlow(Node node, String name, Node... children) {
+            unsupportedFlow = true;
+            return emitBranch(node, name, children);
+        }
+
+        private int link(int index, int continuation) {
+            Operation op = operations.get(index - 1);
+            if (op.name.equals("cond_expr") || op.name.equals("and")
+                    || op.name.equals("or") || op.name.equals("dor")) {
+                int condition = op.first;
+                int alternative = operations.get(condition - 1).sibling;
+                int fallback = alternative == 0 ? 0 : operations.get(alternative - 1).sibling;
+                int other = alternative == 0 ? continuation : link(alternative, continuation);
+                int next = fallback == 0 ? continuation : link(fallback, continuation);
+                setLinks(index, op, next, other);
+                return link(condition, index);
+            }
+            // A sequence is a structural wrapper. Execution continues from
+            // its last statement at the enclosing operation.
+            int next = continuation;
+            if (!op.name.equals("lineseq")) {
+                setLinks(index, op, continuation, 0);
+                next = index;
+            }
+            if (op.first == 0) return next;
+            if (operations.get(op.first - 1).sibling == 0) return link(op.first, next);
+            ArrayList<Integer> children = new ArrayList<>();
+            for (int child = op.first; child != 0; child = operations.get(child - 1).sibling) {
+                children.add(child);
+            }
+            for (int i = children.size() - 1; i >= 0; i--) {
+                next = link(children.get(i), next);
+            }
+            return next;
+        }
+
+        private void setLinks(int index, Operation op, int next, int other) {
+            operations.set(index - 1, new Operation(op.name, op.lexical, op.privateFlags,
+                    op.first, op.sibling, next, other, op.file, op.line));
         }
 
         private int add(String name, String lexical, int privateFlags, Node node, List<Node> children) {
@@ -218,13 +262,13 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
             ErrorMessageUtil.SourceLocation location = locations == null ? null
                     : locations.getSourceLocationAccurate(token);
             operations.set(index - 1, new Operation(name, lexical, privateFlags,
-                    children.isEmpty() ? 0 : children.getFirst(), 0, 0,
+                    children.isEmpty() ? 0 : children.getFirst(), 0, 0, 0,
                     location == null ? "-e" : location.fileName(), location == null ? 0 : location.lineNumber()));
             for (int i = 0; i + 1 < children.size(); i++) {
                 int child = children.get(i);
                 Operation op = operations.get(child - 1);
                 operations.set(child - 1, new Operation(op.name, op.lexical, op.privateFlags,
-                        op.first, children.get(i + 1), op.next, op.file, op.line));
+                        op.first, children.get(i + 1), op.next, op.other, op.file, op.line));
             }
             evaluationOrder.add(index);
             return index;

@@ -573,7 +573,9 @@ package B::OP {
         my ($class, $tree, $index) = @_;
         return B::NULL->new() unless $tree && $index;
         my $row = $tree->[0][$index];
-        $class = $row->[0] eq 'nextstate' ? 'B::COP' : $row->[3] ? 'B::UNOP' : 'B::OP';
+        $class = $row->[0] eq 'nextstate' ? 'B::COP'
+            : $row->[0] =~ /\A(?:cond_expr|and|or|dor)\z/ ? 'B::LOGOP'
+            : $row->[3] ? 'B::UNOP' : 'B::OP';
         return bless { tree => $tree, row => $row, identity => $row->[8],
             file => $row->[6], line => $row->[7], stash => $tree->[1] }, $class;
     }
@@ -614,6 +616,11 @@ package B::OP {
 package B::UNOP {
     our @ISA = ('B::OP');
     sub first { $_[0]->_link(3) }
+}
+
+package B::LOGOP {
+    our @ISA = ('B::UNOP');
+    sub other { $_[0]->_link(10) }
 }
 
 package B::NULL {
