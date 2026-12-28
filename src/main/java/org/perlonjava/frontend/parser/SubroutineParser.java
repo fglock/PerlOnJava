@@ -598,8 +598,9 @@ public class SubroutineParser {
                         // No arguments after class variable
                         arguments = new ListNode(currentIndex);
                     } else {
-                        // Parse remaining arguments
-                        arguments = consumeArgsWithPrototype(parser, "@");
+                        // Parentheses after the invocant group the first argument
+                        // expression within the indirect method's argument list.
+                        arguments = consumeArgsWithPrototype(parser, "@", false);
                     }
                     // Create method call: $classVar->method(args)
                     return makeIndirectCall(parser, classVar, subName, arguments,
