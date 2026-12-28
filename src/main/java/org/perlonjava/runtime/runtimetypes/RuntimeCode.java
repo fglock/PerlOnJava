@@ -10833,8 +10833,17 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                             && "required-file-eval".equals(syntheticFrame.get(4))) {
                         if (executingCode != null && isAnonymousCallerCode(executingCode)) {
                             // File-scope blocks are emitted as anonymous CVs.
-                            // Keep the frame package captured at the require call site: a
-                            // package declaration in the loaded file does not change caller().
+                            // During compile-time import, the parser's eager caller site is
+                            // the package whose file-scope code is currently importing.
+                            CallerStack.CallerInfo callerSite = CallerStack.peek(0);
+                            if (CallerStack.countLazyFromTop(0) == 0
+                                    && callerSite != null && callerSite.packageName() != null
+                                    && !callerSite.packageName().isEmpty()
+                                    && executingCode.packageName != null
+                                    && !executingCode.packageName.isEmpty()
+                                    && !executingCode.packageName.equals(syntheticFrame.getFirst())) {
+                                syntheticFrame.set(0, callerSite.packageName());
+                            }
                             stackTrace.add(virtualEvalInsertAt(stackTrace), syntheticFrame);
                         } else {
                             // Nested imports must see the required file's
