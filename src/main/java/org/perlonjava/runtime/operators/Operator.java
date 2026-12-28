@@ -600,39 +600,23 @@ public class Operator {
 
                 int size = runtimeArray.elements.size();
 
-                int offset;
-                if (!list.isEmpty()) {
-                    RuntimeBase value = list.elements.removeFirst();
-                    offset = value.scalar().getInt();
-                } else {
-                    offset = 0;
+                long requestedOffset = list.isEmpty() ? 0 : spliceArgument(list);
+                long adjustedOffset = requestedOffset < 0 ? requestedOffset + size : requestedOffset;
+                if (adjustedOffset < 0) {
+                    yield WarnDie.die(new RuntimeScalar("Modification of non-creatable array value attempted, subscript "
+                            + requestedOffset), scalarEmptyString).getList();
                 }
 
-                int length;
-                if (!list.elements.isEmpty()) {
-                    RuntimeBase value = list.elements.removeFirst();
-                    length = value.scalar().getInt();
-                } else {
-                    length = size;
+                boolean hasLength = !list.isEmpty();
+                long requestedLength = hasLength ? spliceArgument(list) : size;
+                if (adjustedOffset > size && hasLength) {
+                    WarnDie.warnWithCategory(new RuntimeScalar("splice() offset past end of array"),
+                            scalarEmptyString, "misc");
                 }
-
-                // Handle negative offset
-                if (offset < 0) {
-                    offset = size + offset;
-                }
-
-                // Ensure offset is within bounds
-                if (offset > size) {
-                    offset = size;
-                }
-
-                // Handle negative length
-                if (length < 0) {
-                    length = size - offset + length;
-                }
-
-                // Ensure length is within bounds
-                length = Math.min(length, size - offset);
+                int offset = (int) Math.min(adjustedOffset, size);
+                int remaining = size - offset;
+                int length = requestedLength < 0 ? (int) Math.max(remaining + requestedLength, 0)
+                        : (int) Math.min(requestedLength, remaining);
 
                 // Remove elements — defer refCount decrement for tracked blessed refs.
                 // Only decrement if the array owns the elements' refCounts
@@ -682,6 +666,14 @@ public class Operator {
         };
 
 
+    }
+
+    private static long spliceArgument(RuntimeList list) {
+        RuntimeScalar argument = RuntimeScalar.fetchTiedOnce(list.elements.removeFirst().scalar());
+        if (WarnDie.isUndefinedOperand(argument)) {
+            WarnDie.warnUninitialized(argument, "splice");
+        }
+        return argument.getLong();
     }
 
     public static RuntimeBase reverse(int ctx, RuntimeBase... args) {
