@@ -16,6 +16,9 @@ priorities and future plans.
   ALPN, and protocol options.
 - Reduce singleton foreach overhead and distinguish CPAN startup timeouts from
   test execution timeouts.
+- Index compiled call-site registrations to avoid repeated scans during teardown.
+- Preserve lexical autobox imports, caller frames, piped input, process warnings,
+  and Safe checksum data in additional cases.
 - Show classifications for repeated CPAN failures and recognize path-qualified
   Build failures and Perl-version prerequisite rejections in CPAN logs.
 - Preserve blessed localized filehandles when opening tied stderr relays.
