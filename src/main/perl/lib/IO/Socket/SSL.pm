@@ -158,11 +158,16 @@ sub _upgrade {
     my $port = eval { $self->peerport } || 443;
     my $verify_mode = $opts->{SSL_verify_mode} // ($server ? SSL_VERIFY_NONE : SSL_VERIFY_PEER);
     my $verify_hostname = ($opts->{SSL_verifycn_scheme} // '') ne 'none';
+    my ($cert, $key) = @{$opts}{qw(SSL_cert_file SSL_key_file)};
+    if ($server) {
+        # The empty server name is the default in an SNI credential map.
+        $cert = $cert->{''} if ref($cert) eq 'HASH';
+        $key = $key->{''} if ref($key) eq 'HASH';
+    }
     $SSL_ERROR = '';
     return unless IO::Socket::SSL::_init_ssl_engine(
         $self, $host, $port, $verify_mode, $opts->{SSL_ca_file},
-        $opts->{SSL_ca_path}, $sni, $server, $opts->{SSL_cert_file},
-        $opts->{SSL_key_file}, $verify_hostname
+        $opts->{SSL_ca_path}, $sni, $server, $cert, $key, $verify_hostname
     );
     ${*$self}{_ssl_engine} = 1;
     return 1 if $deferred;
