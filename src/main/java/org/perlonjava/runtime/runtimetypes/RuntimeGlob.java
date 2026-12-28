@@ -151,6 +151,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
     private RuntimeScalar localizedOriginalIO;
     // Local scalar slot for anonymous globs (when globName is null)
     RuntimeScalar scalarSlot;
+    private PerlOwnerSlot generatedScalarSlotOwner;
     // Local array slot for anonymous globs (when globName is null)
     RuntimeArray arraySlot;
     private PerlOwnerSlot generatedArraySlotOwner;
@@ -374,12 +375,36 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         }
     }
 
-    boolean hasGeneratedArraySlotOwner() {
-        return generatedArraySlotOwner != null;
+    private void setGeneratedScalarSlot(RuntimeScalar scalar) {
+        RuntimeScalar previous = scalarSlot;
+        if (previous == scalar && (scalar == null || generatedScalarSlotOwner != null)) return;
+        scalarSlot = scalar;
+        if (scalar != null) {
+            if (generatedScalarSlotOwner == null) {
+                generatedScalarSlotOwner = new PerlOwnerSlot(PerlOwnerSlot.Kind.GLOB_COMPONENT_SLOT);
+            }
+            generatedScalarSlotOwner.acquireGlobComponentIdentity(this, scalar, true);
+            scalar.refreshUntrackedReferenceOwner();
+        } else if (generatedScalarSlotOwner != null) {
+            PerlOwnerSlot owner = generatedScalarSlotOwner;
+            generatedScalarSlotOwner = null;
+            owner.release();
+        }
+        if (previous != null && previous != scalar) {
+            previous.refreshUntrackedReferenceOwner();
+            if (!previous.hasPerlStrongOwnerIdentity() && !MyVarCleanupStack.isRegistered(previous)) {
+                RuntimeScalar.scopeExitCleanup(previous);
+            }
+        }
     }
 
-    void releaseGeneratedArraySlot() {
-        if (hasGeneratedArraySlotOwner()) setGeneratedArraySlot(null);
+    boolean hasGeneratedComponentSlotOwner() {
+        return generatedArraySlotOwner != null || generatedScalarSlotOwner != null;
+    }
+
+    void releaseGeneratedSlots() {
+        if (generatedArraySlotOwner != null) setGeneratedArraySlot(null);
+        if (generatedScalarSlotOwner != null) setGeneratedScalarSlot(null);
     }
 
     private void retainDetachedComponentOwners() {
@@ -737,7 +762,8 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
             return value;
         }
         boolean generatedArraySlot = symbolGensym && value.type == ARRAYREFERENCE;
-        if (!generatedArraySlot) markGlobAsAssigned();
+        boolean generatedScalarAlias = symbolGensym && value.type == REFERENCE;
+        if (!generatedArraySlot && !generatedScalarAlias) markGlobAsAssigned();
 
         switch (value.type) {
             case TIED_SCALAR:
@@ -1114,12 +1140,16 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                         && ClassRegistry.isClass(NameNormalizer.getBlessStr(blessId))) {
                     throw new PerlCompilerException("Can't assign reference to OBJECT into a GLOB");
                 }
-                if (value.value instanceof RuntimeScalar) {
+                if (value.value instanceof RuntimeScalar scalar) {
+                    if (symbolGensym) {
+                        setGeneratedScalarSlot(scalar);
+                        return value;
+                    }
                     // Update all glob aliases so that earlier `*A = *B`
                     // (which makes A and B share their SCALAR slot) keeps both
                     // names pointing at the new aliased scalar after `*A = \$x`.
                     for (String aliasedName : GlobalVariable.getGlobAliasGroup(this.globName)) {
-                        GlobalVariable.aliasGlobalScalarSlot(aliasedName, (RuntimeScalar) value.value);
+                        GlobalVariable.aliasGlobalScalarSlot(aliasedName, scalar);
                     }
                     // Perl imports the slot (for strict vars) only when the assignment comes
                     // from another package, e.g. Exporter's `*{"caller::NAME"} = \$x`.
@@ -2192,7 +2222,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
      * @return The current RuntimeGlob instance after undefining its elements.
      */
     public RuntimeGlob undefine() {
-        releaseGeneratedArraySlot();
+        releaseGeneratedSlots();
         if (namespaceMove != null) {
             releaseDetachedComponentsIfUnowned();
             return this;

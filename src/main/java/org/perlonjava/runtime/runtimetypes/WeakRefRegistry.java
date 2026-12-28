@@ -320,7 +320,7 @@ public class WeakRefRegistry {
             code.releasePadConstantsForUntrackedOwnerSlot();
             code.finishActiveCodeOwnerRelease();
         }
-        if (referent instanceof RuntimeGlob glob && glob.hasGeneratedArraySlotOwner()
+        if (referent instanceof RuntimeGlob glob && glob.hasGeneratedComponentSlotOwner()
                 && !glob.isRefCountTracked() && !glob.isPerlDestroyed()
                 && PerlRuntime.currentOrNull() != null && !glob.hasCurrentPerlStorageOwner()) {
             DestroyDispatch.callDestroy(glob);
