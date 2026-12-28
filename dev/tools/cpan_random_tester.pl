@@ -2203,6 +2203,7 @@ sub persist_module_results {
 
                 if ($fail_modules{$mod}) {
                     $fail_modules{$mod} = $r;
+                    push @events, sprintf "  - FAIL    %-38s [%s]", $mod, categorize_error($r);
                     push @diagnostics, {
                         kind => 'FAIL', result => $r,
                         target_module => $target_module, source_log => $source_log_path,
