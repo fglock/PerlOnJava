@@ -402,8 +402,15 @@ public class EmitSubroutine {
             if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("Generated class env:  " + Arrays.toString(newEnv));
             RuntimeCode.registerAnonymousSub(
                     subCtx.javaClassInfo.javaClassName, generatedClass); // Cache the class
+            Set<String> packageAliasCaptures = new HashSet<>();
+            for (SymbolTable.SymbolEntry entry : visibleVariables.values()) {
+                if ("our".equals(entry.decl()) && (entry.perlPackage() == null
+                        || !entry.perlPackage().startsWith("PerlOnJava::_BEGIN_"))) {
+                    packageAliasCaptures.add(entry.name());
+                }
+            }
             org.perlonjava.frontend.analysis.CvOptree.registerClass(
-                    generatedClass, node.block, ctx.errorUtil);
+                    generatedClass, node.block, ctx.errorUtil, packageAliasCaptures);
             RuntimeCode.registerDisabledWarnings(
                     subCtx.javaClassInfo.javaClassName,
                     newSymbolTable.getDisabledWarningCategories());

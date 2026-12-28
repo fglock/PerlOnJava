@@ -198,7 +198,7 @@ public class Internals extends PerlModuleBase {
         if (code.closedOverVariables != null) {
             for (Map.Entry<String, RuntimeBase> entry : code.closedOverVariables.entrySet()) {
                 RuntimeBase captured = entry.getValue();
-                if (captured != null) {
+                if (captured != null && isLexicalCapture(code, entry.getKey())) {
                     result.put(entry.getKey(), captured.createReference());
                 }
             }
@@ -210,7 +210,7 @@ public class Internals extends PerlModuleBase {
                     int capturedIndex = entry.getValue() - 3;
                     if (capturedIndex >= 0 && capturedIndex < interpreted.capturedVars.length) {
                         RuntimeBase captured = interpreted.capturedVars[capturedIndex];
-                        if (captured != null) {
+                        if (captured != null && isLexicalCapture(code, entry.getKey())) {
                             result.put(entry.getKey(), captured.createReference());
                         }
                     }
@@ -229,7 +229,7 @@ public class Internals extends PerlModuleBase {
                 try {
                     field.trySetAccessible();
                     RuntimeBase captured = (RuntimeBase) field.get(closure);
-                    if (captured != null) {
+                    if (captured != null && isLexicalCapture(code, field.getName())) {
                         result.put(field.getName(), captured.createReference());
                     }
                 } catch (IllegalAccessException e) {
@@ -239,6 +239,10 @@ public class Internals extends PerlModuleBase {
             }
         }
         return result.createAnonymousReference().getList();
+    }
+
+    private static boolean isLexicalCapture(RuntimeCode code, String name) {
+        return code.cvOptree == null || !code.cvOptree.packageAliasCaptures().contains(name);
     }
 
     /** Return the lexicals known to a CV, using live refs for captures. */

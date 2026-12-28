@@ -8,12 +8,14 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** A structural projection of a compiled CV's Perl operations, shared by both backends. */
 public record CvOptree(List<Operation> operations, int start, boolean linear, long identityBase,
-                       List<CaptureSource> captureSources, Map<Integer, CallSite> callSites) {
+                       List<CaptureSource> captureSources, Map<Integer, CallSite> callSites,
+                       Set<String> packageAliasCaptures) {
     private static final AtomicLong NEXT_IDENTITY = new AtomicLong();
     private static final Map<Class<?>, CvOptree> COMPILED_TREES =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -32,16 +34,28 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
     public record CallSite(int statement, int entersub) {}
 
     public static CvOptree fromBody(Node body, ErrorMessageUtil locations) {
-        return body == null ? null : new Projector(locations).project(body, "leavesub");
+        return fromBody(body, locations, Set.of());
+    }
+
+    public static CvOptree fromBody(Node body, ErrorMessageUtil locations,
+                                    Set<String> packageAliasCaptures) {
+        return body == null ? null
+                : new Projector(locations).project(body, "leavesub", packageAliasCaptures);
     }
 
     public static CvOptree fromMainBody(Node body, ErrorMessageUtil locations) {
-        return body == null ? null : new Projector(locations).project(body, "leave");
+        return body == null ? null : new Projector(locations).project(body, "leave", Set.of());
     }
 
     public static void registerClass(Class<?> owner, Node body, ErrorMessageUtil locations) {
-        CvOptree tree = fromBody(body, locations);
-        if (tree != null) COMPILED_TREES.put(owner, tree);
+        registerClass(owner, body, locations, Set.of());
+    }
+
+    public static void registerClass(Class<?> owner, Node body, ErrorMessageUtil locations,
+                                     Set<String> packageAliasCaptures) {
+        if (body != null) {
+            COMPILED_TREES.put(owner, fromBody(body, locations, packageAliasCaptures));
+        }
     }
 
     public static CvOptree forClass(Class<?> owner) {
@@ -67,7 +81,7 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
             this.locations = locations;
         }
 
-        private CvOptree project(Node body, String root) {
+        private CvOptree project(Node body, String root, Set<String> packageAliasCaptures) {
             bodyToken = body.getIndex();
             int rootIndex = add(root, null, 0, body, List.of(body));
             // Some control operations have no projected execution links yet.
@@ -75,7 +89,8 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
             int start = unsupportedFlow ? evaluationOrder.getFirst() : link(rootIndex, 0);
 
             return new CvOptree(List.copyOf(operations), start, !branching,
-                    NEXT_IDENTITY.getAndAdd(operations.size() + 1L), List.copyOf(captureSources), Map.copyOf(callSites));
+                    NEXT_IDENTITY.getAndAdd(operations.size() + 1L), List.copyOf(captureSources),
+                    Map.copyOf(callSites), Set.copyOf(packageAliasCaptures));
         }
 
         private int emit(Node node, int privateFlags) {

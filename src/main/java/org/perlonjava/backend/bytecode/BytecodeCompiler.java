@@ -8094,12 +8094,13 @@ public class BytecodeCompiler implements Visitor {
             packedRegistry.put(closureVarNames.get(i), 3 + i);
         }
 
+        Map<String, String> capturedDeclarations = collectVariableDeclarations(closureVarNames);
         BytecodeCompiler subCompiler = new BytecodeCompiler(
                 this.sourceName,
                 node.getIndex(),
                 this.errorUtil,
                 packedRegistry,
-                collectVariableDeclarations(closureVarNames),
+                capturedDeclarations,
                 collectOurVariablePackages(closureVarNames)
         );
         if (this.gotoLabelsInsideDefer != null && !this.gotoLabelsInsideDefer.isEmpty()) {
@@ -8128,7 +8129,8 @@ public class BytecodeCompiler implements Visitor {
         // Step 3: Compile the subroutine body. Captured variables resolve directly
         // through the packed registers instead of a copied synthetic global cell.
         InterpretedCode subCode = subCompiler.compile(node.block);
-        subCode.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(node.block, errorUtil);
+        subCode.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(
+                node.block, errorUtil, capturedDeclarations.keySet());
         subCode.lexicalHints = definitionLexicalHints;
         subCode.futureAsyncAwaitSub = node.getBooleanAnnotation("futureAsyncAwaitSub");
         subCode.futureAsyncAwaitFutureClass =
@@ -8230,12 +8232,13 @@ public class BytecodeCompiler implements Visitor {
             parentRegistry.put(closureVarNames.get(i), 3 + i);
         }
 
+        Map<String, String> capturedDeclarations = collectVariableDeclarations(closureVarNames);
         BytecodeCompiler subCompiler = new BytecodeCompiler(
                 this.sourceName,
                 node.getIndex(),
                 this.errorUtil,
                 parentRegistry,  // Pass parent variable registry for nested closure support
-                collectVariableDeclarations(closureVarNames),
+                capturedDeclarations,
                 collectOurVariablePackages(closureVarNames)
         );
         // The parentRegistry constructor sets isEvalString=true (for eval STRING closures),
@@ -8272,7 +8275,8 @@ public class BytecodeCompiler implements Visitor {
         // Step 4: Compile the subroutine body
         // Sub-compiler will use parentRegistry to resolve captured variables
         InterpretedCode subCode = subCompiler.compile(node.block);
-        subCode.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(node.block, errorUtil);
+        subCode.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(
+                node.block, errorUtil, capturedDeclarations.keySet());
         // A compiled anonymous sub has a body just like a named definition.
         // Keep this distinct from unresolved named forward declarations: B::CV
         // uses the flag to decide whether START is available.
