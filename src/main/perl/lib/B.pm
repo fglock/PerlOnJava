@@ -20,7 +20,7 @@ our $VERSION = '1.88';
 
 # Export functionality
 use Exporter 'import';
-our @EXPORT_OK = qw(svref_2object class perlstring walksymtable ppname OPf_KIDS
+our @EXPORT_OK = qw(svref_2object class perlstring safename walksymtable ppname OPf_KIDS
     main_cv main_root main_start CVf_ANON CVf_CONST SVf_IOK SVf_NOK SVf_POK
     SVf_IVisUV SVp_IOK SVp_NOK SVp_POK);
 our %EXPORT_TAGS = (
@@ -202,6 +202,7 @@ package B::CV {
             # package name is no longer a valid CvSTASH.  Forward-reference
             # metadata must not restore that detached package name.
             if (defined $forward_pkg && length $forward_pkg && !$self->{_pkg_anonymous}) {
+                $self->{_gv_package} = $self->{_pkg_name};
                 $self->{_pkg_name} = $forward_pkg;
             }
         }
@@ -210,7 +211,7 @@ package B::CV {
     sub GV {
         my $self = shift;
         $self->_introspect;
-        return B::GV->new($self->{_sub_name}, $self->{_pkg_name}, $self->{ref});
+        return B::GV->new($self->{_sub_name}, $self->{_gv_package} // $self->{_pkg_name}, $self->{ref});
     }
     
     sub STASH {
@@ -267,6 +268,8 @@ package B::CV {
         my ($self) = @_;
         my $tree = $self->_optree;
         return B::OP->_at($tree, 1) if $tree;
+        my $code = $self->{ref};
+        return B::NULL->new() unless defined($code) && defined(&$code);
         return B::OP->new();
     }
 
@@ -360,6 +363,8 @@ package B::GV {
         return $self->{name};
     }
     
+    sub SAFENAME { B::safename($_[0]->NAME) }
+
     sub STASH {
         my $self = shift;
         return B::STASH->new($self->{package});
@@ -797,6 +802,13 @@ sub perlstring {
     $str =~ s/([\x{100}-\x{10ffff}])/sprintf("\\x{%x}", ord($1))/ge;
     
     return qq{"$str"};
+}
+
+sub safename {
+    my ($name) = @_;
+    $name =~ s/^\c?/^?/
+        or $name =~ s/^([\cA-\cZ\c\\c[\c]\c_\c^])/"^" . chr(utf8::unicode_to_native(64 ^ ord($1)))/e;
+    return $name;
 }
 
 # Return the quoted string value used by B for regexps and other scalars.
