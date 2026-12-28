@@ -367,10 +367,12 @@ public final class UUID extends PerlModuleBase {
         RuntimeScalar input = args.get(0);
         if (input.isString()) {
             byte[] bytes = scalarBytes(input);
-            if (bytes.length >= SIZE) {
-                String text = format(bytes);
-                args.get(1).set(new RuntimeScalar(uppercase ? text.toUpperCase(Locale.ROOT) : text));
+            if (bytes.length < SIZE) {
+                // Format a full UUID from the supplied bytes with a zero-filled tail.
+                bytes = Arrays.copyOf(bytes, SIZE);
             }
+            String text = format(bytes);
+            args.get(1).set(new RuntimeScalar(uppercase ? text.toUpperCase(Locale.ROOT) : text));
         }
         return new RuntimeList();
     }

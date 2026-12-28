@@ -579,8 +579,9 @@ persistent state.
 =head1 PERLONJAVA PORT
 
 The bundled Java implementation provides the original Perl interface without
-compiling XS. C<unparse> and its case variants leave the output alone when
-the input has fewer than 16 bytes. Persistence uses a regular file and
+compiling XS. It reads the clock directly from the JVM.
+C<unparse> and its case variants pad binary strings shorter than 16 bytes
+with zero bytes. Persistence uses a regular file and
 ignores a final path component that is a symbolic link. PerlOnJava does
 not provide a native C<fork>, so a child-process runtime cannot inherit
 the generator state through C<fork>.
