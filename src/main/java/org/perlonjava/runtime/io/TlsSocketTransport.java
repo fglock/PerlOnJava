@@ -1,5 +1,8 @@
 package org.perlonjava.runtime.io;
 
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x500.style.BCStyle;
+import org.bouncycastle.asn1.x500.style.IETFUtils;
 import org.bouncycastle.est.jcajce.JsseDefaultHostnameAuthorizer;
 
 import javax.net.ssl.SSLEngine;
@@ -9,6 +12,8 @@ import javax.net.ssl.SSLSession;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SocketChannel;
+import java.security.cert.CertificateParsingException;
+import java.security.cert.X509Certificate;
 import java.util.Set;
 
 /** Drives JSSE over the socket's existing selectable TCP channel. */
@@ -20,6 +25,7 @@ final class TlsSocketTransport {
     private final SocketChannel channel;
     private final SSLEngine engine;
     private final String peerIdentity;
+    private final boolean ipCommonName;
     private final ByteBuffer empty = ByteBuffer.allocate(0);
     // Ciphertext input and plaintext output are in write mode between calls.
     private ByteBuffer encryptedIn;
@@ -34,10 +40,11 @@ final class TlsSocketTransport {
     private byte[] unacknowledgedWrite;
     private IOException failure;
 
-    TlsSocketTransport(SocketChannel channel, SSLEngine engine, String peerIdentity) {
+    TlsSocketTransport(SocketChannel channel, SSLEngine engine, String peerIdentity, boolean ipCommonName) {
         this.channel = channel;
         this.engine = engine;
         this.peerIdentity = peerIdentity;
+        this.ipCommonName = ipCommonName;
         SSLSession session = engine.getSession();
         encryptedIn = ByteBuffer.allocate(session.getPacketBufferSize());
         encryptedOut = ByteBuffer.allocate(session.getPacketBufferSize());
@@ -77,13 +84,7 @@ final class TlsSocketTransport {
                     if (engine.isInboundDone() || engine.isOutboundDone()) {
                         throw new SSLException("TLS connection closed during handshake");
                     }
-                    // JSSE can validate the SNI name before the configured
-                    // peer host. Check the reference identity independently
-                    // when the application supplied a different SNI name.
-                    if (peerIdentity != null && !new JsseDefaultHostnameAuthorizer(Set.of())
-                            .verified(peerIdentity, engine.getSession())) {
-                        throw new SSLException("Certificate hostname does not match " + peerIdentity);
-                    }
+                    verifyPeerIdentity();
                     established = true;
                 }
             }
@@ -92,6 +93,36 @@ final class TlsSocketTransport {
             failure = e;
             throw e;
         }
+    }
+
+    private void verifyPeerIdentity() throws IOException {
+        // JSSE may validate an explicit SNI name before the reference host.
+        // For Perl IP schemes, validate the address after JSSE validates the chain.
+        if (peerIdentity == null || new JsseDefaultHostnameAuthorizer(Set.of())
+                .verified(peerIdentity, engine.getSession())) {
+            return;
+        }
+        if (ipCommonName && engine.getSession().getPeerCertificates()[0] instanceof X509Certificate certificate
+                && hasExactIpCommonName(certificate)) {
+            return;
+        }
+        throw new SSLException("Certificate hostname does not match " + peerIdentity);
+    }
+
+    private boolean hasExactIpCommonName(X509Certificate certificate) throws SSLException {
+        try {
+            // Keep an explicit alternative name authoritative. The legacy
+            // Perl scheme applies only to a literal address in a CN-only cert.
+            if (certificate.getSubjectAlternativeNames() != null) {
+                return false;
+            }
+        } catch (CertificateParsingException e) {
+            throw new SSLException("Invalid certificate subject alternative names", e);
+        }
+        var subject = X500Name.getInstance(certificate.getSubjectX500Principal().getEncoded());
+        var names = subject.getRDNs(BCStyle.CN);
+        return names.length == 1 && !names[0].isMultiValued()
+                && peerIdentity.equals(IETFUtils.valueToString(names[0].getFirst().getValue()));
     }
 
     synchronized int read(ByteBuffer target) throws IOException {

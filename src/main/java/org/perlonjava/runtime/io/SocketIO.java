@@ -421,10 +421,14 @@ public class SocketIO implements IOHandle {
     }
 
     public void installTls(SSLEngine engine, String peerIdentity) throws IOException {
+        installTls(engine, peerIdentity, false);
+    }
+
+    public void installTls(SSLEngine engine, String peerIdentity, boolean ipCommonName) throws IOException {
         if (socketChannel == null || !socketChannel.isConnected() || isTls()) {
             throw new SSLException("TLS upgrade requires a connected TCP channel");
         }
-        tlsTransport = new TlsSocketTransport(socketChannel, engine, peerIdentity);
+        tlsTransport = new TlsSocketTransport(socketChannel, engine, peerIdentity, ipCommonName);
     }
 
     public int continueTls() throws IOException {

@@ -10,6 +10,7 @@ import javax.net.ssl.*;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.net.InetAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
@@ -148,7 +149,7 @@ public class IOSocketSSL extends PerlModuleBase {
             boolean server = args.get(7).getBoolean();
             String cert = optionalString(args.get(8));
             String key = optionalString(args.get(9));
-            boolean verifyHostname = args.get(10).getBoolean();
+            String verifyScheme = args.get(10).toString();
             if (key == null) {
                 key = cert;
             }
@@ -184,6 +185,7 @@ public class IOSocketSSL extends PerlModuleBase {
             engine.setUseClientMode(!server);
             SSLParameters params = engine.getSSLParameters();
             String separatePeerIdentity = null;
+            boolean ipCommonName = false;
             if (server) {
                 if ((verifyMode & 2) != 0) {
                     params.setNeedClientAuth(true);
@@ -196,20 +198,34 @@ public class IOSocketSSL extends PerlModuleBase {
                 } else {
                     params.setServerNames(java.util.List.of());
                 }
-                boolean checkIdentity = verifyMode != 0 && verifyHostname;
+                boolean checkIdentity = verifyMode != 0 && !verifyScheme.equals("none");
+                ipCommonName = checkIdentity && allowsIpCommonName(host, verifyScheme);
                 // An empty string clears Netty's client-context default.
-                // JSSE leaves the previous algorithm in place for null.
-                params.setEndpointIdentificationAlgorithm(checkIdentity ? "HTTPS" : "");
-                if (checkIdentity && !params.getServerNames().isEmpty() && !host.equalsIgnoreCase(sni)) {
+                // The Perl IP identity check runs after JSSE validates the chain.
+                params.setEndpointIdentificationAlgorithm(checkIdentity && !ipCommonName ? "HTTPS" : "");
+                if (ipCommonName || (checkIdentity && !params.getServerNames().isEmpty()
+                        && !host.equalsIgnoreCase(sni))) {
                     separatePeerIdentity = host;
                 }
             }
             engine.setSSLParameters(params);
-            socket.installTls(engine, separatePeerIdentity);
+            socket.installTls(engine, separatePeerIdentity, ipCommonName);
             return new RuntimeScalar(1).getList();
         } catch (Exception e) {
             setSSLError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
             return new RuntimeScalar(0).getList();
+        }
+    }
+
+    private static boolean allowsIpCommonName(String host, String scheme) {
+        if (!scheme.equals("default") && !scheme.equals("http") && !scheme.equals("www")) {
+            return false;
+        }
+        try {
+            InetAddress.ofLiteral(host);
+            return scheme.equals("default") || !host.contains(":");
+        } catch (IllegalArgumentException e) {
+            return false;
         }
     }
 
