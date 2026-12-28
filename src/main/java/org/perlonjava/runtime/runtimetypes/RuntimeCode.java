@@ -6431,6 +6431,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
     }
 
+    /** The anonymous CV templates already owned directly by this CV's optree. */
+    public List<RuntimeCode> getAnonymousCvPadTemplates() {
+        ArrayList<RuntimeCode> templates = new ArrayList<>();
+        for (Object key : codeTemplateOwnerSlots.keySet()) {
+            if (key instanceof RuntimeCode template && template.isOptreeCodeTemplate
+                    && (template.subName == null || "__ANON__".equals(template.subName))) {
+                templates.add(template);
+            }
+        }
+        return templates;
+    }
+
     /** Bind an anonymous code literal to the currently executing optree. */
     public static RuntimeScalar retainActiveOptreeCodeTemplate(
             RuntimeScalar codeReference, boolean reuseIdentity) {

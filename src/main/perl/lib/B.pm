@@ -304,6 +304,10 @@ package B::CV {
         my $pad = PadWalker::peek_sub($self->{ref});
         my @names = PadWalker::_ordered_pad_names($pad);
         my @cells = (B::SPECIAL->new(0), map { B::svref_2object($pad->{$_}) } @names[1 .. $#names]);
+        for my $template (Internals::jperl_cv_anonymous_pad($self->{ref})) {
+            push @names, '&';
+            push @cells, B::CV->new($template);
+        }
         return B::PADLIST->new(B::PADNAMELIST->new(\@names), B::AV->_from_pad(\@cells));
     }
 

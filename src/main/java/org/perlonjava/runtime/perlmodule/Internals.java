@@ -64,6 +64,7 @@ public class Internals extends PerlModuleBase {
             internals.registerMethod("jperl_cv_start_location", "jperlCvStartLocation", "$");
             internals.registerMethod("jperl_cv_start_identity", "jperlCvStartIdentity", "$");
             internals.registerMethod("jperl_cv_optree", "jperlCvOptree", "$");
+            internals.registerMethod("jperl_cv_anonymous_pad", "jperlCvAnonymousPad", "$");
             internals.registerMethod("jperl_main_cv", "jperlMainCv", "");
             internals.registerMethod("jperl_cv_end_location", "jperlCvEndLocation", "$");
             internals.registerMethod("jperl_cv_backend", "jperlCvBackend", "$");
@@ -1330,6 +1331,17 @@ public class Internals extends PerlModuleBase {
             rows.push(row.createReference());
         }
         return rows.createReference().getList();
+    }
+
+    public static RuntimeList jperlCvAnonymousPad(RuntimeArray args, int ctx) {
+        if (args.isEmpty() || !(args.get(0).value instanceof RuntimeCode code)) {
+            return new RuntimeList();
+        }
+        RuntimeList templates = new RuntimeList();
+        for (RuntimeCode template : code.getAnonymousCvPadTemplates()) {
+            templates.elements.add(new RuntimeScalar(template));
+        }
+        return templates;
     }
 
     /** Return the source location of the last statement in a coderef body. */
