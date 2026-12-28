@@ -1,0 +1,10 @@
+---
+comment: |
+  Text-Summarizer 2.01 declares its own version as the Module::Build minimum.
+  Apply the author's corrected minimum from upstream commit
+  4ec6890f8d3ff413ec874234a8dcce34972acd49 to Build.PL and the release metadata.
+  https://github.com/faelin/text-summarizer/commit/4ec6890f8d3ff413ec874234a8dcce34972acd49
+match:
+  distribution: "^.*/Text-Summarizer-2\\.01\\.tar\\.gz$"
+patches:
+  - "Text-Summarizer/ModuleBuildPrerequisite.patch"

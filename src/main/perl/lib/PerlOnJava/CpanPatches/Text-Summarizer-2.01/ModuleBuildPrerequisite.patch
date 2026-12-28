@@ -1,0 +1,30 @@
+--- Build.PL.orig
++++ Build.PL
+@@ -26,4 +26,4 @@
+         },
+     },
+-    configure_requires => { 'Module::Build' => 2.01 }
++    configure_requires => { 'Module::Build' => 0.4229 }
+ );
+--- META.json.orig
++++ META.json
+@@ -16,7 +16,7 @@
+    "prereqs" : {
+       "configure" : {
+          "requires" : {
+-            "Module::Build" : "2.01"
++            "Module::Build" : "0.4229"
+          }
+       },
+       "runtime" : {
+--- META.yml.orig
++++ META.yml
+@@ -4,7 +4,7 @@
+   - 'Faelin Landy <faelin.landy@gmail.com>'
+ build_requires: {}
+ configure_requires:
+-  Module::Build: '2.01'
++  Module::Build: '0.4229'
+ dynamic_config: 1
+ generated_by: 'Module::Build version 0.421, CPAN::Meta::Converter version 2.143240'
+ license: perl

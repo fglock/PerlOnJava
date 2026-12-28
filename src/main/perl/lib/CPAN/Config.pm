@@ -88,6 +88,7 @@ sub _bootstrap_prefs {
         'Char-Windows1258.yml'           => 'PerlOnJava/CpanDistroprefs/Char-Windows1258.yml',
         'MooseX-BetterAnonNames.yml'     => 'PerlOnJava/CpanDistroprefs/MooseX-BetterAnonNames.yml',
         'Text-Markdown.yml'             => 'PerlOnJava/CpanDistroprefs/Text-Markdown.yml',
+        'Text-Summarizer.yml'           => 'PerlOnJava/CpanDistroprefs/Text-Summarizer.yml',
         'UUID-Tiny.yml'                 => 'PerlOnJava/CpanDistroprefs/UUID-Tiny.yml',
         'MooX-ClassAttribute.yml'       => 'PerlOnJava/CpanDistroprefs/MooX-ClassAttribute.yml',
         'Locale-CLDR.yml'                => 'PerlOnJava/CpanDistroprefs/Locale-CLDR.yml',
@@ -369,6 +370,8 @@ sub _bootstrap_patches {
           'PerlOnJava/CpanPatches/MooseX-TraitFor-Meta-Class-BetterAnonClassNames-0.002003/NoAutobox.patch' ],
         [ 'Text-Markdown/BoundedBalancedPatterns.patch',
           'PerlOnJava/CpanPatches/Text-Markdown-1.000031/BoundedBalancedPatterns.patch' ],
+        [ 'Text-Summarizer/ModuleBuildPrerequisite.patch',
+          'PerlOnJava/CpanPatches/Text-Summarizer-2.01/ModuleBuildPrerequisite.patch' ],
         [ 'Amazon-DynamoDB/LazyLoadApiVersion.patch',
           'PerlOnJava/CpanPatches/Amazon-DynamoDB-0.25/LazyLoadApiVersion.patch' ],
     );
