@@ -10969,10 +10969,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // logical caller frame.
             int interpreterEvalFramesBefore = currentFrameIsInterpreter
                     ? countInterpreterVirtualEvalFramesBefore(stackTrace, originalFrame) : 0;
-            int trackedActiveCodeFrame = activeCodeFrameForCaller(
-                    result.firstFrameFromInterpreter()
-                            ? Math.max(0, originalFrame - interpreterEvalFramesBefore)
-                            : trackedOriginalFrame);
+            int trackedLogicalCodeFrame = result.firstFrameFromInterpreter()
+                    ? Math.max(0, originalFrame - interpreterEvalFramesBefore)
+                    : trackedOriginalFrame;
+            int trackedActiveCodeFrame = activeCodeFrameForCaller(trackedLogicalCodeFrame);
             if (isEvalStringImplementationFrame(locationFrameInfo)
                     && locationFrameInfo.size() > 3
                     && "(eval)".equals(locationFrameInfo.get(3))) {
@@ -11027,7 +11027,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 }
                 res.add(new RuntimeScalar(normalizeCallerPackage(pkg)));
             } else {
-                int trackedArgsFrame = Math.max(0, argsFrame - syntheticOwnSubFramesBefore);
+                int trackedArgsFrame = callerFrameIncludingHiddenNativeFrames(
+                        Math.max(0, argsFrame - syntheticOwnSubFramesBefore));
                 String pkg = callerFramePackage;
                 String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
                 RuntimeCode reportedCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
@@ -11055,12 +11056,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 if (isCarpStackActive() && isDestroyActiveOnStack()
                         && trackedActiveCodeFrame >= 0) {
                     String carpCallSitePackage = getCallerPackageAtCallerFrame(
-                            trackedActiveCodeFrame + 1);
+                            activeCodeFrameForCaller(trackedLogicalCodeFrame + 1));
                     if (carpCallSitePackage != null && !carpCallSitePackage.isEmpty()) {
                         pkg = carpCallSitePackage;
                     }
                 }
-                RuntimeCode callSiteOwner = activeCodeAtCallerFrame(trackedActiveCodeFrame + 1);
+                RuntimeCode callSiteOwner = activeCodeAtCallerFrame(
+                        activeCodeFrameForCaller(trackedLogicalCodeFrame + 1));
                 if (callSiteOwner != null && callSiteOwner.isQuotedRegexCallback) {
                     // Calls made by a qr// callback are compiled from the
                     // regex fragment's private token stream. Use the lexical
@@ -11190,6 +11192,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 }
 
                 RuntimeCode activeCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
+                if (activeCode != null && !previousFrameIsEval && !virtualEvalFrame
+                        && callerFrameIncludingHiddenNativeFrames(trackedLogicalCodeFrame)
+                                != trackedLogicalCodeFrame) {
+                    // The formatted stack omits native provider code. Use
+                    // the visible CV at this depth for its Perl sub name.
+                    String activeName = callerSubNameForCode(activeCode);
+                    if (activeName != null) subName = activeName;
+                }
                 if (currentFrameIsInterpreter && (frameSubName == null || frameSubName.isEmpty())
                         && !currentFrameIsVirtualEval && !currentFrameIsEvalString
                         && isAnonymousCallerCode(activeCode)) {
@@ -11438,7 +11448,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 // (e.g., top-level code, eval frames).
                 boolean evalCallerFrame = subName != null
                         && (subName.equals("(eval)") || subName.endsWith("::(eval)"));
-                Boolean hasArgsFromStack = getHasArgsAt(trackedOriginalFrame);
+                int invocationFrame = callerFrameIncludingHiddenNativeFrames(trackedOriginalFrame);
+                Boolean hasArgsFromStack = getHasArgsAt(invocationFrame);
                 if (calledFromDB && (hasArgsFromStack == null || !hasArgsFromStack)
                         && previousFrameSubName != null
                         && previousFrameSubName.endsWith("::__ANON__")
@@ -11469,7 +11480,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 }
 
                 // Add wantarray (element 5): undef for void, 0 for scalar, 1 for list.
-                Integer frameCallContext = getCallContextAtCallerFrame(trackedOriginalFrame);
+                Integer frameCallContext = getCallContextAtCallerFrame(invocationFrame);
                 if (WarnDie.isInsideUnhandledDieHandler() && syntheticOwnSubFramesBefore > 0) {
                     Integer activeCallContext = getCallContextAtCallerFrame(trackedActiveCodeFrame);
                     if (activeCallContext != null) {
@@ -11512,7 +11523,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         ? originalFrame - countInterpreterVirtualEvalFramesBefore(
                                 stackTrace, originalFrame)
                         : frame - 1;
-                int hints = WarningBitsRegistry.getCallerHintsAtFrame(callerHintsFrame);
+                int hints = WarningBitsRegistry.getCallerHintsAtFrame(
+                        callerFrameIncludingHiddenNativeFrames(callerHintsFrame));
                 res.add(new RuntimeScalar(hints >= 0 ? hints : 0));
 
                 // Add bitmask (element 9): Compile-time warnings bitmask
@@ -11523,7 +11535,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         : frame - 1;
                 String warningBits = interpreterVirtualEvalFrame && frameInfo.size() > 5
                         ? frameInfo.get(5)
-                        : WarningBitsRegistry.getCallerBitsAtFrame(warningBitsFrame);
+                        : WarningBitsRegistry.getCallerBitsAtFrame(
+                                callerFrameIncludingHiddenNativeFrames(warningBitsFrame));
                 if (warningBits == null) {
                     // Fall back to per-class bits
                     if (frame < javaClassNames.size()) {
@@ -11549,7 +11562,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 // Use the per-call-site hint hash registry to get the %^H snapshot
                 // that was active when the calling code was compiled.
                 // Falls back to the global %^H for compile-time calls (BEGIN blocks).
-                java.util.Map<String, RuntimeScalar> callerHintHash = HintHashRegistry.getCallerScalarHintHashAtFrame(frame - 1);
+                java.util.Map<String, RuntimeScalar> callerHintHash = HintHashRegistry
+                        .getCallerScalarHintHashAtFrame(callerFrameIncludingHiddenNativeFrames(frame - 1));
                 if (callerHintHash != null) {
                     RuntimeHash snapshot = new RuntimeHash();
                     for (java.util.Map.Entry<String, RuntimeScalar> entry : callerHintHash.entrySet()) {
@@ -11850,8 +11864,44 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return null;
     }
 
+    /**
+     * Exclude the current native provider frame from Perl caller metadata.
+     * The provider's Java implementation must also live outside the source
+     * stack formatter's Perl-module namespace.
+     */
+    public static RuntimeList withoutCurrentNativeCallerFrame(Supplier<RuntimeList> callback) {
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        RuntimeCode code = state.activeCodeStack.peek();
+        if (code == null) return callback.get();
+        state.nativeFramesHiddenFromCaller.push(code);
+        try {
+            return callback.get();
+        } finally {
+            state.nativeFramesHiddenFromCaller.pop();
+        }
+    }
+
+    private static int callerFrameIncludingHiddenNativeFrames(int logicalFrame) {
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        if (logicalFrame < 0 || state.nativeFramesHiddenFromCaller.isEmpty()) return logicalFrame;
+
+        RuntimeCode previous = null;
+        int physicalFrame = 0;
+        int visibleFrame = 0;
+        for (RuntimeCode active : state.activeCodeStack) {
+            if (isCompilerWrapperPair(active, previous)) continue;
+            previous = active;
+            if (!state.nativeFramesHiddenFromCaller.contains(active) && visibleFrame++ == logicalFrame) {
+                return physicalFrame;
+            }
+            physicalFrame++;
+        }
+        return logicalFrame + physicalFrame - visibleFrame;
+    }
+
     private static int activeCodeFrameForCaller(int originalFrame) {
-        return originalFrame + (WarnDie.isInsideUnhandledDieHandler() ? 1 : 0);
+        int activeFrame = originalFrame + (WarnDie.isInsideUnhandledDieHandler() ? 1 : 0);
+        return callerFrameIncludingHiddenNativeFrames(activeFrame);
     }
 
     private static CallerStack.CallerInfo subUplevelCallSite(

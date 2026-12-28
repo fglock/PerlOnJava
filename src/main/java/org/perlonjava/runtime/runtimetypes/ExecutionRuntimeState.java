@@ -91,6 +91,7 @@ public final class ExecutionRuntimeState {
     /** Source strings of eval STRING invocations currently executing on this runtime. */
     public final Deque<RuntimeCode.EvalSourceFrame> activeEvalSources = new ArrayDeque<>();
     public final ArrayDeque<ArrayList<String>> syntheticCallerFrames = new ArrayDeque<>();
+    final Deque<RuntimeCode> nativeFramesHiddenFromCaller = new ArrayDeque<>();
     public final ArgumentFrameStack argsStack = new ArgumentFrameStack();
     /** Whether each call frame inherited its caller's argument frame without pushing a duplicate. */
     final Deque<Boolean> inheritedArgumentFrames = new ArrayDeque<>();
