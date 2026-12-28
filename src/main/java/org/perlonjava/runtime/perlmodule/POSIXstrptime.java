@@ -42,8 +42,14 @@ public class POSIXstrptime extends PerlModuleBase {
                     new RuntimeScalar("\n")).getList();
         }
 
-        String input = args.size() > 0 ? args.get(0).toString() : "";
-        String format = args.size() > 1 ? args.get(1).toString() : "";
+        if (args.size() != 2) {
+            return WarnDie.die(
+                    new RuntimeScalar("Usage: POSIX::strptime::strptime(input, format)"),
+                    new RuntimeScalar("")).getList();
+        }
+
+        String input = args.get(0).toString();
+        String format = args.get(1).toString();
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment tm = arena.allocate(TM_SIZE, 8);
             for (int i = 0; i < TM_FIELD_OFFSETS.length; i++) {
