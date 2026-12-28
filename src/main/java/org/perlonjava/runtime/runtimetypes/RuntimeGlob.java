@@ -155,6 +155,8 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
     private PerlOwnerSlot generatedArraySlotOwner;
     // Local hash slot for anonymous globs (when globName is null)
     RuntimeHash hashSlot;
+    // Private storage used by arrow hash dereference on a localized GV.
+    private RuntimeHash arrowHashSlot;
     // Local code slot for detached globs (from stash delete)
     public RuntimeScalar codeSlot;
     // True for named glob values copied into scalars.  Perl keeps such GV
@@ -263,6 +265,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         copy.stringificationName = this.stringificationName;
         copy.symbolGensym = this.symbolGensym;
         copy.slotSnapshot = true;
+        copy.arrowHashSlot = this.arrowHashSlot;
         copy.replaceIOScalar(this.IO);  // Share the current IO reference
         if (this.namespaceMove != null) {
             copy.retainDetachedNamespaceComponents(this.namespaceMove);
@@ -376,6 +379,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         retainDetachedComponentOwner(scalarSlot);
         retainDetachedComponentOwner(arraySlot);
         retainDetachedComponentOwner(hashSlot);
+        retainDetachedComponentOwner(arrowHashSlot);
         retainDetachedComponentOwner(codeSlot);
         if (IO != null && IO != this) retainDetachedComponentOwner(IO);
     }
@@ -1695,8 +1699,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                 yield new RuntimeScalar(); // Return undef if array doesn't exist
             }
             case "HASH" -> {
-                // For *glob{HASH} (glob slot access), always use the global hash.
-                // The local hashSlot is only for *glob->{key} (arrow hash deref via getGlobHash()).
+                // The private arrow-dereference hash is not this GV's HASH slot.
                 if (this.globName == null || this.symbolGensym) {
                     yield this.hashSlot != null
                             ? this.hashSlot.createReference()
@@ -1764,10 +1767,11 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
 
     /**
      * Get the hash slot for this glob.
-     * Prefers the local hashSlot if it has been set (for detached copies and anonymous globs).
-     * For named globs without a local hashSlot, retrieves from GlobalVariable.
+     * Uses private arrow storage on localized globs, then checks detached
+     * slots and the named hash table.
      */
     public RuntimeHash getGlobHash() {
+        if (this.arrowHashSlot != null) return this.arrowHashSlot;
         if (this.slotSnapshot || this.symbolGensym) {
             if (this.hashSlot == null) {
                 this.hashSlot = !this.symbolGensym
@@ -2459,10 +2463,9 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         // new glob, which remains valid after the local scope ends and this old glob is restored.
         RuntimeGlob newGlob = new RuntimeGlob(this.globName);
         newGlob.setLocalizedOriginalIO(this.IO);
-        // Give the new glob its own hash/array/scalar slots so that orphaned globs
-        // (captured via \do { local *FH }) have independent per-instance storage.
-        // This is needed by IO::Scalar which stores state via *$self->{Key}.
-        newGlob.hashSlot = new RuntimeHash();
+        // IO::Scalar stores state through *$self->{Key} on an escaped
+        // localized filehandle. Keep that state separate from %FH.
+        newGlob.arrowHashSlot = new RuntimeHash();
 
         // If the old glob's IO was the selected handle, initialize the new glob
         // with a stub RuntimeIO and point selectedHandle to it. This way, when
