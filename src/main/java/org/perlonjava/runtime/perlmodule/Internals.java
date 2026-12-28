@@ -1359,7 +1359,11 @@ public class Internals extends PerlModuleBase {
         if (scalar.type != RuntimeScalarType.CODE || !(scalar.value instanceof RuntimeCode code)) {
             return new RuntimeScalar().getList();
         }
-        return new RuntimeScalar(code.forwardReferencePackageName).getList();
+        String packageName = code.forwardReferencePackageName;
+        if ((packageName == null || packageName.isEmpty()) && !code.defined()) {
+            packageName = code.packageName;
+        }
+        return new RuntimeScalar(packageName).getList();
     }
 
     public static RuntimeList jperlCvDeparseInfo(RuntimeArray args, int ctx) {

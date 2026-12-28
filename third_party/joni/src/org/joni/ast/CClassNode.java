@@ -135,6 +135,7 @@ public final class CClassNode extends Node {
     private boolean debugCaseFolded;
     private boolean debugOptimizationSafe = true;
     private boolean perlReverseFoldOptimizationUnsafe;
+    private boolean perlReverseFoldExpansionEnabled;
     private boolean perlExtendedClass;
     private boolean debugHighUnbounded;
     private CClassNode propertyFoldMask;
@@ -176,6 +177,9 @@ public final class CClassNode extends Node {
         copy.debugCaseFolded = debugCaseFolded;
         copy.debugOptimizationSafe = debugOptimizationSafe;
         copy.debugHighUnbounded = debugHighUnbounded;
+        copy.perlReverseFoldOptimizationUnsafe =
+                perlReverseFoldOptimizationUnsafe;
+        copy.perlReverseFoldExpansionEnabled = perlReverseFoldExpansionEnabled;
         copy.propertyFoldMask = propertyFoldMask == null
                 ? null : propertyFoldMask.copy();
         if (deferredProperties != null) {
@@ -858,6 +862,14 @@ public final class CClassNode extends Node {
 
     public boolean isPerlReverseFoldOptimizationUnsafe() {
         return perlReverseFoldOptimizationUnsafe;
+    }
+
+    public void markPerlReverseFoldExpansionEnabled() {
+        perlReverseFoldExpansionEnabled = true;
+    }
+
+    public boolean isPerlReverseFoldExpansionEnabled() {
+        return perlReverseFoldExpansionEnabled;
     }
 
     public void markPerlExtendedClass() {

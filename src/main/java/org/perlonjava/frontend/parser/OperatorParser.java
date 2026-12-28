@@ -1889,7 +1889,7 @@ public class OperatorParser {
                     operatorNode.operand = op;
                 }
             }
-            if (!(op instanceof OperatorNode operatorNode && operatorNode.operator.equals("@"))) {
+            if (!isArrayOperationTarget(op)) {
                 // Perl 5.24+: pushing/unshifting onto scalar variable or expression is forbidden
                 // But literals get a different error message
                 String argumentKind = arrayOperationArgumentKind(parser, op);
@@ -1911,6 +1911,20 @@ public class OperatorParser {
         }
 
         return new BinaryOperatorNode(token.text, separator, operand, currentIndex);
+    }
+
+    private static boolean isArrayOperationTarget(Node operand) {
+        if (operand instanceof OperatorNode operatorNode) {
+            if (operatorNode.operator.equals("@")) {
+                return true;
+            }
+            // Unary plus disambiguates a postfix dereference from the
+            // surrounding list without changing its array lvalue semantics.
+            if (operatorNode.operator.equals("+")) {
+                return isArrayOperationTarget(operatorNode.operand);
+            }
+        }
+        return false;
     }
 
     /** Return Perl's diagnostic category for a non-array array-operation operand. */
@@ -2399,7 +2413,7 @@ public class OperatorParser {
                 parser.tokenIndex = savedIndex;
                 ListNode op = ListParser.parseZeroOrOneList(parser, 1);
                 operand = op;
-                return new OperatorNode("require", operand, parser.tokenIndex);
+                return fileScopeRequireNode(parser, operand);
             }
 
             // CORE::foo is an explicitly qualified builtin invocation, not a
@@ -2409,7 +2423,7 @@ public class OperatorParser {
             if (moduleName.startsWith("CORE::")) {
                 parser.tokenIndex = savedIndex;
                 ListNode op = ListParser.parseZeroOrOneList(parser, 1);
-                return new OperatorNode("require", op, parser.tokenIndex);
+                return fileScopeRequireNode(parser, op);
             }
 
             // Check if module name starts with ::
@@ -2464,7 +2478,13 @@ public class OperatorParser {
                 }
             }
         }
-        return new OperatorNode("require", operand, parser.tokenIndex);
+        return fileScopeRequireNode(parser, operand);
+    }
+
+    private static OperatorNode fileScopeRequireNode(Parser parser, Node operand) {
+        OperatorNode node = new OperatorNode("require", operand, parser.tokenIndex);
+        node.setAnnotation("requireFileScope", !parser.ctx.symbolTable.isInSubroutineBody());
+        return node;
     }
 
     /**

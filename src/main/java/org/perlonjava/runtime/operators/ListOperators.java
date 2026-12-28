@@ -3,6 +3,7 @@ package org.perlonjava.runtime.operators;
 import org.perlonjava.runtime.runtimetypes.*;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import static org.perlonjava.runtime.runtimetypes.GlobalVariable.getGlobalVariable;
@@ -23,6 +24,75 @@ public class ListOperators {
         List<RuntimeScalar> snapshot = new ArrayList<>();
         for (RuntimeScalar element : runtimeList) snapshot.add(element);
         return snapshot;
+    }
+
+    private record TemporaryGlobAliasSnapshot(
+            String name, RuntimeScalar value, boolean wasTemporary) {}
+
+    private static List<TemporaryGlobAliasSnapshot> snapshotGlobAliasGroup(String name) {
+        List<TemporaryGlobAliasSnapshot> snapshots = new ArrayList<>();
+        for (String alias : GlobalVariable.getGlobAliasGroup(name)) {
+            snapshots.add(new TemporaryGlobAliasSnapshot(
+                    alias,
+                    GlobalVariable.getGlobalVariable(alias),
+                    GlobalVariable.isTemporaryGlobalAlias(alias)));
+        }
+        return snapshots;
+    }
+
+    private static void aliasGlobAliasGroup(
+            List<TemporaryGlobAliasSnapshot> snapshots, RuntimeScalar value) {
+        for (TemporaryGlobAliasSnapshot snapshot : snapshots) {
+            GlobalVariable.aliasTemporaryGlobalVariable(snapshot.name(), value);
+        }
+    }
+
+    private static void restoreGlobAliasGroup(List<TemporaryGlobAliasSnapshot> snapshots) {
+        for (TemporaryGlobAliasSnapshot snapshot : snapshots) {
+            GlobalVariable.restoreTemporaryGlobalVariable(
+                    snapshot.name(), snapshot.value(), snapshot.wasTemporary());
+        }
+    }
+
+    /**
+     * Perl's sort uses a stable natural mergesort. Keep a stable merge path
+     * here so custom comparators with non-transitive results follow the same
+     * comparison grouping as the Perl runtime.
+     */
+    private static void sortWithStableMergesort(
+            List<RuntimeScalar> elements, Comparator<RuntimeScalar> comparator) {
+        int size = elements.size();
+        if (size < 2) return;
+
+        Object[] source = elements.toArray();
+        Object[] target = new Object[size];
+        for (int width = 1; width < size; width = width > size / 2 ? size : width * 2) {
+            for (int start = 0; start < size; start += width * 2) {
+                int middle = Math.min(start + width, size);
+                int end = Math.min(middle + width, size);
+                int left = start;
+                int right = middle;
+                int output = start;
+                while (left < middle && right < end) {
+                    RuntimeScalar leftValue = (RuntimeScalar) source[left];
+                    RuntimeScalar rightValue = (RuntimeScalar) source[right];
+                    if (comparator.compare(leftValue, rightValue) <= 0) {
+                        target[output++] = source[left++];
+                    } else {
+                        target[output++] = source[right++];
+                    }
+                }
+                while (left < middle) target[output++] = source[left++];
+                while (right < end) target[output++] = source[right++];
+            }
+            Object[] swap = source;
+            source = target;
+            target = swap;
+        }
+
+        for (int i = 0; i < size; i++) {
+            elements.set(i, (RuntimeScalar) source[i]);
+        }
     }
 
     /**
@@ -296,15 +366,15 @@ public class ListOperators {
         // A surrounding foreach may temporarily alias $a or $b to a readonly
         // list literal.  sort localizes those globals, so use the newly
         // installed writable cells rather than the pre-localization aliases.
-        final RuntimeScalar localizedVarA = getGlobalVariable(varAName);
-        final RuntimeScalar localizedVarB = getGlobalVariable(varBName);
+        final List<TemporaryGlobAliasSnapshot> localizedVarA = snapshotGlobAliasGroup(varAName);
+        final List<TemporaryGlobAliasSnapshot> localizedVarB = snapshotGlobAliasGroup(varBName);
 
         try {
             // Sort the new array using the Perl comparator subroutine. Perl
             // dynamically localizes the package globals $a and $b for the
             // duration of sort; restoring them is essential when callers use
             // package variables with those conventional names.
-            array.elements.sort((a, b) -> {
+            Comparator<RuntimeScalar> sortComparator = (a, b) -> {
                 try {
                     // Perl aliases the localized package variables to the
                     // compared list cells.  Copying their values loses
@@ -315,8 +385,8 @@ public class ListOperators {
                             ? a.tiedFetch() : a;
                     RuntimeScalar comparatorB = b.type == RuntimeScalarType.TIED_SCALAR
                             ? b.tiedFetch() : b;
-                    GlobalVariable.aliasTemporaryGlobalVariable(varAName, comparatorA);
-                    GlobalVariable.aliasTemporaryGlobalVariable(varBName, comparatorB);
+                    aliasGlobAliasGroup(localizedVarA, comparatorA);
+                    aliasGlobAliasGroup(localizedVarB, comparatorB);
 
                     // For $$-prototyped comparators, pass elements via @_;
                     // otherwise inherit the outer @_ so the block can use $_[N].
@@ -367,8 +437,8 @@ public class ListOperators {
                         // Retrieve the comparison result and return it as an integer
                         return result.getFirst().getInt();
                     } finally {
-                        GlobalVariable.restoreTemporaryGlobalVariable(varAName, localizedVarA, false);
-                        GlobalVariable.restoreTemporaryGlobalVariable(varBName, localizedVarB, false);
+                        restoreGlobAliasGroup(localizedVarA);
+                        restoreGlobAliasGroup(localizedVarB);
                     }
                 } catch (PerlExitException e) {
                     // exit() should propagate immediately - don't wrap it
@@ -386,7 +456,8 @@ public class ListOperators {
                     // Wrap any exceptions thrown by the comparator in a RuntimeException
                     throw new RuntimeException(e);
                 }
-            });
+            };
+            sortWithStableMergesort(array.elements, sortComparator);
 
             // Create a new RuntimeList to hold the sorted elements
             return new RuntimeList(array);

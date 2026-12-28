@@ -245,7 +245,7 @@ public class HttpTiny extends PerlModuleBase {
     }
 
     /** Adds the OS CA bundle while preserving the JVM's normal trust roots. */
-    private static SSLContext createSystemCaSSLContext() {
+    static SSLContext createSystemCaSSLContext() {
         List<Path> caBundles = findSystemCaBundles();
         try {
             TrustManager[] combined = createSystemCaTrustManagers(caBundles);
@@ -263,7 +263,7 @@ public class HttpTiny extends PerlModuleBase {
         return createSystemCaSSLContext(List.of(caBundle));
     }
 
-    private static SSLContext createSystemCaSSLContext(List<Path> caBundles) {
+    static SSLContext createSystemCaSSLContext(List<Path> caBundles) {
         try {
             TrustManager[] combined = createSystemCaTrustManagers(caBundles);
             if (combined == null || combined.length == 0) return null;

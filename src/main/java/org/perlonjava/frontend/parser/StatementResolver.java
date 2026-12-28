@@ -116,6 +116,13 @@ public class StatementResolver {
         }
         if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("parseStatement `" + token.text + "`");
 
+        // `else` is only valid as part of the immediately preceding if
+        // statement. Parsing it as an indirect method call after another
+        // statement can execute source that Perl rejects at compile time.
+        if (token.type == LexerTokenType.IDENTIFIER && token.text.equals("else")) {
+            parser.throwError(currentIndex, "syntax error");
+        }
+
         // Store the current source location - this will be used for stack trace generation
         ByteCodeSourceMapper.saveSourceLocation(parser.ctx, parser.tokenIndex);
 

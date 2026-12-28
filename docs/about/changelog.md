@@ -6,6 +6,16 @@ priorities and future plans.
 
 ## Work in progress
 
+- Parse generated else boundaries and postfix array references in push and unshift correctly.
+- Preserve null B::CV::START metadata for abstract forward declarations.
+- Materialize returned array last-index values in scalar context.
+- Detect EOF on unread standard input.
+- Apply SO_LINGER socket options, return the complete native structure, and report socket write errors as undef.
+- Skip Mojolicious 9.57 fork-dependent tests when fork is unavailable and keep its color assertions isolated from NO_COLOR.
+- Preserve anonymous filehandles owned by callers when helpers return.
+- Preserve multi-hash reverse order and nested hashref slices used by PadWalker.
+- Preserve skipped HTML text, validate Time::Piece months and literal runs, and expose bundled core POD files to Pod::Find.
+- Define DFSEP for generated MakeMaker rules.
 - Fix function-form readpipe overrides, chained array deletion through hash references,
   sysopen ENOENT and closed-pipe EPIPE reporting, IO::Socket::SSL inet4 imports,
   compiled Safe exit denial, CPAN resolver failure classification, decimal-zero
@@ -15,6 +25,17 @@ priorities and future plans.
   inherited `fields` metadata, and the `Net::Pcap` datalink export tag.
 - Use an explicit `jar-resource:/PERL5LIB` marker for bundled module paths.
 - Preserve bundled module lookup through legacy `PERL5LIB` markers on Windows.
+- Match Perl operator and sort behavior for overloaded comparisons, numeric
+  formatting, localized aliases, and custom comparators.
+- Honor IO::Socket::SSL context defaults and system trust roots, and apply
+  preset dictionaries to auto-detected zlib streams.
+- Preserve UTF-16BE encoding aliases, CP1251 locale matching, and HTML::Parser
+  case-sensitive tag callbacks.
+- Bundle `Text::LevenshteinXS` and `dumpvar.pl`, define `Config{sig_size}`, share
+  handler slots for aliased signal names, and support Perl callbacks registered
+  as SQLite functions.
+- Preserve lexical capture in `given`/`when` closures, dynamic indirect
+  constructors, `require` caller context and source lines, and supplementary-plane identifiers.
 - Preserve sparse array alias behavior for negative indices and short slice assignment.
 - Preserve JSON::PP numeric values when serializing through YAML::PP.
 - Preserve the active eval call-site package for nested imports and skip
@@ -41,6 +62,12 @@ priorities and future plans.
   statement in the calls that follow it in the same subroutine.
 - Add bundled POSIX `strtol`, `fmax` and `fmin` compatibility.
 - Preserve exact integers and byte-string flags in scalar operations, `pack` and decimal version numification.
+- Dispatch overloaded `x=` assignments through the overloaded class method on both execution backends.
+- Preserve UTF-8 data when form-encoding requests with SHA-based signatures.
+- Preserve overloaded pre and post decrement dispatch for blessed objects.
+- Hide substitution replacement callbacks from caller and Carp stack frames.
+- Preserve list context for method calls assigned to an empty list.
+- Reject invalid rvalue hash-slice sources while preserving autovivification.
 - Restore bundled DBI compatibility for method discovery, SQLite handles, exports and convenience queries.
 - Preserve XML::LibXML entity text, default namespace prefixes and XML Schema validation.
 - Honor `CORE::GLOBAL::syswrite` and `CORE::GLOBAL::require` overrides and preserve lexical warning suppression during `use_ok`.

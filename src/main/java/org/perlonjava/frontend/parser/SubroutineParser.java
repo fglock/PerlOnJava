@@ -570,13 +570,15 @@ public class SubroutineParser {
         }
 
         // Handle indirect object syntax with variable class: new $type $arg -> $type->new($arg)
-        // This is similar to the IDENTIFIER case above, but for variable class names
-        // Only applies when the subroutine doesn't exist (otherwise it's a function call)
+        // This is similar to the IDENTIFIER case above, but for variable class names.
+        // A locally defined `new` can also be the method name here, as in a
+        // constructor that loads a storage class before calling its constructor.
         // The legacy Error.pm form `catch $class with { ... }` remains an
         // indirect method call even when the core `try` feature is enabled;
         // the core catch grammar requires a parenthesized exception variable.
         boolean dynamicCatchClass = subName.equals("catch");
-        if ((!subExists || dynamicCatchClass) && peek(parser).text.equals("$")
+        if ((!subExists || dynamicCatchClass || subName.equals("new"))
+                && peek(parser).text.equals("$")
                 && (dynamicCatchClass || isValidIndirectMethod(subName)) && !prototypeHasGlob) {
             int currentIndex2 = parser.tokenIndex;
             // Parse the variable that holds the class name

@@ -258,7 +258,7 @@ public class DigestSHA extends PerlModuleBase {
             // Reset the digest for potential reuse
             md.reset();
 
-            return new RuntimeScalar(hexString.toString()).getList();
+            return new RuntimeScalar(hexString.toString().getBytes(StandardCharsets.US_ASCII)).getList();
 
         } catch (Exception e) {
             throw new RuntimeException("Digest::SHA hexdigest failed: " + e.getMessage(), e);

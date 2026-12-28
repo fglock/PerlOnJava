@@ -350,7 +350,18 @@ public class SprintfNumericFormatter {
             format.append(".").append(precision).append(conversion);
         }
 
-        String result = String.format(format.toString(), value);
+        Object formatValue = value;
+        if ((conversion == 'e' || conversion == 'E') && Double.isFinite(value) && value != 0.0) {
+            // String.format(double) starts from the shortest decimal spelling,
+            // so 0.355 is treated as an exact decimal tie and rounds up. Perl's
+            // printf rounds the actual binary double. Round that exact value to
+            // the requested significant digits before handing it to Formatter;
+            // the remaining formatting then only supplies the exponent and
+            // requested trailing zeros.
+            formatValue = new BigDecimal(value)
+                    .round(new MathContext(precision + 1, RoundingMode.HALF_EVEN));
+        }
+        String result = String.format(format.toString(), formatValue);
         // Perl uses 'Inf' instead of Java's 'Infinity'
         result = result.replace("INFINITY", "Inf").replace("Infinity", "Inf");
         // Perl's %F conversion does not uppercase the NaN spelling.

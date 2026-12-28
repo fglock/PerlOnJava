@@ -1666,6 +1666,12 @@ public class CompileOperator {
                 bytecodeCompiler.emit(Opcodes.REQUIRE);
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(operandReg);
+                bytecodeCompiler.emitInt(node.getBooleanAnnotation("requireFileScope") ? 1 : 0);
+                int callSiteLine = bytecodeCompiler.errorUtil == null
+                        ? 0
+                        : bytecodeCompiler.errorUtil
+                                .getSourceLocationAccurate(node.tokenIndex).lineNumber();
+                bytecodeCompiler.emitInt(callSiteLine);
                 bytecodeCompiler.lastResultReg = rd;
             }
             case "pos" -> {
@@ -2251,6 +2257,7 @@ public class CompileOperator {
         if (operand instanceof OperatorNode hashDeref && hashDeref.operator.equals("%")) {
             hashDeref.setAnnotation("autovivificationHashSliceSource", true);
             hashDeref.setAnnotation("autovivificationHashSliceStore", false);
+            hashDeref.setAnnotation("autovivificationHashSliceUndefinedRead", true);
         }
     }
 

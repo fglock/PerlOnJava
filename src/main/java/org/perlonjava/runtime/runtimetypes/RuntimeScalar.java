@@ -6597,18 +6597,24 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     /** Hash dereference used as the source of a hash slice. */
-    public RuntimeHash hashDerefForSlice(String packageName, boolean storing) {
+    public RuntimeHash hashDerefForSlice(
+            String packageName, boolean storing, boolean strictRefs, boolean allowUndefinedRead) {
         if (type == RuntimeScalarType.UNDEF) {
             if (storing) {
                 if (org.perlonjava.runtime.perlmodule.Autovivification.checkStore()) {
                     return new RuntimeHash();
                 }
+                return hashDerefNonStrict(packageName);
             } else if (org.perlonjava.runtime.perlmodule.Autovivification.suppresses(
                     org.perlonjava.runtime.perlmodule.Autovivification.FETCH)) {
                 return new RuntimeHash();
+            } else if (allowUndefinedRead) {
+                return hashDerefNonStrict(packageName);
+            } else {
+                throw new PerlCompilerException("Can't use an undefined value as a HASH reference");
             }
         }
-        return hashDerefNonStrict(packageName);
+        return strictRefs ? hashDeref() : hashDerefNonStrict(packageName);
     }
 
     // Method to implement `$$v`
@@ -7841,6 +7847,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 || !isUnstashedIoGlob(glob)) {
             return;
         }
+        // An @_ alias borrows the caller's durable IO owner. Returning from a
+        // subroutine that received the handle must not retire that owner when
+        // the argument itself is not part of the return value.
+        if (RuntimeCode.isCurrentArgumentAlias(owner)) return;
         boolean capturedOwner = owner.hasClosureCaptureOwner();
         boolean returnedOwner = false;
         if (returned != null) {
@@ -8467,7 +8477,11 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
-        if (this.type != RuntimeScalarType.TIED_SCALAR) {
+        if (blessedId(this) == 0
+                && this.type != RuntimeScalarType.TIED_SCALAR
+                && this.type != RuntimeScalarType.STRING
+                && this.type != RuntimeScalarType.BYTE_STRING
+                && this.type != RuntimeScalarType.VSTRING) {
             double numericValue = getDouble();
             if (Double.isInfinite(numericValue) || Double.isNaN(numericValue)) {
                 this.type = RuntimeScalarType.DOUBLE;
@@ -8625,7 +8639,11 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         this.vstringLiteralText = null;
         this.firstClassRegexScalar = false;
         this.formatPictureTainted = false;
-        if (this.type != RuntimeScalarType.TIED_SCALAR) {
+        if (blessedId(this) == 0
+                && this.type != RuntimeScalarType.TIED_SCALAR
+                && this.type != RuntimeScalarType.STRING
+                && this.type != RuntimeScalarType.BYTE_STRING
+                && this.type != RuntimeScalarType.VSTRING) {
             double numericValue = getDouble();
             if (Double.isInfinite(numericValue) || Double.isNaN(numericValue)) {
                 this.type = RuntimeScalarType.DOUBLE;
