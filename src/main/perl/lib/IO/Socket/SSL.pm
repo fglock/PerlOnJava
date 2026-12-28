@@ -294,6 +294,13 @@ sub pending {
     return IO::Socket::SSL::_pending($self) || 0;
 }
 
+sub close {
+    my ($self) = @_;
+    my $ok = $self->SUPER::close;
+    delete @{*$self}{qw(_ssl_opts _ssl_engine _ssl_reported_failure _ssl_peer_host _is_ssl)};
+    return $ok;
+}
+
 # Stop SSL on this connection (not truly supported with SSLSocket wrapping)
 sub stop_SSL {
     my ($self) = @_;

@@ -231,8 +231,9 @@ final class TlsSocketTransport {
     }
 
     synchronized boolean closeOutbound() throws IOException {
-        // A deferred but untouched connection has no TLS session to close.
-        if (!started || failure != null) {
+        // Aborting a handshake closes TCP directly. An incomplete handshake
+        // has no application session to shut down with close_notify.
+        if (!established || failure != null) {
             return true;
         }
         if (!flushOutput()) {
