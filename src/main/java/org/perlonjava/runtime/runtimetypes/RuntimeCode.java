@@ -1771,6 +1771,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         private RuntimeCode code;
         private Map<String, RuntimeBase> cells;
         private Map<String, PerlOwnerSlot> lexicalOwnerSlots;
+        private Map<Integer, AggregateDeclaration> freshAggregateDeclarations;
         private String previousCallerPackage;
         private String callSitePackage;
 
@@ -1810,6 +1811,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
             code = null;
             cells = null;
+            freshAggregateDeclarations = null;
             previousCallerPackage = null;
             callSitePackage = null;
         }
@@ -2859,6 +2861,68 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             result.putIfAbsent(entry.getKey(), entry.getValue());
         }
         return result;
+    }
+
+    private static final class AggregateDeclaration extends WeakReference<RuntimeBase> {
+        final String name;
+
+        AggregateDeclaration(String name, RuntimeBase cell) {
+            super(cell);
+            this.name = name;
+        }
+    }
+
+    /** Label the fresh default pad only when this declaration actually uses it. */
+    public static RuntimeBase resolveFreshAggregateLexicalAlias(RuntimeBase fresh,
+            RuntimeScalar codeRef, String name, int register) {
+        RuntimeBase selected = resolveLexicalAlias(fresh, codeRef, name);
+        recordFreshAggregateLexicalAlias(fresh, selected, name, register);
+        return selected;
+    }
+
+    /**
+     * Record the aggregate allocated for this name and register in the active frame.
+     * An overridden pad belongs to the alias source and cannot provide this proof.
+     */
+    public static void recordFreshAggregateLexicalAlias(RuntimeBase fresh,
+            RuntimeBase selected, String name, int register) {
+        ActiveLexicalFrame frame = activeLexicalFrames(PerlRuntime.current().executionState()).peek();
+        if (frame == null) return;
+        if (fresh == selected && frame.cells().get(name) == selected) {
+            if (frame.freshAggregateDeclarations == null) {
+                frame.freshAggregateDeclarations = new HashMap<>();
+            }
+            // Exceptional exits can leave the declaration metadata until
+            // this invocation ends. Keep no extra strong root for the cell.
+            frame.freshAggregateDeclarations.put(register, new AggregateDeclaration(name, selected));
+        } else if (frame.freshAggregateDeclarations != null) {
+            frame.freshAggregateDeclarations.remove(register);
+        }
+    }
+
+    /**
+     * Consume proof for a generated scope exit. A reused register, displaced
+     * lexical, or another lexical owner needs the ordinary cleanup guard.
+     */
+    static String takeOwnedAggregateDeclaration(RuntimeBase cell, int register) {
+        PerlRuntime runtime = PerlRuntime.currentOrNull();
+        if (runtime == null || register < 0) return null;
+        ExecutionRuntimeState state = runtime.executionState();
+        ActiveLexicalFrame frame = activeLexicalFrames(state).peek();
+        if (frame == null || frame.freshAggregateDeclarations == null) return null;
+        AggregateDeclaration declaration = frame.freshAggregateDeclarations.remove(register);
+        if (declaration == null || !declaration.refersTo(cell)
+                || frame.cells().get(declaration.name) != cell
+                || state.registeredMyVarCounts.getOrDefault(cell, 0) != 1
+                || cell.ownerSlotCount(PerlOwnerSlot.Kind.ACTIVE_LEXICAL) != 1) {
+            return null;
+        }
+        return declaration.name;
+    }
+
+    static void releaseOwnedAggregateDeclaration(RuntimeBase cell, String name) {
+        ActiveLexicalFrame frame = activeLexicalFrames(PerlRuntime.current().executionState()).peek();
+        if (frame != null && frame.cells().get(name) == cell) frame.remove(name);
     }
 
     /** Return live top-level lexical cells without consulting subroutine pads. */

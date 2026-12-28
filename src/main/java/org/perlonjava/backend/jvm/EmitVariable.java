@@ -3472,11 +3472,15 @@ public class EmitVariable {
                             Node codeRef = new OperatorNode("__SUB__", null, node.tokenIndex);
                             codeRef.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
                             ctx.mv.visitLdcInsn(var);
+                            boolean freshAggregate = beginId == null && !sigil.equals("$");
+                            if (freshAggregate) ctx.mv.visitLdcInsn(varIndex);
                             ctx.mv.visitMethodInsn(
                                     Opcodes.INVOKESTATIC,
                                     "org/perlonjava/runtime/runtimetypes/RuntimeCode",
-                                    "resolveLexicalAlias",
-                                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                                    freshAggregate ? "resolveFreshAggregateLexicalAlias" : "resolveLexicalAlias",
+                                    freshAggregate
+                                            ? "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;"
+                                            : "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
                                     false);
                             ctx.mv.visitTypeInsn(Opcodes.CHECKCAST, className);
                         }

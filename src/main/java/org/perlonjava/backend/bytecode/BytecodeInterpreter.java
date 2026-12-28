@@ -2570,7 +2570,7 @@ public class BytecodeInterpreter {
                                 int returnReg = bytecode[pc++];
                                 RuntimeBase slot = registers[reg];
                                 if (slot instanceof RuntimeHash rh) {
-                                    MortalList.scopeExitCleanupHash(rh, registers[returnReg]);
+                                    MortalList.scopeExitCleanupHash(rh, registers[returnReg], reg);
                                 }
                             }
 
@@ -2582,7 +2582,7 @@ public class BytecodeInterpreter {
                                     registers[returnReg] = RuntimeCode.prepareLocalArrayReturn(
                                             registers[returnReg], ra, callContext,
                                             !RuntimeCode.isLvalueCode(code));
-                                    MortalList.scopeExitCleanupArray(ra, registers[returnReg]);
+                                    MortalList.scopeExitCleanupArray(ra, registers[returnReg], reg);
                                 }
                             }
 
@@ -2893,8 +2893,12 @@ public class BytecodeInterpreter {
                                 int reg = bytecode[pc++];
                                 int nameIdx = bytecode[pc++];
                                 String variableName = code.stringPool[nameIdx];
-                                registers[reg] = code.resolveLexicalAlias(
-                                        variableName, registers[reg]);
+                                RuntimeBase fresh = registers[reg];
+                                registers[reg] = code.resolveLexicalAlias(variableName, fresh);
+                                if (fresh instanceof RuntimeArray || fresh instanceof RuntimeHash) {
+                                    RuntimeCode.recordFreshAggregateLexicalAlias(fresh,
+                                            registers[reg], variableName, reg);
+                                }
                                 if (registers[reg] instanceof RuntimeScalar scalar
                                         && variableName.startsWith("$")) {
                                     scalar.setLexicalDisplayName(variableName);
@@ -5219,7 +5223,7 @@ public class BytecodeInterpreter {
                                 int reg = bytecode[pc++];
                                 RuntimeBase slot = registers[reg];
                                 if (slot instanceof RuntimeHash rh) {
-                                    MortalList.scopeExitCleanupHash(rh);
+                                    MortalList.scopeExitCleanupHash(rh, null, reg);
                                 }
                                 frame.releaseSuspendedOwnerForRegister(reg);
                                 if (!scopeCleanupBatches.isEmpty()) {
@@ -5257,7 +5261,7 @@ public class BytecodeInterpreter {
                                 int reg = bytecode[pc++];
                                 RuntimeBase slot = registers[reg];
                                 if (slot instanceof RuntimeArray ra) {
-                                    MortalList.scopeExitCleanupArray(ra);
+                                    MortalList.scopeExitCleanupArray(ra, null, reg);
                                 }
                                 frame.releaseSuspendedOwnerForRegister(reg);
                                 if (!scopeCleanupBatches.isEmpty()) {

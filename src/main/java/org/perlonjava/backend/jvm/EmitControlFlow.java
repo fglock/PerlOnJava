@@ -150,10 +150,12 @@ public class EmitControlFlow {
         // Match Perl's scope-exit ordering: hash values, scalar pads, arrays.
         for (int idx : hashIndices) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupHash",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
         for (int idx : scalarIndices) {
@@ -166,10 +168,12 @@ public class EmitControlFlow {
         }
         for (int idx : arrayIndices) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupArray",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
     }
@@ -701,10 +705,11 @@ public class EmitControlFlow {
             for (int idx : hashIndices) {
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
                 ctx.javaClassInfo.loadSpillRef(ctx.mv, spillRef);
+                ctx.mv.visitLdcInsn(idx);
                 ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/MortalList",
                         "scopeExitCleanupHash",
-                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                         false);
             }
             // Captured scalar slots belong to the enclosing closure frame.
@@ -761,10 +766,11 @@ public class EmitControlFlow {
                 ctx.javaClassInfo.storeSpillRef(ctx.mv, spillRef);
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
                 ctx.javaClassInfo.loadSpillRef(ctx.mv, spillRef);
+                ctx.mv.visitLdcInsn(idx);
                 ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/MortalList",
                         "scopeExitCleanupArray",
-                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                         false);
             }
             if (protectsLexicalAggregate) {

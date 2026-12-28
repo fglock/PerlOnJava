@@ -194,17 +194,20 @@ public class EmitStatement {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
             if (returnedLvalueSlot >= 0) {
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, returnedLvalueSlot);
+                ctx.mv.visitLdcInsn(idx);
                 ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/MortalList",
                         "scopeExitCleanupHash",
-                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                         false);
                 continue;
             }
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupHash",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
 
@@ -259,18 +262,21 @@ public class EmitStatement {
                 ctx.mv.visitVarInsn(Opcodes.ASTORE, returnedLvalueSlot);
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, returnedLvalueSlot);
+                ctx.mv.visitLdcInsn(idx);
                 ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/MortalList",
                         "scopeExitCleanupArray",
-                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                         false);
                 continue;
             }
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupArray",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
         // Phase 2: Null all my variable slots to help GC collect associated objects.
@@ -368,18 +374,22 @@ public class EmitStatement {
         }
         for (int idx : cleanup.hashIndices) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupHash",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
         for (int idx : cleanup.arrayIndices) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupArray",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
 

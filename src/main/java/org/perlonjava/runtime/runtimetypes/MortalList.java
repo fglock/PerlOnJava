@@ -1310,35 +1310,40 @@ public class MortalList {
      * arrays/hashes). Called at scope exit for {@code my %hash} variables.
      */
     public static void scopeExitCleanupHash(RuntimeHash hash) {
-        scopeExitCleanupHash(hash, null, false);
+        scopeExitCleanupHash(hash, null);
     }
 
     /** Scope-exit cleanup with a return value whose hash references must survive. */
     public static void scopeExitCleanupHash(RuntimeHash hash, RuntimeBase returned) {
-        scopeExitCleanupHash(hash, returned, false);
+        scopeExitCleanupHash(hash, returned, false, -1);
     }
 
     static void scopeExitCleanupDestroyedHash(RuntimeHash hash) {
-        scopeExitCleanupHash(hash, null, true);
+        scopeExitCleanupHash(hash, null, true, -1);
+    }
+
+    /** Scope exit emitted for a specific aggregate lexical declaration. */
+    public static void scopeExitCleanupHash(RuntimeHash hash, RuntimeBase returned, int register) {
+        scopeExitCleanupHash(hash, returned, false, register);
     }
 
     private static void scopeExitCleanupHash(
-            RuntimeHash hash, RuntimeBase returned, boolean finalRelease) {
+            RuntimeHash hash, RuntimeBase returned, boolean finalRelease, int register) {
         if (!isActive() || hash == null) return;
         // An aggregate borrowed through @_ belongs to its caller. Its current
         // frame can end while the caller's lexical is still live.
-        if (!finalRelease && RuntimeCode.deferCleanupForActiveArgumentAggregate(hash)) return;
-        scopeExitCleanupHashBody(hash, returned, finalRelease);
-    }
+        String declaration = register < 0
+                ? null : RuntimeCode.takeOwnedAggregateDeclaration(hash, register);
+        if (!finalRelease && declaration == null
+                && RuntimeCode.deferCleanupForActiveArgumentAggregate(hash)) return;
 
-    private static void scopeExitCleanupHashBody(
-            RuntimeHash hash, RuntimeBase returned, boolean finalRelease) {
         // Clear localBindingExists: the named variable's scope is ending.
         // This allows subsequent refCount==0 events (from setLargeRefCounted
         // or flush) to correctly trigger callDestroy, since the local
         // variable no longer holds a strong reference.
         hash.localBindingExists = false;
-        if (!finalRelease) RuntimeCode.releaseActiveLexicalOwner(hash);
+        if (declaration != null) RuntimeCode.releaseOwnedAggregateDeclaration(hash, declaration);
+        else if (!finalRelease) RuntimeCode.releaseActiveLexicalOwner(hash);
         hash.releaseUnownedClosureCaptures();
         hash.recheckUntrackedScalarValueOwnersIfUnowned();
         if (!finalRelease && hash.hasClosureCaptureOwner()) {
@@ -1392,14 +1397,20 @@ public class MortalList {
 
     /** Scope-exit cleanup with a returned aggregate whose IO aliases must survive. */
     public static void scopeExitCleanupArray(RuntimeArray arr, RuntimeBase returned) {
-        scopeExitCleanupArray(arr, returned, false);
+        scopeExitCleanupArray(arr, returned, false, -1);
     }
 
     static void scopeExitCleanupDestroyedArray(RuntimeArray arr) {
-        scopeExitCleanupArray(arr, null, true);
+        scopeExitCleanupArray(arr, null, true, -1);
     }
 
-    private static void scopeExitCleanupArray(RuntimeArray arr, RuntimeBase returned, boolean finalRelease) {
+    /** Scope exit emitted for a specific aggregate lexical declaration. */
+    public static void scopeExitCleanupArray(RuntimeArray arr, RuntimeBase returned, int register) {
+        scopeExitCleanupArray(arr, returned, false, register);
+    }
+
+    private static void scopeExitCleanupArray(
+            RuntimeArray arr, RuntimeBase returned, boolean finalRelease, int register) {
         if (!isActive() || arr == null) return;
         // A threads::shared array has canonical storage that outlives each
         // runtime-local wrapper.  Its elements are released by mutations of
@@ -1408,18 +1419,18 @@ public class MortalList {
         // See scopeExitCleanupHash: an active @_ alias does not end the
         // caller's lexical lifetime.  In particular, Const::Fast uses
         // SvREFCNT to decide whether it must clone a referenced aggregate.
-        if (!finalRelease && RuntimeCode.deferCleanupForActiveArgumentAggregate(arr)) return;
-        scopeExitCleanupArrayBody(arr, returned, finalRelease);
-    }
+        String declaration = register < 0
+                ? null : RuntimeCode.takeOwnedAggregateDeclaration(arr, register);
+        if (!finalRelease && declaration == null
+                && RuntimeCode.deferCleanupForActiveArgumentAggregate(arr)) return;
 
-    private static void scopeExitCleanupArrayBody(
-            RuntimeArray arr, RuntimeBase returned, boolean finalRelease) {
         // Clear localBindingExists: the named variable's scope is ending.
         // This allows subsequent refCount==0 events (from setLargeRefCounted
         // or flush) to correctly trigger callDestroy, since the local
         // variable no longer holds a strong reference.
         arr.localBindingExists = false;
-        if (!finalRelease) RuntimeCode.releaseActiveLexicalOwner(arr);
+        if (declaration != null) RuntimeCode.releaseOwnedAggregateDeclaration(arr, declaration);
+        else if (!finalRelease) RuntimeCode.releaseActiveLexicalOwner(arr);
         arr.releaseUnownedClosureCaptures();
         arr.recheckUntrackedScalarValueOwnersIfUnowned();
         if (!finalRelease && arr.hasClosureCaptureOwner()) {
