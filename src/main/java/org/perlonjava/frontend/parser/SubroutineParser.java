@@ -2491,6 +2491,10 @@ public class SubroutineParser {
             attributes.remove("lvalue");
         }
         placeholder.hasBodyDefinition |= block != null;
+        if (block != null) {
+            placeholder.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(
+                    block, parser.ctx.errorUtil);
+        }
         placeholder.prototype = prototype;
         // Preserve existing attributes from forward declarations when the new definition
         // doesn't specify attributes. In Perl, `sub PS : lvalue; sub PS { }` preserves

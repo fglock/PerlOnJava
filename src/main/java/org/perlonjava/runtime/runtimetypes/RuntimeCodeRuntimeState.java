@@ -25,6 +25,7 @@ public final class RuntimeCodeRuntimeState {
     final Map<Class<?>, RuntimeCode.EvalClassMeta> evalClassMetaCache = lruMap(EVAL_CACHE_SIZE);
     final Map<Class<?>, MethodHandle> methodHandleCache = lruMap(METHOD_HANDLE_CACHE_SIZE);
     final HashMap<String, Class<?>> anonymousSubs = new HashMap<>();
+    RuntimeCode mainCode;
     final HashMap<String, String> deparseSourceTextsByClassName = new HashMap<>();
     final HashMap<String, Object> interpretedSubs = new HashMap<>();
     final HashMap<String, EmitterContext> evalContexts = new HashMap<>();
@@ -186,6 +187,7 @@ public final class RuntimeCodeRuntimeState {
         evalClassMetaCache.clear();
         methodHandleCache.clear();
         anonymousSubs.clear();
+        mainCode = null;
         deparseSourceTextsByClassName.clear();
         interpretedSubs.clear();
         evalContexts.clear();

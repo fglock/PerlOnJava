@@ -734,6 +734,7 @@ public class PerlLanguageProvider {
     private static RuntimeList executeCodeImpl(RuntimeCode runtimeCode, Node ast, EmitterContext ctx, boolean isMainProgram, int callerContext) throws Exception {
         if (isMainProgram) {
             PerlRuntime.current().executionState().fatalDiagnosticWritten = false;
+            RuntimeCode.setMainCode(runtimeCode, ast, ctx.errorUtil);
         }
         try {
             runUnitcheckBlocks(ctx.unitcheckBlocks);

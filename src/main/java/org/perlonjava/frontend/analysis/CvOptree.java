@@ -1,0 +1,222 @@
+package org.perlonjava.frontend.analysis;
+
+import org.perlonjava.frontend.astnode.*;
+import org.perlonjava.runtime.runtimetypes.ErrorMessageUtil;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+
+/** A structural projection of a compiled CV's Perl operations, shared by both backends. */
+public record CvOptree(List<Operation> operations, int start, boolean linear, long identityBase) {
+    private static final AtomicLong NEXT_IDENTITY = new AtomicLong();
+    private static final Map<Class<?>, CvOptree> COMPILED_TREES =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Links are one-based indices in the tree. Zero denotes the missing operation. */
+    public record Operation(String name, String lexical, int privateFlags, int first,
+                            int sibling, int next, String file, int line) {}
+
+    public static CvOptree fromBody(Node body, ErrorMessageUtil locations) {
+        return body == null ? null : new Projector(locations).project(body, "leavesub");
+    }
+
+    public static CvOptree fromMainBody(Node body, ErrorMessageUtil locations) {
+        return body == null ? null : new Projector(locations).project(body, "leave");
+    }
+
+    public static void registerClass(Class<?> owner, Node body, ErrorMessageUtil locations) {
+        CvOptree tree = fromBody(body, locations);
+        if (tree != null) COMPILED_TREES.put(owner, tree);
+    }
+
+    public static CvOptree forClass(Class<?> owner) {
+        return COMPILED_TREES.get(owner);
+    }
+
+    private static final class Projector {
+        private final ArrayList<Operation> operations = new ArrayList<>();
+        private final ArrayList<Integer> evaluationOrder = new ArrayList<>();
+        private final ErrorMessageUtil locations;
+        private boolean branching;
+
+        private Projector(ErrorMessageUtil locations) {
+            this.locations = locations;
+        }
+
+        private CvOptree project(Node body, String root) {
+            add(root, null, 0, body, List.of(body));
+            // Straight-line code has a single evaluation chain. Structural
+            // walking works for branches without approximating their targets.
+            if (!branching) {
+                for (int i = 0; i + 1 < evaluationOrder.size(); i++) {
+                    int current = evaluationOrder.get(i);
+                    Operation op = operations.get(current - 1);
+                    operations.set(current - 1, new Operation(op.name, op.lexical, op.privateFlags,
+                            op.first, op.sibling, evaluationOrder.get(i + 1), op.file, op.line));
+                }
+            }
+            int start = evaluationOrder.size() < 2 ? 1 : evaluationOrder.getFirst();
+            return new CvOptree(List.copyOf(operations), start, !branching,
+                    NEXT_IDENTITY.getAndAdd(operations.size()));
+        }
+
+        private int emit(Node node, int privateFlags) {
+            return switch (node) {
+                case BlockNode block -> emitBlock(block);
+                case SubroutineNode sub -> add("anoncode", null, 0, sub, List.of());
+                case OperatorNode unary -> emitUnary(unary, privateFlags);
+                case BinaryOperatorNode binary -> emitBinary(binary);
+                case ListNode list -> emitList(list, privateFlags);
+                case ArrayLiteralNode array -> add("anonlist", null, 0, array, array.elements);
+                case HashLiteralNode hash -> add("anonhash", null, 0, hash, hash.elements);
+                case NumberNode number -> add("const", null, 0, number, List.of());
+                case StringNode string -> add("const", null, 0, string, List.of());
+                case IdentifierNode identifier -> add("const", null, 0, identifier, List.of());
+                case IfNode branch -> emitBranch(branch, "cond_expr",
+                        branch.condition, branch.thenBranch, branch.elseBranch);
+                case TernaryOperatorNode conditional -> emitBranch(conditional, "cond_expr",
+                        conditional.condition, conditional.trueExpr, conditional.falseExpr);
+                case For1Node loop -> emitBranch(loop, "leaveloop", loop.variable,
+                        loop.list, loop.body, loop.continueBlock);
+                case For3Node loop -> emitBranch(loop, "leaveloop", loop.initialization,
+                        loop.condition, loop.body, loop.increment, loop.continueBlock);
+                case TryNode attempt -> emitBranch(attempt, "entertrycatch", attempt.tryBlock,
+                        attempt.catchParameter, attempt.catchBlock, attempt.finallyBlock);
+                case DeferNode defer -> emitBranch(defer, "defer", defer.block);
+                default -> add("custom", null, 0, node, List.of());
+            };
+        }
+
+        private int emitBlock(BlockNode block) {
+            int index = reserve();
+            ArrayList<Integer> children = new ArrayList<>();
+            for (Node child : block.elements) {
+                children.add(add("nextstate", null, 0, child, List.of()));
+                children.add(emit(child, 0));
+            }
+            return complete(index, "lineseq", null, 0, block, children);
+        }
+
+        private int emitUnary(OperatorNode op, int privateFlags) {
+            if ((op.operator.equals("my") || op.operator.equals("state")) && op.operand != null) {
+                return emit(op.operand, 128);
+            }
+            if (op.operand instanceof IdentifierNode identifier) {
+                String lexical = switch (op.operator) {
+                    case "$", "@", "%" -> op.operator + identifier.name;
+                    default -> null;
+                };
+                if (lexical != null) {
+                    return add("variable", lexical, privateFlags, op, List.of());
+                }
+            }
+            String name = switch (op.operator) {
+                case "\\" -> "srefgen";
+                case "!", "not" -> "not";
+                case "-" -> "negate";
+                case "+" -> "null";
+                case "return", "print", "shift", "pop", "push", "unshift", "die", "eval", "scalar",
+                     "defined", "exists", "delete", "keys", "values", "length", "ref" -> op.operator;
+                default -> "custom";
+            };
+            return add(name, null, privateFlags, op,
+                    op.operand == null ? List.of() : List.of(op.operand));
+        }
+
+        private int emitList(ListNode list, int privateFlags) {
+            int index = reserve();
+            ArrayList<Integer> children = new ArrayList<>();
+            for (Node child : list.elements) {
+                if (child != null) children.add(emit(child, privateFlags));
+            }
+            return complete(index, "list", null, 0, list, children);
+        }
+
+        private int emitBinary(BinaryOperatorNode op) {
+            String name = switch (op.operator) {
+                case "+" -> "add";
+                case "-" -> "subtract";
+                case "*" -> "multiply";
+                case "/" -> "divide";
+                case "%" -> "modulo";
+                case "**" -> "pow";
+                case "." -> "concat";
+                case "=" -> "sassign";
+                case "(" -> "entersub";
+                case "[" -> "aelem";
+                case "{" -> "helem";
+                case "&&", "and" -> "and";
+                case "||", "or" -> "or";
+                case "//" -> "dor";
+                default -> "custom";
+            };
+            if (name.equals("and") || name.equals("or") || name.equals("dor")) {
+                return emitBranch(op, name, op.left, op.right);
+            }
+            if ((name.equals("aelem") || name.equals("helem"))
+                    && op.left instanceof OperatorNode variable
+                    && "$".equals(variable.operator)
+                    && variable.operand instanceof IdentifierNode identifier
+                    && op.right != null) {
+                int index = reserve();
+                String lexical = (name.equals("aelem") ? "@" : "%") + identifier.name;
+                int aggregate = add("variable", lexical, 0, variable, List.of());
+                return complete(index, name, null, 0, op, List.of(aggregate, emit(op.right, 0)));
+            }
+            return add(name, null, 0, op, name.equals("sassign")
+                    ? nonNull(op.right, op.left) : nonNull(op.left, op.right));
+        }
+
+        private int emitBranch(Node node, String name, Node... children) {
+            branching = true;
+            return add(name, null, 0, node, nonNull(children));
+        }
+
+        private int add(String name, String lexical, int privateFlags, Node node, List<Node> children) {
+            int index = reserve();
+            ArrayList<Integer> childIndices = new ArrayList<>();
+            for (Node child : children) {
+                if (child != null) childIndices.add(emit(child, 0));
+            }
+            return complete(index, name, lexical, privateFlags, node, childIndices);
+        }
+
+        private int reserve() {
+            operations.add(null);
+            return operations.size();
+        }
+
+        private int complete(int index, String name, String lexical, int privateFlags, Node node,
+                             List<Integer> children) {
+            int token = node.getIndex();
+            if (name.equals("nextstate") && node.getAnnotation("statementStartIndex") instanceof Integer startToken) {
+                token = startToken;
+            }
+            ErrorMessageUtil.SourceLocation location = locations == null ? null
+                    : locations.getSourceLocationAccurate(token);
+            operations.set(index - 1, new Operation(name, lexical, privateFlags,
+                    children.isEmpty() ? 0 : children.getFirst(), 0, 0,
+                    location == null ? "-e" : location.fileName(), location == null ? 0 : location.lineNumber()));
+            for (int i = 0; i + 1 < children.size(); i++) {
+                int child = children.get(i);
+                Operation op = operations.get(child - 1);
+                operations.set(child - 1, new Operation(op.name, op.lexical, op.privateFlags,
+                        op.first, children.get(i + 1), op.next, op.file, op.line));
+            }
+            evaluationOrder.add(index);
+            return index;
+        }
+
+        private static List<Node> nonNull(Node... nodes) {
+            ArrayList<Node> present = new ArrayList<>();
+            for (Node node : nodes) {
+                if (node != null) present.add(node);
+            }
+            return present;
+        }
+    }
+}

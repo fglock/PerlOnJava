@@ -12,6 +12,7 @@ import org.perlonjava.backend.jvm.EmitterMethodCreator;
 import org.perlonjava.backend.jvm.InterpreterFallbackException;
 import org.perlonjava.backend.jvm.JavaClassInfo;
 import org.perlonjava.frontend.analysis.ConstantFoldingVisitor;
+import org.perlonjava.frontend.analysis.CvOptree;
 import org.perlonjava.frontend.astnode.AbstractNode;
 import org.perlonjava.frontend.astnode.Node;
 import org.perlonjava.frontend.astnode.OperatorNode;
@@ -4929,6 +4930,16 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         PerlRuntime.current().runtimeCodeState().anonymousSubs.put(className, generatedClass);
     }
 
+    public static void setMainCode(RuntimeCode code, Node body, ErrorMessageUtil locations) {
+        code.cvOptree = CvOptree.fromMainBody(body, locations);
+        code.hasBodyDefinition = true;
+        PerlRuntime.current().runtimeCodeState().mainCode = code;
+    }
+
+    public static RuntimeCode getMainCode() {
+        return PerlRuntime.current().runtimeCodeState().mainCode;
+    }
+
     public static void registerDeparseSourceText(String className, String sourceText) {
         PerlRuntime.current().runtimeCodeState().deparseSourceTextsByClassName.put(className, sourceText);
     }
@@ -5186,6 +5197,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     /** Source location immediately after the closing brace of an anonymous CV. */
     public String cvEndFile;
     public int cvEndLine;
+    public CvOptree cvOptree;
     public String deparseSourceText;
     public int deparseFlags;
     public int deparseSourceOffset = -1;
@@ -6715,6 +6727,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         clone.installedViaAnonGlobAssign = this.installedViaAnonGlobAssign;
         clone.cvStartFile = this.cvStartFile;
         clone.cvStartLine = this.cvStartLine;
+        clone.cvOptree = this.cvOptree;
         clone.cvEndFile = this.cvEndFile;
         clone.cvEndLine = this.cvEndLine;
         clone.isRegexCallbackPseudoBlock = this.isRegexCallbackPseudoBlock;
@@ -7535,6 +7548,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         code.codeObject = codeFrom.codeObject;
         code.cvStartFile = codeFrom.cvStartFile;
         code.cvStartLine = codeFrom.cvStartLine;
+        code.cvOptree = codeFrom.cvOptree;
         code.cvEndFile = codeFrom.cvEndFile;
         code.cvEndLine = codeFrom.cvEndLine;
         code.deparseSourceText = codeFrom.deparseSourceText;
@@ -7609,6 +7623,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         this.deferredConstantCvError = codeFrom.deferredConstantCvError;
         this.cvStartFile = codeFrom.cvStartFile;
         this.cvStartLine = codeFrom.cvStartLine;
+        this.cvOptree = codeFrom.cvOptree;
         this.cvEndFile = codeFrom.cvEndFile;
         this.cvEndLine = codeFrom.cvEndLine;
         this.deparseSourceText = codeFrom.deparseSourceText;
@@ -9404,6 +9419,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
         // Create a new RuntimeCode using the functional interface
         RuntimeCode code = new RuntimeCode(subroutine, prototype);
+        code.cvOptree = CvOptree.forClass(clazz);
         code.lexicalHints = lexicalHints;
         // Set CvSTASH (the package where this sub was compiled)
         if (packageName != null) {

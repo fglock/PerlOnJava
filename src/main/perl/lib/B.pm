@@ -20,13 +20,17 @@ our $VERSION = '1.88';
 
 # Export functionality
 use Exporter 'import';
-our @EXPORT_OK = qw(svref_2object class perlstring walksymtable CVf_ANON CVf_CONST SVf_IOK SVf_NOK SVf_POK SVf_IVisUV SVp_IOK SVp_NOK SVp_POK);
+our @EXPORT_OK = qw(svref_2object class perlstring walksymtable ppname OPf_KIDS
+    main_cv main_root main_start CVf_ANON CVf_CONST SVf_IOK SVf_NOK SVf_POK
+    SVf_IVisUV SVp_IOK SVp_NOK SVp_POK);
 our %EXPORT_TAGS = (
     all => \@EXPORT_OK,
 );
 
 # Flag indicating this is a stub implementation with limited introspection
 our $INCOMPLETE = 1;
+
+use constant OPf_KIDS => 4;
 
 # SV flags - using standard Perl 5 values
 use constant {
@@ -119,6 +123,11 @@ package B::PVIV {
 
 package B::CV {
     our @ISA = ('B::SV');
+    use overload '${}' => sub {
+        require Scalar::Util;
+        my $identity = Scalar::Util::refaddr($_[0]->{ref}) // 0;
+        return \$identity;
+    }, fallback => 1;
 
     # Introspect code reference to extract package and sub name
     sub _introspect {
@@ -254,8 +263,37 @@ package B::CV {
     }
     
     sub ROOT {
-        # PerlOnJava: all subs have bodies, return a real B::OP (not B::NULL)
+        my ($self) = @_;
+        my $tree = $self->_optree;
+        return B::OP->_at($tree, 1) if $tree;
         return B::OP->new();
+    }
+
+    sub _optree {
+        my ($self) = @_;
+        return $self->{optree} if $self->{optree};
+        return unless defined $self->{ref};
+        my $rows = Internals::jperl_cv_optree($self->{ref}) or return;
+        require PadWalker;
+        my @names = PadWalker::_ordered_pad_names(PadWalker::peek_sub($self->{ref}));
+        my %slots = map { $names[$_] => $_ } 1 .. $#names;
+        $self->_introspect;
+        for my $index (1 .. $#$rows) {
+            my $row = $rows->[$index];
+            my ($name, $lexical) = @$row;
+            if ($name eq 'variable') {
+                my $sigil = substr($lexical, 0, 1);
+                my $slot = $slots{$lexical};
+                $row->[0] = defined($slot)
+                    ? $sigil eq '$' ? 'padsv' : $sigil eq '@' ? 'padav' : 'padhv'
+                    : $sigil eq '$' ? 'gvsv' : $sigil eq '@' ? 'rv2av' : 'rv2hv';
+                $row->[1] = $slot // 0;
+            }
+            for (my $child = $row->[3]; $child; $child = $rows->[$child][4]) {
+                $rows->[$child][9] = $index;
+            }
+        }
+        return $self->{optree} = [$rows, $self->{_pkg_name}];
     }
 
     sub PADLIST {
@@ -519,9 +557,36 @@ package B::STASH {
 }
 
 package B::OP {
+    use overload '${}' => sub { \$_[0]->{identity} }, fallback => 1;
+
     sub new {
         my $class = shift;
-        return bless { line => 1, next => undef }, $class;
+        return bless { line => 1, next => undef, identity => B::_next_op_identity() }, $class;
+    }
+
+    sub _at {
+        my ($class, $tree, $index) = @_;
+        return B::NULL->new() unless $tree && $index;
+        my $row = $tree->[0][$index];
+        $class = $row->[0] eq 'nextstate' ? 'B::COP' : $row->[3] ? 'B::UNOP' : 'B::OP';
+        return bless { tree => $tree, row => $row, identity => $row->[8],
+            file => $row->[6], line => $row->[7], stash => $tree->[1] }, $class;
+    }
+
+    sub name { $_[0]->{row} ? $_[0]->{row}[0] : 'null' }
+    sub targ { $_[0]->{row} ? ($_[0]->{row}[1] // 0) : 0 }
+    sub flags { $_[0]->{row} && $_[0]->{row}[3] ? B::OPf_KIDS() : 0 }
+    sub private { $_[0]->{row} ? $_[0]->{row}[2] : 0 }
+    sub type {
+        require B::OpNames;
+        return $B::OpNames::TYPES{$_[0]->name};
+    }
+    sub sibling { $_[0]->_link(4) }
+    sub parent { $_[0]->_link(9) }
+    sub _link {
+        my ($self, $column) = @_;
+        return B::NULL->new() unless $self->{row};
+        return B::OP->_at($self->{tree}, $self->{row}[$column]);
     }
     
     sub line {
@@ -531,7 +596,7 @@ package B::OP {
     
     sub next {
         my $self = shift;
-        return $self->{next} || B::NULL->new();
+        return $self->{row} ? $self->_link(5) : ($self->{next} || B::NULL->new());
     }
 
     sub set_next {
@@ -541,10 +606,16 @@ package B::OP {
     }
 }
 
+package B::UNOP {
+    our @ISA = ('B::OP');
+    sub first { $_[0]->_link(3) }
+}
+
 package B::NULL {
     sub new {
         my $class = shift;
-        return bless {}, $class;
+        my $null = 0;
+        return bless \$null, $class;
     }
 
     sub next {
@@ -566,17 +637,13 @@ package B::COP {
             line => $line // 0,
             stash => $stash // 'main',
             next => undef,
+            identity => B::_next_op_identity(),
         }, $class;
     }
 
     sub file {
         my $self = shift;
         return $self->{file};
-    }
-
-    sub line {
-        my $self = shift;
-        return $self->{line};
     }
 
     sub stashpv {
@@ -586,11 +653,38 @@ package B::COP {
 
     sub next {
         my $self = shift;
-        return $self->{next} || B::NULL->new();
+        return $self->SUPER::next();
     }
 }
 
 package B;
+
+my $op_identity = 0;
+sub _next_op_identity { --$op_identity }
+
+sub ppname {
+    my $number = int($_[0]);
+    require B::OpNames;
+    return if $number < 0 || $number > $#B::OpNames::NAMES;
+    return 'pp_' . $B::OpNames::NAMES[$number];
+}
+
+sub main_cv {
+    my $code = Internals::jperl_main_cv();
+    return defined($code) ? B::CV->new($code) : B::NULL->new();
+}
+
+sub main_root {
+    my $cv = main_cv();
+    return $cv->isa('B::CV') ? $cv->ROOT : B::NULL->new();
+}
+
+sub main_start {
+    my $cv = main_cv();
+    return B::NULL->new() unless $cv->isa('B::CV');
+    my $tree = $cv->_optree;
+    return $tree ? B::OP->_at($tree, abs($tree->[0][0])) : B::NULL->new();
+}
 
 sub walksymtable {
     my ($stash, $method, $recurse, $prefix) = @_;

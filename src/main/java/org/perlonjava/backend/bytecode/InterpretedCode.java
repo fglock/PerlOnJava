@@ -748,6 +748,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         copy.deparseSourceEnd = this.deparseSourceEnd;
         copy.lexicalVariableNames = this.lexicalVariableNames == null
                 ? null : new java.util.LinkedHashSet<>(this.lexicalVariableNames);
+        copy.cvOptree = this.cvOptree;
         copy.lexicalAliases = this.lexicalAliases == null
                 ? null : new java.util.HashMap<>(this.lexicalAliases);
         if (capturedVars != null) {

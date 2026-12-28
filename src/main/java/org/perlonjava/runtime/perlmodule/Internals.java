@@ -1,6 +1,7 @@
 package org.perlonjava.runtime.perlmodule;
 
 import org.perlonjava.backend.bytecode.InterpretedCode;
+import org.perlonjava.frontend.analysis.CvOptree;
 import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.*;
 
@@ -61,6 +62,8 @@ public class Internals extends PerlModuleBase {
             // such as Pod::Coverage can skip imported helpers.
             internals.registerMethod("jperl_is_imported_sub", "jperl_is_imported_sub", "$");
             internals.registerMethod("jperl_cv_start_location", "jperlCvStartLocation", "$");
+            internals.registerMethod("jperl_cv_optree", "jperlCvOptree", "$");
+            internals.registerMethod("jperl_main_cv", "jperlMainCv", "");
             internals.registerMethod("jperl_cv_end_location", "jperlCvEndLocation", "$");
             internals.registerMethod("jperl_cv_backend", "jperlCvBackend", "$");
             internals.registerMethod("jperl_main_backend", "jperlMainBackend", "");
@@ -1292,6 +1295,32 @@ public class Internals extends PerlModuleBase {
             file = defFile;
         }
         return new RuntimeList(new RuntimeScalar(file), new RuntimeScalar(line));
+    }
+
+    public static RuntimeList jperlMainCv(RuntimeArray args, int ctx) {
+        RuntimeCode code = RuntimeCode.getMainCode();
+        return (code == null ? new RuntimeScalar() : new RuntimeScalar(code)).getList();
+    }
+
+    public static RuntimeList jperlCvOptree(RuntimeArray args, int ctx) {
+        if (args.isEmpty() || !(args.get(0).value instanceof RuntimeCode code)
+                || code.cvOptree == null) {
+            return new RuntimeScalar().getList();
+        }
+        CvOptree tree = code.cvOptree;
+        RuntimeArray rows = new RuntimeArray(tree.operations().size() + 1);
+        rows.push(new RuntimeScalar(tree.linear() ? tree.start() : -tree.start()));
+        long identity = tree.identityBase();
+        for (CvOptree.Operation op : tree.operations()) {
+            RuntimeArray row = new RuntimeArray(new RuntimeScalar(op.name()),
+                    op.lexical() == null ? new RuntimeScalar() : new RuntimeScalar(op.lexical()),
+                    new RuntimeScalar(op.privateFlags()), new RuntimeScalar(op.first()),
+                    new RuntimeScalar(op.sibling()), new RuntimeScalar(op.next()),
+                    new RuntimeScalar(op.file() == null ? "-e" : op.file()), new RuntimeScalar(op.line()),
+                    new RuntimeScalar(++identity));
+            rows.push(row.createReference());
+        }
+        return rows.createReference().getList();
     }
 
     /** Return the source location of the last statement in a coderef body. */

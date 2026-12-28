@@ -2657,6 +2657,7 @@ public class EmitterMethodCreator implements Opcodes {
                 ? new SubroutineNode(null, null, null, ast, true, ast.getIndex())
                 : ast;
         InterpretedCode code = compiler.compile(interpreterAst, ctx);
+        code.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(ast, ctx.errorUtil);
         code.isEvalBlock = useTryCatch;
 
         if (ctx.compilerOptions.disassembleEnabled) {

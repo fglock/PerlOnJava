@@ -8122,6 +8122,7 @@ public class BytecodeCompiler implements Visitor {
         // Step 3: Compile the subroutine body. Captured variables resolve directly
         // through the packed registers instead of a copied synthetic global cell.
         InterpretedCode subCode = subCompiler.compile(node.block);
+        subCode.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(node.block, errorUtil);
         subCode.lexicalHints = definitionLexicalHints;
         subCode.futureAsyncAwaitSub = node.getBooleanAnnotation("futureAsyncAwaitSub");
         subCode.futureAsyncAwaitFutureClass =
@@ -8265,6 +8266,7 @@ public class BytecodeCompiler implements Visitor {
         // Step 4: Compile the subroutine body
         // Sub-compiler will use parentRegistry to resolve captured variables
         InterpretedCode subCode = subCompiler.compile(node.block);
+        subCode.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(node.block, errorUtil);
         // A compiled anonymous sub has a body just like a named definition.
         // Keep this distinct from unresolved named forward declarations: B::CV
         // uses the flag to decide whether START is available.
