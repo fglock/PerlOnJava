@@ -27,7 +27,6 @@ our $VERSION = "0.32";
 # Java-backed replacement in PerlOnJava. Pre-registered Java modules
 # (File::Glob, Encode, Time::HiRes, etc.) must NOT appear here.
 our %XS_ONLY_NOT_SUPPORTED = map { $_ => 1 } qw(
-    DB_File
     BerkeleyDB
     GDBM_File
     NDBM_File
@@ -43,7 +42,7 @@ BEGIN {
             $module = caller() unless defined $module;
 
             # Bail out cleanly for pure-XS modules PerlOnJava can't back.
-            # Without this, modules like DB_File load but XS functions such
+            # Without this, these modules load but XS functions such
             # as `constant` are undefined, which triggers infinite AUTOLOAD
             # recursion (StackOverflowError) the first time the module is
             # actually used.

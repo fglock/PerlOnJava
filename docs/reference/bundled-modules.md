@@ -335,6 +335,7 @@ print "repeatable\n";
 | Module | Implementation | Notes |
 |--------|---------------|-------|
 | `DBI` | Java + Perl | JDBC backend; see [Database Access](../guides/database-access.md) |
+| `DB_File` | Java + Perl | Tied HASH and BTREE use a dedicated SQLite format. RECNO uses flat record files. |
 | `DBD::SQLite` | Perl | Built-in — no driver setup needed |
 | `DBD::Mem` | Perl | In-memory tables |
 
