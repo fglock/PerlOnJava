@@ -2880,6 +2880,8 @@ public class Opcodes {
     public static final short LOCAL_GLOB_INITIALIZED = 678;
     /** Localize a glob lvalue before assigning its initializer. Format: rd globReg initializerReg. */
     public static final short LOCAL_GLOB_REF_INITIALIZED = 679;
+    /** Bind freshly allocated aggregate storage to its declaration. Format: reg nameIdx. */
+    public static final short BIND_FRESH_AGGREGATE_LEXICAL = 680;
 
     private Opcodes() {
     } // Utility class - no instantiation

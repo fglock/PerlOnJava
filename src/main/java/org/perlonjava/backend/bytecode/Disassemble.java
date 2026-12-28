@@ -274,9 +274,11 @@ public class Disassemble {
                                 .append(" ").append(interpretedCode.stringPool[aliasNameIdx]).append("\n");
                         break;
                     case Opcodes.BIND_ACTIVE_LEXICAL:
+                    case Opcodes.BIND_FRESH_AGGREGATE_LEXICAL:
                         rd = interpretedCode.bytecode[pc++];
                         int bindingNameIdx = interpretedCode.bytecode[pc++];
-                        sb.append("BIND_ACTIVE_LEXICAL r").append(rd)
+                        sb.append(opcode == Opcodes.BIND_FRESH_AGGREGATE_LEXICAL
+                                ? "BIND_FRESH_AGGREGATE_LEXICAL r" : "BIND_ACTIVE_LEXICAL r").append(rd)
                                 .append(" ").append(interpretedCode.stringPool[bindingNameIdx]).append("\n");
                         break;
                     case Opcodes.ALIAS_LVALUE_REFERENCE:

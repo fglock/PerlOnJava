@@ -5042,11 +5042,10 @@ public class BytecodeCompiler implements Visitor {
 
                                 emit(Opcodes.REGISTER_MY_VAR);
                                 emitReg(reg);
-                                // Signature parameters skip EMIT_LEXICAL_ALIAS
-                                // because they bind fresh value cells. Bind all
-                                // sigils here so slurpy array/hash pads acquire
-                                // their ACTIVE_LEXICAL owner after registration.
-                                emitActiveLexicalBinding(reg, varName);
+                                // This path allocated the array or hash above.
+                                // Preserve that declaration's provenance without
+                                // consulting the alias resolver used by single my.
+                                emitActiveLexicalBinding(reg, varName, !"$".equals(sigil));
 
                                 // Runtime attribute dispatch for list variable declarations.
                                 // Attributes are stored on the parent my/state node, propagate to each element.
@@ -7386,7 +7385,11 @@ public class BytecodeCompiler implements Visitor {
     }
 
     void emitActiveLexicalBinding(int register, String variableName) {
-        emit(Opcodes.BIND_ACTIVE_LEXICAL);
+        emitActiveLexicalBinding(register, variableName, false);
+    }
+
+    private void emitActiveLexicalBinding(int register, String variableName, boolean freshAggregate) {
+        emit(freshAggregate ? Opcodes.BIND_FRESH_AGGREGATE_LEXICAL : Opcodes.BIND_ACTIVE_LEXICAL);
         emitReg(register);
         emit(addToStringPool(variableName));
     }
