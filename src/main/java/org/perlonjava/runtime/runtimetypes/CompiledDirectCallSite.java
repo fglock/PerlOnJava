@@ -82,6 +82,8 @@ final class CompiledDirectCallSite {
     }
 
     RuntimeScalar resolve() {
+        if (hasPinnedConstantTarget()) return cachedRef;
+
         // A direct named call normally keeps the CV captured by its compiled
         // call site. Whole-glob localization temporarily replaces the CODE
         // slot, though, and Perl resolves calls inside that dynamic scope
@@ -118,7 +120,6 @@ final class CompiledDirectCallSite {
             return visible == null ? new RuntimeScalar() : visible;
         }
         if (!GlobalVariable.isCodeRefRemovedByStashDelete(name)
-                && !hasPinnedConstantTarget()
                 && (compileTimePinned || ownsRetiredTarget)
                 && visible != null && visible == compiledSlot
                 && !RuntimeCode.isCodeDefined(visible)) {
@@ -191,7 +192,8 @@ final class CompiledDirectCallSite {
 
     private boolean hasPinnedConstantTarget() {
         RuntimeCode target = cachedRef.compiledDirectCallInitialTarget();
-        return compileTimePinned && target != null && target.constantValue != null;
+        return compileTimePinned && target != null
+                && (target.isConstantCv || target.constantValue != null);
     }
 
 }

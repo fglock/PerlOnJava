@@ -996,6 +996,15 @@ public class SubroutineParser {
                     target = parseTimeCodeRef.value;
                     preserveHashConstantCall = true;
                 }
+                boolean directConstantCall = !isMethod && arguments.elements.isEmpty()
+                        && prototype != null && (prototype.isEmpty() || "()".equals(prototype))
+                        && target instanceof RuntimeCode code
+                        && (code.isConstantCv || code.constantValue != null);
+                if (directConstantCall) {
+                    // Constants selected during parsing keep the original CV
+                    // when the mutable package slot is replaced at runtime.
+                    codeRefNode.setAnnotation("directConstantCall", true);
+                }
                 boolean knownAtParseTime = target instanceof RuntimeCode runtimeCode
                         && (runtimeCode.defined() || runtimeCode.isDeclared);
                 codeRefNode.setAnnotation("subroutineKnownAtParseTime", knownAtParseTime);
@@ -1016,7 +1025,7 @@ public class SubroutineParser {
                 if (codeRefNode.getBooleanAnnotation("directNamedCall")
                         && parseTimeCodeRef.type == RuntimeScalarType.CODE
                         && parseTimeCodeRef.value instanceof RuntimeCode parseTimeCode
-                        && parseTimeCode.defined()) {
+                        && (directConstantCall || parseTimeCode.defined())) {
                     // A generated closure may be emitted after compile-time
                     // namespace cleanup has removed this imported CV's stash
                     // entry. Keep the parse-time target owned until its

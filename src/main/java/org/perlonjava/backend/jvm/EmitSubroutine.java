@@ -1091,7 +1091,9 @@ public class EmitSubroutine {
                                                             : emissionTimeCodeRef != null
                                                                     ? emissionTimeCodeRef
                                                                     : GlobalVariable.getGlobalCodeRefForFreshLookup(directName);
-            boolean compileTimePinned = parseTimeCodeRef != null
+            boolean compileTimePinned = (directCallOperator != null
+                    && directCallOperator.getBooleanAnnotation("directConstantCall"))
+                    || parseTimeCodeRef != null
                     && RuntimeCode.isCodeDefined(parseTimeCodeRef)
                     && emissionTimeCodeRef != parseTimeCodeRef;
             boolean retainTargetIfDeletedBeforeCallsiteInstall =

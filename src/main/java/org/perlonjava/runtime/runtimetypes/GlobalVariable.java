@@ -3236,6 +3236,11 @@ public class GlobalVariable {
 
     public static RuntimeScalar getLocalizedCodeRefForDirectCall(String key, RuntimeScalar fallback) {
         if (!codeRefLocalizationUsed) return fallback;
+        if (fallback != null && fallback.compiledDirectCallCompileTimePinned()
+                && fallback.value instanceof RuntimeCode code
+                && (code.isConstantCv || code.constantValue != null)) {
+            return fallback;
+        }
         if ((key == null || key.isEmpty()) && fallback != null) {
             ArrayList<String> bindings = displacedLocalizedCodeRefs().get(fallback);
             if (bindings != null && !bindings.isEmpty()) key = bindings.getLast();
