@@ -131,6 +131,7 @@ public class ParseBlock {
         // The first statement of a block is never affected: the opening brace
         // resets copline.
         boolean swallowedLookahead = false;
+        int previousStatementStart = -1;
 
         // Get the current token without consuming it
         LexerToken token = peek(parser);
@@ -226,7 +227,12 @@ public class ParseBlock {
                 if (label != null && statement instanceof AbstractNode statementNode) {
                     statementNode.setAnnotation("precedingLabel", label);
                 }
+                if (statement instanceof AbstractNode statementNode) {
+                    DeparseSource.noteStatementBoundary(parser, statementNode,
+                            previousStatementStart, statementStartIndex);
+                }
                 statements.add(statement);
+                previousStatementStart = statementStartIndex;
             } else {
                 // This should never happen - log and skip
                 if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("WARNING: parseStatement returned null at token: " + token.text);

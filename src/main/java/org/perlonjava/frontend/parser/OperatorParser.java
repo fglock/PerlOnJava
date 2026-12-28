@@ -1213,7 +1213,11 @@ public class OperatorParser {
                 parser.tokenIndex = argumentStart;
             }
         }
+        boolean implicitArray = (text.equals("shift") || text.equals("pop"))
+                && !TokenUtils.peek(parser).text.equals("(");
         operand = ListParser.parseZeroOrOneList(parser, 0, text);
+        implicitArray = implicitArray && ((ListNode) operand).elements.isEmpty()
+                && parser.ctx.symbolTable.isInSubroutineBody();
         if (text.equals("chdir") && operand instanceof ListNode list
                 && list.elements.size() == 1
                 && list.elements.getFirst() instanceof IdentifierNode identifier) {
@@ -1286,7 +1290,11 @@ public class OperatorParser {
                 parser.deferErrorAtToken(argumentIndex, message);
             }
         }
-        return new OperatorNode(text, operand, parser.tokenIndex);
+        OperatorNode result = new OperatorNode(text, operand, parser.tokenIndex);
+        if (implicitArray) {
+            DeparseSource.noteImplicitArrayBuiltin(parser, result, argumentIndex);
+        }
+        return result;
     }
 
     public static OperatorNode parseSelect(Parser parser, LexerToken token, int currentIndex) {
@@ -1910,7 +1918,11 @@ public class OperatorParser {
             }
         }
 
-        return new BinaryOperatorNode(token.text, separator, operand, currentIndex);
+        BinaryOperatorNode result = new BinaryOperatorNode(token.text, separator, operand, currentIndex);
+        if (token.text.equals("join")) {
+            DeparseSource.noteJoin(parser, result, sourceIndex, firstArgIndex, parser.tokenIndex);
+        }
+        return result;
     }
 
     /** Return Perl's diagnostic category for a non-array array-operation operand. */

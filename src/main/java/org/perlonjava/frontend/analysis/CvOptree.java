@@ -39,7 +39,19 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
 
     /** Attach a replacement to the AST node that established its meaning. */
     public static void attachSourceEdits(AbstractNode node, TokenEdit... edits) {
-        node.setAnnotation("deparseSourceEdits", edits);
+        TokenEdit[][] groups;
+        if (node.getAnnotation("deparseSourceEdits") instanceof TokenEdit[][] previous) {
+            groups = Arrays.copyOf(previous, previous.length + 1);
+            groups[previous.length] = edits;
+        } else {
+            groups = new TokenEdit[][] {edits};
+        }
+        node.setAnnotation("deparseSourceEdits", groups);
+    }
+
+    /** A canonical enclosing span replaces the original child spellings. */
+    public static void clearSourceEdits(AbstractNode node) {
+        node.setAnnotation("deparseSourceEdits", null);
     }
 
     /** Statement COP and entersub indices for a source-level call. */
@@ -108,9 +120,9 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
 
         private int emit(Node node, int privateFlags) {
             if (locations != null && node instanceof AbstractNode parsed
-                    && parsed.getAnnotation("deparseSourceEdits") instanceof TokenEdit[] edits) {
+                    && parsed.getAnnotation("deparseSourceEdits") instanceof TokenEdit[][] groups) {
                 if (sourceEditGroups == null) sourceEditGroups = new ArrayList<>();
-                sourceEditGroups.add(edits);
+                Collections.addAll(sourceEditGroups, groups);
             }
             return switch (node) {
                 case BlockNode block -> emitBlock(block);

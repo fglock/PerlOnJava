@@ -1428,6 +1428,7 @@ public class StringParser {
                 Node value = StringSingleQuoted.parseSingleQuotedString(
                         rawStr, parser.ctx.compilerOptions.isByteStringSource);
                 if (value instanceof StringNode stringNode) {
+                    if (operator.equals("'")) DeparseSource.noteStringSpan(parser, stringNode, rawStr);
                     return ConstantOverloadParser.wrapStringConstant(parser, stringNode,
                             rawStr.buffers.getFirst(), rawStr.index, "q", "q",
                             parser.ctx.symbolTable.isStrictOptionEnabled(org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8)
@@ -1464,6 +1465,7 @@ public class StringParser {
                         true, true, false, parser.getHeredocNodes(), parser);
                 if (value instanceof StringNode stringNode) {
                     if (operator.equals("\"") && parser.baseLineNumber <= 0) {
+                        DeparseSource.noteStringSpan(parser, stringNode, rawStr);
                         recordDeparseStringLiteral(stringNode, rawStr);
                     }
                     return ConstantOverloadParser.wrapStringConstant(parser, stringNode,

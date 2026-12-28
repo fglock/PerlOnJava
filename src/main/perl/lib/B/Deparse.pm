@@ -297,6 +297,7 @@ sub _extract_source_visible_block {
     if ($body =~ /\n/) {
         $body =~ s/\A[ \t]*\n//;
         $body =~ s/\n[ \t]*\z//;
+        $body =~ s/[ \t]+\z//;
     } else {
         $body =~ s/\A\s+//;
         $body =~ s/\s+\z//;

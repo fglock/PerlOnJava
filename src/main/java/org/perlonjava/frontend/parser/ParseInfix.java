@@ -343,6 +343,9 @@ public class ParseInfix {
             }
 
             BinaryOperatorNode node = new BinaryOperatorNode(operator, left, right, parser.tokenIndex);
+            if (operator.equals("=")) {
+                DeparseSource.noteAssignment(parser, node, operatorIndex);
+            }
 
             // Annotate integer-sensitive operators with the parse-time `use integer`
             // state. Lazy sub compilation and interpreter fallback may emit code long
