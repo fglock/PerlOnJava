@@ -175,8 +175,9 @@ public class Internals extends PerlModuleBase {
         int flags = switch (scalar.type) {
             case RuntimeScalarType.INTEGER, RuntimeScalarType.BOOLEAN -> 0x100 | 0x1000;
             case RuntimeScalarType.DOUBLE -> 0x200 | 0x2000;
+            // The string channel is present even when the dualvar's string is empty.
             case RuntimeScalarType.DUALVAR -> bScalarFlags(
-                    ((DualVar) scalar.value).numericValue());
+                    ((DualVar) scalar.value).numericValue()) | 0x400 | 0x4000;
             case RuntimeScalarType.STRING, RuntimeScalarType.BYTE_STRING -> {
                 int stringFlags = scalar.toString().isEmpty() ? 0 : 0x400 | 0x4000;
                 if (scalar.numericContextSeen) {
