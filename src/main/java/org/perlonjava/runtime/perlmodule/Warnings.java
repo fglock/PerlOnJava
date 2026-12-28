@@ -871,8 +871,8 @@ public class Warnings extends PerlModuleBase {
         RuntimeScalar where = getCallerLocation(bitsLevel);
         
         if (!categoryEnabled) {
-            // Category not enabled via lexical warnings - fall back to $^W
-            if (isWarnFlagSet()) {
+            // The legacy flag applies only when there is no lexical warning mask.
+            if (bits == null && isWarnFlagSet()) {
                 WarnDie.warn(message, where);
             }
             return new RuntimeScalar().getList();
