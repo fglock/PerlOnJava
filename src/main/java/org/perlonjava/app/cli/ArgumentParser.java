@@ -6,6 +6,7 @@ import org.perlonjava.runtime.debugger.DebugState;
 import org.perlonjava.runtime.runtimetypes.*;
 
 import java.io.BufferedReader;
+import java.io.Console;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -70,8 +71,9 @@ public class ArgumentParser {
 
         // If no code was provided and no filename, try reading from stdin
         if (parsedArgs.code == null) {
-            // Check if we're reading from a pipe/redirection vs interactive terminal
-            boolean isInteractive = System.console() != null;
+            // A console provider can be available even when stdin is piped.
+            Console console = System.console();
+            boolean isInteractive = console != null && console.isTerminal();
             
             // If interactive and we have -M modules, just run them without waiting for stdin
             // This matches Perl behavior: perl -MModule=args runs the module and exits
