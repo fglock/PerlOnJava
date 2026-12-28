@@ -81,7 +81,9 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
         private int emit(Node node, int privateFlags) {
             return switch (node) {
                 case BlockNode block -> emitBlock(block);
-                case SubroutineNode sub -> add("anoncode", null, 0, sub, List.of());
+                case SubroutineNode sub -> sub.useTryCatch
+                        ? add("leavetry", null, 0, sub, List.of(sub.block))
+                        : add("anoncode", null, 0, sub, List.of());
                 case OperatorNode unary -> emitUnary(unary, privateFlags);
                 case BinaryOperatorNode binary -> emitBinary(binary);
                 case ListNode list -> emitList(list, privateFlags);
@@ -209,6 +211,9 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
         }
 
         private int emitCall(BinaryOperatorNode op) {
+            if (op.left instanceof SubroutineNode evalBlock && evalBlock.useTryCatch) {
+                return emit(evalBlock, 0);
+            }
             int index = reserve();
             ArrayList<Integer> children = new ArrayList<>();
             children.add(add("pushmark", null, 0, op, List.of()));
@@ -225,7 +230,7 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
             } else if (op.left != null) {
                 children.add(emit(op.left, 0));
             }
-            if (op.getIndex() > 0) {
+            if (op.getIndex() >= 0) {
                 callSites.merge(op.getIndex(), new CallSite(statementCop, index),
                         (first, duplicate) -> new CallSite(0, 0));
             }

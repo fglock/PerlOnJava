@@ -65,6 +65,7 @@ public class Internals extends PerlModuleBase {
             internals.registerMethod("jperl_cv_start_identity", "jperlCvStartIdentity", "$");
             internals.registerMethod("jperl_cv_optree", "jperlCvOptree", "$");
             internals.registerMethod("jperl_caller_operations", "jperlCallerOperations", "$");
+            internals.registerMethod("jperl_enable_string_eval_optrees", "jperlEnableStringEvalOptrees", "");
             internals.registerMethod("jperl_cv_anonymous_pad", "jperlCvAnonymousPad", "$");
             internals.registerMethod("jperl_main_cv", "jperlMainCv", "");
             internals.registerMethod("jperl_cv_end_location", "jperlCvEndLocation", "$");
@@ -1312,6 +1313,11 @@ public class Internals extends PerlModuleBase {
             return new RuntimeScalar().getList();
         }
         return new RuntimeScalar(code.cvOptree.sourceStartIdentity()).getList();
+    }
+
+    public static RuntimeList jperlEnableStringEvalOptrees(RuntimeArray args, int ctx) {
+        RuntimeCode.enableStringEvalOptrees();
+        return new RuntimeList();
     }
 
     public static RuntimeList jperlCallerOperations(RuntimeArray args, int ctx) {

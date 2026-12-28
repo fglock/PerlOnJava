@@ -7793,7 +7793,7 @@ public class BytecodeCompiler implements Visitor {
     }
 
     void emitCallWithToken(short opcode, int lineToken, int operationToken) {
-        if (operationToken > 0) callOperationTokens.put(bytecodeSize, operationToken);
+        if (operationToken >= 0) callOperationTokens.put(bytecodeSize, operationToken);
         if (lineToken > 0) {
             emitWithToken(opcode, lineToken);
         } else {

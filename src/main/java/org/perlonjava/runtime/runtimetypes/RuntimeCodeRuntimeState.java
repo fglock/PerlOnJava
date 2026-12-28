@@ -60,6 +60,8 @@ public final class RuntimeCodeRuntimeState {
     boolean disassemble = System.getenv("JPERL_DISASSEMBLE") != null;
     boolean useInterpreter = System.getenv("JPERL_INTERPRETER") != null;
     boolean lexicalAliasSupportEnabled;
+    /** Whether string evals need operation metadata for runtime inspection. */
+    boolean inspectStringEvalOptrees;
 
     private static <K, V> Map<K, V> lruMap(int maximumSize) {
         return new LinkedHashMap<K, V>(maximumSize, 0.75f, true) {
@@ -107,6 +109,7 @@ public final class RuntimeCodeRuntimeState {
         // live lexical registration after the snapshot; leaving this false in
         // the child silently replaced those captures with undef.
         child.lexicalAliasSupportEnabled = lexicalAliasSupportEnabled;
+        child.inspectStringEvalOptrees = inspectStringEvalOptrees;
     }
 
     RuntimeCode cachedInlineMethod(int callsiteId, int blessId, int methodHash) {

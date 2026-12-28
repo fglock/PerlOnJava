@@ -1603,6 +1603,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return source == null ? null : source.text();
     }
 
+    public static void enableStringEvalOptrees() {
+        PerlRuntime.current().runtimeCodeState().inspectStringEvalOptrees = true;
+    }
+
+    public static boolean inspectsStringEvalOptrees() {
+        return PerlRuntime.current().runtimeCodeState().inspectStringEvalOptrees;
+    }
+
     private static Map<String, Class<?>> evalCache() {
         return PerlRuntime.current().runtimeCodeState().evalCache;
     }
@@ -8066,6 +8074,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             if (!isDebugging) {
                 Map<String, Class<?>> runtimeEvalCache = evalCache();
                 cachedClass = runtimeEvalCache.get(cacheKey);
+                if (cachedClass != null && inspectsStringEvalOptrees() && CvOptree.forClass(cachedClass) == null) {
+                    cachedClass = null;
+                }
                 if (cachedClass != null) {
                     return cachedClass;
                 }
@@ -8230,6 +8241,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         ast,
                         false  // use try-catch
                 );
+                if (inspectsStringEvalOptrees()) {
+                    CvOptree.registerClass(generatedClass, ast, evalCtx.errorUtil);
+                }
                 registerDisabledWarnings(
                         generatedClass.getName().replace('.', '/'),
                         evalCtx.symbolTable.getDisabledWarningCategories());
@@ -9002,6 +9016,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         ctx); // round 21: ctx supplies pooledSST + 7 pooled collections
                 compiler.setCompilePackage(evalCurrentPackage);
                 interpretedCode = compiler.compile(ast, evalCtx);
+                if (inspectsStringEvalOptrees()) {
+                    interpretedCode.cvOptree = CvOptree.fromMainBody(ast, evalCtx.errorUtil);
+                }
                 compiledSuccessfully = true;
                 evalTrace("evalStringWithInterpreter compiled tag=" + evalTag +
                         " bytecodeLen=" + (interpretedCode != null ? interpretedCode.bytecode.length : -1) +
@@ -11913,6 +11930,21 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return null;
     }
 
+    static int callerOperationTokenForTailCall() {
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        Iterator<RuntimeCode> codes = state.activeCodeStack.iterator();
+        Iterator<CallerStack.CallerInfo> sites = state.activeCodeCallSites.iterator();
+        RuntimeCode code = codes.hasNext() ? codes.next() : null;
+        while (code != null && sites.hasNext()) {
+            int token = sites.next().operationToken();
+            if (token >= 0) return token;
+            RuntimeCode outer = codes.hasNext() ? codes.next() : null;
+            if (!isCompilerWrapperPair(outer, code)) return -1;
+            code = outer;
+        }
+        return -1;
+    }
+
     public record CallerOperations(RuntimeCode owner, int statement, int resume) {}
 
     /** Get the actual source call and continuation for a visible Perl frame. */
@@ -13960,9 +13992,15 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 ExecutionRuntimeState executionState =
                         PerlRuntime.current().executionState();
                 executionState.pendingTailCallArgumentOwners.push(argumentOwners);
+                CallerStack.CallerInfo operationSite = marker.tailCallerOperationToken < 0 ? null
+                        : new CallerStack.CallerInfo(null, null, 0, marker.tailCallerOperationToken);
+                if (operationSite != null) executionState.pendingDirectCallSites.push(operationSite);
                 try {
                     result = apply(codeRef, "tailcall", tailArgs, callContext);
                 } finally {
+                    if (operationSite != null && executionState.pendingDirectCallSites.peek() == operationSite) {
+                        executionState.pendingDirectCallSites.pop();
+                    }
                     if (!executionState.pendingTailCallArgumentOwners.isEmpty()
                             && executionState.pendingTailCallArgumentOwners.peek()
                                     == argumentOwners) {
