@@ -2226,11 +2226,34 @@ public class OperatorParser {
             }
         }
 
+        qualifyLocalOurTargets(localTarget, parser.ctx.symbolTable.getCurrentPackage());
+
         OperatorNode localNode = new OperatorNode(token.text, operand, currentIndex);
         if (isDeclaredReference) {
             localNode.setAnnotation("isDeclaredReference", true);
         }
         return localNode;
+    }
+
+    private static void qualifyLocalOurTargets(Node target, String currentPackage) {
+        if (target instanceof ListNode list) {
+            for (Node element : list.elements) {
+                qualifyLocalOurTargets(element, currentPackage);
+            }
+        } else if (target instanceof OperatorNode variable) {
+            if (variable.getBooleanAnnotation("isDeclaredReference")
+                    && variable.operator.equals("\\")) {
+                qualifyLocalOurTargets(variable.operand, currentPackage);
+            } else if (variable.operand instanceof IdentifierNode identifier
+                    && variable.getAnnotation("ourPackage") instanceof String ourPackage
+                    && !ourPackage.equals(currentPackage)) {
+                // local saves the package slot bound by the lexical our declaration.
+                String qualifiedName = NameNormalizer.normalizeVariableName(identifier.name, ourPackage);
+                if (!qualifiedName.equals(NameNormalizer.normalizeVariableName(identifier.name, currentPackage))) {
+                    variable.operand = new IdentifierNode(qualifiedName, identifier.getIndex());
+                }
+            }
+        }
     }
 
     static OperatorNode parseReverse(Parser parser, LexerToken token, int currentIndex) {
