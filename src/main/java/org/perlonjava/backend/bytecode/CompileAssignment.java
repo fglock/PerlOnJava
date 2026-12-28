@@ -4788,7 +4788,7 @@ public class CompileAssignment {
                     bytecodeCompiler.emit(Opcodes.PUSH_ASSIGNMENT_RHS);
                     bytecodeCompiler.emitReg(rhsListReg);
                 }
-                bytecodeCompiler.compileNode(listNode, -1, RuntimeContextType.LVALUE_LIST);
+                bytecodeCompiler.compileListAssignmentTarget(listNode);
                 if (lvalueCall) {
                     bytecodeCompiler.emit(Opcodes.POP_ASSIGNMENT_RHS);
                 }

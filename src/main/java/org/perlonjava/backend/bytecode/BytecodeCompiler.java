@@ -655,6 +655,7 @@ public class BytecodeCompiler implements Visitor {
      */
     private int localHashLvalueCompileDepth = 0;
     private int suppressLocalHashFetchForLocal = 0;
+    private boolean compilingListAssignmentTarget;
     private boolean arraySliceLvalueCompile;
     private boolean arraySliceCallArgumentCompile;
 
@@ -3479,10 +3480,12 @@ public class BytecodeCompiler implements Visitor {
             emitReg(keyReg);
         }
 
-        // local @hash{...} needs key-aware proxies so dynamic restore can
-        // re-resolve entries after hash mutation and remove newly-created keys.
+        // Mixed list assignments need key-aware slice entries even when the
+        // keys are absent initially. The value slice would detach those cells.
+        boolean assignmentSlice = compilingListAssignmentTarget
+                && currentCallContext == RuntimeContextType.LVALUE_LIST;
         int rdSlice = allocateRegister();
-        emit(shouldEmitHashSliceForLocal()
+        emit(assignmentSlice || shouldEmitHashSliceForLocal()
                 ? Opcodes.HASH_SLICE_FOR_LOCAL
                 : Opcodes.HASH_SLICE);
         emitReg(rdSlice);
@@ -7798,6 +7801,16 @@ public class BytecodeCompiler implements Visitor {
 
     void emit(int value) {
         emitRaw(value);
+    }
+
+    void compileListAssignmentTarget(ListNode target) {
+        boolean saved = compilingListAssignmentTarget;
+        compilingListAssignmentTarget = true;
+        try {
+            compileNode(target, -1, RuntimeContextType.LVALUE_LIST);
+        } finally {
+            compilingListAssignmentTarget = saved;
+        }
     }
 
     /** Call around compiling the operand of {@code local} when it may be a hash element lvalue. */
