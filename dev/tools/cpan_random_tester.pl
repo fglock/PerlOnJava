@@ -938,7 +938,7 @@ sub parse_all_module_results {
 
         # Build failed (not test — that's caught in Pass 2)
         if ($last_mod && !$seen{$last_mod}
-            && $line =~ /(?:jperl|perl) Build -- NOT OK/) {
+            && is_module_build_failure($line)) {
             $seen{$last_mod}++;
             my %r = (
                 module => $last_mod, status => 'FAIL',
@@ -1103,7 +1103,7 @@ sub parse_all_module_results_from_file {
             }
 
             if ($last_mod && !$seen{$last_mod}
-                && $line =~ /(?:jperl|perl) Build -- NOT OK/) {
+                && is_module_build_failure($line)) {
                 $seen{$last_mod}++;
                 my %r = (
                     module => $last_mod, status => 'FAIL',
@@ -1317,6 +1317,15 @@ sub finish_streamed_test_block {
     $r{status} = 'FAIL';
     $r{error}  = 'Unknown test outcome';
     push @$results, \%r;
+}
+
+sub is_module_build_failure {
+    my ($line) = @_;
+    return $line =~ m{
+        \A \h* ["']? (?: [^\r\n]* [\\/] )?
+        (?: jperl(?:-exec)? | perl(?:[0-9]+(?:\.[0-9]+)*)? )
+        (?:\.(?:exe|bat))? ["']? \h+ Build\ --\ NOT\ OK \s* \z
+    }ix;
 }
 
 sub is_bundled_skip_output {
