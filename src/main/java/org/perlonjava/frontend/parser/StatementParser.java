@@ -1944,7 +1944,7 @@ public class StatementParser {
 
         // Parse class attributes (e.g., :isa(ParentClass))
         if (isClass) {
-            parseClassAttributes(parser, packageNode);
+            parseClassAttributes(parser, packageNode, packageName);
         }
 
         BlockNode block;
@@ -2019,8 +2019,9 @@ public class StatementParser {
      *
      * @param parser      The Parser instance
      * @param packageNode The OperatorNode representing the class declaration
+     * @param className   The name of the declared class
      */
-    private static void parseClassAttributes(Parser parser, OperatorNode packageNode) {
+    private static void parseClassAttributes(Parser parser, OperatorNode packageNode, String className) {
         LexerToken token = TokenUtils.peek(parser);
 
         while (token.text.equals(":")) {
