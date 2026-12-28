@@ -715,7 +715,13 @@ public final class PerlOwnerSlot {
     }
 
     /** Record one detached typeglob's strong edge to a component slot. */
-    synchronized void acquireGlobComponentIdentity(RuntimeGlob owner, RuntimeBase target) {
+    void acquireGlobComponentIdentity(RuntimeGlob owner, RuntimeBase target) {
+        acquireGlobComponentIdentity(owner, target, false);
+    }
+
+    /** Record a component that is the active storage owner of an aggregate. */
+    synchronized void acquireGlobComponentIdentity(
+            RuntimeGlob owner, RuntimeBase target, boolean ownsAggregateStorage) {
         if (kind != Kind.GLOB_COMPONENT_SLOT) {
             throw new IllegalStateException("glob component acquisition requires a glob-component slot");
         }
@@ -725,7 +731,7 @@ public final class PerlOwnerSlot {
             throw new IllegalStateException("glob component slot has pending legacy releases");
         }
         globComponentOwner = new WeakReference<>(owner);
-        transferWithoutRuntimeRoot(target, false);
+        transferWithoutRuntimeRoot(target, ownsAggregateStorage);
     }
 
     synchronized RuntimeGlob globComponentOwner() {

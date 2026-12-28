@@ -152,6 +152,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
     RuntimeScalar scalarSlot;
     // Local array slot for anonymous globs (when globName is null)
     RuntimeArray arraySlot;
+    private PerlOwnerSlot generatedArraySlotOwner;
     // Local hash slot for anonymous globs (when globName is null)
     RuntimeHash hashSlot;
     // Local code slot for detached globs (from stash delete)
@@ -339,6 +340,38 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         return glob;
     }
 
+    private void setGeneratedArraySlot(RuntimeArray array) {
+        RuntimeArray previous = arraySlot;
+        if (previous == array) return;
+        arraySlot = array;
+        if (array != null) {
+            if (generatedArraySlotOwner == null) {
+                generatedArraySlotOwner = new PerlOwnerSlot(PerlOwnerSlot.Kind.GLOB_COMPONENT_SLOT);
+            }
+            generatedArraySlotOwner.acquireGlobComponentIdentity(this, array, true);
+        } else if (generatedArraySlotOwner != null) {
+            PerlOwnerSlot owner = generatedArraySlotOwner;
+            generatedArraySlotOwner = null;
+            owner.release();
+        }
+        if (previous != null && !previous.isPerlDestroyed() && !previous.hasCurrentPerlStorageOwner()) {
+            MortalList.pushMark();
+            try {
+                MortalList.scopeExitCleanupArray(previous);
+            } finally {
+                MortalList.popAndFlush();
+            }
+        }
+    }
+
+    boolean hasGeneratedArraySlotOwner() {
+        return generatedArraySlotOwner != null;
+    }
+
+    void releaseGeneratedArraySlot() {
+        if (hasGeneratedArraySlotOwner()) setGeneratedArraySlot(null);
+    }
+
     private void retainDetachedComponentOwners() {
         retainDetachedComponentOwner(scalarSlot);
         retainDetachedComponentOwner(arraySlot);
@@ -366,7 +399,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
     private void retainDetachedComponentOwner(RuntimeBase component) {
         if (component == null) return;
         PerlOwnerSlot ownerSlot = new PerlOwnerSlot(PerlOwnerSlot.Kind.GLOB_COMPONENT_SLOT);
-        ownerSlot.acquireGlobComponentIdentity(this, component);
+        ownerSlot.acquireGlobComponentIdentity(this, component, symbolGensym && component == arraySlot);
         if (detachedComponentOwnerSlots == null) detachedComponentOwnerSlots = new java.util.ArrayList<>();
         detachedComponentOwnerSlots.add(ownerSlot);
     }
@@ -692,7 +725,8 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
             this.hashSlot = hash;
             return value;
         }
-        markGlobAsAssigned();
+        boolean generatedArraySlot = symbolGensym && value.type == ARRAYREFERENCE;
+        if (!generatedArraySlot) markGlobAsAssigned();
 
         switch (value.type) {
             case TIED_SCALAR:
@@ -996,6 +1030,10 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                 // `*foo = \@bar` creates an alias - both names refer to the same array
                 // Also update all glob aliases
                 if (value.value instanceof RuntimeArray arr) {
+                    if (generatedArraySlot) {
+                        setGeneratedArraySlot(arr);
+                        return value;
+                    }
                     GlobalVariable.markPackageGlobalRoot(arr);
                     for (String aliasedName : GlobalVariable.getGlobAliasGroup(this.globName)) {
                         GlobalVariable.globalArrays.put(aliasedName, arr);
@@ -1644,14 +1682,8 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                         yield currentArgs.createReference();
                     }
                 }
-                // For anonymous globs (null globName), use local arraySlot
-                if (this.globName == null || this.symbolGensym) {
-                    if (this.arraySlot == null) {
-                        this.arraySlot = new RuntimeArray();
-                    }
-                    yield this.arraySlot.createReference();
-                }
-                if (this.slotSnapshot) {
+                // Slot queries do not create storage on anonymous or detached globs.
+                if (this.globName == null || this.symbolGensym || this.slotSnapshot) {
                     yield this.arraySlot != null
                             ? this.arraySlot.createReference()
                             : new RuntimeScalar();
@@ -1666,11 +1698,9 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                 // For *glob{HASH} (glob slot access), always use the global hash.
                 // The local hashSlot is only for *glob->{key} (arrow hash deref via getGlobHash()).
                 if (this.globName == null || this.symbolGensym) {
-                    // Anonymous globs use local hashSlot since they have no global name
-                    if (this.hashSlot == null) {
-                        this.hashSlot = new RuntimeHash();
-                    }
-                    yield this.hashSlot.createReference();
+                    yield this.hashSlot != null
+                            ? this.hashSlot.createReference()
+                            : new RuntimeScalar();
                 }
                 if (this.slotSnapshot) {
                     if (this.hashSlotAliasesNamedGlob
@@ -2149,6 +2179,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
      * @return The current RuntimeGlob instance after undefining its elements.
      */
     public RuntimeGlob undefine() {
+        releaseGeneratedArraySlot();
         if (namespaceMove != null) {
             releaseDetachedComponentsIfUnowned();
             return this;

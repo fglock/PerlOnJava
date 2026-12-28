@@ -7585,7 +7585,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (scalar == null) return;
         if (!finalRelease && RuntimeCode.isCurrentArgumentAlias(scalar)) return;
         if (scalar.hasCodeSlotBinding()) return;
-        if (scalar instanceof RuntimeGlob glob) glob.releaseDetachedComponentsIfUnowned();
+        if (scalar instanceof RuntimeGlob glob) {
+            if (finalRelease) glob.releaseGeneratedArraySlot();
+            glob.releaseDetachedComponentsIfUnowned();
+        }
         if (finalRelease || (!scalar.hasClosureCaptureOwner() && !scalar.hasOwnerSlots()
                 && !scalar.hasScalarCellOwner())) {
             scalar.releaseDetachedGlobValueOwner();

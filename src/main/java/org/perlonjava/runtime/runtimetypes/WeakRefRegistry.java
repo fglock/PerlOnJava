@@ -320,6 +320,12 @@ public class WeakRefRegistry {
             code.releasePadConstantsForUntrackedOwnerSlot();
             code.finishActiveCodeOwnerRelease();
         }
+        if (referent instanceof RuntimeGlob glob && glob.hasGeneratedArraySlotOwner()
+                && !glob.isRefCountTracked() && !glob.isPerlDestroyed()
+                && PerlRuntime.currentOrNull() != null && !glob.hasCurrentPerlStorageOwner()) {
+            DestroyDispatch.callDestroy(glob);
+            return;
+        }
         boolean zeroCountOwnerSlotsExhausted = referent != null
                 && referent.isRefCountTracked()
                 && referent.refCount == 0
