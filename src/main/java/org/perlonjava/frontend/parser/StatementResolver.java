@@ -1287,14 +1287,12 @@ public class StatementResolver {
                     modifierExpression = hoistMyAssignmentsFromForeachList(
                             modifierExpression, hoistedMyDecls, parser.tokenIndex);
 
-                    // Hoist 'my' declarations from the loop-body expression, too.
-                    // "my @long_list = EXPR for LIST" declares @long_list in the
-                    // enclosing scope in perl. Each iteration still gets a fresh
-                    // @long_list (the inner `my` shadows the outer one), so the
-                    // outer value remains empty — we must not transform the body
-                    // itself. Emitting a bare `my @long_list;` before the loop is
-                    // enough to make the name visible in the enclosing scope.
+                    // The hoisted declaration is visible after the modifier.
+                    // The body shadows it with a fresh lexical whose scope
+                    // ends at each iteration, as for a while/until modifier.
                     Node bodyHoistedMyDecl = hoistMyFromAssignment(expression);
+                    Node body = bodyHoistedMyDecl == null ? expression
+                            : new BlockNode(List.of(expression), expressionStartIndex);
 
                     // Statement modifier for loop: EXPR for LIST
                     // $_ is global, so needs array-of-alias and local wrapping
@@ -1303,7 +1301,7 @@ public class StatementResolver {
                             && operatorNode.operand instanceof IdentifierNode identifierNode) {
                         String fullName = NameNormalizer.normalizeVariableName(identifierNode.name, parser.ctx.symbolTable.getCurrentPackage());
                         identifierNode.name = fullName;
-                        For1Node forNode = new For1Node(null, false, varNode, modifierExpression, expression, null, expressionStartIndex);
+                        For1Node forNode = new For1Node(null, false, varNode, modifierExpression, body, null, expressionStartIndex);
                         forNode.needsArrayOfAlias = true;
                         // The block only supplies the localized implicit $_;
                         // it is not an independent Perl statement. Attribute
@@ -1324,7 +1322,7 @@ public class StatementResolver {
                         }
                         yield result;
                     }
-                    Node result = new For1Node(null, false, varNode, modifierExpression, expression, null, expressionStartIndex);
+                    Node result = new For1Node(null, false, varNode, modifierExpression, body, null, expressionStartIndex);
                     if (result instanceof AbstractNode resultNode) {
                         resultNode.setAnnotation("statementStartIndex", expressionStartIndex);
                     }
