@@ -859,7 +859,7 @@ sourceSets {
             include 'lib/ExtUtils/xsubpp'
             include 'bin/**'
             include 'META-INF/services/**'
-            include 'META-INF/licenses/XML-*.txt'
+            include 'META-INF/licenses/*.txt'
         }
     }
     joniTest {
@@ -910,7 +910,7 @@ tasks.named('processResources', Copy) {
         include 'lib/auto/**'
         include 'bin/**'
         include 'META-INF/services/**'
-        include 'META-INF/licenses/XML-*.txt'
+        include 'META-INF/licenses/*.txt'
     }
     into("$buildDir/resources/main")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
