@@ -158,16 +158,18 @@ sub _upgrade {
     my $port = eval { $self->peerport } || 443;
     my $verify_mode = $opts->{SSL_verify_mode} // ($server ? SSL_VERIFY_NONE : SSL_VERIFY_PEER);
     my $verify_scheme = $opts->{SSL_verifycn_scheme} || 'default';
-    my ($cert, $key) = @{$opts}{qw(SSL_cert_file SSL_key_file)};
+    my ($cert, $key, $ciphers) = @{$opts}{qw(SSL_cert_file SSL_key_file SSL_cipher_list)};
     if ($server) {
         # The empty server name is the default in an SNI credential map.
         $cert = $cert->{''} if ref($cert) eq 'HASH';
         $key = $key->{''} if ref($key) eq 'HASH';
+        $ciphers = $ciphers->{''} if ref($ciphers) eq 'HASH';
     }
     $SSL_ERROR = '';
     return unless IO::Socket::SSL::_init_ssl_engine(
         $self, $host, $port, $verify_mode, $opts->{SSL_ca_file},
-        $opts->{SSL_ca_path}, $sni, $server, $cert, $key, $verify_scheme
+        $opts->{SSL_ca_path}, $sni, $server, $cert, $key, $verify_scheme,
+        $opts->{SSL_version}, $ciphers, $opts->{SSL_honor_cipher_order}
     );
     ${*$self}{_ssl_engine} = 1;
     return 1 if $deferred;
@@ -217,7 +219,8 @@ sub _start_blocking_client {
 
     # Call into Java XS to perform the SSL upgrade
     my $ok = IO::Socket::SSL::_start_ssl(
-        $self, $host, $port, $verify_mode, $ca_file, $ca_path
+        $self, $host, $port, $verify_mode, $ca_file, $ca_path,
+        $ssl_opts->{SSL_version}, $ssl_opts->{SSL_cipher_list}
     );
 
     unless ($ok) {
@@ -255,7 +258,9 @@ sub get_cipher {
 # Get TLS protocol version
 sub get_sslversion {
     my ($self) = @_;
-    return IO::Socket::SSL::_get_sslversion($self) || '';
+    my $version = IO::Socket::SSL::_get_sslversion($self) || '';
+    $version =~ tr/./_/;
+    return $version;
 }
 
 # Get peer certificate — returns a small object with subject_name/issuer_name

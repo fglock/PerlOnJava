@@ -1,6 +1,7 @@
 package org.perlonjava.runtime.perlmodule;
 
 import io.netty.buffer.UnpooledByteBufAllocator;
+import io.netty.handler.ssl.CipherSuiteConverter;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.handler.ssl.SslProvider;
 import org.perlonjava.runtime.io.SocketIO;
@@ -61,7 +62,7 @@ public class IOSocketSSL extends PerlModuleBase {
     }
 
     /**
-     * _start_ssl($glob, $host, $port, $verify_mode, $ssl_ca_file, $ssl_ca_path)
+     * _start_ssl($glob, $host, $port, $verify_mode, $ssl_ca_file, $ssl_ca_path, $version, $ciphers)
      * Upgrades an existing connected socket to SSL/TLS.
      * Returns 1 on success, sets $SSL_ERROR and returns 0 on failure.
      */
@@ -73,6 +74,8 @@ public class IOSocketSSL extends PerlModuleBase {
             int verifyMode = args.size() > 3 ? args.get(3).getInt() : 1; // VERIFY_PEER
             String caFile = args.size() > 4 && args.get(4).getDefinedBoolean() ? args.get(4).toString() : null;
             String caPath = args.size() > 5 && args.get(5).getDefinedBoolean() ? args.get(5).toString() : null;
+            String version = args.size() > 6 ? optionalString(args.get(6)) : null;
+            String cipherList = args.size() > 7 ? optionalString(args.get(7)) : null;
 
             // Get the SocketIO from the glob
             SocketIO socketIO = getSocketIO(selfScalar);
@@ -109,6 +112,7 @@ public class IOSocketSSL extends PerlModuleBase {
             if (verifyMode != 0) {
                 params.setEndpointIdentificationAlgorithm("HTTPS");
             }
+            TlsOptions.apply(params, version, cipherList);
             sslSocket.setSSLParameters(params);
             sslSocket.startHandshake();
 
@@ -150,6 +154,9 @@ public class IOSocketSSL extends PerlModuleBase {
             String cert = optionalString(args.get(8));
             String key = optionalString(args.get(9));
             String verifyScheme = args.get(10).toString();
+            String version = optionalString(args.get(11));
+            String cipherList = optionalString(args.get(12));
+            RuntimeScalar honorCipherOrder = args.get(13);
             if (key == null) {
                 key = cert;
             }
@@ -208,6 +215,10 @@ public class IOSocketSSL extends PerlModuleBase {
                     separatePeerIdentity = host;
                 }
             }
+            TlsOptions.apply(params, version, cipherList);
+            if (server && (cipherList != null || honorCipherOrder.getDefinedBoolean())) {
+                params.setUseCipherSuitesOrder(!honorCipherOrder.getDefinedBoolean() || honorCipherOrder.getBoolean());
+            }
             engine.setSSLParameters(params);
             socket.installTls(engine, separatePeerIdentity, ipCommonName);
             return new RuntimeScalar(1).getList();
@@ -256,7 +267,9 @@ public class IOSocketSSL extends PerlModuleBase {
             SocketIO socketIO = getSocketIO(args.get(0));
             SSLSession session = socketIO == null ? null : socketIO.tlsSession();
             if (session != null) {
-                return new RuntimeScalar(session.getCipherSuite()).getList();
+                String suite = session.getCipherSuite();
+                String openSslName = CipherSuiteConverter.toOpenSsl(suite, false);
+                return new RuntimeScalar(openSslName == null ? suite : openSslName).getList();
             }
         } catch (Exception e) {
             // ignore
