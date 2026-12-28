@@ -2725,7 +2725,6 @@ public class BytecodeInterpreter {
                             case Opcodes.REGISTER_FORMAT -> {
                                 int constIndex = bytecode[pc++];
                                 RuntimeFormat format = (RuntimeFormat) code.constants[constIndex];
-                                GlobalVariable.warnIfFormatRedefined(format.formatName);
                                 // A FORMAT slot can already be aliased through a
                                 // localized typeglob.  Populate its existing
                                 // RuntimeFormat object rather than replacing it.

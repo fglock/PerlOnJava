@@ -6,11 +6,14 @@ import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.frontend.lexer.Lexer;
 import org.perlonjava.frontend.lexer.LexerToken;
 import org.perlonjava.frontend.lexer.LexerTokenType;
+import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.NameNormalizer;
 import org.perlonjava.runtime.runtimetypes.PerlCompilerException;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeFormat;
 import org.perlonjava.runtime.runtimetypes.RuntimeCode;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
+import org.perlonjava.runtime.runtimetypes.WarningFlags;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -95,6 +98,7 @@ public class FormatParser {
         // subroutine is called.  A later write() must find this slot even when
         // the containing sub has only been compiled (as with a lexical sub in
         // the format's argument line).
+        warnIfFormatRedefined(parser, formatName, tokenIndex);
         RuntimeFormat format = new RuntimeFormat(formatName);
         format.setCompiledLines(templateLines);
         String declaringSubroutine = parser.ctx.symbolTable.getCurrentSubroutine();
@@ -103,6 +107,21 @@ public class FormatParser {
         GlobalVariable.setGlobalFormatRef(formatName, format);
 
         return formatNode;
+    }
+
+    private static void warnIfFormatRedefined(Parser parser, String name, int tokenIndex) {
+        var scope = parser.ctx.symbolTable;
+        if (!GlobalVariable.isGlobalFormatDefined(name)
+                || !WarningFlags.ckWarnForScope(scope, "redefine")) return;
+
+        String shownName = name.startsWith("main::") ? name.substring("main::".length()) : name;
+        RuntimeScalar message = new RuntimeScalar("Format " + shownName + " redefined");
+        RuntimeScalar location = new RuntimeScalar(parser.ctx.errorUtil.warningLocation(tokenIndex));
+        if (WarningFlags.isFatalInBits(scope.getWarningBitsString(), "redefine")) {
+            WarnDie.die(message, location);
+        } else {
+            WarnDie.warn(message, location);
+        }
     }
 
     /**
