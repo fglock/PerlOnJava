@@ -196,11 +196,12 @@ public class IOSocketSSL extends PerlModuleBase {
                 } else {
                     params.setServerNames(java.util.List.of());
                 }
-                if (verifyMode != 0 && verifyHostname) {
-                    params.setEndpointIdentificationAlgorithm("HTTPS");
-                    if (!params.getServerNames().isEmpty() && !host.equalsIgnoreCase(sni)) {
-                        separatePeerIdentity = host;
-                    }
+                boolean checkIdentity = verifyMode != 0 && verifyHostname;
+                // An empty string clears Netty's client-context default.
+                // JSSE leaves the previous algorithm in place for null.
+                params.setEndpointIdentificationAlgorithm(checkIdentity ? "HTTPS" : "");
+                if (checkIdentity && !params.getServerNames().isEmpty() && !host.equalsIgnoreCase(sni)) {
+                    separatePeerIdentity = host;
                 }
             }
             engine.setSSLParameters(params);
