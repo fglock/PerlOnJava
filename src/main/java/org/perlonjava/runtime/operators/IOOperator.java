@@ -1084,17 +1084,9 @@ public class IOOperator {
         }
 
         // Check if the filehandle already contains a GLOB
-        RuntimeGlob targetGlob = null;
-        if ((fileHandle.type == RuntimeScalarType.GLOB || fileHandle.type == RuntimeScalarType.GLOBREFERENCE) && fileHandle.value instanceof RuntimeGlob glob) {
-            targetGlob = glob;
-        } else if (fileHandle.type == RuntimeScalarType.REFERENCE
-                && fileHandle.value instanceof RuntimeScalar referent
-                && referent.type == RuntimeScalarType.GLOB
-                && referent.value instanceof RuntimeGlob glob) {
-            // A reference to a localized typeglob carries its own IO slot and
-            // blessing. Open that slot without replacing the caller's reference.
-            targetGlob = glob;
-        } else if ((fileHandle.type == RuntimeScalarType.STRING || fileHandle.type == RuntimeScalarType.BYTE_STRING) && fileHandle.value instanceof String name) {
+        RuntimeGlob targetGlob = directFileHandleGlob(fileHandle);
+        if (targetGlob == null && (fileHandle.type == RuntimeScalarType.STRING
+                || fileHandle.type == RuntimeScalarType.BYTE_STRING) && fileHandle.value instanceof String name) {
             // Symbolic filehandle: open($fh, ...) where $fh contains "TST" should open main::TST
             // so later bareword usage like <TST> resolves to the correct global handle.
             if (!name.isEmpty() && name.matches("^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$")) {
@@ -1113,7 +1105,7 @@ public class IOOperator {
                     fileHandle.set(newGlob);
                 }
             }
-        } else {
+        } else if (targetGlob == null) {
             // *FH{IO} exposes the IO slot itself rather than the typeglob.
             // Reopening that slot must replace the owning named glob's IO,
             // not turn the temporary scalar into an anonymous filehandle.
@@ -1181,6 +1173,20 @@ public class IOOperator {
         long pid = fh.getPid();
         if (pid > 0) return new RuntimeScalar(pid);
         return scalarTrue;
+    }
+
+    private static RuntimeGlob directFileHandleGlob(RuntimeScalar handle) {
+        if ((handle.type == RuntimeScalarType.GLOB || handle.type == RuntimeScalarType.GLOBREFERENCE)
+                && handle.value instanceof RuntimeGlob glob) {
+            return glob;
+        }
+        // A reference to a localized typeglob keeps its identity and blessing
+        // when an open operation replaces the IO slot.
+        if (handle.type == RuntimeScalarType.REFERENCE && handle.value instanceof RuntimeScalar referent
+                && referent.type == RuntimeScalarType.GLOB && referent.value instanceof RuntimeGlob glob) {
+            return glob;
+        }
+        return null;
     }
 
     private static String aggregateHandleName(RuntimeScalar fileHandle) {
@@ -2105,13 +2111,9 @@ public class IOOperator {
             return scalarUndef;
         }
 
-        // Set IO slot on the glob, following the same pattern as open() and socket()
-        RuntimeGlob targetGlob = null;
-        if ((fileHandle.type == RuntimeScalarType.GLOB || fileHandle.type == RuntimeScalarType.GLOBREFERENCE)
-                && fileHandle.value instanceof RuntimeGlob glob) {
-            targetGlob = glob;
-        } else if ((fileHandle.type == RuntimeScalarType.STRING || fileHandle.type == RuntimeScalarType.BYTE_STRING)
-                && fileHandle.value instanceof String name) {
+        RuntimeGlob targetGlob = directFileHandleGlob(fileHandle);
+        if (targetGlob == null && (fileHandle.type == RuntimeScalarType.STRING
+                || fileHandle.type == RuntimeScalarType.BYTE_STRING) && fileHandle.value instanceof String name) {
             if (!name.isEmpty() && name.matches("^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$")) {
                 String fullName = name.contains("::") ? name : ("main::" + name);
                 targetGlob = GlobalVariable.getGlobalIO(fullName);
