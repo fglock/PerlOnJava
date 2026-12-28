@@ -161,37 +161,8 @@ public class OpcodeHandlerExtended {
         if (BytecodeInterpreter.isImmutableProxy(registers[rd])) {
             registers[rd] = BytecodeInterpreter.ensureMutableScalar(registers[rd]);
         }
-        // Check for overloaded x= (falling back to x via autogeneration)
-        RuntimeBase dVal = registers[rd];
-        if (dVal instanceof RuntimeScalar dScalar) {
-            int blessId = org.perlonjava.runtime.runtimetypes.RuntimeScalarType.blessedId(dScalar);
-            if (blessId < 0) {
-                RuntimeScalar times = (RuntimeScalar) registers[rs];
-                // Try (x= first
-                RuntimeScalar ovResult = org.perlonjava.runtime.runtimetypes.OverloadContext
-                        .tryTwoArgumentOverloadDirect(dScalar, times, blessId, 0, "(x=");
-                if (ovResult == null) {
-                    // Try autogenerate via (x
-                    ovResult = org.perlonjava.runtime.runtimetypes.OverloadContext
-                            .tryTwoArgumentOverloadDirect(dScalar, times, blessId, 0, "(x");
-                }
-                if (ovResult == null) {
-                    // Try nomethod (may throw if fallback=0)
-                    ovResult = org.perlonjava.runtime.runtimetypes.OverloadContext
-                            .tryTwoArgumentNomethod(dScalar, times, blessId, 0, "x=");
-                }
-                if (ovResult != null) {
-                    ((RuntimeScalar) registers[rd]).set(ovResult);
-                    return pc;
-                }
-            }
-        }
-        RuntimeBase result = Operator.repeat(
-                registers[rd],
-                (RuntimeScalar) registers[rs],
-                1  // scalar context
-        );
-        ((RuntimeScalar) registers[rd]).set((RuntimeScalar) result);
+        registers[rd] = Operator.repeatAssign(
+                (RuntimeScalar) registers[rd], (RuntimeScalar) registers[rs]);
         return pc;
     }
 
@@ -780,12 +751,15 @@ public class OpcodeHandlerExtended {
 
     /**
      * Execute require operation.
-     * Format: REQUIRE rd rs
+     * Format: REQUIRE rd rs fileScopeCallSite callSiteLine
      */
     public static int executeRequire(int[] bytecode, int pc, RuntimeBase[] registers) {
         int rd = bytecode[pc++];
         int rs = bytecode[pc++];
-        registers[rd] = ModuleOperators.require((RuntimeScalar) registers[rs]);
+        boolean fileScopeCallSite = bytecode[pc++] != 0;
+        int callSiteLine = bytecode[pc++];
+        registers[rd] = ModuleOperators.requireAtRuntime(
+                (RuntimeScalar) registers[rs], fileScopeCallSite, callSiteLine);
         return pc;
     }
 

@@ -836,7 +836,7 @@ public class CompressRawZlib extends PerlModuleBase {
             : inputRef;
         byte[] input = actualInput.toString().getBytes(StandardCharsets.ISO_8859_1);
 
-        GzipInflateResult result = gzipState.inflate(input, bufsize,
+        GzipInflateResult result = gzipState.inflate(self, input, bufsize,
             (flags & FLAG_LIMIT_OUTPUT) != 0);
         self.put("_msg", result.message == null ? new RuntimeScalar() : new RuntimeScalar(result.message));
 
@@ -1142,14 +1142,15 @@ public class CompressRawZlib extends PerlModuleBase {
             this.zlibInflater = autoDetectWrapper ? new Inflater(false) : null;
         }
 
-        GzipInflateResult inflate(byte[] input, int bufsize, boolean limitOutput) {
+        GzipInflateResult inflate(RuntimeHash self, byte[] input, int bufsize, boolean limitOutput) {
             if (autoDetectWrapper) {
-                return inflateAutoDetected(input, bufsize, limitOutput);
+                return inflateAutoDetected(self, input, bufsize, limitOutput);
             }
             return inflateGzip(input, bufsize, limitOutput);
         }
 
-        private GzipInflateResult inflateAutoDetected(byte[] input, int bufsize, boolean limitOutput) {
+        private GzipInflateResult inflateAutoDetected(RuntimeHash self, byte[] input,
+                                                      int bufsize, boolean limitOutput) {
             int bufferedLength = undecidedInput.length;
             byte[] effectiveInput = input;
             if (bufferedLength > 0) {
@@ -1168,7 +1169,7 @@ public class CompressRawZlib extends PerlModuleBase {
             }
 
             GzipInflateResult result = useZlibWrapper
-                ? inflateZlib(effectiveInput, bufsize, limitOutput)
+                ? inflateZlib(self, effectiveInput, bufsize, limitOutput)
                 : inflateGzip(effectiveInput, bufsize, limitOutput);
             if (bufferedLength == 0) {
                 return result;
@@ -1177,7 +1178,8 @@ public class CompressRawZlib extends PerlModuleBase {
                 Math.max(0, result.consumed - bufferedLength), result.message);
         }
 
-        private GzipInflateResult inflateZlib(byte[] input, int bufsize, boolean limitOutput) {
+        private GzipInflateResult inflateZlib(RuntimeHash self, byte[] input,
+                                              int bufsize, boolean limitOutput) {
             zlibInflater.setInput(input);
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             byte[] buffer = new byte[Math.max(bufsize, 4096)];
@@ -1192,6 +1194,9 @@ public class CompressRawZlib extends PerlModuleBase {
                             break;
                         }
                     } else if (zlibInflater.needsDictionary()) {
+                        if (applyInflaterDictionary(self, zlibInflater)) {
+                            continue;
+                        }
                         status = Z_NEED_DICT;
                         break;
                     } else {

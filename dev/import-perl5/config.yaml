@@ -1066,6 +1066,10 @@ imports:
     target: src/main/perl/lib/diagnostics.pm
     protected: true
 
+  # Core debugger value dumper, required by FreezeThaw's test suite.
+  - source: perl5/lib/dumpvar.pl
+    target: src/main/perl/lib/dumpvar.pl
+
   # Storable upstream test suite. Most tests exercise the native binary
   # format reader/writer added in dev/modules/storable_binary_format.md
   # (Phase-1 reader landed in commit 889e27b67; Phase-2 encoder landed

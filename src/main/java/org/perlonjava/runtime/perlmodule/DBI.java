@@ -72,6 +72,7 @@ public class DBI extends PerlModuleBase {
             dbi.registerMethod("_jdbc_data_sources", "data_sources", null);
             dbi.registerMethod("get_info", null);
             dbi.registerMethod("_handle_owned_by_current_runtime", null);
+            dbi.registerMethod("_jdbc_sqlite_create_function", "sqlite_create_function", null);
 
             // Keep stable private entry points for the Perl wrappers in DBI.pm.
             // Capturing \&DBI::finish (and the other public names) while the
@@ -1428,6 +1429,67 @@ public class DBI extends PerlModuleBase {
                 }
             }
         }, 2);
+    }
+
+    /** Register a Perl callback as a connection-local SQLite scalar function. */
+    public static RuntimeList sqlite_create_function(RuntimeArray args, int ctx) {
+        RuntimeHash dbh = args.get(0).hashDeref();
+        return executeWithErrorHandling(() -> {
+            if (args.size() < 4) {
+                throw new IllegalArgumentException("sqlite_create_function requires name, arity, and callback");
+            }
+            String functionName = args.get(1).toString();
+            int numArgs = args.get(2).getInt();
+            RuntimeScalar callback = args.get(3);
+            if (functionName.isEmpty()) {
+                throw new IllegalArgumentException("sqlite_create_function requires a non-empty name");
+            }
+            if (numArgs < -1 || numArgs > 127) {
+                throw new IllegalArgumentException("sqlite_create_function arity must be between -1 and 127");
+            }
+            if (callback.type != RuntimeScalarType.CODE || !(callback.value instanceof RuntimeCode)) {
+                throw new IllegalArgumentException("sqlite_create_function callback must be a code reference");
+            }
+
+            RuntimeScalar boundCallback = NetSSLeay.bindNativeCallback(callback);
+            Function.create(connection(dbh, "sqlite_create_function"), functionName,
+                    new Function() {
+                        @Override
+                        protected void xFunc() throws SQLException {
+                            RuntimeArray callbackArgs = new RuntimeArray();
+                            for (int i = 0; i < args(); i++) {
+                                RuntimeScalar value;
+                                switch (value_type(i)) {
+                                    case 1 -> value = new RuntimeScalar(value_long(i));
+                                    case 2 -> value = new RuntimeScalar(value_double(i));
+                                    case 4 -> value = new RuntimeScalar(value_blob(i));
+                                    case 5 -> value = new RuntimeScalar();
+                                    default -> value = new RuntimeScalar(value_text(i));
+                                }
+                                RuntimeArray.push(callbackArgs, value);
+                            }
+
+                            try {
+                                RuntimeList result = RuntimeCode.apply(
+                                        boundCallback, callbackArgs, RuntimeContextType.SCALAR);
+                                RuntimeScalar value = result.scalar();
+                                switch (value.type) {
+                                    case RuntimeScalarType.UNDEF -> result();
+                                    case RuntimeScalarType.INTEGER -> result(value.getLong());
+                                    case RuntimeScalarType.DOUBLE -> result(value.getDouble());
+                                    case RuntimeScalarType.BOOLEAN -> result(value.getBoolean() ? 1 : 0);
+                                    case RuntimeScalarType.BYTE_STRING -> result(value.value instanceof byte[] bytes
+                                            ? bytes : value.toString().getBytes(StandardCharsets.UTF_8));
+                                    default -> result(value.toString());
+                                }
+                            } catch (RuntimeException e) {
+                                String message = e.getMessage();
+                                error(message == null ? "Perl SQLite callback failed" : message);
+                            }
+                        }
+                    }, numArgs);
+            return new RuntimeScalar(1).getList();
+        }, dbh, "sqlite_create_function");
     }
 
     public static RuntimeList primary_key_info(RuntimeArray args, int ctx) {

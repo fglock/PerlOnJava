@@ -100,6 +100,8 @@ public class Encode extends PerlModuleBase {
 
         CHARSET_ALIASES.put("utf16be", StandardCharsets.UTF_16BE);
         CHARSET_ALIASES.put("UTF16BE", StandardCharsets.UTF_16BE);
+        CHARSET_ALIASES.put("utf16-be", StandardCharsets.UTF_16BE);
+        CHARSET_ALIASES.put("UTF16-BE", StandardCharsets.UTF_16BE);
         CHARSET_ALIASES.put("utf-16be", StandardCharsets.UTF_16BE);
         CHARSET_ALIASES.put("UTF-16BE", StandardCharsets.UTF_16BE);
 

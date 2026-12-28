@@ -183,8 +183,39 @@ public class ModuleOperators {
      * current package as a fallback (see doFileInPackage above).
      */
     public static RuntimeScalar requireInPackage(RuntimeScalar runtimeScalar, String callerPackage) {
+        return requireInPackage(runtimeScalar, callerPackage, RuntimeCode.isCurrentFileScope());
+    }
+
+    /** JVM-backend require with file-scope information captured at the call site. */
+    public static RuntimeScalar requireInPackage(RuntimeScalar runtimeScalar, String callerPackage,
+                                                  boolean fileScopeCallSite) {
+        return requireInPackage(runtimeScalar, callerPackage, fileScopeCallSite, 0);
+    }
+
+    /** JVM-backend require with the source line mapped from its operator token. */
+    public static RuntimeScalar requireInPackage(RuntimeScalar runtimeScalar, String callerPackage,
+                                                  boolean fileScopeCallSite, int callSiteLine) {
         try (PerlRuntime.Binding ignored = PerlRuntime.current().bind()) {
-            return require(runtimeScalar, callerPackage);
+            return require(runtimeScalar, callerPackage, true, fileScopeCallSite, callSiteLine);
+        }
+    }
+
+    /** Interpreter runtime require, distinct from compile-time `use` loads. */
+    public static RuntimeScalar requireAtRuntime(RuntimeScalar runtimeScalar) {
+        return requireAtRuntime(runtimeScalar, RuntimeCode.isCurrentFileScope());
+    }
+
+    /** Interpreter runtime require with file-scope information captured at the call site. */
+    public static RuntimeScalar requireAtRuntime(RuntimeScalar runtimeScalar,
+                                                  boolean fileScopeCallSite) {
+        return requireAtRuntime(runtimeScalar, fileScopeCallSite, 0);
+    }
+
+    /** Interpreter require with the source line mapped from its operator token. */
+    public static RuntimeScalar requireAtRuntime(RuntimeScalar runtimeScalar,
+                                                  boolean fileScopeCallSite, int callSiteLine) {
+        try (PerlRuntime.Binding ignored = PerlRuntime.current().bind()) {
+            return require(runtimeScalar, null, true, fileScopeCallSite, callSiteLine);
         }
     }
 
@@ -247,6 +278,25 @@ public class ModuleOperators {
 
     private static RuntimeBase doFile(RuntimeScalar runtimeScalar, boolean setINC, boolean isRequire, int ctx,
                                       String explicitInitialPackage) {
+        return doFile(runtimeScalar, setINC, isRequire, ctx, explicitInitialPackage, false);
+    }
+
+    private static RuntimeBase doFile(RuntimeScalar runtimeScalar, boolean setINC, boolean isRequire, int ctx,
+                                      String explicitInitialPackage, boolean runtimeRequire) {
+        return doFile(runtimeScalar, setINC, isRequire, ctx, explicitInitialPackage, runtimeRequire,
+                RuntimeCode.isCurrentFileScope());
+    }
+
+    private static RuntimeBase doFile(RuntimeScalar runtimeScalar, boolean setINC, boolean isRequire, int ctx,
+                                      String explicitInitialPackage, boolean runtimeRequire,
+                                      boolean fileScopeCallSite) {
+        return doFile(runtimeScalar, setINC, isRequire, ctx, explicitInitialPackage,
+                runtimeRequire, fileScopeCallSite, 0);
+    }
+
+    private static RuntimeBase doFile(RuntimeScalar runtimeScalar, boolean setINC, boolean isRequire, int ctx,
+                                      String explicitInitialPackage, boolean runtimeRequire,
+                                      boolean fileScopeCallSite, int callSiteLine) {
         List<String> incEntriesChecked = INC_ENTRIES_CHECKED.get();
         incEntriesChecked.clear();
         if (runtimeScalar == null || !runtimeScalar.getDefinedBoolean()
@@ -762,9 +812,15 @@ public class ModuleOperators {
                         RuntimeIO.sanitizePathname("@INC entry for require", dirName);
                         continue;
                     }
-                    if (Jar.isPerlLibDirectory(dirName)) {
-                        // Try to find in jar at "src/main/perl/lib"
-                        String resourcePath = "/lib/" + searchFileName;
+                    String jarDirectory = jarPerlLibPath(dirName);
+                    if (jarDirectory != null) {
+                        // JAR-backed @INC entries may name a nested directory,
+                        // such as jar-resource:/PERL5LIB/Pod, optionally prefixed by a
+                        // temporary host path. Resolve them as resources instead
+                        // of passing the virtual path to the host filesystem.
+                        String resourceDirectory = jarDirectory.equals(GlobalContext.JAR_PERLLIB)
+                                ? "/lib" : Jar.toResourcePath(jarDirectory);
+                        String resourcePath = resourceDirectory + "/" + searchFileName;
                         URL resource = RuntimeScalar.class.getResource(resourcePath);
                         // Case-variant fallback: macOS builds store Sys/ioctl.ph but
                         // Perl code expects sys/ioctl.ph (lowercase). Try swapping
@@ -774,7 +830,7 @@ public class ModuleOperators {
                             String alt = first.equals(first.toLowerCase())
                                     ? first.toUpperCase() + searchFileName.substring(1)
                                     : first.toLowerCase() + searchFileName.substring(1);
-                            resource = RuntimeScalar.class.getResource("/lib/" + alt);
+                            resource = RuntimeScalar.class.getResource(resourceDirectory + "/" + alt);
                         }
                         if (resource != null && !isDirectoryResource(resource)) {
                             // Use the canonical bundled-resource format for %INC.
@@ -923,6 +979,57 @@ public class ModuleOperators {
         // InterpreterState.currentPackage is now updated by `package Foo;`
         // declarations in the JVM backend (see EmitOperator.handlePackageOperator).
         CallerStack.CallerInfo loadCaller = CallerStack.peek(0);
+        RuntimeCode activeCaller = RuntimeCode.getActiveCodeAt(0);
+        boolean loadCallerLineIsFileScopeStart = loadCaller != null
+                && activeCaller != null
+                && loadCaller.line() == activeCaller.cvStartLine;
+        if (fileScopeCallSite && callSiteLine > 0
+                && (loadCaller == null || loadCaller.line() <= 0
+                        || loadCallerLineIsFileScopeStart)) {
+            // File-scope frames can expose the enclosing CV's start line as a
+            // placeholder. Use the require token's mapped line only for that
+            // placeholder or missing location; other positive caller sites are
+            // already authoritative and must remain unchanged.
+            String sourceFile = loadCaller == null ? null : loadCaller.filename();
+            if (sourceFile == null || sourceFile.isEmpty()
+                    || isGenericEvalFilename(sourceFile)) {
+                sourceFile = RuntimeCode.getActiveEvalFilename();
+                if (sourceFile == null || sourceFile.isEmpty()) {
+                    sourceFile = activeCaller == null ? null : activeCaller.cvStartFile;
+                }
+                if (sourceFile == null || sourceFile.isEmpty()
+                        || isGenericEvalFilename(sourceFile)) {
+                    sourceFile = RuntimeCode.getActiveSourceFile();
+                }
+            }
+            if (sourceFile != null && !sourceFile.isEmpty()) {
+                loadCaller = new CallerStack.CallerInfo(
+                        loadCaller == null ? activeCaller == null
+                                ? null : activeCaller.packageName : loadCaller.packageName(),
+                        sourceFile,
+                        callSiteLine);
+            }
+        }
+        if (fileScopeCallSite
+                && (loadCaller == null || isGenericEvalFilename(loadCaller.filename()))) {
+            String activeSourceFile = RuntimeCode.getActiveEvalFilename();
+            if (activeSourceFile == null || activeSourceFile.isEmpty()) {
+                activeSourceFile = activeCaller == null ? null : activeCaller.cvStartFile;
+            }
+            if (activeSourceFile == null || activeSourceFile.isEmpty()
+                    || isGenericEvalFilename(activeSourceFile)) {
+                activeSourceFile = RuntimeCode.getActiveSourceFile();
+            }
+            if (activeSourceFile != null && !activeSourceFile.isEmpty()) {
+                int loadCallerLine = loadCaller != null
+                        ? loadCaller.line()
+                        : activeCaller == null ? 0 : activeCaller.cvStartLine;
+                loadCaller = new CallerStack.CallerInfo(
+                        loadCaller == null ? null : loadCaller.packageName(),
+                        activeSourceFile,
+                        loadCallerLine);
+            }
+        }
         String callerPackage = loadCaller == null ? null : loadCaller.packageName();
         // The runtime package is scoped by `package` statements, including
         // package declarations inside eval STRING. It is therefore more
@@ -931,6 +1038,12 @@ public class ModuleOperators {
         // only when the active package is still main/unknown.
         parsedArgs.initialPackage = initialPackageForLoad(
                 savedPackage, explicitInitialPackage, callerPackage);
+        if (isRequire && explicitInitialPackage != null) {
+            // Compile-time `use` and nested requires can change the active
+            // package before runtime package state is updated. Keep the
+            // required-file caller frame aligned with that source context.
+            RuntimeCode.updateRequiredFileCallerPackage(explicitInitialPackage);
+        }
         
         // Save and clear %^H (hints hash) to prevent hint leakage into required modules.
         // In Perl >= 5.11 (which we emulate), hints don't leak into require'd files.
@@ -961,7 +1074,28 @@ public class ModuleOperators {
             // Clear the hints hash for a fresh compilation context
             hintHash.clearForHintHashContextTransfer();
 
-            result = PerlLanguageProvider.executePerlCode(parsedArgs, false, ctx);
+            // File-scope code in a required file is exposed as an `(eval)`
+            // caller frame by Perl. The host executes the compiled unit
+            // through an anonymous wrapper, so provide that boundary explicitly.
+            // Compile-time use statements invoke require through their parser
+            // path without an explicit initial package. Direct require calls
+            // carry it from the call site and need the Perl-visible eval frame.
+            boolean requiredFileCallerFrame = isRequire
+                    && (runtimeRequire || explicitInitialPackage != null)
+                    && fileScopeCallSite;
+            if (requiredFileCallerFrame) {
+                RuntimeCode.pushRequiredFileCallerFrame(
+                        parsedArgs.initialPackage,
+                        loadCaller == null ? null : loadCaller.filename(),
+                        loadCaller == null ? 0 : loadCaller.line());
+            }
+            try {
+                result = PerlLanguageProvider.executePerlCode(parsedArgs, false, ctx);
+            } finally {
+                if (requiredFileCallerFrame) {
+                    RuntimeCode.popRequiredFileCallerFrame();
+                }
+            }
             ScopedSymbolTable loadedScope = PerlLanguageProvider.takeLastNestedCompilationScope();
             if (loadedScope != null) {
                 LAST_LOADED_SCOPE.set(loadedScope);
@@ -1042,6 +1176,12 @@ public class ModuleOperators {
         }
     }
 
+    private static boolean isGenericEvalFilename(String filename) {
+        if (filename == null) return false;
+        String normalized = filename.replace('\\', '/');
+        return normalized.equals("(eval)") || normalized.endsWith("/(eval)");
+    }
+
     /** ClassLoader resources can represent directories; Perl require must skip them. */
     /**
      * Distinguish an absent pathname from one that the current effective UID
@@ -1072,6 +1212,25 @@ public class ModuleOperators {
             // A resource that cannot be classified will be handled by the normal read path.
         }
         return false;
+    }
+
+    /** Return the bundled-library JAR entry embedded in a host @INC path, if present. */
+    private static String jarPerlLibPath(String directory) {
+        String normalized = directory.replace('\\', '/');
+        String marker = GlobalContext.JAR_PERLLIB;
+        int markerIndex = normalized.indexOf(marker);
+        if (markerIndex < 0) {
+            marker = "jar:PERL5LIB";
+            markerIndex = normalized.indexOf(marker);
+        }
+        if (markerIndex < 0) return null;
+        if (markerIndex > 0) {
+            if (normalized.charAt(markerIndex - 1) != '/') return null;
+        }
+        int afterMarker = markerIndex + marker.length();
+        if (afterMarker < normalized.length() && normalized.charAt(afterMarker) != '/') return null;
+        return GlobalContext.JAR_PERLLIB
+                + normalized.substring(afterMarker);
     }
 
     /**
@@ -1115,11 +1274,25 @@ public class ModuleOperators {
      */
     public static RuntimeScalar require(RuntimeScalar runtimeScalar) {
         try (PerlRuntime.Binding ignored = PerlRuntime.current().bind()) {
-            return require(runtimeScalar, null);
+            return require(runtimeScalar, null, false);
         }
     }
 
-    private static RuntimeScalar require(RuntimeScalar runtimeScalar, String explicitInitialPackage) {
+    private static RuntimeScalar require(RuntimeScalar runtimeScalar, String explicitInitialPackage,
+                                         boolean runtimeRequire) {
+        return require(runtimeScalar, explicitInitialPackage, runtimeRequire,
+                RuntimeCode.isCurrentFileScope());
+    }
+
+    private static RuntimeScalar require(RuntimeScalar runtimeScalar, String explicitInitialPackage,
+                                         boolean runtimeRequire, boolean fileScopeCallSite) {
+        return require(runtimeScalar, explicitInitialPackage, runtimeRequire,
+                fileScopeCallSite, 0);
+    }
+
+    private static RuntimeScalar require(RuntimeScalar runtimeScalar, String explicitInitialPackage,
+                                         boolean runtimeRequire, boolean fileScopeCallSite,
+                                         int callSiteLine) {
         LAST_LOADED_SCOPE.remove();
         // https://perldoc.perl.org/functions/require
 
@@ -1180,7 +1353,7 @@ public class ModuleOperators {
         // Call doFile with require-specific behavior - set %INC optimistically
         // require always runs in scalar context
         RuntimeBase baseResult = doFile(runtimeScalar, true, true, RuntimeContextType.SCALAR,
-                explicitInitialPackage);
+                explicitInitialPackage, runtimeRequire, fileScopeCallSite, callSiteLine);
         RuntimeScalar result = baseResult.scalar();
 
         String requireDebug = System.getenv("JPERL_REQUIRE_DEBUG");

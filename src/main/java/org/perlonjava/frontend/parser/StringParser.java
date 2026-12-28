@@ -824,7 +824,13 @@ public class StringParser {
                 list.add(replace);
                 replace = new BlockNode(list, rawStr.index);
             }
-            replace = new SubroutineNode(null, null, null, replace, false, rawStr.index);
+            SubroutineNode replacementCallback =
+                    new SubroutineNode(null, null, null, replace, false, rawStr.index);
+            // Perl does not expose the implementation callback for s///e as
+            // a caller() frame. Keep it marked as a regex pseudo-block so
+            // caller depth and CarpLevel skip the same frames as Perl.
+            replacementCallback.setAnnotation("regexCallbackPseudoBlock", true);
+            replace = replacementCallback;
         }
 
         Node modifiers = new StringNode(modifierStr, rawStr.index);
