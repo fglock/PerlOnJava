@@ -923,7 +923,7 @@ public class PerlLanguageProvider {
                 // Perl sets $? to 255 before running END blocks after an
                 // uncaught die. Libraries such as CGI::Cache inspect this
                 // status there to avoid caching output from a failed script.
-                if (t instanceof PerlDieException) {
+                if (t instanceof PerlDieException || t instanceof PerlCompilerException) {
                     ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
                     int bang = GlobalVariable.getGlobalVariable("main::!").getInt();
                     int queryExit = GlobalVariable.getGlobalVariable("main::?").getInt() >> 8;
