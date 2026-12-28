@@ -204,8 +204,16 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
         private int complete(int index, String name, String lexical, int privateFlags, Node node,
                              List<Integer> children) {
             int token = node.getIndex();
-            if (name.equals("nextstate") && node.getAnnotation("statementStartIndex") instanceof Integer startToken) {
-                token = startToken;
+            if (name.equals("nextstate")) {
+                if (node instanceof BinaryOperatorNode assignment && "=".equals(assignment.operator)
+                        && assignment.right instanceof SubroutineNode subroutine
+                        && subroutine.sourceEndTokenIndex >= 0) {
+                    // Compiling the nested CV consumes the lexer COP line.
+                    // The surrounding assignment resumes at its terminator.
+                    token = subroutine.sourceEndTokenIndex;
+                } else if (node.getAnnotation("statementStartIndex") instanceof Integer startToken) {
+                    token = startToken;
+                }
             }
             ErrorMessageUtil.SourceLocation location = locations == null ? null
                     : locations.getSourceLocationAccurate(token);
