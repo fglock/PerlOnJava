@@ -31,8 +31,9 @@ priorities and future plans.
   preset dictionaries to auto-detected zlib streams.
 - Preserve UTF-16BE encoding aliases, CP1251 locale matching, and HTML::Parser
   case-sensitive tag callbacks.
-- Bundle `Text::LevenshteinXS` and `dumpvar.pl`, define `Config{sig_size}`, and
-  support Perl callbacks registered as SQLite functions.
+- Bundle `Text::LevenshteinXS` and `dumpvar.pl`, define `Config{sig_size}`, share
+  handler slots for aliased signal names, and support Perl callbacks registered
+  as SQLite functions.
 - Preserve lexical capture in `given`/`when` closures, dynamic indirect
   constructors, `require` caller context, and supplementary-plane identifiers.
 - Preserve sparse array alias behavior for negative indices and short slice assignment.
