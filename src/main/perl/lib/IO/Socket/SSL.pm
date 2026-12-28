@@ -20,9 +20,6 @@ use constant SSL_VERIFY_CLIENT_ONCE          => 0x04;
 
 # SSL non-blocking want-* state codes (match OpenSSL SSL_ERROR_WANT_* values).
 # Used by Mojo::IOLoop::TLS and other clients that drive non-blocking handshakes.
-# We don't actually surface these from this stub yet (configure() always blocks),
-# but they need to be defined as constants so callers using
-# `IO::Socket::SSL::SSL_WANT_READ()` at compile time don't fail.
 use constant SSL_WANT_READ         => 2;
 use constant SSL_WANT_WRITE        => 3;
 use constant SSL_WANT_X509_LOOKUP  => 4;
@@ -109,8 +106,7 @@ sub configure {
     # Do TCP connect via IO::Socket::IP
     $self->SUPER::configure($cnf) or return;
 
-    # Upgrade to SSL
-    unless ($self->connect_SSL) {
+    unless ($self->_upgrade) {
         close($self);
         return;
     }
@@ -123,7 +119,64 @@ sub configure {
 # Perform the actual SSL handshake on an already-connected socket
 sub connect_SSL {
     my ($self) = @_;
+    return $self->_continue_handshake if ${*$self}{_ssl_engine};
+    return $self->_start_blocking_client;
+}
 
+sub accept_SSL {
+    my ($self) = @_;
+    return $self->_continue_handshake;
+}
+
+sub _continue_handshake {
+    my ($self) = @_;
+    my $status = IO::Socket::SSL::_continue_ssl_engine($self);
+    if ($status == 1) {
+        $SSL_ERROR = '';
+        return 1;
+    }
+    return if $status == SSL_WANT_READ || $status == SSL_WANT_WRITE;
+    $@ = $SSL_ERROR;
+    my $trap = ${*$self}{_ssl_opts}{SSL_error_trap};
+    if (ref($trap) eq 'CODE' && !${*$self}{_ssl_reported_failure}++) {
+        $trap->($self, $SSL_ERROR);
+    }
+    return;
+}
+
+sub _upgrade {
+    my ($self) = @_;
+    my $opts = ${*$self}{_ssl_opts};
+    my $deferred = defined($opts->{SSL_startHandshake}) && !$opts->{SSL_startHandshake};
+    my $server = $opts->{SSL_server} ? 1 : 0;
+    my $nonblocking = IO::Socket::SSL::_is_nonblocking($self);
+    return $self->_start_blocking_client unless $deferred || $server || $nonblocking;
+
+    my $sni = $opts->{SSL_hostname} // ${*$self}{_ssl_peer_host} // '';
+    my $host = $opts->{SSL_verifycn_name} // $sni;
+    $host = eval { $self->peerhost } || '' if $host eq '';
+    my $port = eval { $self->peerport } || 443;
+    my $verify_mode = $opts->{SSL_verify_mode} // ($server ? SSL_VERIFY_NONE : SSL_VERIFY_PEER);
+    my $verify_hostname = ($opts->{SSL_verifycn_scheme} // '') ne 'none';
+    $SSL_ERROR = '';
+    return unless IO::Socket::SSL::_init_ssl_engine(
+        $self, $host, $port, $verify_mode, $opts->{SSL_ca_file},
+        $opts->{SSL_ca_path}, $sni, $server, $opts->{SSL_cert_file},
+        $opts->{SSL_key_file}, $verify_hostname
+    );
+    ${*$self}{_ssl_engine} = 1;
+    return 1 if $deferred;
+
+    # Immediate start_SSL drives the handshake in blocking mode, even when
+    # the caller supplied a nonblocking socket.
+    $self->blocking(1) if $nonblocking;
+    my $ok = $self->_continue_handshake;
+    $self->blocking(0) if $nonblocking;
+    return $ok;
+}
+
+sub _start_blocking_client {
+    my ($self) = @_;
     my $ssl_opts = ${*$self}{_ssl_opts} || {};
 
     # Determine hostname for SNI
@@ -178,26 +231,13 @@ sub connect_SSL {
 sub start_SSL {
     my ($class, $sock, %args) = @_;
 
-    # Rebless the socket into our class if it isn't already
-    if (!$sock->isa('IO::Socket::SSL')) {
-        bless $sock, ref($class) || $class;
-    }
-
-    # Store SSL options
-    my %ssl_opts;
-    for my $key (keys %args) {
-        if ($key =~ /^SSL_/) {
-            $ssl_opts{$key} = $args{$key};
-        }
-    }
-    ${*$sock}{_ssl_opts} = \%ssl_opts;
-
-    # Perform SSL handshake
-    unless ($sock->connect_SSL) {
-        $SSL_ERROR = $@ || 'SSL handshake failed';
+    my $original_class = ref($sock);
+    bless $sock, ref($class) || $class unless $sock->isa('IO::Socket::SSL');
+    ${*$sock}{_ssl_opts} = \%args;
+    unless ($sock->_upgrade) {
+        bless $sock, $original_class if $original_class;
         return;
     }
-
     return $sock;
 }
 

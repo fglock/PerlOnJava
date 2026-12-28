@@ -1,9 +1,13 @@
 package org.perlonjava.runtime.perlmodule;
 
+import io.netty.buffer.UnpooledByteBufAllocator;
+import io.netty.handler.ssl.SslContextBuilder;
+import io.netty.handler.ssl.SslProvider;
 import org.perlonjava.runtime.io.SocketIO;
 import org.perlonjava.runtime.runtimetypes.*;
 
 import javax.net.ssl.*;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -30,6 +34,9 @@ public class IOSocketSSL extends PerlModuleBase {
 
         try {
             mod.registerMethod("_start_ssl", null);
+            mod.registerMethod("_init_ssl_engine", null);
+            mod.registerMethod("_continue_ssl_engine", null);
+            mod.registerMethod("_is_nonblocking", null);
             mod.registerMethod("_get_cipher", null);
             mod.registerMethod("_get_sslversion", null);
             mod.registerMethod("_peer_certificate_subject", null);
@@ -80,7 +87,7 @@ public class IOSocketSSL extends PerlModuleBase {
                 sslContext = createInsecureSSLContext();
             } else if (caFile != null || caPath != null) {
                 // Custom CA trust store
-                sslContext = createCustomSSLContext(caFile, caPath);
+                sslContext = createCustomSSLContext(caFile, caPath, false);
             } else {
                 // Default JVM trust store (includes standard CAs)
                 sslContext = SSLContext.getDefault();
@@ -117,6 +124,112 @@ public class IOSocketSSL extends PerlModuleBase {
         }
     }
 
+    public static RuntimeList _is_nonblocking(RuntimeArray args, int ctx) {
+        SocketIO socket = getSocketIO(args.get(0));
+        return new RuntimeScalar(socket != null && !socket.isBlocking() ? 1 : 0).getList();
+    }
+
+    /**
+     * Install an engine with the original TCP descriptor. Network operations
+     * occur only on a subsequent handshake or application I/O call.
+     */
+    public static RuntimeList _init_ssl_engine(RuntimeArray args, int ctx) {
+        try {
+            SocketIO socket = getSocketIO(args.get(0));
+            if (socket == null) {
+                throw new SSLException("No socket available for SSL upgrade");
+            }
+            String host = args.get(1).toString();
+            int port = args.get(2).getInt();
+            int verifyMode = args.get(3).getInt();
+            String caFile = optionalString(args.get(4));
+            String caPath = optionalString(args.get(5));
+            String sni = args.get(6).toString();
+            boolean server = args.get(7).getBoolean();
+            String cert = optionalString(args.get(8));
+            String key = optionalString(args.get(9));
+            boolean verifyHostname = args.get(10).getBoolean();
+            if (key == null) {
+                key = cert;
+            }
+
+            SSLEngine engine;
+            if (server || cert != null) {
+                SslContextBuilder builder;
+                if (server) {
+                    if (cert == null) {
+                        throw new SSLException("TLS server requires SSL_cert_file and SSL_key_file");
+                    }
+                    builder = SslContextBuilder.forServer(new File(cert), new File(key));
+                } else {
+                    builder = SslContextBuilder.forClient().keyManager(new File(cert), new File(key));
+                }
+                builder.sslProvider(SslProvider.JDK);
+                if (verifyMode == 0) {
+                    builder.trustManager(TRUST_ALL);
+                } else {
+                    TrustManagerFactory trust = customTrust(caFile, caPath, true);
+                    if (trust != null) {
+                        builder.trustManager(trust);
+                    }
+                }
+                var context = builder.build();
+                engine = server ? context.newEngine(UnpooledByteBufAllocator.DEFAULT)
+                        : context.newEngine(UnpooledByteBufAllocator.DEFAULT, host, port);
+            } else {
+                SSLContext context = verifyMode == 0 ? createInsecureSSLContext()
+                        : createCustomSSLContext(caFile, caPath, true);
+                engine = context.createSSLEngine(host, port);
+            }
+            engine.setUseClientMode(!server);
+            SSLParameters params = engine.getSSLParameters();
+            String separatePeerIdentity = null;
+            if (server) {
+                if ((verifyMode & 2) != 0) {
+                    params.setNeedClientAuth(true);
+                } else if ((verifyMode & 1) != 0) {
+                    params.setWantClientAuth(true);
+                }
+            } else {
+                if (!sni.isEmpty() && !sni.matches("^[\\d.]+$") && !sni.contains(":")) {
+                    params.setServerNames(java.util.List.of(new SNIHostName(sni)));
+                } else {
+                    params.setServerNames(java.util.List.of());
+                }
+                if (verifyMode != 0 && verifyHostname) {
+                    params.setEndpointIdentificationAlgorithm("HTTPS");
+                    if (!params.getServerNames().isEmpty() && !host.equalsIgnoreCase(sni)) {
+                        separatePeerIdentity = host;
+                    }
+                }
+            }
+            engine.setSSLParameters(params);
+            socket.installTls(engine, separatePeerIdentity);
+            return new RuntimeScalar(1).getList();
+        } catch (Exception e) {
+            setSSLError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            return new RuntimeScalar(0).getList();
+        }
+    }
+
+    public static RuntimeList _continue_ssl_engine(RuntimeArray args, int ctx) {
+        try {
+            SocketIO socket = getSocketIO(args.get(0));
+            if (socket != null) {
+                return new RuntimeScalar(socket.continueTls()).getList();
+            }
+            setSSLError("No socket available for TLS handshake");
+        } catch (Exception e) {
+            setSSLError("SSL handshake failed: " + e);
+            RuntimeIO.handleIOException(e, "TLS handshake failed");
+        }
+        return new RuntimeScalar(0).getList();
+    }
+
+    private static String optionalString(RuntimeScalar value) {
+        return value.getDefinedBoolean() && !value.toString().isEmpty() ? value.toString() : null;
+    }
+
     /**
      * _get_cipher($glob)
      * Returns the SSL cipher suite name.
@@ -124,8 +237,8 @@ public class IOSocketSSL extends PerlModuleBase {
     public static RuntimeList _get_cipher(RuntimeArray args, int ctx) {
         try {
             SocketIO socketIO = getSocketIO(args.get(0));
-            if (socketIO != null && socketIO.getSocket() instanceof SSLSocket sslSocket) {
-                SSLSession session = sslSocket.getSession();
+            SSLSession session = socketIO == null ? null : socketIO.tlsSession();
+            if (session != null) {
                 return new RuntimeScalar(session.getCipherSuite()).getList();
             }
         } catch (Exception e) {
@@ -141,8 +254,8 @@ public class IOSocketSSL extends PerlModuleBase {
     public static RuntimeList _get_sslversion(RuntimeArray args, int ctx) {
         try {
             SocketIO socketIO = getSocketIO(args.get(0));
-            if (socketIO != null && socketIO.getSocket() instanceof SSLSocket sslSocket) {
-                SSLSession session = sslSocket.getSession();
+            SSLSession session = socketIO == null ? null : socketIO.tlsSession();
+            if (session != null) {
                 return new RuntimeScalar(session.getProtocol()).getList();
             }
         } catch (Exception e) {
@@ -158,8 +271,8 @@ public class IOSocketSSL extends PerlModuleBase {
     public static RuntimeList _peer_certificate_subject(RuntimeArray args, int ctx) {
         try {
             SocketIO socketIO = getSocketIO(args.get(0));
-            if (socketIO != null && socketIO.getSocket() instanceof SSLSocket sslSocket) {
-                SSLSession session = sslSocket.getSession();
+            SSLSession session = socketIO == null ? null : socketIO.tlsSession();
+            if (session != null) {
                 java.security.cert.Certificate[] certs = session.getPeerCertificates();
                 if (certs.length > 0 && certs[0] instanceof X509Certificate x509) {
                     return new RuntimeScalar(x509.getSubjectX500Principal().getName()).getList();
@@ -178,8 +291,8 @@ public class IOSocketSSL extends PerlModuleBase {
     public static RuntimeList _peer_certificate_issuer(RuntimeArray args, int ctx) {
         try {
             SocketIO socketIO = getSocketIO(args.get(0));
-            if (socketIO != null && socketIO.getSocket() instanceof SSLSocket sslSocket) {
-                SSLSession session = sslSocket.getSession();
+            SSLSession session = socketIO == null ? null : socketIO.tlsSession();
+            if (session != null) {
                 java.security.cert.Certificate[] certs = session.getPeerCertificates();
                 if (certs.length > 0 && certs[0] instanceof X509Certificate x509) {
                     return new RuntimeScalar(x509.getIssuerX500Principal().getName()).getList();
@@ -200,8 +313,8 @@ public class IOSocketSSL extends PerlModuleBase {
         try {
             SocketIO socketIO = getSocketIO(args.get(0));
             String field = args.size() > 1 ? args.get(1).toString() : "";
-            if (socketIO != null && socketIO.getSocket() instanceof SSLSocket sslSocket) {
-                SSLSession session = sslSocket.getSession();
+            SSLSession session = socketIO == null ? null : socketIO.tlsSession();
+            if (session != null) {
                 java.security.cert.Certificate[] certs = session.getPeerCertificates();
                 if (certs.length > 0 && certs[0] instanceof X509Certificate x509) {
                     if (field.isEmpty()) {
@@ -246,7 +359,7 @@ public class IOSocketSSL extends PerlModuleBase {
     public static RuntimeList _is_ssl(RuntimeArray args, int ctx) {
         try {
             SocketIO socketIO = getSocketIO(args.get(0));
-            if (socketIO != null && socketIO.getSocket() instanceof SSLSocket) {
+            if (socketIO != null && socketIO.isTls()) {
                 return new RuntimeScalar(1).getList();
             }
         } catch (Exception e) {
@@ -263,7 +376,7 @@ public class IOSocketSSL extends PerlModuleBase {
     public static RuntimeList _pending(RuntimeArray args, int ctx) {
         try {
             SocketIO socketIO = getSocketIO(args.get(0));
-            if (socketIO != null && socketIO.getSocket() instanceof SSLSocket) {
+            if (socketIO != null && socketIO.isTls()) {
                 return new RuntimeScalar(socketIO.available()).getList();
             }
         } catch (Exception e) {
@@ -318,8 +431,8 @@ public class IOSocketSSL extends PerlModuleBase {
     private static SocketIO getSocketIO(RuntimeScalar scalar) {
         try {
             RuntimeIO runtimeIO = RuntimeIO.getRuntimeIO(scalar);
-            if (runtimeIO != null && runtimeIO.ioHandle instanceof SocketIO socketIO) {
-                return socketIO;
+            if (runtimeIO != null) {
+                return runtimeIO.getSocketHandle();
             }
         } catch (Exception e) {
             // ignore
@@ -327,32 +440,39 @@ public class IOSocketSSL extends PerlModuleBase {
         return null;
     }
 
-    /**
-     * Create an SSLContext that trusts all certificates (verify_mode=0).
-     */
+    private static final X509TrustManager TRUST_ALL = new X509TrustManager() {
+        public X509Certificate[] getAcceptedIssuers() {
+            return new X509Certificate[0];
+        }
+
+        public void checkClientTrusted(X509Certificate[] certs, String authType) {
+        }
+
+        public void checkServerTrusted(X509Certificate[] certs, String authType) {
+        }
+    };
+
     private static SSLContext createInsecureSSLContext() throws Exception {
-        TrustManager[] trustAllCerts = new TrustManager[]{
-                new X509TrustManager() {
-                    public X509Certificate[] getAcceptedIssuers() {
-                        return new X509Certificate[0];
-                    }
-
-                    public void checkClientTrusted(X509Certificate[] certs, String authType) {
-                    }
-
-                    public void checkServerTrusted(X509Certificate[] certs, String authType) {
-                    }
-                }
-        };
-        SSLContext ctx = SSLContext.getInstance("TLS");
-        ctx.init(null, trustAllCerts, new java.security.SecureRandom());
-        return ctx;
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(null, new TrustManager[]{TRUST_ALL}, null);
+        return context;
     }
 
-    /**
-     * Create an SSLContext with a custom CA trust store loaded from file or directory.
-     */
-    private static SSLContext createCustomSSLContext(String caFile, String caPath) throws Exception {
+    private static SSLContext createCustomSSLContext(String caFile, String caPath, boolean requireCa) throws Exception {
+        TrustManagerFactory trust = customTrust(caFile, caPath, requireCa);
+        if (trust == null) {
+            return SSLContext.getDefault();
+        }
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(null, trust.getTrustManagers(), null);
+        return context;
+    }
+
+    /** Load explicit CA certificates for either JSSE transport. */
+    private static TrustManagerFactory customTrust(String caFile, String caPath, boolean requireCa) throws Exception {
+        if (caFile == null && caPath == null) {
+            return null;
+        }
         KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
         trustStore.load(null, null); // Initialize empty
 
@@ -386,17 +506,17 @@ public class IOSocketSSL extends PerlModuleBase {
             }
         }
 
-        // If no certs were loaded, fall back to default trust store
         if (certCount == 0) {
-            return SSLContext.getDefault();
+            if (requireCa) {
+                throw new SSLException("No certificates loaded from the configured CA file or path");
+            }
+            return null;
         }
 
         TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         tmf.init(trustStore);
 
-        SSLContext ctx = SSLContext.getInstance("TLS");
-        ctx.init(null, tmf.getTrustManagers(), new java.security.SecureRandom());
-        return ctx;
+        return tmf;
     }
 
     /**

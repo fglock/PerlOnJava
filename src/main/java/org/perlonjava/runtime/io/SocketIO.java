@@ -3,10 +3,15 @@ package org.perlonjava.runtime.io;
 import org.perlonjava.runtime.runtimetypes.ErrnoVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 
+import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSocket;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.*;
+import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectableChannel;
 import java.nio.channels.ServerSocketChannel;
@@ -37,6 +42,7 @@ public class SocketIO implements IOHandle {
     private ServerSocket serverSocket;
     private SocketChannel socketChannel;
     private SelectableChannel sslSelectChannel;
+    private TlsSocketTransport tlsTransport;
     private ServerSocketChannel serverSocketChannel;
     private InputStream inputStream;
     private OutputStream outputStream;
@@ -182,6 +188,9 @@ public class SocketIO implements IOHandle {
 
     /** Return the connected channel used by zero-copy file transfers. */
     public SocketChannel channelForTransfer() throws IOException {
+        if (isTls()) {
+            throw new IOException("TLS requires buffered file transfers");
+        }
         if (!ensureConnected() || hasClosedStreamPeer()) {
             getGlobalVariable("main::!").set(ErrnoVariable.EAGAIN());
             return null;
@@ -400,7 +409,78 @@ public class SocketIO implements IOHandle {
         this.socketChannel = null; // NIO not usable after SSL wrapping
     }
 
+    public boolean isTls() {
+        return tlsTransport != null || socket instanceof SSLSocket;
+    }
+
+    public SSLSession tlsSession() {
+        if (tlsTransport != null) {
+            return tlsTransport.session();
+        }
+        return socket instanceof SSLSocket sslSocket ? sslSocket.getSession() : null;
+    }
+
+    public void installTls(SSLEngine engine, String peerIdentity) throws IOException {
+        if (socketChannel == null || !socketChannel.isConnected() || isTls()) {
+            throw new SSLException("TLS upgrade requires a connected TCP channel");
+        }
+        tlsTransport = new TlsSocketTransport(socketChannel, engine, peerIdentity);
+    }
+
+    public int continueTls() throws IOException {
+        if (tlsTransport == null) {
+            return isTls() ? TlsSocketTransport.COMPLETE : 0;
+        }
+        int status = tlsTransport.handshake();
+        if (status != TlsSocketTransport.COMPLETE) {
+            setTlsRetry();
+        }
+        return status;
+    }
+
+    public boolean hasBufferedTlsRead() {
+        return tlsTransport != null && tlsTransport.hasBufferedRead();
+    }
+
+    private void setTlsRetry() {
+        getGlobalVariable("main::!").set(ErrnoVariable.EAGAIN());
+        getGlobalVariable("IO::Socket::SSL::SSL_ERROR").set(new RuntimeScalar(tlsTransport.want()));
+    }
+
+    private RuntimeScalar handleTlsIOException(IOException e) {
+        getGlobalVariable("IO::Socket::SSL::SSL_ERROR").set(new RuntimeScalar(e.toString()));
+        handleIOException(e, "TLS operation failed");
+        return scalarUndef;
+    }
+
+    private int readTls(ByteBuffer buffer) throws IOException {
+        int count = tlsTransport.read(buffer);
+        if (count < 0) {
+            isEOF = true;
+        } else if (count == 0 && buffer.hasRemaining()) {
+            setTlsRetry();
+        }
+        return count;
+    }
+
+    private int writeTls(byte[] bytes, boolean writeFully) throws IOException {
+        ByteBuffer source = ByteBuffer.wrap(bytes);
+        while (source.hasRemaining()) {
+            if (tlsTransport.write(source) == 0) {
+                setTlsRetry();
+                return source.position() == 0 ? -1 : source.position();
+            }
+            if (!writeFully) {
+                break;
+            }
+        }
+        return source.position();
+    }
+
     public int available() throws IOException {
+        if (tlsTransport != null) {
+            return tlsTransport.pending();
+        }
         if (inputStream != null) {
             return inputStream.available();
         }
@@ -712,6 +792,26 @@ public class SocketIO implements IOHandle {
 
     @Override
     public RuntimeScalar doRead(int maxBytes, Charset charset) {
+        if (tlsTransport != null) {
+            if (decoderHelper == null) {
+                decoderHelper = new CharsetDecoderHelper();
+            }
+            ByteBuffer buffer = ByteBuffer.allocate(maxBytes);
+            try {
+                String text;
+                do {
+                    buffer.clear();
+                    int count = readTls(buffer);
+                    if (count == 0 && maxBytes > 0) {
+                        return scalarUndef;
+                    }
+                    text = decoderHelper.decode(buffer.array(), count, charset);
+                } while (decoderHelper.needsMoreData() && !isEOF && maxBytes > 0);
+                return new RuntimeScalar(text);
+            } catch (IOException e) {
+                return handleTlsIOException(e);
+            }
+        }
         try {
             // SocketChannel-backed handles, including socketpair() sockets,
             // may not have Java stream wrappers. Readline still needs to work
@@ -788,12 +888,29 @@ public class SocketIO implements IOHandle {
      */
     @Override
     public RuntimeScalar write(String string) {
+        if (tlsTransport != null && isBlocking()) {
+            byte[] data = string.getBytes(StandardCharsets.ISO_8859_1);
+            try {
+                return writeTls(data, true) == data.length ? scalarTrue : scalarFalse;
+            } catch (IOException e) {
+                handleTlsIOException(e);
+                return scalarFalse;
+            }
+        }
         return writeSome(string) > 0 ? scalarTrue : scalarFalse;
     }
 
     @Override
     public int writeSome(String string) {
         var data = string.getBytes(StandardCharsets.ISO_8859_1);
+        if (tlsTransport != null) {
+            try {
+                return writeTls(data, false);
+            } catch (IOException e) {
+                handleTlsIOException(e);
+                return -1;
+            }
+        }
         try {
             // Ensure non-blocking connect has completed before writing
             if (!ensureConnected()) {
@@ -840,6 +957,10 @@ public class SocketIO implements IOHandle {
      */
     @Override
     public RuntimeScalar flush() {
+        if (tlsTransport != null) {
+            // TLS writes already flush ciphertext before acknowledging it.
+            return scalarTrue;
+        }
         try {
             if (outputStream != null) {
                 outputStream.flush();
@@ -883,6 +1004,18 @@ public class SocketIO implements IOHandle {
      */
     @Override
     public RuntimeScalar sysread(int length) {
+        if (tlsTransport != null) {
+            ByteBuffer buffer = ByteBuffer.allocate(length);
+            try {
+                int count = readTls(buffer);
+                if (count == 0 && length > 0) {
+                    return scalarUndef;
+                }
+                return new RuntimeScalar(java.util.Arrays.copyOf(buffer.array(), Math.max(count, 0)));
+            } catch (IOException e) {
+                return handleTlsIOException(e);
+            }
+        }
         try {
             // Ensure non-blocking connect has completed before reading
             if (!ensureConnected()) {
@@ -984,6 +1117,11 @@ public class SocketIO implements IOHandle {
                 return new RuntimeScalar(0);
             }
 
+            if (tlsTransport != null) {
+                int count = writeTls(bytes, false);
+                return count < 0 ? scalarUndef : new RuntimeScalar(count);
+            }
+
             if (datagramChannel != null) {
                 if (hasClosedDatagramPeer()) {
                     datagramErrorPending = true;
@@ -1022,6 +1160,9 @@ public class SocketIO implements IOHandle {
             datagramErrorPending = true;
             return new RuntimeScalar(data.length());
         } catch (IOException e) {
+            if (tlsTransport != null) {
+                return handleTlsIOException(e);
+            }
             return handleIOException(e, "syswrite operation failed");
         }
     }
@@ -1047,6 +1188,19 @@ public class SocketIO implements IOHandle {
      */
     public RuntimeScalar shutdown(int how) {
         try {
+            if (tlsTransport != null && (how == 0 || how == 1 || how == 2)) {
+                if (how != 0) {
+                    if (!tlsTransport.closeOutbound()) {
+                        setTlsRetry();
+                        return scalarFalse;
+                    }
+                    socketChannel.shutdownOutput();
+                }
+                if (how != 1) {
+                    tlsTransport.closeInput();
+                }
+                return scalarTrue;
+            }
             if (socketChannel != null) {
                 switch (how) {
                     case 0 -> socketChannel.shutdownInput();
@@ -1093,6 +1247,14 @@ public class SocketIO implements IOHandle {
     public RuntimeScalar close() {
         try {
             closed = true;
+            if (tlsTransport != null) {
+                try {
+                    tlsTransport.closeOutbound();
+                } finally {
+                    socketChannel.close();
+                    tlsTransport = null;
+                }
+            }
             if (socket != null) {
                 socket.close();
                 socket = null;

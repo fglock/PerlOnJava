@@ -289,7 +289,8 @@ public class IOOperator {
                         madeNonBlocking.add(ch);
                     }
 
-                    boolean readReadyNow = wantRead && socketIO.hasPendingDatagramError();
+                    boolean readReadyNow = wantRead
+                            && (socketIO.hasPendingDatagramError() || socketIO.hasBufferedTlsRead());
                     if (readReadyNow) {
                         immediateReadReadyFds.add(fd);
                         nonSocketReady++;
@@ -343,8 +344,10 @@ public class IOOperator {
             // Perform the select with polling for non-NIO handles
             double timeoutSec = timeout.getDefinedBoolean() ? timeout.getDouble() : -1;
 
-            if (nonSocketReady > 0 && channelToFd.isEmpty()) {
-                // Some non-socket handles already ready, no NIO channels — return immediately
+            if (nonSocketReady > 0) {
+                if (!channelToFd.isEmpty()) {
+                    selector.selectNow();
+                }
             } else if (!channelToFd.isEmpty() || !pollableFds.isEmpty() || !pollableSslFds.isEmpty()) {
                 // Poll loop: check both NIO selector and pollable fds
                 long deadlineMs = (timeoutSec < 0) ? Long.MAX_VALUE
