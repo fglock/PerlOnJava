@@ -236,6 +236,13 @@ public class EmitFormat {
             mv.visitLdcInsn(argumentLine.tokenIndex);
             mv.visitMethodInsn(Opcodes.INVOKESPECIAL, "org/perlonjava/frontend/astnode/ArgumentLine",
                     "<init>", "(Ljava/lang/String;Ljava/util/List;I)V", false);
+            if (argumentLine.deparseSource != null) {
+                mv.visitLdcInsn(argumentLine.deparseFlags);
+                mv.visitLdcInsn(argumentLine.deparseSource);
+                mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                        "org/perlonjava/frontend/astnode/ArgumentLine", "withDeparseMetadata",
+                        "(ILjava/lang/String;)Lorg/perlonjava/frontend/astnode/ArgumentLine;", false);
+            }
             if (executableExpressionField != null) {
                 mv.visitInsn(Opcodes.DUP);
                 mv.visitLdcInsn("executableFormatExpressions");

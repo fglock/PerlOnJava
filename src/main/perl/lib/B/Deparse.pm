@@ -364,6 +364,49 @@ sub _looks_like_code_block_open {
     return 0;
 }
 
+sub deparse_format {
+    my ($self, $format) = @_;
+    my @lines;
+    my $warnings = '';
+    my $strict = 0;
+    for my $line (Internals::jperl_b_format_lines($format->object_2svref)) {
+        my ($is_argument, $source, $flags) = @$line;
+        if ($is_argument) {
+            my @pragmas;
+            my $next_warnings = $flags & 2 ? 'use' : $flags & 4 ? 'no' : '';
+            my $next_strict = !!($flags & 1);
+            push @pragmas, ($next_warnings || 'no') . ' warnings;'
+                if $next_warnings ne $warnings;
+            push @pragmas, ($next_strict ? 'use' : 'no') . ' strict;'
+                if $next_strict != $strict;
+            ($warnings, $strict) = ($next_warnings, $next_strict);
+            $source =~ s/;[ \t]*\z//;
+            if (@pragmas) {
+                $source = join("\n", @pragmas, "; $source");
+            }
+        }
+        push @lines, "\f$source";
+    }
+    return join "\n", @lines, "\f.";
+}
+
+sub indent {
+    my ($self, $source) = @_;
+    $source =~ s/\n\x0b;//g;
+    my $depth = 0;
+    my @lines;
+    for my $line (split /\n/, $source) {
+        $depth++ if $line =~ s/\A\t//;
+        $depth-- if $line =~ s/\A\x08//;
+        my $literal = $line =~ s/\A\f//;
+        $line =~ s/\f/\n/;
+        $line =~ s/\x0b;?//g;
+        $line = (' ' x ($depth * $self->indent_size)) . $line if !$literal && $depth > 0;
+        push @lines, $line;
+    }
+    return join "\n", @lines;
+}
+
 # Additional methods that might be called
 sub ambient_pragmas {
     my ($self, %pragmas) = @_;

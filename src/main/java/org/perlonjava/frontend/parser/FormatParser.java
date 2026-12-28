@@ -10,6 +10,7 @@ import org.perlonjava.runtime.runtimetypes.NameNormalizer;
 import org.perlonjava.runtime.runtimetypes.PerlCompilerException;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeFormat;
+import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -17,6 +18,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_REFS;
+import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_SUBS;
+import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_VARS;
 
 /**
  * Parser for Perl format declarations.
@@ -395,12 +400,41 @@ public class FormatParser {
         List<Node> expressions = parseArgumentExpressions(
                 parser, line, tokenIndex, multilineBracedArgument);
         ArgumentLine argumentLine = new ArgumentLine(line, expressions, tokenIndex);
+        int flags = 0;
+        if (!parser.ctx.symbolTable.warningFlagsStack.peek().isEmpty()) {
+            flags = RuntimeCode.DEPARSE_FLAG_WARNINGS;
+        } else if (parser.ctx.symbolTable.isWarningCategoryDisabled("all")) {
+            flags = ArgumentLine.DEPARSE_FLAG_NO_WARNINGS;
+        }
+        int strict = HINT_STRICT_REFS | HINT_STRICT_SUBS | HINT_STRICT_VARS;
+        if ((parser.ctx.symbolTable.getStrictOptions() & strict) == strict) {
+            flags |= RuntimeCode.DEPARSE_FLAG_STRICT;
+        }
+        argumentLine.withDeparseMetadata(flags, deparseArgumentVariables(line, expressions, flags));
         if (argumentLineExpressionsUseRuntimeFallback(line, expressions)) {
             argumentLine.setAnnotation("formatExpressionParseFallback", true);
         }
         annotateUnavailableLexicalSub(parser, argumentLine);
         annotateUnavailableLexicalVariables(parser, argumentLine);
         return argumentLine;
+    }
+
+    private static String deparseArgumentVariables(String line, List<Node> expressions, int flags) {
+        if ((flags & RuntimeCode.DEPARSE_FLAG_STRICT) == 0 || expressions.isEmpty()) return line;
+        List<String> rendered = new ArrayList<>(expressions.size());
+        for (Node expression : expressions) {
+            if (!(expression instanceof OperatorNode variable)
+                    || !(variable.operand instanceof IdentifierNode identifier)
+                    || !(variable.operator.equals("$") || variable.operator.equals("@")
+                         || variable.operator.equals("%"))
+                    || !identifier.name.matches("(?:[A-Za-z_]\\w*::)*[A-Za-z_]\\w*")) return line;
+            String name = identifier.name;
+            if (variable.getAnnotation("ourPackage") instanceof String perlPackage) {
+                name = NameNormalizer.normalizeVariableName(name, perlPackage);
+            }
+            rendered.add(variable.operator + name);
+        }
+        return String.join(", ", rendered);
     }
 
     private static boolean argumentLineExpressionsUseRuntimeFallback(String line,

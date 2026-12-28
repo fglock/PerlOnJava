@@ -106,6 +106,11 @@ public class RuntimeFormat extends RuntimeScalar implements RuntimeScalarReferen
         return this;
     }
 
+    /** Source lines retained by the declaration and by both executable backends. */
+    public List<FormatLine> deparseLines() {
+        return compiledLines == null ? List.of() : List.copyOf(compiledLines);
+    }
+
     /** Replace this FORMAT slot's body while retaining aliases to this object. */
     public RuntimeFormat replaceDefinition(RuntimeFormat source) {
         this.formatTemplate = source.formatTemplate;

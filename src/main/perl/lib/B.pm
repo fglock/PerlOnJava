@@ -419,6 +419,12 @@ package B::GV {
         return B::IO->new($glob, $name, $pkg);
     }
 
+    sub FORM {
+        my $self = shift;
+        my $format = Internals::jperl_b_format_at($self->{package} . '::' . $self->{name});
+        return defined $format ? B::FM->new($format) : B::SPECIAL->new(0);
+    }
+
     # GvFLAGS returns the GV flag bits. PerlOnJava does not track real GV
     # flags, but we can approximate GVf_IMPORTED_CV by comparing the CV's
     # original package (recorded via Sub::Util introspection) against this
@@ -469,6 +475,19 @@ package B::GV {
             return B::CV->new($code);
         }
         return B::SPECIAL->new(0);
+    }
+}
+
+package B::FM {
+    our @ISA = ('B::CV');
+
+    sub new { B::SV::new(@_) }
+
+    sub GV {
+        my $name = Internals::jperl_b_format_name($_[0]->{ref});
+        return B::SPECIAL->new(0) unless defined $name;
+        my ($package, $leaf) = $name =~ /\A(.*)::([^:]*)\z/;
+        return B::GV->new($leaf // $name, $package // 'main');
     }
 }
 
@@ -751,6 +770,10 @@ sub svref_2object {
     my $rtype = Scalar::Util::reftype($_[0]) // '';
     if ($rtype eq 'CODE') {
         return B::CV->new($_[0]);
+    }
+
+    if ($rtype eq 'FORMAT') {
+        return B::FM->new($_[0]);
     }
 
     if ($rtype eq 'GLOB') {

@@ -2,6 +2,9 @@ package org.perlonjava.runtime.perlmodule;
 
 import org.perlonjava.backend.bytecode.InterpretedCode;
 import org.perlonjava.frontend.analysis.CvOptree;
+import org.perlonjava.frontend.astnode.ArgumentLine;
+import org.perlonjava.frontend.astnode.CommentLine;
+import org.perlonjava.frontend.astnode.FormatLine;
 import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.*;
 
@@ -84,6 +87,9 @@ public class Internals extends PerlModuleBase {
             internals.registerMethod("jperl_end_av_ref", "jperlEndAvRef", "");
             internals.registerMethod("jperl_b_object_2svref", "jperlBObject2svref", "$");
             internals.registerMethod("jperl_b_object_store_reference", "jperlBObjectStoreReference", "$$");
+            internals.registerMethod("jperl_b_format_at", "jperlBFormatAt", "$");
+            internals.registerMethod("jperl_b_format_name", "jperlBFormatName", "$");
+            internals.registerMethod("jperl_b_format_lines", "jperlBFormatLines", "$");
             internals.registerMethod("jperl_b_scalar_flags", "jperlBScalarFlags", "$");
             internals.registerMethod("jperl_set_closed_over", "jperlSetClosedOver", null);
             internals.registerMethod("jperl_closed_over", "jperlClosedOver", null);
@@ -113,6 +119,32 @@ public class Internals extends PerlModuleBase {
         }
         wrapper.putBObjectReference("ref", args.get(1));
         return new RuntimeList();
+    }
+
+    public static RuntimeList jperlBFormatAt(RuntimeArray args, int ctx) {
+        String name = NameNormalizer.normalizeVariableName(args.get(0).toString(), "main");
+        if (!GlobalVariable.isGlobalFormatDefined(name)) return new RuntimeScalar().getList();
+        return GlobalVariable.getGlobalFormatRef(name).getList();
+    }
+
+    public static RuntimeList jperlBFormatName(RuntimeArray args, int ctx) {
+        if (!(args.get(0).value instanceof RuntimeFormat format)) return new RuntimeScalar().getList();
+        return new RuntimeScalar(format.formatName).getList();
+    }
+
+    public static RuntimeList jperlBFormatLines(RuntimeArray args, int ctx) {
+        RuntimeList result = new RuntimeList();
+        if (!(args.get(0).value instanceof RuntimeFormat format)) return result;
+        for (FormatLine line : format.deparseLines()) {
+            if (line instanceof CommentLine) continue;
+            ArgumentLine argument = line instanceof ArgumentLine value ? value : null;
+            String text = argument != null && argument.deparseSource != null
+                    ? argument.deparseSource : line.content;
+            RuntimeArray row = new RuntimeArray(new RuntimeScalar(argument != null),
+                    new RuntimeScalar(text), new RuntimeScalar(argument == null ? 0 : argument.deparseFlags));
+            result.elements.add(row.createReference());
+        }
+        return result;
     }
 
     /** Resolve a reference pseudo-address previously exposed by stringification. */

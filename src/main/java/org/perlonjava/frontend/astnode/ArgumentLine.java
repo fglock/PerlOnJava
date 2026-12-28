@@ -9,10 +9,16 @@ import java.util.List;
  * Example: "$left, $center, $right"
  */
 public class ArgumentLine extends FormatLine {
+    public static final int DEPARSE_FLAG_NO_WARNINGS = 4;
+
     /**
      * List of expression nodes that provide values for format fields
      */
     public final List<Node> expressions;
+
+    /** Rendering metadata for B::Deparse, separate from executable arguments. */
+    public int deparseFlags;
+    public String deparseSource;
 
     /**
      * Constructor for ArgumentLine.
@@ -24,6 +30,12 @@ public class ArgumentLine extends FormatLine {
     public ArgumentLine(String content, List<Node> expressions, int tokenIndex) {
         super(content, tokenIndex);
         this.expressions = expressions;
+    }
+
+    public ArgumentLine withDeparseMetadata(int flags, String source) {
+        deparseFlags = flags;
+        deparseSource = source;
+        return this;
     }
 
     /** Preserve a deferred lexical-sub diagnostic across backend emission. */
