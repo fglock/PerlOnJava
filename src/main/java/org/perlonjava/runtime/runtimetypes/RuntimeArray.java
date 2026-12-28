@@ -1107,6 +1107,17 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         }
     }
 
+    /** Count the actual element slots that hold this scalar cell. */
+    int countElementCellOccurrences(RuntimeScalar scalar) {
+        List<RuntimeScalar> list = elements;
+        if (list == null) return 0;
+        int count = 0;
+        for (Object element : list.toArray()) {
+            if (element == scalar) count++;
+        }
+        return count;
+    }
+
     private boolean containsElementCellNear(List<RuntimeScalar> list, RuntimeScalar scalar) {
         int size = list.size();
         if (size == 0) return false;

@@ -647,6 +647,11 @@ public class Internals extends PerlModuleBase {
             int countedExpressionOwners = base.countedNativeOwnerSlotCount(
                     PerlOwnerSlot.Kind.EXPRESSION_VALUE);
             int nativeOwners = base.nativeOwnerSlotCount() - expressionOwners;
+            boolean bObjectProbe = args.size() > 1 && args.get(1).getBoolean();
+            if (bObjectProbe && arg.type == RuntimeScalarType.REFERENCE && base instanceof RuntimeScalar cell) {
+                // The alias ledger keeps one edge per array and cell, but Perl counts each live slot.
+                nativeOwners += cell.additionalArrayAliasSlotCount();
+            }
             if (base.isRefCountTracked()) rc -= countedExpressionOwners;
             if (compileHintsHash) {
                 // The package-root identity records the strong table edge for
@@ -664,8 +669,7 @@ public class Internals extends PerlModuleBase {
                 if (nativeOwners == 0) {
                     int untrackedOwners = arg.type == RuntimeScalarType.REFERENCE
                             && base instanceof RuntimeScalar cell
-                            && args.size() > 1 && args.get(1).getBoolean()
-                            ? cell.untrackedCellReferenceCount() : 0;
+                            && bObjectProbe ? cell.untrackedCellReferenceCount() : 0;
                     return new RuntimeScalar(Math.max(1, untrackedOwners)).getList();
                 }
                 rc = nativeOwners;
@@ -732,7 +736,6 @@ public class Internals extends PerlModuleBase {
                     && !base.localBindingExists
                     && base.hashSlotOwnerCount > 0
                     && !base.hasLiveStrongScalarOwnerSlotOtherThan(arg);
-            boolean bObjectProbe = args.size() > 1 && args.get(1).getBoolean();
             int adjust = compileHintsHash
                     ? -1
                     : base.localBindingExists || fieldOwnedMethodResult ? 0 : -1;

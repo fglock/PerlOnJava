@@ -1417,6 +1417,20 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return count;
     }
 
+    /** Additional live array slots represented by shared alias ledger entries. */
+    public int additionalArrayAliasSlotCount() {
+        if (ownerSlotCount(PerlOwnerSlot.Kind.ARRAY_ALIAS_CELL) == 0) return 0;
+        int count = 0;
+        for (PerlOwnerSlot slot : ownerSlotArraySnapshot()) {
+            if (slot.kind() != PerlOwnerSlot.Kind.ARRAY_ALIAS_CELL) continue;
+            RuntimeArray array = slot.arrayAliasOwner();
+            if (array != null && array.ownsReferenceListAliasCellOwner(slot, this)) {
+                count += Math.max(0, array.countElementCellOccurrences(this) - 1);
+            }
+        }
+        return count;
+    }
+
     /** Number of live aggregates in which this cell still occupies storage. */
     int liveAggregateStorageOwnerCount() {
         int count = 0;
