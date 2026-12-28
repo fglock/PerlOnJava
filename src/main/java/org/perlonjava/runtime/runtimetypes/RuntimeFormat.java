@@ -253,16 +253,12 @@ public class RuntimeFormat extends RuntimeScalar implements RuntimeScalarReferen
         return this.isDefined;
     }
 
-    /**
-     * Creates a reference to the format.
-     *
-     * @return A RuntimeScalar representing the reference to the format.
-     */
+    /** A reference to a format-slot expression owns a separate scalar holding the FORMAT value. */
+    @Override
     public RuntimeScalar createReference() {
-        RuntimeScalar ret = new RuntimeScalar();
-        ret.type = RuntimeScalarType.REFERENCE;
-        ret.value = this;
-        return ret;
+        RuntimeScalar holder = new RuntimeScalar();
+        holder.set(this);
+        return holder.createReference();
     }
 
     /**

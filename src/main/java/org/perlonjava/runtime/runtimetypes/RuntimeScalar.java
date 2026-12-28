@@ -4184,6 +4184,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         acquireCountedOwnerForCurrentValue(scalar, base, intendedOwnerKind,
                 "RuntimeScalar.incrementRefCountForContainerStore");
+        retainWrappedFormatContents(scalar);
         if (scalar.untrackedReferenceOwnerSlot != null) {
             scalar.releaseUntrackedReferenceOwner(
                     scalar.untrackedReferenceOwnerSlot.referent());
@@ -4403,12 +4404,26 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (this.scalarReferenceContentsOwner != null) {
             this.releaseOwnedScalarReferenceContents();
         }
-        if (!scalarReferenceContentsNeedRetain(value)) return;
+        if (!scalarReferenceContentsNeedRetain(value)) {
+            retainWrappedFormatContents(value);
+            return;
+        }
         RuntimeScalar scalarReferent = (RuntimeScalar) value.value;
         RuntimeBase inner = (RuntimeBase) scalarReferent.value;
         PerlOwnerSlot owner = new PerlOwnerSlot(PerlOwnerSlot.Kind.SCALAR_REFERENCE_CONTENTS);
         owner.acquireScalarReferenceContents(inner, scalarReferent, this);
         this.scalarReferenceContentsOwner = owner;
+    }
+
+    private static void retainWrappedFormatContents(RuntimeScalar reference) {
+        if (reference != null && reference.type == REFERENCE
+                && reference.value instanceof RuntimeScalar holder
+                && holder.ephemeralScalarReferenceReferent && holder.type == FORMAT
+                && holder.value instanceof RuntimeFormat format && !format.isRefCountTracked()) {
+            // A reference to a FORMAT slot owns a fresh scalar wrapper. The
+            // wrapper becomes durable only when the outer reference is stored.
+            holder.refreshUntrackedReferenceOwner();
+        }
     }
 
     public void releaseOwnedScalarReferenceContents() {
