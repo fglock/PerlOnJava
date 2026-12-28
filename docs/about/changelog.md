@@ -35,7 +35,7 @@ priorities and future plans.
   handler slots for aliased signal names, and support Perl callbacks registered
   as SQLite functions.
 - Preserve lexical capture in `given`/`when` closures, dynamic indirect
-  constructors, `require` caller context, and supplementary-plane identifiers.
+  constructors, `require` caller context and source lines, and supplementary-plane identifiers.
 - Preserve sparse array alias behavior for negative indices and short slice assignment.
 - Preserve JSON::PP numeric values when serializing through YAML::PP.
 - Preserve the active eval call-site package for nested imports and skip
