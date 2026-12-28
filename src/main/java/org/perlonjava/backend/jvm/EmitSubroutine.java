@@ -1038,36 +1038,8 @@ public class EmitSubroutine {
                 node, emitterVisitor.ctx.contextType));
     }
 
-    static void handleApplyOperator(EmitterVisitor emitterVisitor, BinaryOperatorNode node) {
-        if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("handleApplyElementOperator " + node + " in context " + emitterVisitor.ctx.contextType);
+    private static boolean emitApplyTarget(EmitterVisitor emitterVisitor, BinaryOperatorNode node) {
         MethodVisitor mv = emitterVisitor.ctx.mv;
-
-        // Note: The call context is NOT stored in a local variable slot.
-        // pushCallContext() emits either a compile-time constant (LDC) or loads the
-        // callContext method parameter (ILOAD 2).  Both are side-effect-free and can be
-        // re-emitted at the exact moment the value is needed on the JVM operand stack,
-        // so there is no need to stash the int in a slot.
-        //
-        // Storing it in a slot would be WRONG: the pre-initialisation loop in
-        // EmitterMethodCreator initialises every temporary slot to null (ACONST_NULL /
-        // ASTORE) so that reference slots are never in TOP state at merge points.
-        // An int slot initialised that way acquires the reference type "null" from the
-        // pre-init path.  At a merge point (e.g. blockDispatcher) that is reachable from
-        // both a path that executed ISTORE-callContextSlot and a path through a
-        // conditional branch that skipped it, the JVM verifier sees conflicting types
-        // (int vs null-reference) and throws VerifyError: "Bad local variable type".
-        // This VerifyError triggers the interpreter-fallback which re-runs the main
-        // script body, calling plan() a second time and causing the "tried to plan
-        // twice" error in DBIx::Class torture.t (perf/reduce-apply-bytecode Phase 2).
-
-        String subroutineName = "";
-        if (node.left instanceof OperatorNode operatorNode && operatorNode.operator.equals("&")) {
-            if (operatorNode.operand instanceof IdentifierNode identifierNode) {
-                subroutineName = NameNormalizer.normalizeVariableName(identifierNode.name, emitterVisitor.ctx.symbolTable.getCurrentPackage());
-                if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("handleApplyElementOperator subroutine " + subroutineName);
-            }
-        }
-
         OperatorNode directCallOperator = node.left instanceof OperatorNode operator
                 && operator.operator.equals("&") ? operator : null;
         boolean directIdentifierCall = node.left instanceof IdentifierNode
@@ -1238,12 +1210,52 @@ public class EmitSubroutine {
             }
         }
 
+        return isScalarVariable;
+    }
+
+    static void handleApplyOperator(EmitterVisitor emitterVisitor, BinaryOperatorNode node) {
+        if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("handleApplyElementOperator " + node + " in context " + emitterVisitor.ctx.contextType);
+        MethodVisitor mv = emitterVisitor.ctx.mv;
+
+        // Note: The call context is NOT stored in a local variable slot.
+        // pushCallContext() emits either a compile-time constant (LDC) or loads the
+        // callContext method parameter (ILOAD 2).  Both are side-effect-free and can be
+        // re-emitted at the exact moment the value is needed on the JVM operand stack,
+        // so there is no need to stash the int in a slot.
+        //
+        // Storing it in a slot would be WRONG: the pre-initialisation loop in
+        // EmitterMethodCreator initialises every temporary slot to null (ACONST_NULL /
+        // ASTORE) so that reference slots are never in TOP state at merge points.
+        // An int slot initialised that way acquires the reference type "null" from the
+        // pre-init path.  At a merge point (e.g. blockDispatcher) that is reachable from
+        // both a path that executed ISTORE-callContextSlot and a path through a
+        // conditional branch that skipped it, the JVM verifier sees conflicting types
+        // (int vs null-reference) and throws VerifyError: "Bad local variable type".
+        // This VerifyError triggers the interpreter-fallback which re-runs the main
+        // script body, calling plan() a second time and causing the "tried to plan
+        // twice" error in DBIx::Class torture.t (perf/reduce-apply-bytecode Phase 2).
+
+        String subroutineName = "";
+        if (node.left instanceof OperatorNode operatorNode && operatorNode.operator.equals("&")) {
+            if (operatorNode.operand instanceof IdentifierNode identifierNode) {
+                subroutineName = NameNormalizer.normalizeVariableName(identifierNode.name, emitterVisitor.ctx.symbolTable.getCurrentPackage());
+                if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("handleApplyElementOperator subroutine " + subroutineName);
+            }
+        }
+
         int codeRefSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
         boolean pooledCodeRef = codeRefSlot >= 0;
         if (!pooledCodeRef) {
             codeRefSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
         }
-        mv.visitVarInsn(Opcodes.ASTORE, codeRefSlot);
+        boolean isEvalBlock = node.left instanceof SubroutineNode subNode && subNode.useTryCatch;
+        boolean evaluateTargetAfterArguments = node.getBooleanAnnotation("indirectArrowCall")
+                && !isEvalBlock;
+        boolean isScalarVariable = false;
+        if (!evaluateTargetAfterArguments) {
+            isScalarVariable = emitApplyTarget(emitterVisitor, node);
+            mv.visitVarInsn(Opcodes.ASTORE, codeRefSlot);
+        }
 
         // Special handling for eval blocks: share @_ with enclosing sub directly.
         // In Perl 5, eval { } shares @_ with its enclosing sub, so shift/pop inside
@@ -1252,7 +1264,7 @@ public class EmitSubroutine {
         // Note: use apply() not applyEval() because the eval block's own generated
         // method already has try/catch handling (useTryCatch=true). Using applyEval
         // would add a second layer that clears $@ after the block returns.
-        if (node.left instanceof SubroutineNode subNode && subNode.useTryCatch) {
+        if (isEvalBlock) {
             mv.visitVarInsn(Opcodes.ALOAD, codeRefSlot);
             mv.visitVarInsn(Opcodes.ALOAD, 1);  // caller's @_ (slot 1) - shared, not copied
             EmitVariable.materializeArguments(mv);
@@ -1449,6 +1461,12 @@ public class EmitSubroutine {
         } finally {
             emitterVisitor.ctx.javaClassInfo.callerLineTokenOverride =
                     savedArgumentCallerLineOverride;
+        }
+        // An indirect coderef expression runs after argument evaluation.
+        // Leave it inside the same unwind region while those arguments are live.
+        if (evaluateTargetAfterArguments) {
+            isScalarVariable = emitApplyTarget(emitterVisitor, node);
+            mv.visitVarInsn(Opcodes.ASTORE, codeRefSlot);
         }
         if (stagedArguments) {
             mv.visitLabel(argumentsEnd);

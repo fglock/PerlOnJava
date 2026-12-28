@@ -154,11 +154,10 @@ public class CompileBinaryOperator {
                     return;
                 }
 
-                // This is a code reference call: $coderef->(args)
+                // Indirect calls evaluate arguments before the coderef expression.
+                int argsReg = bytecodeCompiler.compileCallArguments(node.right);
                 bytecodeCompiler.compileNode(node.left, -1, RuntimeContextType.SCALAR);
                 int coderefReg = bytecodeCompiler.lastResultReg;
-
-                int argsReg = bytecodeCompiler.compileCallArguments(node.right);
 
                 // Allocate result register
                 int rd = bytecodeCompiler.allocateOutputRegister();
