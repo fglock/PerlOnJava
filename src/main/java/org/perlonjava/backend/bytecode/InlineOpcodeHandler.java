@@ -1808,6 +1808,18 @@ public class InlineOpcodeHandler {
         return pc;
     }
 
+    public static int executeLocalGlobInitialized(
+            int[] bytecode, int pc, RuntimeBase[] registers, InterpretedCode code, boolean fromRegister) {
+        int rd = bytecode[pc++];
+        int target = bytecode[pc++];
+        RuntimeScalar initializer = registers[bytecode[pc++]].scalar();
+        RuntimeGlob glob = fromRegister
+                ? registers[target].scalar().globDeref()
+                : GlobalVariable.getGlobalIO(code.stringPool[target]);
+        registers[rd] = DynamicVariableManager.pushLocalGlob(glob, initializer);
+        return pc;
+    }
+
     public static int executeLocalGlobDynamic(int[] bytecode, int pc, RuntimeBase[] registers) {
         int rd = bytecode[pc++];
         int nameReg = bytecode[pc++];

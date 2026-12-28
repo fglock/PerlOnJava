@@ -2200,6 +2200,24 @@ public class Disassemble {
                     case Opcodes.LOCAL_GLOB:
                         sb.append("LOCAL_GLOB r").append(interpretedCode.bytecode[pc++]).append(" = pushLocalVariable(glob '").append(interpretedCode.stringPool[interpretedCode.bytecode[pc++]]).append("')\n");
                         break;
+                    case Opcodes.LOCAL_GLOB_INITIALIZED: {
+                        int localizedGlobRegister = interpretedCode.bytecode[pc++];
+                        String name = interpretedCode.stringPool[interpretedCode.bytecode[pc++]];
+                        int initializer = interpretedCode.bytecode[pc++];
+                        sb.append("LOCAL_GLOB_INITIALIZED r").append(localizedGlobRegister)
+                                .append(" glob '").append(name).append("' initializer r")
+                                .append(initializer).append("\n");
+                        break;
+                    }
+                    case Opcodes.LOCAL_GLOB_REF_INITIALIZED: {
+                        int localizedGlobRegister = interpretedCode.bytecode[pc++];
+                        int glob = interpretedCode.bytecode[pc++];
+                        int initializer = interpretedCode.bytecode[pc++];
+                        sb.append("LOCAL_GLOB_REF_INITIALIZED r").append(localizedGlobRegister)
+                                .append(" glob r").append(glob).append(" initializer r")
+                                .append(initializer).append("\n");
+                        break;
+                    }
                     case Opcodes.LOCAL_GLOB_DYNAMIC: {
                         int lgdRd = interpretedCode.bytecode[pc++];
                         int lgdNameReg = interpretedCode.bytecode[pc++];

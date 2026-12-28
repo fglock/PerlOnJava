@@ -2876,6 +2876,10 @@ public class Opcodes {
 
     /** Enter a tracked Scope::Upper scope after saving its local level. */
     public static final short PUSH_SCOPE_MARKER = 677;
+    /** Localize a named glob before assigning its initializer. Format: rd nameIdx initializerReg. */
+    public static final short LOCAL_GLOB_INITIALIZED = 678;
+    /** Localize a glob lvalue before assigning its initializer. Format: rd globReg initializerReg. */
+    public static final short LOCAL_GLOB_REF_INITIALIZED = 679;
 
     private Opcodes() {
     } // Utility class - no instantiation

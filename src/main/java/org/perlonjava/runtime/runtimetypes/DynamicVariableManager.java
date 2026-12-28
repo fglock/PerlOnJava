@@ -179,9 +179,12 @@ public class DynamicVariableManager {
     }
 
     public static RuntimeGlob pushLocalVariable(RuntimeGlob variable) {
-        // Save the current state of the variable and push it onto the stack.
-        // dynamicSaveState() creates a NEW glob in globalIORefs for the local scope.
-        variable.dynamicSaveState();
+        return pushLocalGlob(variable, null);
+    }
+
+    public static RuntimeGlob pushLocalGlob(RuntimeGlob variable, RuntimeScalar initializer) {
+        // dynamicSaveState() creates a new glob in globalIORefs for the local scope.
+        variable.dynamicSaveState(initializer);
         variableStack().addLast(variable);
         // Return the NEW glob from globalIORefs (installed by dynamicSaveState),
         // not the old one. This ensures `local *FH` returns the fresh local glob,

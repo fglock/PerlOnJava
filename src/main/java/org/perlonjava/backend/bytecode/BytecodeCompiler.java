@@ -37,15 +37,17 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class BytecodeCompiler implements Visitor {
     // Round 31: Replace 15-condition OR chain in emit() with a single array lookup.
-    // Covers every opcode that sets usesLocalization. Max opcode value is 554 (LOCAL_SCALAR_DYNAMIC).
+    // Covers every opcode that sets usesLocalization.
     private static final boolean[] IS_LOCAL_OPCODE;
     static {
-        IS_LOCAL_OPCODE = new boolean[600];
+        IS_LOCAL_OPCODE = new boolean[Opcodes.LOCAL_GLOB_REF_INITIALIZED + 1];
         IS_LOCAL_OPCODE[Opcodes.LOCAL_SCALAR]            = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_ARRAY]             = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_HASH]              = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_GLOB]              = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_GLOB_REF]          = true;
+        IS_LOCAL_OPCODE[Opcodes.LOCAL_GLOB_INITIALIZED]  = true;
+        IS_LOCAL_OPCODE[Opcodes.LOCAL_GLOB_REF_INITIALIZED] = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_SCALAR_DYNAMIC]    = true;
         IS_LOCAL_OPCODE[Opcodes.PUSH_LOCAL_VARIABLE]     = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_SCALAR_SAVE_LEVEL] = true;

@@ -1855,7 +1855,12 @@ public class EmitVariable {
                             "pushAssignmentRhs",
                             "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V", false);
                 }
-                node.left.accept(emitterVisitor.with(lhsContext));   // emit the variable
+                EmitterVisitor lhsVisitor = emitterVisitor.with(lhsContext);
+                if (isLocalAssignment && nodeLeft != null && nodeLeft.operator.equals("*")) {
+                    EmitOperatorLocal.handleLocal(lhsVisitor, (OperatorNode) node.left, rhsSlot);
+                } else {
+                    node.left.accept(lhsVisitor);
+                }
                 if (lvalueCall) {
                     mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                             "org/perlonjava/runtime/runtimetypes/RuntimeCode",

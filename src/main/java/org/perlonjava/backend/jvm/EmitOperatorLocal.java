@@ -25,6 +25,10 @@ public class EmitOperatorLocal {
 
     // Handles the 'local' operator.
     static void handleLocal(EmitterVisitor emitterVisitor, OperatorNode node) {
+        handleLocal(emitterVisitor, node, -1);
+    }
+
+    static void handleLocal(EmitterVisitor emitterVisitor, OperatorNode node, int initializerSlot) {
         MethodVisitor mv = emitterVisitor.ctx.mv;
 
         // Mark that this subroutine uses local variables.
@@ -347,10 +351,13 @@ public class EmitOperatorLocal {
         
         // save the old value
         if (isTypeglob) {
-            emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+            if (initializerSlot >= 0) mv.visitVarInsn(Opcodes.ALOAD, initializerSlot);
+            else mv.visitInsn(Opcodes.ACONST_NULL);
+            mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/DynamicVariableManager",
-                    "pushLocalVariable",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeGlob;)Lorg/perlonjava/runtime/runtimetypes/RuntimeGlob;",
+                    "pushLocalGlob",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeGlob;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)"
+                            + "Lorg/perlonjava/runtime/runtimetypes/RuntimeGlob;",
                     false);
         } else if (lvalueContext == RuntimeContextType.LIST) {
             emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,

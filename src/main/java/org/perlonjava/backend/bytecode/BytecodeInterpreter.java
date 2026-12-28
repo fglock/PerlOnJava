@@ -1118,7 +1118,7 @@ public class BytecodeInterpreter {
                                  Opcodes.GETSOCKNAME, Opcodes.GETPEERNAME,
                                  Opcodes.WRITE, Opcodes.FORMLINE, Opcodes.PRINTF, Opcodes.ACCEPT,
                                  Opcodes.SYSSEEK, Opcodes.TRUNCATE, Opcodes.FLOCK, Opcodes.READ, Opcodes.OPENDIR, Opcodes.READDIR,
-                                 Opcodes.SEEKDIR, Opcodes.SET_PACKAGE, Opcodes.PUSH_PACKAGE, Opcodes.FLIP_FLOP, Opcodes.RUNTIME_RANGE_OR_FLIP_FLOP, Opcodes.LOCAL_GLOB, Opcodes.LOCAL_GLOB_DYNAMIC, Opcodes.LOCAL_SCALAR_DYNAMIC, Opcodes.LOCAL_GLOB_REF, Opcodes.POP_PACKAGE, Opcodes.DO_FILE, Opcodes.PUSH_DEFER, Opcodes.PUSH_CANCEL, Opcodes.APPLY_COMPILER_FLAGS, Opcodes.SET_CALL_SITE_HINTS, Opcodes.SET_CALL_SITE_HINT_HASH, Opcodes.SET_CALL_SITE_FEATURE_FLAGS, Opcodes.SET_CALL_SITE_WARNING_BITS, Opcodes.DEBUG, Opcodes.HASH_DEREF_FETCH_FOR_STORE, Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT, Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE,
+                                 Opcodes.SEEKDIR, Opcodes.SET_PACKAGE, Opcodes.PUSH_PACKAGE, Opcodes.FLIP_FLOP, Opcodes.RUNTIME_RANGE_OR_FLIP_FLOP, Opcodes.LOCAL_GLOB, Opcodes.LOCAL_GLOB_DYNAMIC, Opcodes.LOCAL_SCALAR_DYNAMIC, Opcodes.LOCAL_GLOB_REF, Opcodes.LOCAL_GLOB_INITIALIZED, Opcodes.LOCAL_GLOB_REF_INITIALIZED, Opcodes.POP_PACKAGE, Opcodes.DO_FILE, Opcodes.PUSH_DEFER, Opcodes.PUSH_CANCEL, Opcodes.APPLY_COMPILER_FLAGS, Opcodes.SET_CALL_SITE_HINTS, Opcodes.SET_CALL_SITE_HINT_HASH, Opcodes.SET_CALL_SITE_FEATURE_FLAGS, Opcodes.SET_CALL_SITE_WARNING_BITS, Opcodes.DEBUG, Opcodes.HASH_DEREF_FETCH_FOR_STORE, Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT, Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE,
                                  Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE_NONSTRICT, Opcodes.HASH_DEREF_FETCH_FOR_FOREACH, Opcodes.HASH_DEREF_FETCH_FOR_FOREACH_NONSTRICT, Opcodes.ARRAY_DEREF_FETCH_FOR_STORE, Opcodes.ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT, Opcodes.HASH_DEREF_FETCH_FOR_LOCAL, Opcodes.HASH_DEREF_FETCH_NONSTRICT_FOR_LOCAL, Opcodes.ARRAY_SLICE_DELETE, Opcodes.HASH_SLICE_DELETE_LOCAL, Opcodes.ARRAY_SLICE_DELETE_LOCAL, Opcodes.HASH_KV_SLICE_DELETE, Opcodes.ARRAY_KV_SLICE_DELETE, Opcodes.DISPATCH_VAR_ATTRS, Opcodes.VIVIFY_LVALUE, Opcodes.LIST_SLICE, Opcodes.REJECT_LOCALIZE_REFERENCE ->
                                     pc = executeOpcodeGroup1(opcode, pc, bytecode, registers, code, callContext, pcHolder, frame);
 
@@ -4389,6 +4389,11 @@ public class BytecodeInterpreter {
 
                             case Opcodes.LOCAL_GLOB_REF -> {
                                 pc = InlineOpcodeHandler.executeLocalGlobRef(bytecode, pc, registers);
+                            }
+
+                            case Opcodes.LOCAL_GLOB_INITIALIZED, Opcodes.LOCAL_GLOB_REF_INITIALIZED -> {
+                                pc = InlineOpcodeHandler.executeLocalGlobInitialized(bytecode, pc, registers, code,
+                                        opcode == Opcodes.LOCAL_GLOB_REF_INITIALIZED);
                             }
 
                             case Opcodes.POP_PACKAGE -> {
