@@ -575,11 +575,9 @@ public class EmitVariable {
                     if (sigil.equals("$")) {
                         allowIfAlreadyExists = GlobalVariable.existsGlobalVariable(normalizedName);
                     } else if (sigil.equals("@")) {
-                        allowIfAlreadyExists = GlobalVariable.existsGlobalArray(normalizedName)
-                                || GlobalVariable.isDeclaredGlobalArray(normalizedName);
+                        allowIfAlreadyExists = GlobalVariable.isAccessibleGlobalArrayUnderStrictVars(normalizedName);
                     } else if (sigil.equals("%") && !normalizedName.endsWith("::")) {
-                        allowIfAlreadyExists = GlobalVariable.existsGlobalHash(normalizedName)
-                                || GlobalVariable.isDeclaredGlobalHash(normalizedName);
+                        allowIfAlreadyExists = GlobalVariable.isAccessibleGlobalHashUnderStrictVars(normalizedName);
                     }
 
                     // Single-letter scalars ($A-$Z) bypass strict only if explicitly declared

@@ -76,6 +76,8 @@ public final class GlobalRuntimeState {
     private final Set<String> declaredGlobalVariables = new HashSet<>();
     private final Set<String> declaredGlobalArrays = new HashSet<>();
     private final Set<String> declaredGlobalHashes = new HashSet<>();
+    private final Set<String> implicitArraySlots = new HashSet<>();
+    private final Set<String> implicitHashSlots = new HashSet<>();
     private final Set<String> classNames = new HashSet<>();
     private final Map<String, Set<String>> classFields = new HashMap<>();
     private final Map<String, Set<String>> classParameters = new HashMap<>();
@@ -394,6 +396,14 @@ public final class GlobalRuntimeState {
         return declaredGlobalHashes;
     }
 
+    Set<String> implicitArraySlots() {
+        return implicitArraySlots;
+    }
+
+    Set<String> implicitHashSlots() {
+        return implicitHashSlots;
+    }
+
     /** Perl 5.38+ class declarations owned by this runtime. */
     public Set<String> classNames() {
         return classNames;
@@ -627,6 +637,8 @@ public final class GlobalRuntimeState {
         declaredGlobalVariables.clear();
         declaredGlobalArrays.clear();
         declaredGlobalHashes.clear();
+        implicitArraySlots.clear();
+        implicitHashSlots.clear();
         classNames.clear();
         classFields.clear();
         classParameters.clear();
@@ -689,6 +701,8 @@ public final class GlobalRuntimeState {
         target.declaredGlobalVariables.addAll(declaredGlobalVariables);
         target.declaredGlobalArrays.addAll(declaredGlobalArrays);
         target.declaredGlobalHashes.addAll(declaredGlobalHashes);
+        target.implicitArraySlots.addAll(implicitArraySlots);
+        target.implicitHashSlots.addAll(implicitHashSlots);
         target.classNames.addAll(classNames);
         classFields.forEach((name, fields) -> target.classFields.put(name, new HashSet<>(fields)));
         classParameters.forEach((name, parameters) ->

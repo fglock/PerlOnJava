@@ -1188,6 +1188,30 @@ public class GlobalVariable {
         return globalState().declaredGlobalHashes().contains(key);
     }
 
+    /** Make a parsed package array slot visible without importing its name. */
+    public static void materializeImplicitArray(String key) {
+        if (existsGlobalArray(key)) return;
+        getGlobalArray(key);
+        globalState().implicitArraySlots().add(key);
+    }
+
+    /** Make a parsed package hash slot visible without importing its name. */
+    public static void materializeImplicitHash(String key) {
+        if (existsGlobalHash(key)) return;
+        getGlobalHash(key);
+        globalState().implicitHashSlots().add(key);
+    }
+
+    public static boolean isAccessibleGlobalArrayUnderStrictVars(String key) {
+        return isDeclaredGlobalArray(key)
+                || (existsGlobalArray(key) && !globalState().implicitArraySlots().contains(key));
+    }
+
+    public static boolean isAccessibleGlobalHashUnderStrictVars(String key) {
+        return isDeclaredGlobalHash(key)
+                || (existsGlobalHash(key) && !globalState().implicitHashSlots().contains(key));
+    }
+
     /**
      * Resets all global variables, arrays, hashes, code references, and IO references.
      * Also destroys and recreates the global class loader to allow GC of old classes.
