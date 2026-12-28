@@ -3,6 +3,12 @@ use warnings;
 use Test::More;
 
 BEGIN {
+    # The test creates callbacks without invoking their async bodies.
+    unless (eval { require Future; 1 }) {
+        package Future;
+        our $VERSION = '0.52';
+        $INC{'Future.pm'} = __FILE__;
+    }
     plan skip_all => 'Future::AsyncAwait is unavailable'
         unless eval { require Future::AsyncAwait; 1 };
     Future::AsyncAwait->import;
