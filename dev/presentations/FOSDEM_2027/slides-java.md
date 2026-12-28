@@ -11,28 +11,27 @@ github.com/fglock/PerlOnJava
 </div>
 
 Note:
-25-minute slot: 20 minutes of talk, 5 for questions. 21 slides. The two dark slides take about 30 seconds each.
-Audience: knows the JVM well, may never have seen Perl, does not know this project.
-Pacing for a tired room: ask the question on the amber boxes, wait two seconds, then click to reveal the answer.
+25-minute slot: 20 minutes of talk, 5 for questions. 21 slides. The dark statement slides take about 30 seconds each (the closing slide stays up for Q&A).
+Audience: FOSDEM Free Java devroom — OpenJDK/JVM engineers, library/tooling authors, and senior Java developers. Knows the JVM deeply, may never have seen Perl, does not know this project.
+Pacing for a tired room: each slide makes one point. On slides with an amber Question box at the bottom, ask the room, pause two seconds, then click to reveal the answer.
 
 ---
 
 <!-- .slide: class="statement" data-background-color="#0b2f5c" -->
 
-## What must survive a Perl function call?
+## Running Perl 5 on the JVM
 
-<div class="lead">Two closures share a counter. The function that created them has returned. Where does the counter live?</div>
+<div class="lead">Perl has mutable closures, runtime <code>eval</code>, and no declared types. Compiling it to JVM bytecode comes down to three ideas.</div>
 
 <div class="cards">
-<div><div class="n">1 · Boxes</div>what a Perl variable becomes</div>
-<div><div class="n">2 · One call shape</div>what a Perl subroutine becomes</div>
-<div><div class="n">3 · Two engines</div>how code that appears at run time gets executed</div>
+<div><div class="n">1 · Boxes</div>every Perl variable is a heap object</div>
+<div><div class="n">2 · One call shape</div>every Perl function has the same Java signature</div>
+<div><div class="n">3 · Two engines</div>JVM classes for hot code; an interpreter for <code>eval</code></div>
 </div>
 
 Note:
-Ask where the audience would store mutable state shared by two Java lambdas.
-Keep that answer in mind for the counter example. Then ask what happens when the second closure arrives as a string compiled at run time.
-
+Give the room the whole map up front so nobody gets lost.
+These three ideas come back at the mid-talk checkpoint and on the closing slide.
 
 ---
 
@@ -40,73 +39,69 @@ Keep that answer in mind for the counter example. Then ask what happens when the
 
 ## Perl in 60 seconds
 
+For Java developers who have never written Perl:
+
 ```perl
-my $name  = "FOSDEM";                  # $  one value
-my @rooms = ("Java", "Perl");          # @  a list
-my %talks = (Java => 1, Perl => 1);    # %  a map
+my $name  = "FOSDEM";                  # $  one value (scalar)
+my @rooms = ("Java", "Perl");          # @  a list (array)
+my %talks = (Java => 1, Perl => 1);    # %  a map (hash)
 sub greet { my ($who) = @_; return "Hello, $who!" }
-print greet($name), "\n" if $name =~ /^FOS/;     # regex is part of the syntax
+print greet($name), "\n" if $name =~ /^FOS/;     # regex built into syntax
 ```
 
-- A dynamic language from 1987. **No declared types**: a value is a number or a string depending on how you use it.
-- The prefix says *how many* values, not what type: `$` one, `@` a list, `%` a map.
-- `sub` defines a function. Arguments arrive in one array called `@_`.
-- **CPAN** is its Maven Central: more than 53,000 distributions from more than 14,000 authors, online since 1995.
+- **No declared types:** a value acts as a number or string depending on the operator.
+- **Arguments arrive in one array** called `@_`.
+- **CPAN** is Perl's Maven Central: >53,000 distributions, online since 1995.
 
-<div class="takeaway">Think of a dynamically typed language with lists, maps, and regex built into the syntax, and almost forty years of production code.</div>
+<div class="takeaway">A dynamically typed language from 1987 with lists, maps, and regex in the syntax — and decades of production code.</div>
 
 Note:
-This slide exists so that nobody is lost for the next fifteen minutes. Do not rush it.
-"my" declares a local variable. "print ... if ..." is a statement with a trailing condition.
-CPAN figures from www.cpan.org on 2026-12-11: 53,503 distributions, 14,770 authors, online since October 1995. The module count shown there on that date (34,005,148) looks implausible, so it is not quoted. A distribution is a released package, like a Maven artifact.
+Do not rush this slide; it ensures everyone can read the code snippets that follow.
+"my" declares a local variable. "print ... if ..." is a trailing condition.
+CPAN figures from www.cpan.org on 2026-12-11: 53,503 distributions, 14,770 authors, online since October 1995.
 
 ---
 
 ## What PerlOnJava is
 
-A **Perl 5 compiler and runtime written in Java**. Perl source goes in, JVM classes come out.
+A **Perl 5 compiler and runtime written in Java** — it does not call or wrap the C `perl` binary.
 
 ```bash
 ./jperl -E 'say "Hello from the JVM"'
 ```
 
-- One JAR, no native code. The same file runs on Linux, macOS, and Windows. Java 24 or later.
-- Follows *blead*, the development branch of Perl 5.
-- The tools have the same names as Perl's, with a `j` in front: `jperl`, `jcpan`, `jprove`, `jperldoc`.
+- **One JAR** on Linux, macOS, and Windows. Requires **Java 24+** (FFM API + virtual threads).
+- Tracks *blead* (Perl 5's development branch); same CLI tools with a `j` prefix (`jperl`, `jcpan`, `jprove`).
 - Independent free software, same license as Perl.
 
-<div class="takeaway">JRuby runs Ruby on the JVM. PerlOnJava does the same for Perl. The <code>perl</code> binary is not used.</div>
+<div class="takeaway">JRuby runs Ruby on the JVM. PerlOnJava does the same for Perl 5.</div>
 
 Note:
-Not a wrapper, not JNI around the C implementation. A second implementation of the language.
+A clean-room second implementation of Perl 5 in Java.
+Precision if asked about native code: Perl modules never build or load XS/JNI libraries and neither JNA nor JNR-POSIX is used; PerlOnJava's own OS calls use Java's Foreign Function & Memory API (JEP 454). Three bundled third-party Java libraries (sqlite-jdbc, snappy-java, zstd-jni) ship their own multi-platform JNI libraries inside the JAR (listed in META-INF/sbom/sbom.json).
 
 ---
 
 <!-- .slide: data-section="Pipeline" -->
 
-## The pipeline
+## How Perl source runs on the JVM
+
+Perl has no separate build step: code runs during compilation (`BEGIN`) and can change how the rest of the file parses.
 
 ```text
-Perl source
-    │  Lexer            tokens
-    │  Parser           abstract syntax tree (AST)
-    ▼
-   AST ──► ASM ──► JVM class ──► class loader ──► HotSpot JIT      engine 1 (default)
-    │
-    └────► register bytecode ──► interpreter loop                  engine 2
-
-Both engines call the same runtime library: scalars, arrays, hashes, I/O, regex.
+Perl source ─► Lexer ─► Parser ─► AST
+                                   ├──► ASM ─► JVM class ─► HotSpot JIT   (engine 1, default)
+                                   └──► register bytecode ─► Java loop    (engine 2, eval & huge subs)
 ```
 
-- **No Java source is generated.** Bytecode is written directly with ASM.
-- **Compilation happens at run time**, every time a script starts. There is no build step.
-- This is required: Perl code can run *during* compilation and change how the rest of the file is parsed.
+- **Direct bytecode via ASM** — no Java source is generated or passed to `javac`.
+- **Both engines share one runtime** (scalars, arrays, hashes, I/O, regex) and call each other transparently.
 
-<div class="takeaway">It works as if <code>javac</code> and the class loader ran every time the program starts.</div>
+<div class="takeaway">Every script compiles at startup, directly from AST to JVM bytecode or register opcodes.</div>
 
 Note:
-The predecessor, Perlito5, generated Java source and called the Java compiler. That made startup and eval slow, which is why this project writes bytecode directly.
-Engine 2 gets its own slide.
+The predecessor, Perlito5, generated Java source and invoked javac, making startup and eval slow.
+If asked why ASM instead of JDK 24's Class-File API (JEP 484): code generation started before JEP 484 finalized, and ASM's Tree API is also used for local slot coalescing.
 
 ---
 
@@ -114,190 +109,181 @@ Engine 2 gets its own slide.
 
 <div class="kicker">Idea 1 · Boxes</div>
 
-## Why a Perl scalar needs an address
+## Every Perl variable is a heap object
+
+In Perl, you can take a reference to a local variable and mutate it through that reference:
 
 ```perl
-my $x = "10";      # a string
+my $x = "10";      # string
 my $y = $x + 5;    # used as a number: 15
-my $r = \$x;       # a reference to the variable itself
+my $r = \$x;       # reference to the variable itself
 $$r = "ten";       # $x is now "ten"
 ```
 
 ```java
-class RuntimeScalar { int type; Object value; ... }   // one heap object per variable
+class RuntimeScalar { int type; Object value; ... }   // one heap box per variable
 ```
 
-<div class="ask">Why not keep <code>$x</code> in a JVM local variable slot?</div>
+<div class="ask">Why can’t <code>$x</code> live in a plain JVM local variable slot?</div>
 
-<div class="answer fragment">Because it can be referenced, aliased, and captured. It needs <strong>identity</strong>, and a local slot has none.</div>
-
-<div class="takeaway">The reference and the variable give the program two ways to update the same storage.</div>
+<div class="answer fragment">A JVM local slot has no address. Because <code>$x</code> can be referenced, aliased, and captured, it needs <strong>object identity</strong> on the heap.</div>
 
 Note:
-"Scalar" is the Perl word for the single-value variable.
-The type tag is checked on each operation. The integer case is a short method HotSpot can inline; everything else takes a slow path.
-Escape analysis removes some boxes, but not the ones stored in an argument array.
+"Scalar" is Perl's term for a single-value variable.
+In RuntimeScalar.java, type and value are volatile fields; integer fast paths are small methods HotSpot can inline.
+Escape analysis removes some boxes, but not those stored in argument arrays or closures.
 
 ---
 
 <div class="kicker">Idea 1 · Boxes</div>
 
-## Closures capture the box, not the value
+## Closures share the box, not a copied value
+
+In Java, a lambda captures a value, so the variable must be effectively final. In Perl, closures capture the mutable variable itself:
 
 ```perl
 sub make_counter {
-    my $count = 0;
-    return (sub { ++$count }, sub { $count });   # two closures, one variable
+    my $count = 0;                               # allocates one RuntimeScalar box
+    return (sub { ++$count }, sub { $count });   # two closures pointing to that box
 }
 my ($inc,  $get)  = make_counter();
-my ($inc2, $get2) = make_counter();              # a second call
+my ($inc2, $get2) = make_counter();              # a second call allocates a second box
 $inc->() for 1 .. 3;
 say $get->(), " ", $get2->();
 ```
 
-<div class="ask">What does the last line print?</div>
+<div class="ask"><code>make_counter</code> has already returned. What does the last line print?</div>
 
-<div class="answer fragment"><strong>3 0</strong>. <code>$inc</code> and <code>$get</code> share one <code>$count</code>; the second call got its own.</div>
-
-- A Java lambda captures **values**, so they must be effectively final. A Perl closure captures the **variable**.
-- The variable is **closed over**: it outlives the call that created it. Private state without a class.
-
-<div class="takeaway">Each run of <code>my</code> allocates a new box; a closure is an object holding references to boxes.</div>
+<div class="answer fragment"><strong>3 0</strong>. Each <code>my</code> allocates a new box; each closure is a generated object holding a field reference to that box.</div>
 
 Note:
-After make_counter returns, $count has no name anywhere in the program, yet it is alive and mutable.
-Java programmers get the same effect by hand with a one-element array or an AtomicInteger.
-Each anonymous sub is its own generated class. This also works across compilation units: code compiled later by eval captures variables of code compiled earlier.
+Java developers emulate this with a one-element array or AtomicReference.
+Each anonymous sub becomes a generated class implementing CloneablePerlSubroutine, receiving captured RuntimeScalar boxes in its constructor. This also works across compilation units when string eval captures enclosing variables.
 
 ---
 
 <div class="kicker">Idea 2 · One call shape</div>
 
-## A Perl subroutine becomes a class with one method
+## Every Perl function has the same Java signature
 
 ```perl
 sub add { my ($a, $b) = @_; return $a + $b }
 ```
 
 ```java
-public class anon4 {                       // generated at run time
+public class anon4 implements PerlSubroutine {   // generated at run time
     public RuntimeList apply(RuntimeArray args, int context) { ... }
 }
 ```
 
-<div class="ask">Why not <code>long add(long a, long b)</code>?</div>
-
-| Perl rule | Consequence |
+| Perl rule | Java signature |
 |---|---|
-| Arguments are *aliases* of the caller's variables, in one array | One `RuntimeArray` parameter |
-| A sub returns zero, one, or many values | Returns a `RuntimeList` |
-| A sub can ask whether the caller wants one value or a list | `int context` parameter |
+| Arguments are *aliases* to the caller's variables (`@_`) | `RuntimeArray args` |
+| Callers can ask for void, one value, or a list (`wantarray`) | `int context` |
+| Any sub can return zero, one, or many values | returns `RuntimeList` |
 
-<div class="takeaway">Every Perl call has the same shape. This is simple and always correct. It is also the main reason calls are slow, as the performance slides show.</div>
+<div class="ask">Why not compile <code>add</code> to <code>long add(long a, long b)</code>?</div>
+
+<div class="answer fragment">Because assigning to <code>$_[0]</code> mutates the caller’s variable, and any sub can return a list. One uniform signature is always correct — and it is our main call-speed bottleneck.</div>
 
 Note:
-Aliasing: assigning to $_[0] inside the sub changes the caller's variable, so arguments cannot be passed by value.
-Context: "return wantarray ? @list : $count" is ordinary Perl.
-The signature is the real one from jperl --disassemble. Remember this slide: the performance slides come back to it.
+Generated classes implement CloneablePerlSubroutine (extending PerlSubroutine), so calls use direct invokeinterface rather than reflection.
+Remember this signature: the performance slides come back to it.
 
 ---
 
+<div class="kicker">Idea 3 · Two engines</div>
+
+## `eval` compiles new Perl strings at run time
+
+Perl libraries (ORMs, templates, object systems) build code as strings and compile them while the program is running:
+
+```perl
+my $factor = 3;
+my $triple = eval 'sub { $_[0] * $factor }';   # compiled now; captures $factor
+say $triple->(14);                             # 42
+```
+
+Notice the string sees the enclosing local variable `$factor` — so the compiler must stay live with the symbol table of outer scopes.
+
+<div class="ask">What happens if every one-shot <code>eval</code> string becomes a new JVM class?</div>
+
+<div class="answer fragment">You pay class generation, loading, bytecode verification, Metaspace, and cold tier-0 execution — for code that usually runs <strong>once</strong>.</div>
+
+Note:
+If asked about Lookup.defineHiddenClass: hidden classes help class unloading, but still pay class generation, verification, and cold startup on every one-shot eval. Skipping JVM class creation avoids all of it.
+
+---
+
+<div class="kicker">Idea 3 · Two engines</div>
+
+## A second engine skips JVM class loading
+
+Alongside ASM, PerlOnJava compiles the same AST to a **register-based bytecode interpreter** written in Java:
+
+| Where JVM classes hurt | What engine 2 (interpreter) does |
+|---|---|
+| One-shot `eval` strings | Compiles to a compact opcode array — no class loading |
+| Subs over the JVM's **64 KB** method limit | Runs without JVM class-file size limits |
+| Computed jumps (`goto EXPR`) | Register-based: no operand stack to clean up on unwind |
+
+<div class="takeaway">HotSpot pairs an interpreter with JIT compilers. PerlOnJava does the same, one layer above HotSpot.</div>
+
+Note:
+Both engines share the full runtime and call each other transparently.
+On eval-string compilation (2026-12-24 run), the interpreter reaches 0.27x perl — matching JRuby (0.28x) and 68.6x Groovy (0.004x), which generates JVM classes for eval. The chart is four slides ahead.
+
+---
+
+<div class="kicker">Supporting rule 1</div>
+
 ## Dynamic scoping: `local`
 
-<div class="define"><strong>Dynamic scoping:</strong> a temporary value for a global variable, seen by everything called until the current block exits. Then the old value comes back.</div>
+<div class="define"><strong>Dynamic scoping:</strong> temporarily replace a global variable for the current block and everything it calls; restore the old value on exit.</div>
 
 ```perl
 our $level = 0;
 sub report { say "level is $level" }
-sub nested { local $level = $level + 1; report() }
+sub nested { local $level = $level + 1; report() }   # temporary value
 nested();
 report();
 ```
 
+Implemented with a **save stack** — like `try`-with-resources or Java's `ScopedValue`, but mutable and usable on any global, array slot, or map entry.
+
 <div class="ask">What do the two calls print?</div>
 
-<div class="answer fragment"><strong>level is 1</strong>, then <strong>level is 0</strong>. <code>report</code> does not mention <code>nested</code>, but it saw the value that <code>nested</code> set.</div>
-
-Implementation: a **save stack**. `local` pushes the old value; every scope exit, normal or by exception, pops back to the height it had on entry.
-
-<div class="takeaway">Similar to <code>try</code>-with-resources and to Java's <code>ScopedValue</code>, but it works for any global variable, array element, or map entry.</div>
+<div class="answer fragment"><strong>level is 1</strong>, then <strong>level is 0</strong>. <code>report</code> never mentions <code>nested</code>, yet it sees the temporary value until the block unwinds.</div>
 
 Note:
-"our" declares a global. Perl's built-in variables rely on this: the input separator, signal handlers, the regex capture groups.
-Cost: scope entry and exit do bookkeeping even when the sub does not use local, because a callee might.
+"our" declares a package global. Perl's built-in globals rely on local: input separator $/, signal handlers %SIG, regex captures.
+Cost: every scope exit checks whether the save stack grew, even when local was not used.
 
 ---
 
-<div class="kicker">Idea 3 · Two engines</div>
+<div class="kicker">Supporting rule 2</div>
 
-## `eval` of a string: the compiler is called at run time
+## Deterministic destructors on a tracing GC
 
-```perl
-my $factor = 3;
-my $triple = eval 'sub { $_[0] * $factor }';   # a string, compiled now
-say $triple->(14);                             # 42
-```
-
-Perl programs do this very often: accessor generators, template engines, object systems.
-
-<div class="ask">What does it cost to turn each of those strings into a JVM class?</div>
-
-<div class="answer fragment">Define a class, load it, verify it, keep it in metaspace, and start it in the JVM's interpreter, not yet optimised. And most <code>eval</code> code runs <strong>once</strong>.</div>
-
-<div class="takeaway">For code that runs once, generating a JVM class costs more time than it saves.</div>
-
-Note:
-The string sees the surrounding variables: $factor is captured by the code compiled from the string.
-The compiler therefore stays available for the whole run, with the symbol table of every enclosing scope.
-
----
-
-<div class="kicker">Idea 3 · Two engines</div>
-
-## String eval can skip JVM class loading
-
-A **register-based bytecode interpreter**, written in Java, built from the same AST.
-
-| Problem with JVM classes | What the interpreter does |
-|---|---|
-| `eval` of a string must define and load a class | Compiles to a compact array of opcodes, no class |
-| A JVM method is limited to 64 KB of bytecode; generated Perl subs exceed it | Falls back to interpreter opcodes outside the JVM method-size limit |
-| New code starts slowly | Starts executing immediately |
-
-- Both engines share the whole runtime and call each other. A program cannot detect which engine ran a sub.
-- It uses registers, not an operand stack: after a non-local jump in Perl, there is no stack to clean up.
-
-<div class="takeaway">HotSpot combines an interpreter with compilers. PerlOnJava does the same, one level above HotSpot.</div>
-
-Note:
-The benchmark runner excludes interpreter-executed eval code from its JVM-only comparison.
-
----
-
-## Destructors on a tracing garbage collector
-
-<div class="define"><strong>DESTROY:</strong> a method Perl calls at the exact moment the last reference to an object is removed. Programs depend on this timing.</div>
+<div class="define"><strong>DESTROY:</strong> a Perl destructor that must run the exact moment the last reference to an object disappears.</div>
 
 ```perl
 {
     my $lock = Lock->new;     # prints "acquire"
     say "working";
-}
+}                             # last reference to $lock ends here
 say "after the block";
 ```
 
-<div class="ask">The JVM has no deterministic finalization. When must "release" be printed?</div>
+**Solution: selective reference counting over the JVM GC.** Only objects whose class defines `DESTROY` (plus weak-ref targets) are counted; ordinary objects and their cycles stay on the JVM's tracing GC.
 
-<div class="answer fragment">At the closing brace, before "after the block". Not at the next GC.</div>
+<div class="ask">Java has no deterministic finalizers. When must <code>"release"</code> print?</div>
 
-**Our choice: selective reference counting over the JVM's GC.** Only objects whose class defines `DESTROY`, and targets of weak references, are counted. Everything else is an ordinary Java object.
-
-<div class="takeaway">Like <code>try</code>-with-resources, but the language calls <code>close()</code> for you, even if the object was stored somewhere else.</div>
+<div class="answer fragment">At the closing brace — <strong>before</strong> <code>"after the block"</code>. Neither deprecated finalizers nor <code>Cleaner</code> give this timing.</div>
 
 Note:
-Finalizers are deprecated and Cleaner runs whenever the GC gets to it; neither gives the timing.
-This follows the hybrid collector literature: Bacon, Cheng, Rajan 2004; Blackburn and McKinley 2003. The partition is per class, not per generation.
-Cost: every reference assignment and scope exit has a check, even when it is a no-op.
+Follows hybrid-collector ideas (Bacon et al. 2004; Blackburn & McKinley 2003), partitioned per class.
+Cost: reference assignments and scope exits include a fast check that short-circuits for untracked objects.
 
 ---
 
@@ -305,195 +291,200 @@ Cost: every reference assignment and scope exit has a check, even when it is a n
 
 <div class="kicker">Checkpoint</div>
 
-## Three ideas so far
+## How Perl maps onto the JVM
 
 <div class="cards">
-<div><div class="n">1 · Boxes</div>Every variable is a heap object with identity, so it can be referenced and captured.</div>
-<div><div class="n">2 · One call shape</div><code>apply(RuntimeArray, int)</code> returns a <code>RuntimeList</code>. Always.</div>
-<div><div class="n">3 · Two engines</div>JVM classes for code that runs many times; an interpreter for <code>eval</code> and very large subs.</div>
+<div><div class="n">1 · Boxes</div>Every variable is a heap object so it can be referenced and captured.</div>
+<div><div class="n">2 · One call shape</div>Every sub implements <code>apply(RuntimeArray, int)</code> returning <code>RuntimeList</code>.</div>
+<div><div class="n">3 · Two engines</div>JVM classes for hot code; a register interpreter for <code>eval</code> and huge subs.</div>
 </div>
 
-And two supporting mechanisms: a **save stack** for `local`, and **selective reference counting** for `DESTROY`.
+Plus two runtime mechanisms: a **save stack** for `local`, and **selective reference counting** for `DESTROY`.
 
-<div class="lead">All of this gives correct behaviour. Next question: how fast is it?</div>
+<div class="lead">That gives correct Perl semantics. Next: how fast is it?</div>
 
 Note:
-Pause here. This slide is for anyone who stopped listening: they can follow the talk again from this point.
-Ask for a guess before the next slide: faster or slower than the C implementation of Perl?
+Pause here so anyone who drifted off can rejoin cleanly.
+Ask for a quick show of hands before clicking: faster or slower than C perl?
 
 ---
 
-<!-- .slide: data-section="Cost" -->
+<!-- .slide: data-section="Performance" -->
 
 ## Performance, measured
 
-Throughput relative to the C implementation of Perl. A longer bar is faster.
+Throughput relative to C `perl` (`1.0`). Longer bar = faster.
 
 <div class="bars baseline">
-<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.22"><span>0.22</span></div><div class="bar other" style="--v:1.62"><span>1.62</span></div></div>
-<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.10"><span>0.10</span></div><div class="bar other" style="--v:3.09"><span>3.09</span></div></div>
-<div class="w">Method call, object state</div><div class="pair"><div class="bar" style="--v:0.12"><span>0.12</span></div><div class="bar other" style="--v:4.71"><span>4.71</span></div></div>
-<div class="w">String operations</div><div class="pair"><div class="bar" style="--v:0.25"><span>0.25</span></div><div class="bar other" style="--v:1.92"><span>1.92</span></div></div>
-<div class="w">Regex capture</div><div class="pair"><div class="bar" style="--v:0.23"><span>0.23</span></div><div class="bar other" style="--v:1.23"><span>1.23</span></div></div>
+<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.21"><span>0.21</span></div><div class="bar other" style="--v:1.49"><span>1.49</span></div></div>
+<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.08"><span>0.08</span></div><div class="bar other" style="--v:2.87"><span>2.87</span></div></div>
+<div class="w">Method call, object state</div><div class="pair"><div class="bar" style="--v:0.11"><span>0.11</span></div><div class="bar other" style="--v:4.50"><span>4.50</span></div></div>
+<div class="w">String operations</div><div class="pair"><div class="bar" style="--v:0.23"><span>0.23</span></div><div class="bar other" style="--v:1.81"><span>1.81</span></div></div>
+<div class="w">Regex capture</div><div class="pair"><div class="bar" style="--v:0.26"><span>0.26</span></div><div class="bar other" style="--v:1.26"><span>1.26</span></div></div>
+<div class="w">Compile an <code>eval</code> string</div><div class="pair"><div class="bar" style="--v:0.27"><span>0.27</span></div><div class="bar other" style="--v:0.28"><span>0.28</span></div></div>
 </div>
 
 <div class="legend"><i></i>PerlOnJava <i class="other"></i>JRuby <i class="line"></i> perl = 1.0</div>
 
-<p class="small muted">Warm JVM, startup excluded, checksum-verified. Perl 5.42.2, JRuby 10.1.3.1, Temurin 24.0.2, macOS arm64. Five eligible synthetic microbenchmarks, 2026-12-23; heavily loaded host. Source: dev/bench/three_engine_comparison.md.</p>
+<p class="small muted">Warm JVM, startup excluded, checksum-verified. Perl 5.42.2, JRuby 10.1.3.1, Temurin 24.0.2, macOS arm64 (2026-12-24; loaded host). Source: dev/bench/three_engine_comparison.md.</p>
 
-<div class="takeaway">JRuby leads these five workloads. String eval ran in the interpreter and was excluded by the JVM-only benchmark rule.</div>
+<div class="takeaway">JRuby leads the five compiled workloads. On string <code>eval</code>, our interpreter matches JRuby (0.27× vs 0.28×) — and beats Groovy’s class-generating <code>eval</code> by 69×.</div>
 
 Note:
-Say the number plainly. The audience will respect a clear number more than an excuse.
-The host was heavily loaded. String eval was excluded because the measured code ran in the interpreter.
-The Perl and Ruby workers express the same operations in their own language; usual cross-language caveats.
+Say the numbers plainly. The audience respects honest numbers more than excuses.
+Point at the bottom row: string eval runs on engine 2 (the interpreter), which is its expected backend — avoiding JVM class loading puts PerlOnJava essentially tied with JRuby (0.98x, 95% CI 0.95–1.01) and 68.6x faster than Groovy 4.0.33 (0.004x perl) in the same 2026-12-24 paired run.
+The host was heavily loaded. Usual cross-language microbenchmark caveats apply.
 
 ---
 
-## Why JRuby is faster, and what we do about it
+## Why PerlOnJava is slower today
+
+Two concrete technical causes — not the JVM itself:
 
 <div class="cols">
 <div>
 
-### Perl requires more work on every call
+### 1 · Perl semantics paid at runtime
 
-- Arguments are **aliases** in an array; Ruby passes references
-- Every call carries a **context** and may return a list
-- Scope exit unwinds **`local`** and runs **destructors** at the exact moment
-- Objects are **maps with string keys**; Ruby instance variables are indexed slots
+- **Boxed scalars:** every variable is a `RuntimeScalar` object (no primitive `long` locals)
+- **Aliased calls:** every call builds `@_` aliases, passes context, and returns a list
+- **Scope hooks:** checks for `local` unwind and deterministic `DESTROY` on exit
+- **Hash objects:** `$self->{x}` is a string map lookup, not an indexed slot
 
 </div>
 <div>
 
-### The implementation is younger
+### 2 · Missing JVM specializations
 
-- JRuby: about 20 years, and its team helped to design `invokedynamic`
-- PerlOnJava: less than three years; correctness had priority
-- Dynamic calls need runtime dispatch and context handling
-- Recent optimizations target calls and method lookup
+- **No `invokedynamic` caches:** shared `PerlSubroutine.apply` sites turn megamorphic and block C2 inlining
+- **Escaping allocations:** per-call `RuntimeArray` / `RuntimeList` containers defeat escape analysis
+- **Unconditional bookkeeping:** call setup runs even when a sub never uses `local` or `DESTROY`
+- **Large methods:** generated `apply` bodies blow past C1/C2 inlining and size limits
 
 </div>
 </div>
 
-**Measure next:** profile representative applications and identify the remaining call and allocation costs.
-
-<div class="takeaway">Perl semantics shape the call path. The measured cost depends on the implementation and workload.</div>
+<div class="takeaway">Next: profile real apps with JFR, add <code>invokedynamic</code> inline caches, skip unused call bookkeeping, and keep generated methods C2-friendly.</div>
 
 Note:
-Evidence for the left column: jperl --disassemble on a two-line sub shows, per call, a frame push, a save-stack height read, a regex-state save, the argument array, the result list, and a deferred-release flush at each statement.
-Ruby is also very dynamic. The difference is these specific rules, not "dynamic versus static".
-Project rule: a speed claim needs a repeatable, checksum-verified, paired measurement; a specialisation that fits only the benchmark is rejected. Issues 1196 and 1846. Directions, not dates.
+Look back at the bar chart: closure (0.08x) and method (0.11x) are the two slowest bars because they pay the full per-call setup, megamorphic dispatch, and hash lookup on every iteration.
+Evidence: jperl --disassemble on a two-line sub shows per-call frame push, save-stack height read, regex-state save, argument array, result list, and mortal cleanup.
+Project rule: speed claims require repeatable, checksum-verified paired measurements; benchmark-only hacks are rejected. Issues 1196 and 1846.
 
 ---
 
-## Who compiles the counter?
+## What HotSpot sees when Perl runs
 
-| Decision | What happens to the counter closure |
+Returning to our generated `apply()` method and second engine — why valid bytecode is not automatically fast on HotSpot:
+
+| Where Perl runs | What HotSpot C2 can (and cannot) do |
 |---|---|
-| PerlOnJava emits a class | The closure body becomes an `apply` method. Its captured counter lives in a separate object. |
-| HotSpot profiles the running code | Repeated calls can make the generated method a candidate for JIT compilation. |
-| HotSpot can inline the call | With the body visible inside its caller, the JIT can optimize across the call boundary. |
+| **JVM engine (direct call)** | Sees a normal generated `apply` method and can JIT-compile and inline it. |
+| **JVM engine (dynamic / closure call)** | Calls share `PerlSubroutine.apply` — megamorphic sites block inlining until we add `invokedynamic` guards. |
+| **Huge subs & interpreter engine** | Subs over 8 KB hit HotSpot's `DontCompileHugeMethods` limit (64 KB falls back to engine 2); in engine 2, HotSpot only compiles the Java dispatch loop. |
 
-<div class="takeaway">For a closure run by PerlOnJava’s interpreter, HotSpot sees the Java dispatch loop. There is no generated closure method for it to inline.</div>
+<div class="takeaway">Getting Perl semantics right came first; making generated bytecode small, monomorphic, and escape-friendly for C2 is the work ahead.</div>
 
 Note:
-Return to the pair of closures. Their observable result stays the same whichever engine executes them.
-Separate the language compiler's choice of representation from HotSpot's later decisions about machine code.
-If asked about large subs, distinguish the JVM class-file method size limit from HotSpot's heuristics for compiling and inlining legal methods.
+Keep the distinction clear between JVM class-file hard limits (64 KB per method, handled by block extraction + interpreter fallback) and HotSpot C1/C2 heuristics (DontCompileHugeMethods = 8,000 bytes, FreqInlineSize = 325 bytes, MaxInlineLevel = 15).
+Concrete example from profiling: an 8.3 KB bit-packed Game of Life kernel (examples/life_bitpacked.pl) bailed out of C1 with "out of virtual registers" due to helper inlining, staying interpreted for ~3 seconds — once C2 compiles it, steady-state throughput beats C perl (~71 vs ~46 Mcells/s).
+Unlike Graal/Truffle, standard HotSpot does not partially evaluate the Java interpreter loop per Perl closure.
 
 ---
 
 <!-- .slide: data-section="Bridges" -->
 
-## Replacing C extensions with Java
+## Replacing Perl’s C extensions with Java
 
-<div class="define"><strong>XS:</strong> Perl's way to write part of a module in C. XS has the same role in Perl that JNI has in Java. Many popular modules use it.</div>
+<div class="define"><strong>XS:</strong> Perl’s C-extension API (like JNI in Java). Many popular CPAN modules rely on it.</div>
 
-A JVM cannot load those shared libraries. When a module asks for its C part, PerlOnJava loads a **Java class** with the same Perl-visible functions.
-
-`DBI`, Perl's database interface, is implemented on top of **JDBC**:
+A JVM cannot load Perl's C shared libraries. When a Perl module asks for its C part, PerlOnJava loads a **Java class** behind the same Perl API:
 
 ```perl
-use DBI;
+use DBI;    # Perl's standard database API — backed by JDBC in PerlOnJava
 my $dbh = DBI->connect("dbi:SQLite:dbname=:memory:", "", "", { RaiseError => 1 });
 $dbh->do("CREATE TABLE talks (title TEXT, minutes INT)");
 $dbh->do("INSERT INTO talks VALUES (?, ?)", undef, "PerlOnJava", 25);
 ```
 
-<div class="takeaway">Unmodified Perl database code, on any JDBC driver you put on the classpath.</div>
+- Low-level OS/POSIX calls (`stat`, `fcntl`, `ioctl`, PTYs) use Java's **Foreign Function & Memory API (JEP 454)** — no JNI, no `sun.misc.Unsafe`.
+
+<div class="takeaway">Unmodified Perl code talks to any JDBC driver on the classpath, and to the OS via standard JDK FFM.</div>
 
 Note:
-SQLite is bundled. PostgreSQL, MySQL, Oracle and others work by adding the driver JAR.
-Same approach for JSON, dates, digests, compression, XML: Java libraries behind the Perl API.
+SQLite is bundled; PostgreSQL, MySQL, Oracle, and others work by adding the JDBC driver JAR.
+Same pattern for JSON, DateTime, digests, compression, XML: Java libraries behind the Perl API.
+Migrating POSIX calls from JNR-POSIX to FFM (JEP 454) removed all sun.misc.Unsafe warnings on Java 24+.
 
 ---
 
-## Embedding Perl in a Java program
+## Calling Perl from a Java application
 
-The standard Java Scripting API (JSR-223). The engine is discovered from the JAR.
+PerlOnJava registers itself with Java's standard Scripting API (**JSR-223**) — just put the JAR on the classpath:
 
 ```java
 import javax.script.*;
 
 ScriptEngine perl = new ScriptEngineManager().getEngineByName("perl");
 
-Object result = perl.eval("2 + 2");                  // 4
+Object result = perl.eval("2 + 2");                  // "4"
 perl.eval("print join(', ', sort qw(pear apple fig)), qq{\\n}");
 ```
 
-- `Compilable` is implemented: compile once, run many times.
-- Perl threads are isolated interpreter instances, on virtual threads by default.
-- Not done yet: `ScriptEngine.put()` bindings are not bridged to Perl variables.
+- **Isolated runtimes:** each `ScriptEngine` owns its own `PerlRuntime` (no shared static globals); `Compilable` caches compiled scripts.
+- **Virtual threads:** Perl's `threads` module clones the runtime onto Java 24 virtual threads by default.
+- **Limitation:** `ScriptEngine.put()` bindings are not bridged to Perl variables yet.
 
-<div class="takeaway">The old Perl script that nobody wants to change becomes a library inside a Java application.</div>
+<div class="takeaway">Legacy Perl scripts that nobody wants to rewrite can run as an embedded library inside a Java service.</div>
 
 Note:
-State the missing binding bridge yourself; someone in the room will try it during the talk.
-This is the "Revivify" point of the abstract: existing software gets a new place to run.
+State the missing put() binding bridge openly; someone in the room will try it.
+This is the "Revivify" theme from the abstract: giving existing Perl software a new place to run on the JVM.
 
 ---
 
 <!-- .slide: data-section="Status" -->
 
-## Evidence
+## How we verify compatibility
+
+Perl has no formal specification — **Perl's own tests and CPAN are the specification**:
 
 <div class="figure">
-<div><div class="n">575 / 575</div><div class="l">selected files from Perl's own core test suite complete without unexpected failures</div></div>
-<div><div class="n">680,762</div><div class="l">planned checks in those files; 0 unexpected failures; 10,335 skipped</div></div>
-<div><div class="n">70.9%</div><div class="l">of a random CPAN sample pass their own tests, among modules that pass under perl (5,447 of 7,686)</div></div>
+<div><div class="n">575 / 575</div><div class="l">selected Perl core test files with 0 unexpected failures</div></div>
+<div><div class="n">680,762</div><div class="l">planned checks in those files (10,335 skipped)</div></div>
+<div><div class="n">73.4%</div><div class="l">of a random 10,000-module CPAN sample pass their own tests (5,606 of 7,634 green on perl)</div></div>
 </div>
 
-- Perl has no formal specification. **The test suites are the specification**, so we run them.
-- The CPAN sample is random, 10,000 modules, tested continuously; failures are published with the passes.
-- The core figure excludes some files and includes skipped checks. It is a dated measurement, not a claim of full compatibility.
-- To check what you run: a bill of materials (SBOM) inside the JAR lists every Java library and bundled Perl module. It is **not a sandbox**; isolate untrusted Perl in a container.
+- Continuously tested; both passes and failures are published in the repository.
+- Ships a **CycloneDX SBOM** inside the JAR (`META-INF/sbom/sbom.json`). **Not a sandbox** — isolate untrusted Perl in a container.
 
-<div class="takeaway">Correctness comes first. Every number on this slide can be reproduced from the repository.</div>
+<div class="takeaway">Every compatibility number is a dated, reproducible measurement — not a claim of 100% parity.</div>
 
 Note:
-Core snapshot dated 2026-10-03; CPAN report dated 2026-12-07. Refresh both before the talk.
-Applications that install from CPAN and run: Moose, DBIx::Class, Catalyst, Mojolicious, Dancer2.
-If asked about threads: the test suites of Perl's four thread modules are a separate set, 64 files and 1,891 checks, and pass unmodified on both engines.
+Core snapshot dated 2026-10-03 (575 of 589 imported files; exclusions and skipped/TODO counts documented in docs/reference/testing.md); CPAN report dated 2026-12-25. Refresh both before the talk.
+Real-world CPAN stacks that run: Moose, DBIx::Class, Catalyst, Mojolicious, Dancer2.
+Thread modules are a separate suite: 64 files, 1,891 assertions, passing unmodified on both engines.
 
 ---
 
-## The open problem: `fork`
+## The open problem: Unix `fork()` on the JVM
 
-<div class="define"><strong>fork:</strong> duplicate the running process. Parent and child continue from the same point, each with its own copy of memory.</div>
+<div class="define"><strong>Unix fork():</strong> duplicates a running process mid-function. Parent and child both continue from the line right after <code>fork()</code>, with separate copies of memory.</div>
 
-<div class="ask">How do you fork a JVM from the inside?</div>
+On the JVM, we cannot fork the OS process — so we must emulate `fork()` on a **new Java thread** (just as Perl does on Windows):
 
-<div class="answer fragment">You cannot. So the child will be a <strong>cloned interpreter on a Java thread</strong>, as Perl itself does on Windows.</div>
+- **Cloning memory already works:** Perl's `threads` support already snapshots `PerlRuntime`.
+- **What is missing:** the new Java thread starts with an empty Java stack — it cannot resume inside the middle of the parent's active call stack.
+- **Planned design (not yet built):** store Perl call frames on the heap and split compiled JVM methods into resumable segments at call/`fork` points.
 
-- The cloning already exists: Perl threads use it.
-- The difficult part: the child must **resume at the same point in the same call stack**. That is a continuation, and Perl call frames are JVM frames.
-- Status: design complete, implementation not started.
+<div class="ask">Why can’t we just copy the parent thread’s JVM stack?</div>
 
-<div class="takeaway">If you have built resumable execution on the JVM, please talk to me after this session.</div>
+<div class="answer fragment">Standard Java provides no API to duplicate live JVM frames — so resumable Perl frames must live on the heap. If you have built continuations on the JVM, please talk to me after this session.</div>
 
 Note:
-Issue 1144. This is the largest remaining compatibility gap; say so.
-Async/await was implemented with suspension and resumption, which is related experience but not the same problem.
+Issue 1144 and dev/design/fork_continuation.md. This is our largest remaining compatibility gap; say so plainly.
+Explicitly avoids hacking internal Loom Continuation APIs.
+Async/await (Future::AsyncAwait) already uses suspension/resumption in the bytecode interpreter, which is related experience, though fork needs full-call-chain cloning across both engines.
 
 ---
 
@@ -503,16 +494,21 @@ Async/await was implemented with suspension and resumption, which is related exp
 
 <div class="cards">
 <div><div class="n">1 · Boxes</div>Every variable is a heap object that can be referenced and captured.</div>
-<div><div class="n">2 · One call shape</div>Every sub is <code>apply(args, context)</code> and returns a list.</div>
-<div><div class="n">3 · Two engines</div>JVM classes, plus an interpreter for special cases.</div>
+<div><div class="n">2 · One call shape</div>Every sub is <code>apply(args, context)</code> returning a list.</div>
+<div><div class="n">3 · Two engines</div>JVM classes for hot code; an interpreter for <code>eval</code> and huge subs.</div>
 </div>
 
-The open JVM question: how could a child resume inside a Perl call whose active frames are Java frames?
+Open JVM problem: emulating Unix `fork()` — how to clone a running Perl call stack onto a new Java thread and resume mid-function.
 
 <div class="lead"><strong>github.com/fglock/PerlOnJava</strong><br><code>git clone</code>, <code>make</code>, <code>./jperl -E 'say "hello"'</code></div>
 
 Note:
 Leave this slide up during questions.
-Security: behaviour is verified by tests written by other people; contents by the CycloneDX bill of materials at META-INF/sbom/sbom.json; no native code is built or loaded for Perl modules; reports go through SECURITY.md. It is not a sandbox, taint mode should not be the primary control, and only the latest release gets fixes. AI-assisted commits are labelled and human-reviewed (AI_POLICY.md).
-If asked about Groovy: it was designed for the JVM and has no C implementation to compare with, so it does not show the cost of porting an existing language. JRuby does, and it is in the benchmark.
-Likely questions: why not Truffle; why Java 24; startup time; GraalVM native image; how eval sees lexicals. Startup is not measured in the benchmark shown, so do not quote a figure for it.
+Security: behaviour is verified by upstream Perl and CPAN tests; contents by META-INF/sbom/sbom.json; reports go through SECURITY.md. Not a sandbox; taint mode is not a primary security control; only the latest release gets fixes. AI-assisted commits are labelled and human-reviewed (AI_POLICY.md).
+Likely Free Java questions:
+- Why not Truffle/GraalVM: runs as one JAR on any standard OpenJDK.
+- Why Java 24+: FFM API (JEP 454) without Unsafe warnings + Java 24 virtual threads.
+- Why ASM vs JDK Class-File API (JEP 484): started before JEP 484 finalized + ASM Tree API for local slot coalescing.
+- Why not Lookup.defineHiddenClass for eval: still pays class generation/verification on one-shot eval.
+- Groovy benchmark: 2026-12-24 paired run in dev/bench/three_engine_comparison.md (Groovy leads the 5 JIT workloads; PerlOnJava's interpreted eval-string ran at 68.6x Groovy's throughput).
+- Startup time / Leyden / GraalVM native image: startup is not measured in the warm benchmark shown, so do not quote a figure for it.
