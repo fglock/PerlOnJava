@@ -451,6 +451,7 @@ print "repeatable\n";
 | `Moose` | Perl | Upstream 2.4000 source; ~99% of upstream tests pass. PerlOnJava ithreads are available, but Moose's thread-specific suite remains only partially classified. See note below. |
 | `B` | Perl | `svref_2object`, `B::CV`/`GV`/`STASH`, `CVf_ANON`, etc. — enough for `Class::MOP::get_code_info` and `B::Deparse`. |
 | `B::Flags` | Perl | Portable `flagspv`/`privatepv` names for the subset of OP/SV state exposed by `B`. |
+| `B::Utils` and `B::Utils::OP` | Perl + Java | B::Utils 0.29 optree traversal and structural parents, with live operation inspection for ordinary subroutine calls, tail calls, and eval. |
 
 ### Testing
 
