@@ -1617,6 +1617,7 @@ public class SubroutineParser {
         String previousSubroutine = parser.ctx.symbolTable.getCurrentSubroutine();
         boolean previousInSubroutineBody = parser.ctx.symbolTable.isInSubroutineBody();
         boolean previousFutureAsyncAwaitSub = parser.parsingFutureAsyncAwaitSub;
+        String previousForbiddenContext = parser.futureAsyncAwaitForbiddenContext;
 
         // Set the current subroutine name (use empty string for anonymous subs)
         // Use fully qualified name so ByteCodeSourceMapper records the declaration-time
@@ -1631,6 +1632,8 @@ public class SubroutineParser {
         // We are now parsing inside a subroutine body (named or anonymous)
         parser.ctx.symbolTable.setInSubroutineBody(true);
         parser.parsingFutureAsyncAwaitSub = futureAsyncAwaitSub;
+        // A nested subroutine runs outside the enclosing expression or loop.
+        parser.futureAsyncAwaitForbiddenContext = null;
         Parser.LexicalSubWarningFrame lexicalSubWarningFrame =
                 new Parser.LexicalSubWarningFrame(subName == null);
         parser.lexicalSubWarningFrames().push(lexicalSubWarningFrame);
@@ -1804,6 +1807,7 @@ public class SubroutineParser {
             parser.ctx.symbolTable.setCurrentSubroutine(previousSubroutine);
             parser.ctx.symbolTable.setInSubroutineBody(previousInSubroutineBody);
             parser.parsingFutureAsyncAwaitSub = previousFutureAsyncAwaitSub;
+            parser.futureAsyncAwaitForbiddenContext = previousForbiddenContext;
             parser.parsingSignaturedSubroutine = previousParsingSignaturedSubroutine;
             parser.lexicalSubWarningFrames().remove(lexicalSubWarningFrame);
             if (subName != null) {

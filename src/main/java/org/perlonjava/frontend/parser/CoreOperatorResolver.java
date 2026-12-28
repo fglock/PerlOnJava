@@ -384,16 +384,19 @@ public class CoreOperatorResolver {
             boolean wasInMethod = parser.isInMethod;
             boolean wasInSubroutineBody = parser.ctx.symbolTable.isInSubroutineBody();
             boolean wasAsync = parser.parsingFutureAsyncAwaitSub;
+            String previousForbiddenContext = parser.futureAsyncAwaitForbiddenContext;
             BlockNode block;
             try {
                 parser.isInMethod = true;
                 parser.ctx.symbolTable.setInSubroutineBody(true);
                 parser.parsingFutureAsyncAwaitSub = async;
+                parser.futureAsyncAwaitForbiddenContext = null;
                 block = ParseBlock.parseBlock(parser);
             } finally {
                 parser.isInMethod = wasInMethod;
                 parser.ctx.symbolTable.setInSubroutineBody(wasInSubroutineBody);
                 parser.parsingFutureAsyncAwaitSub = wasAsync;
+                parser.futureAsyncAwaitForbiddenContext = previousForbiddenContext;
             }
             consume(parser, LexerTokenType.OPERATOR, "}");
             injectAnonymousMethodSelf(block, signatureAST, currentIndex);

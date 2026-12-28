@@ -278,13 +278,16 @@ public class StatementResolver {
                             && parser.ctx.symbolTable.isFeatureCategoryEnabled("class")) {
                         consume(parser); // consume "async" and reuse the class method parser
                         boolean previousAsync = parser.parsingFutureAsyncAwaitSub;
+                        String previousForbiddenContext = parser.futureAsyncAwaitForbiddenContext;
                         parser.parsingFutureAsyncAwaitSub = true;
+                        parser.futureAsyncAwaitForbiddenContext = null;
                         try {
                             Node method = parseStatement(parser, label);
                             FutureAsyncAwaitParser.markAsync(method, currentIndex);
                             yield method;
                         } finally {
                             parser.parsingFutureAsyncAwaitSub = previousAsync;
+                            parser.futureAsyncAwaitForbiddenContext = previousForbiddenContext;
                         }
                     }
                     yield null;
