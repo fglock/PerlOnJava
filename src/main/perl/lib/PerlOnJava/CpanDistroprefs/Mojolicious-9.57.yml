@@ -1,0 +1,12 @@
+---
+comment: |
+  PerlOnJava does not implement real or pseudo-fork. Mojolicious 9.57's
+  t/mojo/log.t only skips its forked logging subtest when d_pseudofork is
+  true, which misses runtimes that advertise neither capability. Skip only
+  that subtest when both capabilities are absent; retain the ordinary log
+  coverage and all other upstream tests. The color-format subtest also
+  temporarily clears NO_COLOR so its explicit color assertions remain active.
+match:
+  distribution: "^SRI/Mojolicious-9\\.57(?:\\.tar\\.gz)?$"
+patches:
+  - "Mojolicious-9.57/SkipNoForkLogTest.patch"

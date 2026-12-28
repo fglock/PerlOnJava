@@ -1,0 +1,20 @@
+--- t/mojo/log.t.orig
++++ t/mojo/log.t
+@@ -27,7 +27,7 @@
+ };
+ 
+ subtest 'Logging to file from forked process' => sub {
+-  plan skip_all => 'Real fork is required!' if $Config{d_pseudofork};
++  plan skip_all => 'Real fork is required!' unless $Config{d_fork} || $Config{d_pseudofork};
+   my $path = $dir->child('fork.log');
+   my $log  = Mojo::Log->new(path => $path);
+   $log->info('Parent');
+@@ -107,6 +107,8 @@
+   ok !$log->color, 'plain messages';
+   like $log->format->(time, 'debug', 'Test 123'), qr/^\[.*\] \[debug\] Test 123\n$/, 'right format';
+   local $ENV{MOJO_LOG_COLOR} = 1;
++  local $ENV{NO_COLOR};
++  delete $ENV{NO_COLOR};
+   $log = Mojo::Log->new;
+   ok $log->color, 'colored messages';
+   $log = Mojo::Log->new(color => 1);

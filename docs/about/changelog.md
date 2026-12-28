@@ -11,6 +11,7 @@ priorities and future plans.
 - Materialize returned array last-index values in scalar context.
 - Detect EOF on unread standard input.
 - Apply SO_LINGER socket options, return the complete native structure, and report socket write errors as undef.
+- Skip Mojolicious 9.57 fork-dependent tests when fork is unavailable and keep its color assertions isolated from NO_COLOR.
 - Preserve anonymous filehandles owned by callers when helpers return.
 - Preserve multi-hash reverse order and nested hashref slices used by PadWalker.
 - Preserve skipped HTML text, validate Time::Piece months and literal runs, and expose bundled core POD files to Pod::Find.
