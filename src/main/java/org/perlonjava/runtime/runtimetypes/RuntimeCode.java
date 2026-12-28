@@ -10949,7 +10949,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     result.firstFrameFromInterpreter()
                             ? Math.max(0, originalFrame - interpreterEvalFramesBefore)
                             : trackedOriginalFrame);
-            if (isEvalStringImplementationFrame(locationFrameInfo)
+            // Required-file eval frames also have an `(eval N)` host filename,
+            // but their package belongs to the required file, not the eval caller.
+            if (!isRequiredFileCallerFrame(locationFrameInfo)
+                    && isEvalStringImplementationFrame(locationFrameInfo)
                     && locationFrameInfo.size() > 3
                     && "(eval)".equals(locationFrameInfo.get(3))) {
                 // Eval code can change package before calling a subroutine.
@@ -12154,6 +12157,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 && ("virtual-eval".equals(frame.get(4))
                 || "required-file-eval".equals(frame.get(4))
                 || "interpreter-virtual-eval".equals(frame.get(4)));
+    }
+
+    private static boolean isRequiredFileCallerFrame(ArrayList<String> frame) {
+        return frame.size() > 4 && "required-file-eval".equals(frame.get(4));
     }
 
     /**
