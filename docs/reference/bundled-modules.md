@@ -258,6 +258,31 @@ These are loaded automatically or via `use`:
 | `List::Util` | Java | `reduce`, `first`, `min`, `max`, `sum`, `mesh`/`zip`, etc. |
 | `Hash::Util` | Java | Restricted-key enforcement and key/value/hash locks; `lock_keys`, `lock_keys_plus`, inspection helpers, and `lock_hash` are implemented. |
 
+#### Seeded random sequences
+
+An explicit integer passed to `srand` makes the following `rand` calls and
+bundled `List::Util::shuffle` repeatable in the same PerlOnJava version when
+they start from the same seed and consume random values in the same order.
+Exact sequences depend on the Perl implementation and version. For portable
+tests, compare a sequence with a second run from the same seed or check that
+the result is a permutation of the input.
+
+This example prints `repeatable`.
+
+```perl
+use List::Util qw(shuffle);
+
+sub seeded_sequence {
+    srand(1337);
+    my @numbers = map { int(rand(1000)) } 1 .. 3;
+    return join ',', @numbers, shuffle(1 .. 5);
+}
+
+my $sequence = seeded_sequence();
+die "sequence changed after reseeding\n" unless $sequence eq seeded_sequence();
+print "repeatable\n";
+```
+
 ### File & I/O
 
 | Module | Implementation | Notes |
