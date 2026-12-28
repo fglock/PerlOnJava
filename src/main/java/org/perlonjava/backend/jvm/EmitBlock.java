@@ -862,12 +862,14 @@ public class EmitBlock {
                         element.accept(emitterVisitor.with(context));
                         mv.visitVarInsn(Opcodes.ASTORE, resultReg);
                     } else if (emitterVisitor.ctx.contextType == RuntimeContextType.RUNTIME
+                            && !emitterVisitor.ctx.javaClassInfo.isMapGrepBlock
                             && (node.getBooleanAnnotation("isFileLevelBlock") || node.getBooleanAnnotation("blockIsSubroutine"))
                             && element instanceof For3Node for3
                             && for3.isSimpleBlock
                             && for3.labelName == null) {
                         // Bare block (no label) as last statement in file-level RUNTIME context
                         // or inside a subroutine. This handles do "file", require, and sub { { 99 } }.
+                        // Map/grep pseudo-subroutines use the operator's callback context.
                         // An lvalue sub must preserve its assignment-target context through
                         // the nested bare block instead of reducing an array result to scalar.
                         int blockContext = emitterVisitor.ctx.javaClassInfo.isLvalueSubroutine

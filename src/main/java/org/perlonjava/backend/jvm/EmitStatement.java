@@ -685,8 +685,10 @@ public class EmitStatement {
         // A final if in a subroutine runs in RUNTIME context. Its ordinary
         // branches must retain that context, but a branch ending in a nested
         // bare block needs scalar context so the nested block produces the
-        // enclosing subroutine's return value.
+        // enclosing subroutine's return value. Map/grep callbacks retain the
+        // context chosen by their operator even through nested bare blocks.
         if (emitterVisitor.ctx.contextType == RuntimeContextType.RUNTIME
+                && !emitterVisitor.ctx.javaClassInfo.isMapGrepBlock
                 && isNestedBareBlock(branch)) {
             return emitterVisitor.with(RuntimeContextType.SCALAR);
         }
