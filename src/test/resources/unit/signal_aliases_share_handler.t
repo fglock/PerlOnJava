@@ -19,13 +19,18 @@ for my $index (0 .. $#names) {
 
 plan skip_all => 'platform has no duplicate signal names'
     unless defined $alias_name;
-plan tests => 2;
+plan tests => 3;
 
-my $handler = sub { };
+my @received;
+my $handler = sub { push @received, $_[0] };
 {
     local $SIG{$alias_name} = $handler;
     is($SIG{$canonical_name}, $handler,
         "$alias_name and $canonical_name refer to one signal handler");
+    kill $alias_name, $$;
+    kill $canonical_name, $$;
+    is_deeply(\@received, [$canonical_name, $canonical_name],
+        'kill accepts the alias and canonical signal names');
 }
 ok(!defined $SIG{$alias_name} && !defined $SIG{$canonical_name},
     'local signal alias restores the shared handler slot');
