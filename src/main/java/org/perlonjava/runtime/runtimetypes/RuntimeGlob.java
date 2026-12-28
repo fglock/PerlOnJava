@@ -1698,7 +1698,10 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                 }
                 yield new RuntimeScalar(); // Return undef if hash doesn't exist
             }
-            case "FORMAT" -> GlobalVariable.getGlobalFormatRef(this.globName);
+            case "FORMAT" -> {
+                RuntimeFormat format = GlobalVariable.globalFormatRefs.get(this.globName);
+                yield format != null && format.isFormatDefined() ? format : new RuntimeScalar();
+            }
             case "GLOB" -> {
                 // *glob{GLOB} returns a reference to the glob itself (\*glob)
                 // LOAD_GLOB may have supplied a detached snapshot for IO
