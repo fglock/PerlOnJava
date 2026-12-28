@@ -3130,20 +3130,10 @@ public class CompileAssignment {
                         bytecodeCompiler.lastResultReg = lvalReg;
                     }
                 } else if (leftOp.operator.equals("@") && leftOp.operand instanceof IdentifierNode) {
-                    // Array assignment: @array = ...
-                    String varName = "@" + ((IdentifierNode) leftOp.operand).name;
-
-                    int arrayReg;
-                    if (bytecodeCompiler.hasVariable(varName)) {
-                        arrayReg = bytecodeCompiler.getVariableRegister(varName);
-                    } else {
-                        arrayReg = bytecodeCompiler.allocateRegister();
-                        String globalArrayName = NameNormalizer.normalizeVariableName(((IdentifierNode) leftOp.operand).name, bytecodeCompiler.getCurrentPackage());
-                        int nameIdx = bytecodeCompiler.addToStringPool(globalArrayName);
-                        bytecodeCompiler.emit(Opcodes.LOAD_GLOBAL_ARRAY);
-                        bytecodeCompiler.emitReg(arrayReg);
-                        bytecodeCompiler.emit(nameIdx);
-                    }
+                    // Resolve the current aggregate at the store so an our declaration
+                    // follows the caller's localized package slot.
+                    bytecodeCompiler.compileNode(leftOp, -1, RuntimeContextType.LIST);
+                    int arrayReg = bytecodeCompiler.lastResultReg;
 
                     int countReg = -1;
                     if (outerContext == RuntimeContextType.SCALAR) {
@@ -3171,20 +3161,8 @@ public class CompileAssignment {
                         bytecodeCompiler.lastResultReg = arrayReg;
                     }
                 } else if (leftOp.operator.equals("%") && leftOp.operand instanceof IdentifierNode) {
-                    // Hash assignment: %hash = ...
-                    String varName = "%" + ((IdentifierNode) leftOp.operand).name;
-
-                    int hashReg;
-                    if (bytecodeCompiler.hasVariable(varName)) {
-                        hashReg = bytecodeCompiler.getVariableRegister(varName);
-                    } else {
-                        hashReg = bytecodeCompiler.allocateRegister();
-                        String globalHashName = NameNormalizer.normalizeVariableName(((IdentifierNode) leftOp.operand).name, bytecodeCompiler.getCurrentPackage());
-                        int nameIdx = bytecodeCompiler.addToStringPool(globalHashName);
-                        bytecodeCompiler.emit(Opcodes.LOAD_GLOBAL_HASH);
-                        bytecodeCompiler.emitReg(hashReg);
-                        bytecodeCompiler.emit(nameIdx);
-                    }
+                    bytecodeCompiler.compileNode(leftOp, -1, RuntimeContextType.LIST);
+                    int hashReg = bytecodeCompiler.lastResultReg;
 
                     // In scalar context, count RHS elements BEFORE hash assignment
                     // (the assignment may modify the RHS if it's the same hash)
