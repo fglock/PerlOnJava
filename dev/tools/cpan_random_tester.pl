@@ -442,13 +442,23 @@ for my $module (@selected) {
         @all_results = parse_all_module_results($output_tail, \%dist_to_canonical_module);
     }
 
-    # A timed-out target can still have parseable dependency results in the
-    # output. Preserve those, but make sure the target itself is recorded too.
     if ($timed_out) {
-        record_target_timeout(
-            \@all_results, $module,
-            $timeout_error || "TIMEOUT (>${module_timeout}s)",
-        );
+        my $error = $timeout_error || "TIMEOUT (>${module_timeout}s)";
+        my $selection = qr/^\h*Running (?:test|install) for module '[^']+'/m;
+        if (!@all_results
+            && !output_file_contains($log_path, $selection)
+            && $output_tail !~ $selection) {
+            # CPAN may still be reading its package index or initializing
+            # before it starts processing any distribution.
+            my $reason = "CPAN timed out before selecting a module: $error";
+            print "  (not tested: $reason)\n\n";
+            $not_tested++;
+            push @strict_failures, "$module: $reason" if $strict_exit;
+            next;
+        }
+
+        # A timed-out target may have results from dependencies. Keep them.
+        record_target_timeout(\@all_results, $module, $error);
     }
 
     # A CPAN source download failure means no test result exists for the
@@ -540,7 +550,7 @@ finalize_report_state();
 print "=" x 70, "\n";
 printf "This run:   %d targets | +%d pass | +%d fail | +%d skip | +%d Perl fail | +%d Perl timeout | %d upgraded (FAIL->PASS) | %d regressed (PASS->FAIL)\n",
     $target_count, $new_pass, $new_fail, $new_skip, $new_perl_fail, $new_perl_timeout, $upgraded, $regressed;
-printf "Not tested: %d targets (for example, CPAN download failures)\n", $not_tested
+printf "Not tested: %d targets\n", $not_tested
     if $not_tested;
 printf "Cumulative: %d pass | %d fail | %d skip | %d Perl fail | %d Perl timeout | %d total\n",
     scalar keys %pass_modules, scalar keys %fail_modules,
