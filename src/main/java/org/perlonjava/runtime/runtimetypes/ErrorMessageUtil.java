@@ -954,6 +954,30 @@ public class ErrorMessageUtil {
         return offset;
     }
 
+    /** Resolve ascending token indices in one pass over the original token stream. */
+    public int[] getSortedSourceOffsets(int[] indices) {
+        int[] offsets = new int[indices.length];
+        int offset = 0;
+        int current = 0;
+        for (int i = 0; i < indices.length; i++) {
+            int target = indices[i];
+            if (target < 0 || tokens == null) {
+                offsets[i] = -1;
+                continue;
+            }
+            while (current < target && current < tokens.size()) {
+                LexerToken token = tokens.get(current++);
+                if (token.type == LexerTokenType.EOF) {
+                    current = tokens.size();
+                } else {
+                    offset += token.text.length();
+                }
+            }
+            offsets[i] = offset;
+        }
+        return offsets;
+    }
+
     private static boolean isUnquotedLineFilenameToken(LexerToken token) {
         return token.type != LexerTokenType.WHITESPACE
                 && token.type != LexerTokenType.NEWLINE

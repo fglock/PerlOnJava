@@ -1738,9 +1738,7 @@ public class SubroutineParser {
                         lexicalSubWarningFrame.location);
             }
 
-            if (attributes != null && !attributes.isEmpty()) {
-                block.setAnnotation("subroutineSourceEndTokenIndex", sourceEndTokenIndex);
-            }
+            block.setAnnotation("subroutineSourceEndTokenIndex", sourceEndTokenIndex);
 
             // Insert signature code in the block
             if (signature != null) {
@@ -2541,9 +2539,10 @@ public class SubroutineParser {
         // inside an eval BLOCK can be mistaken for the enclosing block;
         // Attribute::Method then deparses its own :Method declaration back
         // into the replacement and recursively reapplies the attribute.
-        // Keep ordinary lazy CVs untouched: their runtime warning metadata is
-        // established by the normal compilation path below.
-        if (attributes != null && !attributes.isEmpty()) {
+        // Source edits also need exact boundaries before an ordinary lazy
+        // CV has been invoked. Preserve its existing pragma metadata.
+        if (block != null && ((attributes != null && !attributes.isEmpty())
+                || !placeholder.cvOptree.sourceEditGroups().isEmpty())) {
             attachNamedSubDeparseMetadata(placeholder, parser, block);
         }
 

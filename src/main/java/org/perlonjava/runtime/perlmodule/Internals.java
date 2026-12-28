@@ -76,6 +76,7 @@ public class Internals extends PerlModuleBase {
             internals.registerMethod("jperl_cv_forward_reference_package", "jperlCvForwardReferencePackage", "$");
             internals.registerMethod("jperl_cv_deparse_info", "jperlCvDeparseInfo", "$");
             internals.registerMethod("jperl_cv_capture_sources", "jperlCvCaptureSources", "$");
+            internals.registerMethod("jperl_cv_source_edits", "jperlCvSourceEdits", "$");
             internals.registerMethod("jperl_cv_is_constant", "jperlCvIsConstant", "$");
             internals.registerMethod("jperl_cv_is_lexical_sub", "jperlCvIsLexicalSub", "$");
             internals.registerMethod("jperl_is_anonymous_stash", "jperlIsAnonymousStash", "$");
@@ -1459,6 +1460,23 @@ public class Internals extends PerlModuleBase {
         for (CvOptree.CaptureSource source : code.cvOptree.captureSources()) {
             RuntimeArray row = new RuntimeArray(new RuntimeScalar(source.name()), new RuntimeScalar(source.offset()));
             result.elements.add(row.createReference());
+        }
+        return result;
+    }
+
+    public static RuntimeList jperlCvSourceEdits(RuntimeArray args, int ctx) {
+        RuntimeList result = new RuntimeList();
+        if (args.isEmpty() || !(args.get(0).value instanceof RuntimeCode code) || code.cvOptree == null) {
+            return result;
+        }
+        for (var edits : code.cvOptree.sourceEditGroups()) {
+            RuntimeArray group = new RuntimeArray();
+            for (CvOptree.SourceEdit edit : edits) {
+                RuntimeArray row = new RuntimeArray(new RuntimeScalar(edit.offset()),
+                        new RuntimeScalar(edit.original()), new RuntimeScalar(edit.replacement()));
+                group.elements.add(row.createReference());
+            }
+            result.elements.add(group.createReference());
         }
         return result;
     }

@@ -4,6 +4,7 @@ import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.runtime.runtimetypes.ErrorMessageUtil;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -15,7 +16,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /** A structural projection of a compiled CV's Perl operations, shared by both backends. */
 public record CvOptree(List<Operation> operations, int start, boolean linear, long identityBase,
                        List<CaptureSource> captureSources, Map<Integer, CallSite> callSites,
-                       Set<String> packageAliasCaptures) {
+                       Set<String> packageAliasCaptures, List<List<SourceEdit>> sourceEditGroups) {
     private static final AtomicLong NEXT_IDENTITY = new AtomicLong();
     private static final Map<Class<?>, CvOptree> COMPILED_TREES =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -29,6 +30,17 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
 
     /** Character offset of a capture name within the source of the compiled CV. */
     public record CaptureSource(String name, int offset) {}
+
+    /** A parser-confirmed replacement at an original source token. */
+    public record TokenEdit(int token, String original, String replacement) {}
+
+    /** A source edit in the same character coordinates as a captured identifier. */
+    public record SourceEdit(int offset, String original, String replacement) {}
+
+    /** Attach a replacement to the AST node that established its meaning. */
+    public static void attachSourceEdits(AbstractNode node, TokenEdit... edits) {
+        node.setAnnotation("deparseSourceEdits", edits);
+    }
 
     /** Statement COP and entersub indices for a source-level call. */
     public record CallSite(int statement, int entersub) {}
@@ -72,6 +84,7 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
         private final ArrayList<CaptureSource> captureSources = new ArrayList<>();
         private final Map<Integer, CallSite> callSites = new HashMap<>();
         private final ErrorMessageUtil locations;
+        private ArrayList<TokenEdit[]> sourceEditGroups;
         private boolean branching;
         private boolean unsupportedFlow;
         private int bodyToken;
@@ -90,10 +103,15 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
 
             return new CvOptree(List.copyOf(operations), start, !branching,
                     NEXT_IDENTITY.getAndAdd(operations.size() + 1L), List.copyOf(captureSources),
-                    Map.copyOf(callSites), Set.copyOf(packageAliasCaptures));
+                    Map.copyOf(callSites), Set.copyOf(packageAliasCaptures), resolveSourceEditGroups());
         }
 
         private int emit(Node node, int privateFlags) {
+            if (locations != null && node instanceof AbstractNode parsed
+                    && parsed.getAnnotation("deparseSourceEdits") instanceof TokenEdit[] edits) {
+                if (sourceEditGroups == null) sourceEditGroups = new ArrayList<>();
+                sourceEditGroups.add(edits);
+            }
             return switch (node) {
                 case BlockNode block -> emitBlock(block);
                 case SubroutineNode sub -> sub.useTryCatch
@@ -119,6 +137,23 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
                 case DeferNode defer -> emitUnsupportedFlow(defer, "defer", defer.block);
                 default -> add("custom", null, 0, node, List.of());
             };
+        }
+
+        private List<List<SourceEdit>> resolveSourceEditGroups() {
+            if (sourceEditGroups == null) return List.of();
+            int[] tokens = sourceEditGroups.stream().flatMap(Arrays::stream)
+                    .mapToInt(TokenEdit::token).distinct().sorted().toArray();
+            int[] offsets = locations.getSortedSourceOffsets(tokens);
+            ArrayList<List<SourceEdit>> groups = new ArrayList<>(sourceEditGroups.size());
+            for (TokenEdit[] group : sourceEditGroups) {
+                ArrayList<SourceEdit> resolved = new ArrayList<>(group.length);
+                for (TokenEdit edit : group) {
+                    int offset = offsets[Arrays.binarySearch(tokens, edit.token())];
+                    resolved.add(new SourceEdit(offset, edit.original(), edit.replacement()));
+                }
+                groups.add(List.copyOf(resolved));
+            }
+            return List.copyOf(groups);
         }
 
         private int emitBlock(BlockNode block) {

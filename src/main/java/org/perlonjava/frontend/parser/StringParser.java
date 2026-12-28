@@ -4,6 +4,7 @@ import org.perlonjava.app.cli.CompilerOptions;
 
 import org.perlonjava.backend.jvm.EmitterContext;
 import org.perlonjava.frontend.astnode.*;
+import org.perlonjava.frontend.analysis.CvOptree;
 import org.perlonjava.frontend.analysis.RegexLiteralAnalyzer;
 import org.perlonjava.frontend.lexer.Lexer;
 import org.perlonjava.frontend.lexer.LexerToken;
@@ -1462,6 +1463,9 @@ public class StringParser {
                 Node value = StringDoubleQuoted.parseDoubleQuotedString(parser.ctx, rawStr,
                         true, true, false, parser.getHeredocNodes(), parser);
                 if (value instanceof StringNode stringNode) {
+                    if (operator.equals("\"") && parser.baseLineNumber <= 0) {
+                        recordDeparseStringLiteral(stringNode, rawStr);
+                    }
                     return ConstantOverloadParser.wrapStringConstant(parser, stringNode,
                             rawStr.buffers.getFirst(), rawStr.index, "qq", "q",
                             parser.ctx.symbolTable.isStrictOptionEnabled(org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8)
@@ -1824,6 +1828,20 @@ public class StringParser {
             if (toWrite.charAt(i) > 255) {
                 throw new PerlCompilerException("Wide character in " + message);
             }
+        }
+    }
+
+    private static void recordDeparseStringLiteral(StringNode literal, ParsedString parsed) {
+        String value = literal.value;
+        if (value.chars().anyMatch(ch -> ch < ' ' || ch > '~' || ch == '\\')) return;
+        String raw = parsed.buffers.getFirst();
+        if (raw.indexOf('\n') >= 0 || raw.indexOf('\r') >= 0) return;
+        if (value.indexOf('\'') < 0) {
+            CvOptree.attachSourceEdits(literal, new CvOptree.TokenEdit(
+                    parsed.index, "\"" + raw + "\"", "'" + value + "'"));
+        } else if (value.indexOf('[') < 0 && value.indexOf(']') < 0) {
+            CvOptree.attachSourceEdits(literal, new CvOptree.TokenEdit(
+                    parsed.index, "\"" + raw + "\"", "q[" + value + "]"));
         }
     }
 

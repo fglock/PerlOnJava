@@ -75,10 +75,23 @@ sub coderef2text {
     my ($runtime_source, $runtime_flags, $runtime_offset, $runtime_end)
         = _runtime_deparse_info($coderef);
     if (defined $runtime_source && defined $runtime_offset && defined $runtime_end
-            && $runtime_offset >= 0 && $runtime_end > $runtime_offset
-            && $self->can('padname') != \&padname) {
-        ($runtime_source, $runtime_end) = $self->_rename_captures(
-            $coderef, $runtime_source, $runtime_offset, $runtime_end);
+            && $runtime_offset >= 0 && $runtime_end > $runtime_offset) {
+        my @edits;
+        for my $group (Internals::jperl_cv_source_edits($coderef)) {
+            # Source filters can change source coordinates. Apply paired
+            # edits only when every original fragment still matches.
+            next if grep {
+                my ($offset, $original) = @$_;
+                $offset < $runtime_offset || $offset + length($original) > $runtime_end
+                    || substr($runtime_source, $offset, length($original)) ne $original
+            } @$group;
+            push @edits, @$group;
+        }
+        push @edits, $self->_capture_edits(
+            $coderef, $runtime_source, $runtime_offset, $runtime_end)
+            if $self->can('padname') != \&padname;
+        ($runtime_source, $runtime_end) = _apply_source_edits(
+            $runtime_source, $runtime_offset, $runtime_end, \@edits);
     }
     my $runtime_format_flags = $self->{ambient_pragmas} ? 0 : $runtime_flags;
     my $runtime_span = _extract_runtime_source_span(
@@ -111,16 +124,17 @@ sub padname {
     return $self->padname_sv($index)->PVX;
 }
 
-sub _rename_captures {
+sub _capture_edits {
     my ($self, $coderef, $source, $start, $end) = @_;
     my @occurrences = Internals::jperl_cv_capture_sources($coderef);
-    return ($source, $end) unless @occurrences;
+    return unless @occurrences;
     require B;
     require PadWalker;
     local $self->{curcv} = B::svref_2object($coderef);
     my (undef, $captures) = PadWalker::closed_over($coderef);
     my $names = $self->{curcv}->PADLIST->ARRAYelt(0);
     my %index = map { $names->ARRAYelt($_)->PVX => $_ } keys %$captures;
+    my @edits;
     my %visited;
     for my $occurrence (sort { $b->[1] <=> $a->[1] } @occurrences) {
         my ($lexical, $offset) = @$occurrence;
@@ -129,9 +143,22 @@ sub _rename_captures {
         next unless substr($source, $offset, length($name)) eq $name;
         my $renamed = $self->padname($index{$lexical});
         next unless defined $renamed && substr($renamed, 0, 1) eq substr($lexical, 0, 1);
-        $renamed = substr($renamed, 1);
-        substr($source, $offset, length($name), $renamed);
-        $end += length($renamed) - length($name);
+        push @edits, [$offset, $name, substr($renamed, 1)];
+    }
+    return @edits;
+}
+
+sub _apply_source_edits {
+    my ($source, $start, $end, $edits) = @_;
+    my $next = $end;
+    for my $edit (sort { $b->[0] <=> $a->[0] } @$edits) {
+        my ($offset, $original, $replacement) = @$edit;
+        my $length = length($original);
+        next if $offset < $start || $offset + $length > $next;
+        next unless substr($source, $offset, $length) eq $original;
+        substr($source, $offset, $length, $replacement);
+        $end += length($replacement) - $length;
+        $next = $offset;
     }
     return ($source, $end);
 }

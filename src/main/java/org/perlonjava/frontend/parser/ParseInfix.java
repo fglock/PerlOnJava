@@ -4,6 +4,7 @@ import org.perlonjava.app.cli.CompilerOptions;
 
 import org.perlonjava.frontend.analysis.ConstantFoldingVisitor;
 import org.perlonjava.frontend.analysis.RegexLiteralAnalyzer;
+import org.perlonjava.frontend.analysis.CvOptree;
 import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.frontend.lexer.LexerToken;
 import org.perlonjava.frontend.lexer.LexerTokenType;
@@ -429,7 +430,10 @@ public class ParseInfix {
                             return new OperatorNode(op.operator, arrowCall, op.getIndex());
                         }
                         left = coderefArrowLeft(left);
-                        return new BinaryOperatorNode(token.text, left, right, parser.tokenIndex);
+                        BinaryOperatorNode call = new BinaryOperatorNode(token.text,
+                                left, right, parser.tokenIndex);
+                        recordDeparseScalarCall(parser, call, operatorIndex);
+                        return call;
                     case "**":
                         // Postfix GLOB dereference: $ref->**
                         // Equivalent to prefix glob deref `*$ref`.
@@ -1433,6 +1437,24 @@ public class ParseInfix {
                 }
             }
         }
+    }
+
+    private static void recordDeparseScalarCall(Parser parser, BinaryOperatorNode call, int arrowToken) {
+        if (parser.baseLineNumber > 0
+                || !(call.left instanceof OperatorNode scalar) || !scalar.operator.equals("$")
+                || !(scalar.operand instanceof IdentifierNode name)) return;
+
+        int nameToken = arrowToken - 1;
+        while (nameToken >= 0 && parser.tokens.get(nameToken).type == LexerTokenType.WHITESPACE) {
+            nameToken--;
+        }
+        int sigilToken = nameToken - 1;
+        if (sigilToken < 0 || !parser.tokens.get(sigilToken).text.equals("$")
+                || !parser.tokens.get(nameToken).text.equals(name.name)) return;
+
+        // Leave the identifier itself available for B::Deparse padname overrides.
+        CvOptree.attachSourceEdits(call, new CvOptree.TokenEdit(sigilToken, "$", "&$"),
+                new CvOptree.TokenEdit(arrowToken, "->", ""));
     }
 
     private static Node coderefArrowLeft(Node left) {
