@@ -1072,6 +1072,23 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     boolean argumentFramesTracked;
     /** The call-staging frame that materialized this array as {@code @_}, while it is active. */
     RuntimeCode.CallArguments stagingCallFrame;
+    boolean argumentFrameReferenceTaken;
+    private boolean escapedArgumentStorage;
+
+    void retainEscapedArgumentCell(RuntimeScalar scalar) {
+        escapedArgumentStorage = true;
+        markOwnedAliasElement(scalar);
+        scalar.markContainerOwner(this);
+        RuntimeScalar.incrementRefCountForContainerStore(scalar, PerlOwnerSlot.Kind.ARRAY_ELEMENT);
+        if (scalar.hasMortalReturnSnapshot()) {
+            scalar.finishMortalReturnHandoff();
+            scalar.releaseMortalReturnValueOwner();
+        }
+    }
+
+    boolean ownsStorageCell(RuntimeScalar scalar) {
+        return !elementsAliased || escapedArgumentStorage && ownsElement(scalar);
+    }
 
     /**
      * Identity membership test for an element cell. Lookups usually concern a
@@ -2732,6 +2749,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
      * @return A scalar representing the array reference.
      */
     public RuntimeScalar createReference() {
+        if (stagingCallFrame != null) argumentFrameReferenceTaken = true;
         // Opt into refCount tracking when a reference to a named array is created.
         // Named arrays begin untracked. When \@array creates a reference, we
         // enter the tracked mode with zero counted external refs.
@@ -3156,7 +3174,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                 arr.elements.add(null);
             } else {
                 arr.elements.add(element);
-                if (this.elementsAliased && this.ownsElement(element)) {
+                if (this.elementsAliased && !escapedArgumentStorage && this.ownsElement(element)) {
                     arr.markOwnedAliasElement(element);
                 }
             }

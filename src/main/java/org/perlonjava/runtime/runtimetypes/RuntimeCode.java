@@ -169,6 +169,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         private final ExecutionRuntimeState ownerState;
         private int argumentDepth;
         private RuntimeArray materializedArguments;
+        private boolean escapedArguments;
         /** Number of argument-stack entries that currently refer to this frame. */
         private int argumentStackEntries;
         /** Whether this frame is listed in its runtime's active staging frames. */
@@ -182,6 +183,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
 
         private void restartEmpty() {
+            escapedArguments = false;
             register();
         }
 
@@ -374,6 +376,25 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             return toRuntimeArray();
         }
 
+        private void retainEscapedArguments(RuntimeArray arguments) {
+            escapedArguments = true;
+            for (RuntimeScalar scalar : new ArrayList<>(arguments.elements)) {
+                if (scalar == null || !arguments.containsElementCell(scalar)) continue;
+                // Keep the exact cell and take ownership only where the
+                // argument array, rather than a caller variable, owns it.
+                boolean borrowed = argumentAliasMagicProxy(scalar) != null
+                        || !arguments.ownsElement(scalar)
+                            && !temporaryArgumentCells.containsKey(scalar)
+                            && (hasPersistentArgumentCell(scalar) || scalar.hasCurrentAggregateStorageSlot());
+                if (borrowed) {
+                    arguments.retainArrayAliasCell(scalar);
+                } else {
+                    arguments.retainEscapedArgumentCell(scalar);
+                    temporaryArgumentCells.remove(scalar);
+                }
+            }
+        }
+
         public void finish() {
             unregister();
             Throwable failure = null;
@@ -387,7 +408,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 if (arguments.argumentFramesTracked) {
                     arguments.activeArgumentFrames -= argumentStackEntries;
                 }
-                if (arguments.ownedAliasElements != null) {
+                if (!escapedArguments && arguments.ownedAliasElements != null) {
                     for (RuntimeScalar scalar : arguments.ownedAliasElements
                             .toArray(new RuntimeScalar[0])) {
                         PerlOwnerSlot owner = scalar.countedOwnerSlot();
@@ -3572,7 +3593,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
         failure = attemptCleanup(failure, MortalList::drainDeferredArgumentOwnerReleases);
         failure = attemptCleanup(
-                failure, () -> cleanupOwnedArgumentAliases(argumentsToRelease));
+                failure, () -> cleanupOwnedArgumentAliases(argumentsToRelease, executionState));
         failure = attemptCleanup(failure,
                 () -> releaseExitedArgumentArrayContainerOwners(argumentsToRelease, executionState));
         failure = attemptCleanup(failure,
@@ -3597,9 +3618,21 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * through an aliased argument array. Ordinary scalar arguments alias their
      * caller's slot and must remain untouched when the callee returns.
      */
-    private static void cleanupOwnedArgumentAliases(RuntimeArray args) {
-        if (args == null || args.ownedAliasElements == null
-                || args.ownedAliasElements.isEmpty()) return;
+    private static void cleanupOwnedArgumentAliases(
+            RuntimeArray args, ExecutionRuntimeState executionState) {
+        if (args == null) return;
+        if (args.argumentFrameReferenceTaken && args.stagingCallFrame != null) {
+            if (executionState.argsStack.contains(args)) return;
+            args.argumentFrameReferenceTaken = false;
+            // Taking a reference to @_ starts tracking the array. Its
+            // implicit binding ends with the owning argument frame.
+            args.localBindingExists = false;
+            if (args.hasCurrentPerlStorageOwner()) {
+                args.stagingCallFrame.retainEscapedArguments(args);
+                return;
+            }
+        }
+        if (args.ownedAliasElements == null || args.ownedAliasElements.isEmpty()) return;
         RuntimeScalar[] owned = args.ownedAliasElements.toArray(new RuntimeScalar[0]);
         Throwable failure = null;
         for (RuntimeScalar scalar : owned) {

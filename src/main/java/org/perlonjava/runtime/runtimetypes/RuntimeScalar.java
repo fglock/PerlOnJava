@@ -1475,7 +1475,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     private boolean isStoredInContainer(RuntimeBase owner) {
         return owner instanceof RuntimeHash hash
                 ? hash.containsElementCellIdentity(this)
-                : owner instanceof RuntimeArray array && !array.elementsAliased
+                : owner instanceof RuntimeArray array && array.ownsStorageCell(this)
                     && array.containsElementCell(this);
     }
 
@@ -1892,7 +1892,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             return true;
         }
         if (containerOwner instanceof RuntimeHash) return true;
-        return containerOwner instanceof RuntimeArray array && !array.elementsAliased;
+        return containerOwner instanceof RuntimeArray array && array.ownsStorageCell(this);
     }
 
     /** Compatibility bridge for fixtures and pre-slot scalar construction. */
@@ -2034,7 +2034,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         if (slot.kind() == PerlOwnerSlot.Kind.ARRAY_ELEMENT) {
             return containerOwner instanceof RuntimeArray array
-                    && !array.elementsAliased && array.containsElementCell(this);
+                    && array.ownsStorageCell(this) && array.containsElementCell(this);
         }
         return slot.kind() == PerlOwnerSlot.Kind.HASH_ELEMENT
                 && containerOwner instanceof RuntimeHash hash
@@ -2045,7 +2045,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                                    PerlOwnerSlot.Kind kind) {
         return switch (kind) {
             case ARRAY_ELEMENT -> container instanceof RuntimeArray array
-                    && !array.elementsAliased
+                    && array.ownsStorageCell(this)
                     && array.containsElementCell(this);
             case HASH_ELEMENT -> container instanceof RuntimeHash hash
                     && hash.containsElementCellIdentity(this);
@@ -2217,7 +2217,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return codeSlotBindings != 0 ? PerlOwnerSlot.Kind.CODE_SLOT
                 : containerOwner instanceof RuntimeHash ? PerlOwnerSlot.Kind.HASH_ELEMENT
                 : containerOwner instanceof RuntimeArray array
-                    && !array.elementsAliased
+                    && array.ownsStorageCell(this)
                     ? PerlOwnerSlot.Kind.ARRAY_ELEMENT : PerlOwnerSlot.Kind.SCALAR_CELL;
     }
 
