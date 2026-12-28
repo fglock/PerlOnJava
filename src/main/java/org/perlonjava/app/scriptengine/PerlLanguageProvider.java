@@ -373,6 +373,9 @@ public class PerlLanguageProvider {
             SpecialBlockParser.popCompileTimeMutationScope();
         }
 
+        // Lazy named subroutines can now reuse the parser's completed source.
+        ctx.errorUtil.markDeparseTokensStable();
+
         // BEGIN blocks can enable the Perl debugger by setting $^P.  This is
         // observable by the remainder of the same compilation unit, so enable
         // DEBUG emission after parsing has run those blocks rather than only

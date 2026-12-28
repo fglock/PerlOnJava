@@ -12,12 +12,17 @@ import static org.perlonjava.runtime.runtimetypes.ExceptionFormatter.findInnermo
  * Utility class for generating error messages with context from a list of tokens.
  */
 public class ErrorMessageUtil {
+    private static final int DEPARSE_SOURCE_TEXT_LIMIT = 64 * 1024;
+
     private List<LexerToken> tokens;
     private final String originalFileName;
     private String fileName;
     private int tokenIndex;
     /** Raw source text (set for eval strings to avoid token reconstruction). */
     private String rawSourceText;
+    private boolean deparseTokensStable;
+    private boolean deparseSourceComputed;
+    private String deparseSourceText;
     private int lastLineNumber;
     private volatile int[] physicalLineNumbers;
     private volatile int physicalLineNumbersTokenCount = -1;
@@ -119,7 +124,10 @@ public class ErrorMessageUtil {
      *
      * @param newTokens the new list of tokens after filtering
      */
-    public void updateTokens(List<LexerToken> newTokens) {
+    public synchronized void updateTokens(List<LexerToken> newTokens) {
+        deparseTokensStable = false;
+        deparseSourceComputed = false;
+        deparseSourceText = null;
         this.tokens = newTokens;
         this.physicalLineNumbers = null;
         this.physicalLineNumbersTokenCount = -1;
@@ -985,6 +993,52 @@ public class ErrorMessageUtil {
     }
 
     public record SourceLocation(String fileName, int lineNumber) {
+    }
+
+    /** Enable source reuse once the parser no longer edits the tokens in place. */
+    public synchronized void markDeparseTokensStable() {
+        deparseTokensStable = true;
+    }
+
+    /** Source visible to deparse, limited to a small compilation unit. */
+    public synchronized String getDeparseSourceText() {
+        if (rawSourceText != null) {
+            return rawSourceText.length() <= DEPARSE_SOURCE_TEXT_LIMIT ? rawSourceText : null;
+        }
+        if (!deparseTokensStable) {
+            return reconstructDeparseSourceText();
+        }
+        if (!deparseSourceComputed) {
+            deparseSourceText = reconstructDeparseSourceText();
+            deparseSourceComputed = true;
+        }
+        return deparseSourceText;
+    }
+
+    private String reconstructDeparseSourceText() {
+        if (tokens == null || tokens.isEmpty()) return null;
+
+        StringBuilder source = new StringBuilder();
+        boolean pendingLineBreak = false;
+        for (LexerToken token : tokens) {
+            if (token.type == LexerTokenType.EOF) break;
+            if (token.type == LexerTokenType.NEWLINE) {
+                if (pendingLineBreak) {
+                    if (source.length() == DEPARSE_SOURCE_TEXT_LIMIT) return null;
+                    source.append('\n');
+                }
+                pendingLineBreak = true;
+            } else if (!token.text.isEmpty()) {
+                int available = DEPARSE_SOURCE_TEXT_LIMIT - source.length()
+                        - (pendingLineBreak ? 1 : 0);
+                if (token.text.length() > available) return null;
+                if (pendingLineBreak) source.append('\n');
+                pendingLineBreak = false;
+                source.append(token.text);
+            }
+        }
+        // The extracted-line representation omits the final line terminator.
+        return source.isEmpty() && !pendingLineBreak ? null : source.toString();
     }
 
     /**
