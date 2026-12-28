@@ -651,6 +651,10 @@ public class Internals extends PerlModuleBase {
             if (bObjectProbe && arg.type == RuntimeScalarType.REFERENCE && base instanceof RuntimeScalar cell) {
                 // The alias ledger keeps one edge per array and cell, but Perl counts each live slot.
                 nativeOwners += cell.additionalArrayAliasSlotCount();
+                if (!cell.isRefCountTracked()
+                        && cell.ownerSlotCount(PerlOwnerSlot.Kind.ARRAY_ALIAS_CELL) != 0) {
+                    nativeOwners += cell.untrackedHeldScalarReferenceCount();
+                }
             }
             if (base.isRefCountTracked()) rc -= countedExpressionOwners;
             if (compileHintsHash) {

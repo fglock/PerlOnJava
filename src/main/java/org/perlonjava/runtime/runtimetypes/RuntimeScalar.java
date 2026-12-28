@@ -1419,6 +1419,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return count;
     }
 
+    /** Strong reference holders omitted by selective scalar reference counting. */
+    public synchronized int untrackedHeldScalarReferenceCount() {
+        return Math.max(0, ownerSlotCount(PerlOwnerSlot.Kind.UNTRACKED_REFERENCE)
+                - transientUntrackedReferenceOwnerCount());
+    }
+
     /** Additional live array slots represented by shared alias ledger entries. */
     public int additionalArrayAliasSlotCount() {
         return additionalArrayAliasSlots;
