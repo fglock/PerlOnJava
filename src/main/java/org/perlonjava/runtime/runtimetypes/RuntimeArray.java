@@ -2083,7 +2083,9 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         extendForCallArgumentSlice(indices);
         RuntimeList result = new RuntimeList();
         for (RuntimeScalar index : indices) {
-            result.elements.add(getLvalue(index));
+            // A call aliases the current cell even if a later expression
+            // shifts the source array before the callee starts.
+            result.elements.add(get(index));
         }
         return result;
     }
@@ -2091,7 +2093,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     /** Return an alias for a one-element array slice passed as an argument. */
     public RuntimeScalar getCallArgument(int index) {
         extendForCallArgumentIndex(index);
-        return getLvalue(index);
+        return get(index);
     }
 
     /** Scalar-index overload used by dynamic one-element slice arguments. */
