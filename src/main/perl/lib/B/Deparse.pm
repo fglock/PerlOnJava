@@ -22,6 +22,18 @@ sub new {
     while (@_) {
         my $opt = shift;
         $opts{$opt} = (@_ && $opt !~ /^-/) ? shift : 1;
+        if ($opt =~ /\A-s(.*)\z/) {
+            my $style = $1;
+            while (length $style) {
+                next if $style =~ s/\A[CT]//;
+                if ($style =~ s/\Ai(\d+)//) {
+                    $opts{indent_size} = $1;
+                    next;
+                }
+                next if $style =~ s/\Av[^.]*\.?//;
+                last;
+            }
+        }
     }
     bless \%opts, $class;
 }
@@ -71,17 +83,17 @@ sub coderef2text {
     my $runtime_format_flags = $self->{ambient_pragmas} ? 0 : $runtime_flags;
     my $runtime_span = _extract_runtime_source_span(
         $runtime_source, $runtime_flags, $runtime_offset, $runtime_end,
-        $runtime_format_flags);
+        $runtime_format_flags, $self->{indent_size});
     return $runtime_span if defined $runtime_span;
     if (defined $runtime_source && length $runtime_source) {
         my ($runtime_file, $runtime_line) =
             eval { Internals::jperl_cv_start_info($coderef) };
         my $block = _extract_source_visible_block(
-            $runtime_source, $runtime_line || 0, $runtime_flags, $runtime_offset);
+            $runtime_source, $runtime_line || 0, $runtime_flags, $runtime_offset, $self->{indent_size});
         return $block if defined $block;
     }
 
-    my $source = _source_visible_anon_sub($coderef, $runtime_format_flags);
+    my $source = _source_visible_anon_sub($coderef, $runtime_format_flags, $self->{indent_size});
     return $source if defined $source;
     
     # Fallback: return a placeholder
@@ -125,7 +137,7 @@ sub _rename_captures {
 }
 
 sub _extract_runtime_source_span {
-    my ($source, $flags, $offset, $end, $format_flags) = @_;
+    my ($source, $flags, $offset, $end, $format_flags, $indent_size) = @_;
     return unless defined $source && length $source;
     return unless defined $offset && $offset >= 0;
     return if $offset >= length($source);
@@ -165,11 +177,11 @@ sub _extract_runtime_source_span {
     # Reuse the normal source-block formatter. The synthetic `sub` prefix
     # makes its existing AST/source-block detection select this exact span.
     $format_flags = $flags unless defined $format_flags;
-    return _extract_source_visible_block("sub $span", 1, $format_flags, 4);
+    return _extract_source_visible_block("sub $span", 1, $format_flags, 4, $indent_size);
 }
 
 sub _source_visible_anon_sub {
-    my ($coderef, $format_flags) = @_;
+    my ($coderef, $format_flags, $indent_size) = @_;
 
     require B;
     my $cv = eval { B::svref_2object($coderef) } or return;
@@ -182,9 +194,9 @@ sub _source_visible_anon_sub {
     if (defined $runtime_source && length $runtime_source) {
         my $span = _extract_runtime_source_span(
             $runtime_source, $flags, $source_offset, $source_end,
-            $format_flags);
+            $format_flags, $indent_size);
         return $span if defined $span;
-        my $block = _extract_source_visible_block($runtime_source, $line, $flags, $source_offset);
+        my $block = _extract_source_visible_block($runtime_source, $line, $flags, $source_offset, $indent_size);
         return $block if defined $block;
     }
 
@@ -196,7 +208,7 @@ sub _source_visible_anon_sub {
 
     my $source = join '', @lines;
     $format_flags = $flags unless defined $format_flags;
-    return _extract_source_visible_block($source, $line, $format_flags, $source_offset);
+    return _extract_source_visible_block($source, $line, $format_flags, $source_offset, $indent_size);
 }
 
 sub _runtime_deparse_info {
@@ -209,7 +221,7 @@ sub _runtime_deparse_info {
 }
 
 sub _extract_source_visible_block {
-    my ($source, $target_line, $flags, $source_offset) = @_;
+    my ($source, $target_line, $flags, $source_offset, $indent_size) = @_;
 
     my @stack;
     my @candidates;
@@ -266,16 +278,17 @@ sub _extract_source_visible_block {
         && do { my $probe = $body; $probe =~ s/\A[ \t]+//; $probe =~ /\A\{\s*use\s+(?:strict|warnings)\b/s };
     $body .= ';' if length($body) && $body !~ /[;}]\z/;
     $body = _fold_simple_integer_expression($body);
+    my $indent = ' ' x ($indent_size // 4);
     if ($flags) {
         my @lines;
         push @lines, 'use warnings;' if $flags & 2;
         push @lines, 'use strict;' if $flags & 1;
         push @lines, _normalise_source_body($body);
-        return "{\n" . join('', map { "    $_\n" } @lines) . "}";
+        return "{\n" . join('', map { "$indent$_\n" } @lines) . "}";
     }
-    if ($body =~ /\n/) {
+    if (defined $indent_size || $body =~ /\n/) {
         my @lines = _normalise_source_body($body);
-        return "{\n" . join('', map { "    $_\n" } @lines) . "}";
+        return "{\n" . join('', map { "$indent$_\n" } @lines) . "}";
     }
     return "{ $body }";
 }
