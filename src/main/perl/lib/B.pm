@@ -20,7 +20,7 @@ our $VERSION = '1.88';
 
 # Export functionality
 use Exporter 'import';
-our @EXPORT_OK = qw(svref_2object class perlstring CVf_ANON CVf_CONST SVf_IOK SVf_NOK SVf_POK SVf_IVisUV SVp_IOK SVp_NOK SVp_POK);
+our @EXPORT_OK = qw(svref_2object class perlstring walksymtable CVf_ANON CVf_CONST SVf_IOK SVf_NOK SVf_POK SVf_IVisUV SVp_IOK SVp_NOK SVp_POK);
 our %EXPORT_TAGS = (
     all => \@EXPORT_OK,
 );
@@ -531,6 +531,23 @@ package B::COP {
 }
 
 package B;
+
+sub walksymtable {
+    my ($stash, $method, $recurse, $prefix) = @_;
+    $prefix = '' unless defined $prefix;
+    no strict 'refs';
+    for my $symbol (sort keys %$stash) {
+        my $qualified = 'main::' . $prefix . $symbol;
+        if ($symbol =~ /::\z/) {
+            my $package = $prefix . $symbol;
+            next if svref_2object(\*{$package})->NAME eq 'main::' || $package eq '<none>::';
+            walksymtable(\%{$qualified}, $method, $recurse, $package) if $recurse->($package);
+        }
+        else {
+            svref_2object(\*{$qualified})->$method();
+        }
+    }
+}
 
 # Utility: extract B:: class name from a B object
 sub class {
