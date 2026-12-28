@@ -650,7 +650,13 @@ public class Internals extends PerlModuleBase {
                 nativeOwners--;
             }
             if (!base.isRefCountTracked()) {
-                if (nativeOwners == 0) return new RuntimeScalar(1).getList(); // untracked
+                if (nativeOwners == 0) {
+                    int untrackedOwners = arg.type == RuntimeScalarType.REFERENCE
+                            && base instanceof RuntimeScalar cell
+                            && args.size() > 1 && args.get(1).getBoolean()
+                            ? cell.untrackedCellReferenceCount() : 0;
+                    return new RuntimeScalar(Math.max(1, untrackedOwners)).getList();
+                }
                 rc = nativeOwners;
             } else {
                 rc += nativeOwners;

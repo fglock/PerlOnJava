@@ -1393,6 +1393,33 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return false;
     }
 
+    /**
+     * Perl owners of a scalar cell omitted by selective reference counting.
+     * B inspects the existing storage and reference edges without acquiring an owner.
+     */
+    public int untrackedCellReferenceCount() {
+        int count = 0;
+        PerlRuntime runtime = PerlRuntime.currentOrNull();
+        for (RuntimeBase owner : containerOwnerSnapshot()) {
+            if (isStoredInContainer(owner) && hasLiveContainerOwner(owner, true, runtime)) {
+                count++;
+            }
+        }
+        for (PerlOwnerSlot slot : ownerSlotArraySnapshot()) {
+            if (slot.kind() != PerlOwnerSlot.Kind.UNTRACKED_REFERENCE || slot.referent() != this) {
+                continue;
+            }
+            RuntimeScalar owner = slot.untrackedScalarOwner();
+            if (owner != null && owner.untrackedReferenceOwnerSlot() == slot
+                    && owner.type == RuntimeScalarType.REFERENCE && owner.value == this
+                    && !owner.isTransientArgumentValueOwner() && !WeakRefRegistry.isweak(owner)
+                    && owner.hasLiveDurableStrongValueSlot()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     /** Whether a slot is attached to a container that itself still has a Perl owner. */
     boolean hasLiveDurableStrongValueSlot() {
         return hasStrongValueSlot(true, true);
