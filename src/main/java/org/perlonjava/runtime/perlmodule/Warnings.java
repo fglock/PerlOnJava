@@ -740,7 +740,8 @@ public class Warnings extends PerlModuleBase {
         if (args.size() < 1) {
             throw new IllegalStateException("Bad number of arguments for warn()");
         }
-        WarnDie.warn(args.get(0), getCallerLocation(0));
+        RuntimeScalar message = args.get(args.size() > 1 ? 1 : 0);
+        WarnDie.warn(message, getCallerLocation(0));
         return new RuntimeScalar().getList();
     }
 
