@@ -3711,6 +3711,7 @@ class Parser extends Lexer {
     private void addCharProperty(CClassNode cc, CClassNode ascCc,
                                  CClassNode foldCc, CharProperty property,
                                  boolean not) {
+        if (isIgnoreCase(env.option)) cc.markPerlReverseFoldExpansionEnabled();
         markDebugOptimizationUnsafe(cc, ascCc, foldCc);
         cc.markDebugHasProperty();
         if (property.debugAny && !not) cc.markDebugPropertyAny();

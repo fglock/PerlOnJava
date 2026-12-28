@@ -36,6 +36,9 @@ public class BitwiseOperators {
     }
 
     private static BigInteger unsignedValue(RuntimeScalar scalar) {
+        if (scalar.type == RuntimeScalarType.DUALVAR) {
+            scalar = ((DualVar) scalar.value).numericValue();
+        }
         return scalar.getBigint().and(UV_MASK);
     }
 

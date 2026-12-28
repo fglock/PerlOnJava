@@ -2413,7 +2413,7 @@ public class OperatorParser {
                 parser.tokenIndex = savedIndex;
                 ListNode op = ListParser.parseZeroOrOneList(parser, 1);
                 operand = op;
-                return new OperatorNode("require", operand, parser.tokenIndex);
+                return fileScopeRequireNode(parser, operand);
             }
 
             // CORE::foo is an explicitly qualified builtin invocation, not a
@@ -2423,7 +2423,7 @@ public class OperatorParser {
             if (moduleName.startsWith("CORE::")) {
                 parser.tokenIndex = savedIndex;
                 ListNode op = ListParser.parseZeroOrOneList(parser, 1);
-                return new OperatorNode("require", op, parser.tokenIndex);
+                return fileScopeRequireNode(parser, op);
             }
 
             // Check if module name starts with ::
@@ -2478,7 +2478,13 @@ public class OperatorParser {
                 }
             }
         }
-        return new OperatorNode("require", operand, parser.tokenIndex);
+        return fileScopeRequireNode(parser, operand);
+    }
+
+    private static OperatorNode fileScopeRequireNode(Parser parser, Node operand) {
+        OperatorNode node = new OperatorNode("require", operand, parser.tokenIndex);
+        node.setAnnotation("requireFileScope", !parser.ctx.symbolTable.isInSubroutineBody());
+        return node;
     }
 
     /**

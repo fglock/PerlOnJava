@@ -341,8 +341,10 @@ public class NameNormalizer {
             return cached;
         }
 
-        char firstLetter = variable.charAt(0);
-        if (variable.equals("_") || !(firstLetter == '_' || Character.isLetter(firstLetter)) || SPECIAL_VARIABLES.contains(variable)) {
+        int firstCodePoint = variable.codePointAt(0);
+        if (variable.equals("_")
+                || !(firstCodePoint == '_' || Character.isLetter(firstCodePoint))
+                || SPECIAL_VARIABLES.contains(variable)) {
             if (variable.length() > 1 && variable.startsWith("(")) {
                 // Looks like a overload method
             } else {

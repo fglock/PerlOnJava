@@ -1565,6 +1565,41 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         if (!sources.isEmpty()) sources.pop();
     }
 
+    /** Filename of the currently executing eval STRING, when present. */
+    public static String getActiveEvalFilename() {
+        EvalSourceFrame source = activeEvalSources().peek();
+        return source == null ? null : source.filename();
+    }
+
+    /** Retain the current file while its top-level code compiles and executes. */
+    public static ActiveSourceFileScope pushActiveSourceFile(String filename) {
+        if (filename != null && !filename.isEmpty()) {
+            PerlRuntime.current().executionState().activeSourceFiles.push(filename);
+            return new ActiveSourceFileScope(true);
+        }
+        return new ActiveSourceFileScope(false);
+    }
+
+    /** Current source file for file-scope operations without an active Perl CV. */
+    public static String getActiveSourceFile() {
+        return PerlRuntime.current().executionState().activeSourceFiles.peek();
+    }
+
+    public static final class ActiveSourceFileScope implements AutoCloseable {
+        private final boolean pushed;
+
+        private ActiveSourceFileScope(boolean pushed) {
+            this.pushed = pushed;
+        }
+
+        @Override
+        public void close() {
+            if (pushed) {
+                PerlRuntime.current().executionState().activeSourceFiles.pop();
+            }
+        }
+    }
+
     private static String activeEvalText(String filename) {
         if (filename == null) return null;
         for (EvalSourceFrame source : activeEvalSources()) {
@@ -2512,6 +2547,21 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 && "main".equals(active.packageName)
                 && (active.subName == null || active.subName.isBlank()
                     || "<anonymous>".equals(active.subName)));
+    }
+
+    /** Whether the current Perl call originates in a file-scope code block. */
+    public static boolean isCurrentFileScope() {
+        RuntimeCode active = getActiveCodeAt(0);
+        boolean anonymousActiveCode = active != null
+                && (active.subName == null || active.subName.isBlank()
+                    || "<anonymous>".equals(active.subName)
+                    || "__ANON__".equals(active.subName));
+        boolean activeFileCode = active == null || (activeCodeStack().size() <= 1
+                && anonymousActiveCode);
+        boolean beginFileCode = anonymousActiveCode
+                && SpecialBlockParser.isExecutingBeginBlock();
+        boolean beginCallSite = isExecutingBeginCallSite(0);
+        return activeFileCode || beginFileCode || beginCallSite;
     }
 
     /** True when the current Perl call chain is executing a sort BLOCK comparator. */
@@ -7289,6 +7339,33 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         pushSyntheticCallerFrame(packageName, filename, line, "(eval)", "virtual-eval");
     }
 
+    /**
+     * Adds the Perl-visible eval frame for the file-scope body executed by require.
+     *
+     * <p>The host runtime executes a loaded file through an anonymous wrapper,
+     * while Perl exposes the file-scope frame as {@code (eval)} to caller().
+     */
+    public static void pushRequiredFileCallerFrame(String packageName, String filename, int line) {
+        pushSyntheticCallerFrame(packageName, filename, line, "(eval)", "required-file-eval");
+    }
+
+    /** Removes the caller frame installed for a required file. */
+    public static void popRequiredFileCallerFrame() {
+        popSyntheticEvalCallerFrame();
+    }
+
+    /** Updates the package of the active required-file frame at a nested compile site. */
+    public static void updateRequiredFileCallerPackage(String packageName) {
+        if (packageName == null || packageName.isEmpty()) return;
+        for (Iterator<ArrayList<String>> it = syntheticCallerFrames().descendingIterator(); it.hasNext();) {
+            ArrayList<String> frame = it.next();
+            if (frame.size() > 4 && "required-file-eval".equals(frame.get(4))) {
+                frame.set(0, packageName);
+                return;
+            }
+        }
+    }
+
     private static boolean pushEvalCompilationCallerFrame() {
         ArrayList<ArrayList<String>> callers =
                 ExceptionFormatter.formatStackDetailed(
@@ -10783,6 +10860,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             javaClassNames = extractJavaClassNames(t);
         }
         ArrayList<ArrayList<String>> stackTrace = result.frames();
+        RuntimeCode executingCode = activeCodeAtCallerFrame(activeCodeFrameForCaller(originalFrame));
         if (!syntheticFrames.isEmpty()) {
             int baseSkip = result.firstFrameFromInterpreter() ? 0 : 1;
             int insertAt = Math.min(baseSkip + 1, stackTrace.size());
@@ -10792,7 +10870,30 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 if (isSyntheticOwnSubFrame(syntheticFrame)) {
                     stackTrace.add(syntheticOwnSubInsertAt(stackTrace, syntheticFrame), syntheticFrame);
                 } else if (isVirtualEvalFrame(syntheticFrame)) {
-                    stackTrace.add(virtualEvalInsertAt(stackTrace), syntheticFrame);
+                    if (syntheticFrame.size() > 4
+                            && "required-file-eval".equals(syntheticFrame.get(4))) {
+                        if (executingCode != null && isAnonymousCallerCode(executingCode)) {
+                            // File-scope blocks are emitted as anonymous CVs.
+                            // During compile-time import, the parser's eager caller site is
+                            // the package whose file-scope code is currently importing.
+                            CallerStack.CallerInfo callerSite = CallerStack.peek(0);
+                            if (CallerStack.countLazyFromTop(0) == 0
+                                    && callerSite != null && callerSite.packageName() != null
+                                    && !callerSite.packageName().isEmpty()
+                                    && executingCode.packageName != null
+                                    && !executingCode.packageName.isEmpty()
+                                    && !executingCode.packageName.equals(syntheticFrame.getFirst())) {
+                                syntheticFrame.set(0, callerSite.packageName());
+                            }
+                            stackTrace.add(virtualEvalInsertAt(stackTrace), syntheticFrame);
+                        } else {
+                            // Nested imports must see the required file's
+                            // source frame before its outer require boundary.
+                            stackTrace.add(syntheticOwnSubInsertAt(stackTrace, syntheticFrame), syntheticFrame);
+                        }
+                    } else {
+                        stackTrace.add(virtualEvalInsertAt(stackTrace), syntheticFrame);
+                    }
                 } else if (syntheticFrame.size() > 4
                         && "eval-compile".equals(syntheticFrame.get(4))) {
                     // JVM frame zero is the hook's own source position. The
@@ -10889,7 +10990,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     result.firstFrameFromInterpreter()
                             ? Math.max(0, originalFrame - interpreterEvalFramesBefore)
                             : trackedOriginalFrame);
-            if (isEvalStringImplementationFrame(locationFrameInfo)
+            // Required-file eval frames also have an `(eval N)` host filename,
+            // but their package belongs to the required file, not the eval caller.
+            if (!isRequiredFileCallerFrame(locationFrameInfo)
+                    && isEvalStringImplementationFrame(locationFrameInfo)
                     && locationFrameInfo.size() > 3
                     && "(eval)".equals(locationFrameInfo.get(3))) {
                 // Eval code can change package before calling a subroutine.
@@ -10907,7 +11011,43 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 RuntimeCode reportedCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
                 if (isAnonymousCallerCode(reportedCode)
                         && pkg.equals(reportedCode.packageName)) {
-                    String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
+                    String callSitePackage = null;
+                    if (currentFrameIsInterpreter) {
+                        for (int sourceFrameIndex = frame + 1;
+                                sourceFrameIndex < stackTraceSize; sourceFrameIndex++) {
+                            ArrayList<String> sourceFrame = stackTrace.get(sourceFrameIndex);
+                            if (sourceFrame.size() > 4
+                                    && "required-file-eval".equals(sourceFrame.get(4))) {
+                                callSitePackage = sourceFrame.getFirst();
+                                break;
+                            }
+                        }
+                        for (int sourceFrameIndex = frame + 1;
+                                callSitePackage == null && sourceFrameIndex < stackTraceSize;
+                                sourceFrameIndex++) {
+                            ArrayList<String> sourceFrame = stackTrace.get(sourceFrameIndex);
+                            String sourcePackage = sourceFrame.getFirst();
+                            if (sourcePackage != null && !sourcePackage.isEmpty()
+                                    && !"main".equals(sourcePackage)
+                                    && !sourcePackage.equals(reportedCode.packageName)) {
+                                callSitePackage = sourcePackage;
+                                break;
+                            }
+                        }
+                    } else {
+                        for (int sourceFrameIndex = frame + 1;
+                                sourceFrameIndex < stackTraceSize; sourceFrameIndex++) {
+                            String sourcePackage = stackTrace.get(sourceFrameIndex).getFirst();
+                            if (sourcePackage != null && !sourcePackage.isEmpty()
+                                    && !sourcePackage.equals(reportedCode.packageName)) {
+                                callSitePackage = sourcePackage;
+                                break;
+                            }
+                        }
+                    }
+                    if (callSitePackage == null) {
+                        callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
+                    }
                     if (callSitePackage != null && !callSitePackage.isEmpty()) {
                         pkg = callSitePackage;
                     }
@@ -10947,7 +11087,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 String pkg = callerFramePackage;
                 String callSitePackage = getCallerPackageAtCallerFrame(trackedActiveCodeFrame);
                 RuntimeCode reportedCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
-                if (isAnonymousCallerCode(reportedCode)
+                if (!currentFrameIsInterpreter && isAnonymousCallerCode(reportedCode)
                         && pkg.equals(reportedCode.packageName)
                         && callSitePackage != null && !callSitePackage.isEmpty()) {
                     pkg = callSitePackage;
@@ -12056,7 +12196,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     private static boolean isVirtualEvalFrame(ArrayList<String> frame) {
         return frame.size() > 4
                 && ("virtual-eval".equals(frame.get(4))
+                || "required-file-eval".equals(frame.get(4))
                 || "interpreter-virtual-eval".equals(frame.get(4)));
+    }
+
+    private static boolean isRequiredFileCallerFrame(ArrayList<String> frame) {
+        return frame.size() > 4 && "required-file-eval".equals(frame.get(4));
     }
 
     /**
