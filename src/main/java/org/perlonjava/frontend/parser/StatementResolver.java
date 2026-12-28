@@ -1485,9 +1485,23 @@ public class StatementResolver {
                 && parser.tokens.get(next).text.equals(text);
     }
 
-    // disambiguate between Block or Hash literal
+    private static int skipKeyWhitespace(List<LexerToken> tokens, int index) {
+        while (index < tokens.size()) {
+            LexerTokenType type = tokens.get(index).type;
+            if (type != LexerTokenType.WHITESPACE && type != LexerTokenType.NEWLINE) {
+                break;
+            }
+            index++;
+        }
+        return index;
+    }
+
+    // Disambiguate an opening brace in statement position.
     public static boolean isHashLiteral(Parser parser) {
         int currentIndex = parser.tokenIndex;
+        if (currentIndex == parser.blockOperatorFirstTokenIndex) {
+            return true;
+        }
 
         // Start after the opening '{'
         consume(parser, LexerTokenType.OPERATOR, "{");
@@ -1516,6 +1530,13 @@ public class StatementResolver {
         // Check if the first token is % or @ - this strongly suggests a hash literal
         // e.g., { %hash } or { @array } or { %{$_} }
         LexerToken firstToken = TokenUtils.peek(parser);
+        // A separator can select a constructor only immediately after the
+        // first simple key, before any indexing, calls, or other operators.
+        int leadingKeySeparator = switch (firstToken.type) {
+            case IDENTIFIER, NUMBER, STRING -> skipKeyWhitespace(parser.tokens, parser.tokenIndex + 1);
+            default -> -1;
+        };
+        boolean inLeadingKeyQuote = false;
         // A qword list inside braces supplies alternating hash keys and
         // values: `{ qw[ one 1 two 2 ] }`. It has neither a literal comma nor
         // a fat comma for the generic scanner to observe, but Perl still
@@ -1642,11 +1663,15 @@ public class StatementResolver {
                     quoteEscapeNext = false;
                     if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("isHashLiteral leaving quoted string");
                 }
+                if (!inQuotedString && inLeadingKeyQuote) {
+                    leadingKeySeparator = skipKeyWhitespace(parser.tokens, parser.tokenIndex);
+                    inLeadingKeyQuote = false;
+                }
                 continue;
             }
 
             if (token.type == LexerTokenType.IDENTIFIER
-                    && (token.text.equals("q") || token.text.equals("qq"))) {
+                    && (token.text.equals("q") || token.text.equals("qq") || token.text.equals("qx"))) {
                 // Only treat as quote-like operators when a real delimiter follows.
                 // Comma is a valid q delimiter: `{q,a'b,,'foo'}` is a hashref
                 // whose first key is the string `a'b`. A single quoted q-string
@@ -1664,6 +1689,8 @@ public class StatementResolver {
                     } else {
                         if (token == firstToken) {
                             firstTokenIsKeyLike = true;
+                            leadingKeySeparator = -1;
+                            inLeadingKeyQuote = true;
                         }
                         awaitingQuoteLikeDelimiter = true;
                         continue;
@@ -1729,6 +1756,7 @@ public class StatementResolver {
                 }
 
                 inQuotedString = true;
+                inLeadingKeyQuote = token == firstToken;
                 quoteDelimiter = token.text;
                 quoteOpenDelimiter = token.text;
                 quoteEscapeNext = false;
@@ -1752,12 +1780,9 @@ public class StatementResolver {
             if (braceCount == 1 && !token.text.matches("[{(\\[)}\\]]")) {
                 if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("isHashLiteral checking token '" + token.text + "' at depth 1");
 
+                boolean afterLeadingKey = parser.tokenIndex - 1 == leadingKeySeparator;
                 switch (token.text) {
-                    case "=>" -> {
-                        // Fat comma is a definitive hash indicator
-                        if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("isHashLiteral found => (hash indicator)");
-                        hasHashIndicator = true;
-                    }
+                    case "=>" -> hasHashIndicator |= afterLeadingKey;
                     case ";" -> {
                         // Semicolon is a definitive block indicator
                         if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("isHashLiteral found ; (block indicator)");
@@ -1769,8 +1794,7 @@ public class StatementResolver {
                         if (parser.tokenIndex < parser.tokens.size()) {
                             LexerToken nextToken = parser.tokens.get(parser.tokenIndex);
                             if (nextToken.text.equals(">")) {
-                                if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("isHashLiteral found = followed by > (fat comma split), treating as hash indicator");
-                                hasHashIndicator = true;
+                                hasHashIndicator |= afterLeadingKey;
                                 break;
                             }
                         }
@@ -1817,13 +1841,7 @@ public class StatementResolver {
                             if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("isHashLiteral found = but not treating as block indicator (q-string or not assignment-like)");
                         }
                     }
-                    case "," -> {
-                        // Comma alone is not definitive - could be function args or hash
-                        // Continue scanning for more evidence.  Recorded so the
-                        // first-content-is-key rule in the final decision can fire.
-                        sawCommaAtDepth1 = true;
-                        if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("isHashLiteral found comma, continuing scan");
-                    }
+                    case "," -> sawCommaAtDepth1 |= afterLeadingKey;
                     case "for", "while", "if", "unless", "until", "foreach", "my", "our", "say", "print", "local" -> {
                         // Check if this is a hash key (followed by =>) or statement modifier
                         LexerToken nextToken = TokenUtils.peek(parser);
@@ -1863,7 +1881,7 @@ public class StatementResolver {
         parser.tokenIndex = currentIndex;
 
         // Decision logic:
-        // - If we found => it's definitely a hash
+        // - A fat comma immediately after the first simple key selects a hash
         // - If we found block indicators, it's a block
         // - Empty {} is a hash ref
         // - If first token is % or @ (sigil) and no block indicators, it's a hash
@@ -1901,14 +1919,6 @@ public class StatementResolver {
             // Perl 5 sets PL_expect = XTERM after %{, making the next { a hash constructor.
             // Example: %{ {map { $_ => 1 } @_} } — inner {} is a hashref.
             if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("isHashLiteral RESULT: TRUE - inside braced dereference context");
-            return true;
-        } else if (parser.insideBlockOperatorArgument) {
-            // A map/grep/sort block begins in term context.
-            // Thus `map { { expression_returning_pairs() } } @items` treats
-            // the inner braces as an anonymous hash constructor. Semicolons,
-            // assignments, and control statements were already classified as
-            // block indicators above, so this only resolves the ambiguous case.
-            if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("isHashLiteral RESULT: TRUE - block operator term context");
             return true;
         } else {
             if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("isHashLiteral RESULT: FALSE - default for ambiguous case (assuming block)");

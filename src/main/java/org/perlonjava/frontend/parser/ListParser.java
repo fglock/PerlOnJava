@@ -276,12 +276,13 @@ public class ListParser {
             }
             if (TokenUtils.peek(parser).text.equals("{")) {
                 TokenUtils.consume(parser);
-                boolean previousBlockOperatorArgument = parser.insideBlockOperatorArgument;
-                parser.insideBlockOperatorArgument = true;
+                int previousBlockOperatorFirstToken = parser.blockOperatorFirstTokenIndex;
+                TokenUtils.peek(parser);
+                parser.blockOperatorFirstTokenIndex = parser.tokenIndex;
                 try {
                     expr.handle = ParseBlock.parseBlock(parser);
                 } finally {
-                    parser.insideBlockOperatorArgument = previousBlockOperatorArgument;
+                    parser.blockOperatorFirstTokenIndex = previousBlockOperatorFirstToken;
                 }
                 TokenUtils.consume(parser, LexerTokenType.OPERATOR, "}");
             }

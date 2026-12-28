@@ -380,9 +380,8 @@ public class Parser {
     // Are we parsing inside a braced dereference like %{...} or @{...}?
     // When true, inner {} should default to hash constructor, not block.
     public boolean insideBracedDereference = false;
-    // map/grep/sort blocks start in term context. An ambiguous leading inner
-    // brace is therefore an anonymous hashref, not a nested block.
-    public boolean insideBlockOperatorArgument = false;
+    // The first token of a map/grep/sort block can be an anonymous hash term.
+    public int blockOperatorFirstTokenIndex = -1;
     // List to store ADJUST blocks for the current class
     public List<Node> classAdjustBlocks = new ArrayList<>();
 
