@@ -6,6 +6,16 @@ priorities and future plans.
 
 ## Work in progress
 
+- Add bundled DB_File, UUID, Math::Random, Math::Random::MT, and
+  List::MoreUtils::XS compatibility providers.
+- Improve B introspection and deparsing, Scope::Upper cleanup, Mouse
+  constructors, and XML::SAX module discovery.
+- Preserve Perl argument ownership, lexical scope, glob and format slots,
+  warning scopes, source encoding, and caller context in additional cases.
+- Improve IO::Socket::SSL certificate handling, nonblocking handshakes, SNI,
+  ALPN, and protocol options.
+- Reduce singleton foreach overhead and distinguish CPAN startup timeouts from
+  test execution timeouts.
 - Show classifications for repeated CPAN failures and recognize path-qualified
   Build failures and Perl-version prerequisite rejections in CPAN logs.
 - Preserve blessed localized filehandles when opening tied stderr relays.
