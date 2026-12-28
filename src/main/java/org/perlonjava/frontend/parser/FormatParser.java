@@ -15,6 +15,7 @@ import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.WarningFlags;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,6 +26,7 @@ import java.util.regex.Pattern;
 import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_REFS;
 import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_SUBS;
 import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_VARS;
+import static org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8;
 
 /**
  * Parser for Perl format declarations.
@@ -392,7 +394,7 @@ public class FormatParser {
         if (!multilineBracedArgument && containsFormatFields(line)) {
             List<FormatField> fields = parseFormatFields(line);
             String literalText = extractLiteralText(line);
-            return new PictureLine(line, fields, literalText, tokenIndex);
+            return pictureLine(parser, line, fields, literalText, tokenIndex);
         }
 
         // Lines in a format are either pictures (including literal-only
@@ -401,7 +403,7 @@ public class FormatParser {
         // attempting to parse words like "body" as expressions both rejects
         // valid formats under strict subs and executes text as code.
         if (!expectsArgumentLine && !multilineBracedArgument) {
-            return new PictureLine(line, List.of(), line, tokenIndex);
+            return pictureLine(parser, line, List.of(), line, tokenIndex);
         }
 
         // Otherwise, treat as argument line
@@ -429,7 +431,7 @@ public class FormatParser {
         if ((parser.ctx.symbolTable.getStrictOptions() & strict) == strict) {
             flags |= RuntimeCode.DEPARSE_FLAG_STRICT;
         }
-        argumentLine.withDeparseMetadata(flags, deparseArgumentVariables(line, expressions, flags));
+        argumentLine.withDeparseMetadata(flags, deparseArgumentLine(line, expressions, flags));
         if (argumentLineExpressionsUseRuntimeFallback(line, expressions)) {
             argumentLine.setAnnotation("formatExpressionParseFallback", true);
         }
@@ -438,9 +440,39 @@ public class FormatParser {
         return argumentLine;
     }
 
-    private static String deparseArgumentVariables(String line, List<Node> expressions, int flags) {
-        if ((flags & RuntimeCode.DEPARSE_FLAG_STRICT) == 0 || expressions.isEmpty()) return line;
+    private static PictureLine pictureLine(Parser parser, String line, List<FormatField> fields,
+                                           String literalText, int tokenIndex) {
+        PictureLine picture = new PictureLine(line, fields, literalText, tokenIndex);
+        boolean byteTokens = parser.sourceTokensAreOctets || parser.ctx.compilerOptions.isByteStringSource;
+        boolean unicode = parser.ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8)
+                || parser.ctx.compilerOptions.isUnicodeSource;
+        if (line.chars().allMatch(ch -> ch < 0x80)) {
+            return picture.withDeparseMetadata(line, !unicode);
+        }
+        if (unicode) {
+            return byteTokens
+                    ? picture.withDeparseMetadata(SourceByteUtf8.decodeValidated(line), false)
+                    : picture.withDeparseMetadata(line, false);
+        }
+        String octets = byteTokens ? line
+                : new String(line.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
+        return picture.withDeparseMetadata(octets, true);
+    }
+
+    private static String deparseArgumentLine(String line, List<Node> expressions, int flags) {
+        if (expressions.isEmpty()) return line;
         List<String> rendered = new ArrayList<>(expressions.size());
+        if (expressions.getFirst() instanceof StringNode
+                && !argumentLineExpressionsUseRuntimeFallback(line, expressions)) {
+            for (Node expression : expressions) {
+                if (!(expression instanceof StringNode literal) || literal.isVString
+                        || literal.value.chars().anyMatch(ch -> ch < ' ' || ch > '~'
+                                || ch == '\\' || ch == '\'')) return line;
+                rendered.add("'" + literal.value + "'");
+            }
+            return String.join(", ", rendered);
+        }
+        if ((flags & RuntimeCode.DEPARSE_FLAG_STRICT) == 0) return line;
         for (Node expression : expressions) {
             if (!(expression instanceof OperatorNode variable)
                     || !(variable.operand instanceof IdentifierNode identifier)

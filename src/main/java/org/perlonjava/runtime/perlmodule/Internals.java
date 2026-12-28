@@ -5,6 +5,7 @@ import org.perlonjava.frontend.analysis.CvOptree;
 import org.perlonjava.frontend.astnode.ArgumentLine;
 import org.perlonjava.frontend.astnode.CommentLine;
 import org.perlonjava.frontend.astnode.FormatLine;
+import org.perlonjava.frontend.astnode.PictureLine;
 import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.*;
 
@@ -150,8 +151,19 @@ public class Internals extends PerlModuleBase {
             ArgumentLine argument = line instanceof ArgumentLine value ? value : null;
             String text = argument != null && argument.deparseSource != null
                     ? argument.deparseSource : line.content;
+            boolean bytes;
+            if (line instanceof PictureLine picture && picture.deparseSource != null) {
+                text = picture.deparseSource;
+                bytes = picture.deparseBytes;
+            } else {
+                // ASCII argument text must not upgrade a byte-backed picture
+                // when the deparser joins the format body.
+                bytes = text.chars().allMatch(ch -> ch < 0x80);
+            }
+            RuntimeScalar source = new RuntimeScalar(text);
+            if (bytes) source.type = RuntimeScalarType.BYTE_STRING;
             RuntimeArray row = new RuntimeArray(new RuntimeScalar(argument != null),
-                    new RuntimeScalar(text), new RuntimeScalar(argument == null ? 0 : argument.deparseFlags));
+                    source, new RuntimeScalar(argument == null ? 0 : argument.deparseFlags));
             result.elements.add(row.createReference());
         }
         return result;

@@ -217,6 +217,13 @@ public class EmitFormat {
             mv.visitLdcInsn(pictureLine.tokenIndex);
             mv.visitMethodInsn(Opcodes.INVOKESPECIAL, "org/perlonjava/frontend/astnode/PictureLine",
                     "<init>", "(Ljava/lang/String;Ljava/util/List;Ljava/lang/String;I)V", false);
+            if (pictureLine.deparseSource != null) {
+                mv.visitLdcInsn(pictureLine.deparseSource);
+                mv.visitInsn(pictureLine.deparseBytes ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
+                mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                        "org/perlonjava/frontend/astnode/PictureLine", "withDeparseMetadata",
+                        "(Ljava/lang/String;Z)Lorg/perlonjava/frontend/astnode/PictureLine;", false);
+            }
 
         } else if (line instanceof ArgumentLine argumentLine) {
             // Create ArgumentLine(content, expressions, tokenIndex)

@@ -18,6 +18,10 @@ public class PictureLine extends FormatLine {
      */
     public final String literalText;
 
+    /** Source spelling for deparse when it needs a different character representation. */
+    public String deparseSource;
+    public boolean deparseBytes;
+
     /**
      * Constructor for PictureLine.
      *
@@ -30,6 +34,12 @@ public class PictureLine extends FormatLine {
         super(content, tokenIndex);
         this.fields = fields;
         this.literalText = literalText;
+    }
+
+    public PictureLine withDeparseMetadata(String source, boolean bytes) {
+        deparseSource = source;
+        deparseBytes = bytes;
+        return this;
     }
 
     @Override
