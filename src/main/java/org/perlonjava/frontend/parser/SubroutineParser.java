@@ -2539,10 +2539,11 @@ public class SubroutineParser {
         // inside an eval BLOCK can be mistaken for the enclosing block;
         // Attribute::Method then deparses its own :Method declaration back
         // into the replacement and recursively reapplies the attribute.
-        // Source edits also need exact boundaries before an ordinary lazy
-        // CV has been invoked. Preserve its existing pragma metadata.
+        // Source edits need exact boundaries before an ordinary lazy CV has
+        // been invoked. String eval also needs a retained source because it
+        // has no file that B::Deparse can read later.
         if (block != null && ((attributes != null && !attributes.isEmpty())
-                || !placeholder.cvOptree.sourceEditGroups().isEmpty())) {
+                || parser.parsingEvalString || !placeholder.cvOptree.sourceEditGroups().isEmpty())) {
             attachNamedSubDeparseMetadata(placeholder, parser, block);
         }
 
@@ -3183,9 +3184,12 @@ public class SubroutineParser {
         if (parser.ctx.errorUtil == null || parser.ctx.compilerOptions == null) {
             return;
         }
-        String source = parser.ctx.compilerOptions.deparseSourceCode != null
-                ? parser.ctx.compilerOptions.deparseSourceCode
-                : parser.ctx.compilerOptions.code;
+        String source = parser.parsingEvalString ? parser.ctx.errorUtil.getRawSourceText() : null;
+        if (source == null) {
+            source = parser.ctx.compilerOptions.deparseSourceCode != null
+                    ? parser.ctx.compilerOptions.deparseSourceCode
+                    : parser.ctx.compilerOptions.code;
+        }
         if (source == null || source.isEmpty()) {
             return;
         }
