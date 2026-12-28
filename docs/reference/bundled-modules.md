@@ -375,6 +375,9 @@ print "repeatable\n";
 |--------|---------------|-------|
 | `XML::Parser` | Perl | |
 | `XML::Parser::Expat` | Java | Uses Java SAX parser |
+| `XML::NamespaceSupport` | Perl | XML namespace handling for the SAX fallback parser |
+| `XML::SAX` | Perl | Parser factory with `XML::SAX::PurePerl` registered by default |
+| `XML::SAX::Base` | Perl | Driver and handler support for `XML::SAX` and `XML::LibXML` |
 | `XML::LibXML` | Java + Perl | JDK-backed DOM implementation; `XML::LibXML::Devel` supports opaque node identity tokens, not native libxml2 pointers |
 | `XML::LibXSLT` | Java + Perl | Core XSLT transformation API backed by JDK JAXP; requires bundled `XML::LibXML` |
 | `HTML::Parser` | Java | |

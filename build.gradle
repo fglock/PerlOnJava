@@ -853,11 +853,13 @@ sourceSets {
             include '**/*.patch'
             include 'lib/Unicode/Collate/*.txt'
             include '**/media.types'
+            include 'lib/XML/SAX/ParserDetails.ini'
             // AutoLoader-generated Perl method bodies and their indexes.
             include 'lib/auto/**'
             include 'lib/ExtUtils/xsubpp'
             include 'bin/**'
             include 'META-INF/services/**'
+            include 'META-INF/licenses/XML-*.txt'
         }
     }
     joniTest {
@@ -903,10 +905,12 @@ tasks.named('processResources', Copy) {
         include '**/*.json'
         include 'lib/Unicode/Collate/*.txt'
         include '**/media.types'
+        include 'lib/XML/SAX/ParserDetails.ini'
         // AutoLoader-generated Perl method bodies and their indexes.
         include 'lib/auto/**'
         include 'bin/**'
         include 'META-INF/services/**'
+        include 'META-INF/licenses/XML-*.txt'
     }
     into("$buildDir/resources/main")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE

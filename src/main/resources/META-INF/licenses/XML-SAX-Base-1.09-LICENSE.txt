@@ -1,0 +1,5 @@
+XML-SAX-Base 1.09 is distributed under the same terms as Perl 5, as stated
+in its upstream META.json. The Artistic License and GNU General Public
+License terms are also reproduced in XML-NamespaceSupport-1.12-LICENSE.txt.
+
+Upstream source: https://metacpan.org/release/GRANTM/XML-SAX-Base-1.09
