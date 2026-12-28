@@ -17,6 +17,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.cert.CertificateFactory;
+import java.security.cert.CertPathBuilderException;
+import java.security.cert.CertPathValidatorException;
 import java.security.cert.X509Certificate;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -129,7 +131,7 @@ public class IOSocketSSL extends PerlModuleBase {
 
             return new RuntimeScalar(1).getList();
         } catch (javax.net.ssl.SSLHandshakeException e) {
-            SocketIO.setFatalTlsError("SSL handshake failed: " + e.getMessage());
+            SocketIO.setFatalTlsError(handshakeErrorMessage(e, e.getMessage()));
             return new RuntimeScalar(0).getList();
         } catch (Exception e) {
             SocketIO.setFatalTlsError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
@@ -279,6 +281,15 @@ public class IOSocketSSL extends PerlModuleBase {
         }
     }
 
+    private static String handshakeErrorMessage(Throwable failure, String detail) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof CertPathBuilderException || cause instanceof CertPathValidatorException) {
+                return "SSL handshake failed: certificate verify failed: " + detail;
+            }
+        }
+        return "SSL handshake failed: " + detail;
+    }
+
     public static RuntimeList _continue_ssl_engine(RuntimeArray args, int ctx) {
         try {
             SocketIO socket = getSocketIO(args.get(0));
@@ -287,7 +298,7 @@ public class IOSocketSSL extends PerlModuleBase {
             }
             SocketIO.setFatalTlsError("No socket available for TLS handshake");
         } catch (Exception e) {
-            SocketIO.setFatalTlsError("SSL handshake failed: " + e);
+            SocketIO.setFatalTlsError(handshakeErrorMessage(e, e.toString()));
             RuntimeIO.handleIOException(e, "TLS handshake failed");
         }
         return new RuntimeScalar(0).getList();
