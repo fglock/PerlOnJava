@@ -189,6 +189,11 @@ public class StringParser {
         return parseRawStringWithDelimiter(ctx, tokens, index, redo, parser, isRegex, null);
     }
 
+    /** Reads an ordinary ASCII quote without a compiler or interpolation context. */
+    static ParsedString scanRawLiteral(List<LexerToken> tokens, int index) {
+        return parseRawStringWithDelimiter(null, tokens, index, false, null, false, null);
+    }
+
     private static ParsedString parseRawStringWithDelimiter(EmitterContext ctx, List<LexerToken> tokens,
             int index, boolean redo, Parser parser, boolean isRegex, String replacementDiagnostic) {
         int tokPos = index;  // Current position in the tokens list
@@ -236,6 +241,7 @@ public class StringParser {
                 if (replacementDiagnostic != null && !buffers.isEmpty()) {
                     errorMsg = replacementDiagnostic;
                 }
+                if (ctx == null) throw new PerlCompilerException(errorMsg);
                 throw PerlCompilerException.withSourceLocation(index, errorMsg, ctx.errorUtil);
             }
 
@@ -261,7 +267,7 @@ public class StringParser {
 
             // Process heredocs at newlines during string parsing
             if (currentToken.type == LexerTokenType.NEWLINE) {
-                if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("parseRawStringWithDelimiter: Found NEWLINE at tokPos=" + tokPos +
+                if (ctx != null && CompilerOptions.DEBUG_ENABLED) ctx.logDebug("parseRawStringWithDelimiter: Found NEWLINE at tokPos=" + tokPos +
                         ", parser=" + (parser != null) +
                         ", heredocCount=" + (parser != null ? parser.getHeredocNodes().size() : 0));
 
@@ -391,10 +397,12 @@ public class StringParser {
         // Final flush of any pending content
         buffer.append(pendingBuffer);
 
-        boolean unicodeEvalByteSource = ctx.compilerOptions.isByteStringSource
+        boolean unicodeEvalByteSource = ctx != null && ctx.compilerOptions.isByteStringSource
                 && !ctx.compilerOptions.sourceHasMalformedUtf8Bytes
                 && ctx.symbolTable.isFeatureCategoryEnabled("unicode_eval");
-        if ((ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8)
+        if (ctx == null) {
+            buffers.add(buffer.toString());
+        } else if ((ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8)
                 || ctx.compilerOptions.isUnicodeSource)
                 && !unicodeEvalByteSource) {
             // A byte-backed eval can activate `use utf8` inside its own source.

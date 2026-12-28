@@ -5,6 +5,11 @@ use warnings;
 
 our $VERSION = '2.44_perlonjava';
 
+BEGIN {
+    local $@;
+    eval { require XSLoader; XSLoader::load(__PACKAGE__); 1 };
+}
+
 # Safe.pm compatibility layer for PerlOnJava
 #
 # This is a minimal implementation that provides the interface used by CPAN.pm.
@@ -89,12 +94,13 @@ sub _masked_operation {
     my $mode = $self->{mask_mode} // 'none';
     return if $mode eq 'none';
 
-    # PerlOnJava does not expose Perl's internal op tree. Conservatively scan
-    # for security-sensitive builtins, and include explicitly named mask ops
-    # even when they are not in the built-in scan list.
+    # Preserve the conservative source mask. When a lexical check establishes
+    # literal and comment boundaries, ignore those spans for this scan only.
+    # Include explicitly named operations even when they are not built in here.
     my %ops_to_scan = %restricted_op;
     $ops_to_scan{$_} = 1 for keys %{$self->{deny} // {}};
     $ops_to_scan{$_} = 1 for keys %{$self->{permit} // {}};
+    my $verified;
     for my $op (keys %ops_to_scan) {
         next unless $code =~ /\b\Q$op\E\b/;
         if ($mode eq 'deny') {
@@ -103,7 +109,12 @@ sub _masked_operation {
             next if $self->{permit}{$op};
             next if $self->{permit}{':browse'} && $browse_op{$op};
         }
-        return _is_literal_data($code) ? undef : $op;
+        unless ($verified) {
+            $verified = 1;
+            return if _is_literal_data($code);
+            $code = _mask_scan_source($code) if defined &_mask_scan_source;
+        }
+        return $op if $code =~ /\b\Q$op\E\b/;
     }
     return;
 }
