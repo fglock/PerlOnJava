@@ -99,7 +99,14 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
             int index = reserve();
             ArrayList<Integer> children = new ArrayList<>();
             for (Node child : block.elements) {
-                children.add(add("nextstate", null, 0, child, List.of()));
+                if (child == null || child instanceof CompilerFlagNode
+                        || child instanceof AbstractNode statement && statement.getBooleanAnnotation("compileTimeOnly")) {
+                    continue;
+                }
+                if (!(child instanceof OperatorNode operator && operator.operator.equals("package"))
+                        && !(child instanceof AbstractNode statement && statement.getBooleanAnnotation("skipDebug"))) {
+                    children.add(add("nextstate", null, 0, child, List.of()));
+                }
                 children.add(emit(child, 0));
             }
             return complete(index, "lineseq", null, 0, block, children);
