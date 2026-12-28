@@ -1,7 +1,9 @@
 package org.perlonjava.runtime.io;
 
+import org.perlonjava.runtime.runtimetypes.DualVar;
 import org.perlonjava.runtime.runtimetypes.ErrnoVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalarType;
 
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLException;
@@ -458,8 +460,16 @@ public class SocketIO implements IOHandle {
         getGlobalVariable("IO::Socket::SSL::SSL_ERROR").set(new RuntimeScalar(tlsTransport.want()));
     }
 
+    /** Set the diagnostic and numeric status for a fatal IO::Socket::SSL error. */
+    public static void setFatalTlsError(String message) {
+        RuntimeScalar error = new RuntimeScalar();
+        error.type = RuntimeScalarType.DUALVAR;
+        error.value = new DualVar(new RuntimeScalar(-1), new RuntimeScalar(message));
+        getGlobalVariable("IO::Socket::SSL::SSL_ERROR").set(error);
+    }
+
     private RuntimeScalar handleTlsIOException(IOException e) {
-        getGlobalVariable("IO::Socket::SSL::SSL_ERROR").set(new RuntimeScalar(e.toString()));
+        setFatalTlsError(e.toString());
         handleIOException(e, "TLS operation failed");
         return scalarUndef;
     }

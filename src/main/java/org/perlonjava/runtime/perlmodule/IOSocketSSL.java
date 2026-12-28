@@ -87,7 +87,7 @@ public class IOSocketSSL extends PerlModuleBase {
             // Get the SocketIO from the glob
             SocketIO socketIO = getSocketIO(selfScalar);
             if (socketIO == null) {
-                setSSLError("No socket available for SSL upgrade");
+                SocketIO.setFatalTlsError("No socket available for SSL upgrade");
                 return new RuntimeScalar(0).getList();
             }
 
@@ -129,10 +129,10 @@ public class IOSocketSSL extends PerlModuleBase {
 
             return new RuntimeScalar(1).getList();
         } catch (javax.net.ssl.SSLHandshakeException e) {
-            setSSLError("SSL handshake failed: " + e.getMessage());
+            SocketIO.setFatalTlsError("SSL handshake failed: " + e.getMessage());
             return new RuntimeScalar(0).getList();
         } catch (Exception e) {
-            setSSLError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            SocketIO.setFatalTlsError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
             return new RuntimeScalar(0).getList();
         }
     }
@@ -239,7 +239,7 @@ public class IOSocketSSL extends PerlModuleBase {
             socket.installTls(engine, separatePeerIdentity, ipCommonName);
             return new RuntimeScalar(1).getList();
         } catch (Exception e) {
-            setSSLError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            SocketIO.setFatalTlsError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
             return new RuntimeScalar(0).getList();
         }
     }
@@ -285,9 +285,9 @@ public class IOSocketSSL extends PerlModuleBase {
             if (socket != null) {
                 return new RuntimeScalar(socket.continueTls()).getList();
             }
-            setSSLError("No socket available for TLS handshake");
+            SocketIO.setFatalTlsError("No socket available for TLS handshake");
         } catch (Exception e) {
-            setSSLError("SSL handshake failed: " + e);
+            SocketIO.setFatalTlsError("SSL handshake failed: " + e);
             RuntimeIO.handleIOException(e, "TLS handshake failed");
         }
         return new RuntimeScalar(0).getList();
@@ -607,12 +607,5 @@ public class IOSocketSSL extends PerlModuleBase {
         tmf.init(trustStore);
 
         return tmf;
-    }
-
-    /**
-     * Set $IO::Socket::SSL::SSL_ERROR for error reporting.
-     */
-    private static void setSSLError(String message) {
-        GlobalVariable.getGlobalVariable("IO::Socket::SSL::SSL_ERROR").set(new RuntimeScalar(message));
     }
 }
