@@ -954,6 +954,27 @@ public class ModuleOperators {
         // InterpreterState.currentPackage is now updated by `package Foo;`
         // declarations in the JVM backend (see EmitOperator.handlePackageOperator).
         CallerStack.CallerInfo loadCaller = CallerStack.peek(0);
+        if (fileScopeCallSite
+                && (loadCaller == null || isGenericEvalFilename(loadCaller.filename()))) {
+            String activeSourceFile = RuntimeCode.getActiveEvalFilename();
+            RuntimeCode activeCaller = RuntimeCode.getActiveCodeAt(0);
+            if (activeSourceFile == null || activeSourceFile.isEmpty()) {
+                activeSourceFile = activeCaller == null ? null : activeCaller.cvStartFile;
+            }
+            if (activeSourceFile == null || activeSourceFile.isEmpty()
+                    || isGenericEvalFilename(activeSourceFile)) {
+                activeSourceFile = RuntimeCode.getActiveSourceFile();
+            }
+            if (activeSourceFile != null && !activeSourceFile.isEmpty()) {
+                int loadCallerLine = loadCaller != null
+                        ? loadCaller.line()
+                        : activeCaller == null ? 0 : activeCaller.cvStartLine;
+                loadCaller = new CallerStack.CallerInfo(
+                        loadCaller == null ? null : loadCaller.packageName(),
+                        activeSourceFile,
+                        loadCallerLine);
+            }
+        }
         String callerPackage = loadCaller == null ? null : loadCaller.packageName();
         // The runtime package is scoped by `package` statements, including
         // package declarations inside eval STRING. It is therefore more
@@ -1098,6 +1119,12 @@ public class ModuleOperators {
         } else {
             return scalarResult;
         }
+    }
+
+    private static boolean isGenericEvalFilename(String filename) {
+        if (filename == null) return false;
+        String normalized = filename.replace('\\', '/');
+        return normalized.equals("(eval)") || normalized.endsWith("/(eval)");
     }
 
     /** ClassLoader resources can represent directories; Perl require must skip them. */

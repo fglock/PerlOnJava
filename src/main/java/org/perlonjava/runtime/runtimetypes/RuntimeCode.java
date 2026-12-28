@@ -1565,6 +1565,41 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         if (!sources.isEmpty()) sources.pop();
     }
 
+    /** Filename of the currently executing eval STRING, when present. */
+    public static String getActiveEvalFilename() {
+        EvalSourceFrame source = activeEvalSources().peek();
+        return source == null ? null : source.filename();
+    }
+
+    /** Retain the current file while its top-level code compiles and executes. */
+    public static ActiveSourceFileScope pushActiveSourceFile(String filename) {
+        if (filename != null && !filename.isEmpty()) {
+            PerlRuntime.current().executionState().activeSourceFiles.push(filename);
+            return new ActiveSourceFileScope(true);
+        }
+        return new ActiveSourceFileScope(false);
+    }
+
+    /** Current source file for file-scope operations without an active Perl CV. */
+    public static String getActiveSourceFile() {
+        return PerlRuntime.current().executionState().activeSourceFiles.peek();
+    }
+
+    public static final class ActiveSourceFileScope implements AutoCloseable {
+        private final boolean pushed;
+
+        private ActiveSourceFileScope(boolean pushed) {
+            this.pushed = pushed;
+        }
+
+        @Override
+        public void close() {
+            if (pushed) {
+                PerlRuntime.current().executionState().activeSourceFiles.pop();
+            }
+        }
+    }
+
     private static String activeEvalText(String filename) {
         if (filename == null) return null;
         for (EvalSourceFrame source : activeEvalSources()) {

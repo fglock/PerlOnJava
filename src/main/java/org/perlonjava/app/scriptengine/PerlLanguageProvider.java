@@ -168,7 +168,9 @@ public class PerlLanguageProvider {
                                               boolean isTopLevelScript,
                                               int callerContext) throws Exception {
 
-        try (PerlRuntime.Binding runtimeBinding = PerlRuntime.bindCurrentOrNew()) {
+        try (PerlRuntime.Binding runtimeBinding = PerlRuntime.bindCurrentOrNew();
+             RuntimeCode.ActiveSourceFileScope activeSourceFileScope =
+                     RuntimeCode.pushActiveSourceFile(compilerOptions.fileName)) {
         CompilationLockGuard compilationLock = acquireCompilationLock();
         ScopedSymbolTable savedCurrentScope = null;
         boolean savedCurrentScopeUtf8 = false;
