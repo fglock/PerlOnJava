@@ -41,7 +41,10 @@ sub new {
 sub coderef2text {
     my ($self, $coderef) = @_;
     
-    return '{ "DUMMY" }' unless ref($coderef) eq 'CODE';
+    if (ref($coderef) ne 'CODE') {
+        require Scalar::Util;
+        return '{ "DUMMY" }' unless (Scalar::Util::reftype($coderef) // '') eq 'CODE';
+    }
     
     # If Sub::Defer is loaded, check if this is a deferred sub and undefer it first
     if (defined &Sub::Defer::undefer_sub) {
