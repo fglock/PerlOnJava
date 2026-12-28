@@ -1314,7 +1314,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     boolean isMortalReturnSnapshot() {
         return mortalReturnSnapshot && !hasStorageOwnerForVoidDiscard()
-                && !RuntimeCode.isCurrentArgumentAlias(this);
+                && !RuntimeCode.isCurrentMortalArgumentAlias(this);
     }
 
     boolean hasMortalReturnSnapshot() {

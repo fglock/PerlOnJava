@@ -3267,7 +3267,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             List<RuntimeScalar> pristineArguments = args.elements.isEmpty()
                             ? EMPTY_ARGUMENT_SNAPSHOT
                             : snapshotRequired
-                                    ? new ArgumentSnapshot(args.elements)
+                                    ? ArgumentSnapshot.copyOf(args.elements)
                                     : args.elements;
             if (tailCallOwners != null) tailCallOwners.releaseRemaining();
 
@@ -3296,7 +3296,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private static void pushStagedArgs(CallArguments staged, ExecutionRuntimeState state) {
-        ArrayList<RuntimeScalar> original = new ArgumentSnapshot(staged.size);
+        ArgumentSnapshot original = new ArgumentSnapshot(staged.size);
         ArrayList<RuntimeScalar.ArgumentAliasOwner> aliases = new ArrayList<>();
         List<ArgumentContainerOwner> containers = null;
         boolean argsPushed = false, aliasesPushed = false, containersPushed = false;
@@ -3304,7 +3304,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         try {
             for (int i = 0; i < staged.size; i++) {
                 RuntimeScalar scalar = (RuntimeScalar) staged.values[i];
-                original.add(scalar);
+                original.addOriginal(scalar);
                 if (hasPersistentArgumentCell(scalar)) aliases.add(scalar.retainArgumentAliasOwner());
             }
             containers = staged.transferStagedContainerOwners();
@@ -3339,6 +3339,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     /** A copy of one frame's arguments; each instance is pushed for a single frame. */
     private static final class ArgumentSnapshot extends ArrayList<RuntimeScalar>
             implements IdentityTokenMap.TokenKey {
+        private final boolean wide;
+        private boolean originalMembership = true;
+        private RuntimeScalar firstMortalArgument;
+        private Set<RuntimeScalar> otherMortalArguments;
         private int identityToken;
 
         @Override
@@ -3350,10 +3354,150 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
         ArgumentSnapshot(int capacity) {
             super(capacity);
+            wide = capacity > SMALL_ARGUMENT_FRAME;
         }
 
-        ArgumentSnapshot(java.util.Collection<RuntimeScalar> arguments) {
-            super(arguments);
+        private ArgumentSnapshot(List<RuntimeScalar> shortArguments) {
+            super(shortArguments);
+            wide = false;
+            originalMembership = size() <= SMALL_ARGUMENT_FRAME;
+        }
+
+        static ArgumentSnapshot copyOf(List<RuntimeScalar> arguments) {
+            if (arguments.size() <= SMALL_ARGUMENT_FRAME) return new ArgumentSnapshot(arguments);
+            ArgumentSnapshot snapshot = new ArgumentSnapshot(arguments.size());
+            for (RuntimeScalar argument : arguments) snapshot.addOriginal(argument);
+            return snapshot;
+        }
+
+        void addOriginal(RuntimeScalar argument) {
+            super.add(argument);
+            // Becoming a mortal return snapshot requires creating a fresh scalar.
+            // Ordinary cells published in this frame can never acquire that flag.
+            if (!wide || argument == null || !argument.hasMortalReturnSnapshot()) return;
+            if (firstMortalArgument == null) {
+                firstMortalArgument = argument;
+            } else if (firstMortalArgument != argument) {
+                if (otherMortalArguments == null) {
+                    otherMortalArguments = Collections.newSetFromMap(new IdentityHashMap<>());
+                }
+                otherMortalArguments.add(argument);
+            }
+        }
+
+        boolean containsOriginalMortal(RuntimeScalar scalar) {
+            if (wide) {
+                return firstMortalArgument == scalar || (otherMortalArguments != null
+                        && otherMortalArguments.contains(scalar));
+            }
+            // Avoid allocating an index for an originally short argument list.
+            for (int i = 0, count = size(); i < count; i++) {
+                if (get(i) == scalar) return true;
+            }
+            return false;
+        }
+
+        private void invalidateOriginalMembership() {
+            originalMembership = false;
+            firstMortalArgument = null;
+            otherMortalArguments = null;
+        }
+
+        @Override
+        public RuntimeScalar set(int index, RuntimeScalar value) {
+            invalidateOriginalMembership();
+            return super.set(index, value);
+        }
+
+        @Override
+        public boolean add(RuntimeScalar value) {
+            invalidateOriginalMembership();
+            return super.add(value);
+        }
+
+        @Override
+        public void add(int index, RuntimeScalar value) {
+            invalidateOriginalMembership();
+            super.add(index, value);
+        }
+
+        @Override
+        public boolean addAll(Collection<? extends RuntimeScalar> values) {
+            invalidateOriginalMembership();
+            return super.addAll(values);
+        }
+
+        @Override
+        public boolean addAll(int index, Collection<? extends RuntimeScalar> values) {
+            invalidateOriginalMembership();
+            return super.addAll(index, values);
+        }
+
+        @Override
+        public RuntimeScalar remove(int index) {
+            invalidateOriginalMembership();
+            return super.remove(index);
+        }
+
+        @Override
+        public boolean remove(Object value) {
+            invalidateOriginalMembership();
+            return super.remove(value);
+        }
+
+        @Override
+        public RuntimeScalar removeFirst() {
+            invalidateOriginalMembership();
+            return super.removeFirst();
+        }
+
+        @Override
+        public RuntimeScalar removeLast() {
+            invalidateOriginalMembership();
+            return super.removeLast();
+        }
+
+        @Override
+        public void clear() {
+            invalidateOriginalMembership();
+            super.clear();
+        }
+
+        @Override
+        public boolean removeAll(Collection<?> values) {
+            invalidateOriginalMembership();
+            return super.removeAll(values);
+        }
+
+        @Override
+        public boolean retainAll(Collection<?> values) {
+            invalidateOriginalMembership();
+            return super.retainAll(values);
+        }
+
+        @Override
+        public boolean removeIf(java.util.function.Predicate<? super RuntimeScalar> filter) {
+            invalidateOriginalMembership();
+            return super.removeIf(filter);
+        }
+
+        @Override
+        public void replaceAll(java.util.function.UnaryOperator<RuntimeScalar> transform) {
+            invalidateOriginalMembership();
+            super.replaceAll(transform);
+        }
+
+        @Override
+        public void sort(Comparator<? super RuntimeScalar> comparator) {
+            invalidateOriginalMembership();
+            super.sort(comparator);
+        }
+
+        @Override
+        public List<RuntimeScalar> subList(int fromIndex, int toIndex) {
+            // ArrayList's view can change a cell without calling the root setter.
+            invalidateOriginalMembership();
+            return super.subList(fromIndex, toIndex);
         }
     }
 
@@ -3748,6 +3892,20 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         if (stack.isEmpty()) return false;
         List<RuntimeScalar> frame = stack.peek();
         return currentArgumentAliases(executionState, frame).contains(scalar);
+    }
+
+    /** Check whether an already marked mortal scalar is an original argument cell. */
+    static boolean isCurrentMortalArgumentAlias(RuntimeScalar scalar) {
+        if (PerlRuntime.currentOrNull() == null) return false;
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        List<RuntimeScalar> frame = state.pristineArgsStack.peek();
+        if (frame == null || frame.isEmpty()) return false;
+        if (frame instanceof ArgumentSnapshot snapshot && snapshot.originalMembership) {
+            if (snapshot.wide) return snapshot.containsOriginalMortal(scalar);
+            Set<RuntimeScalar> aliases = state.pristineArgsIdentityIndex.get(frame);
+            return aliases != null ? aliases.contains(scalar) : snapshot.containsOriginalMortal(scalar);
+        }
+        return currentArgumentAliases(state, frame).contains(scalar);
     }
 
     /** Identity token for the active argument frame containing {@code scalar}. */
