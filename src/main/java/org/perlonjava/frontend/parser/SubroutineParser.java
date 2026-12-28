@@ -1050,11 +1050,28 @@ public class SubroutineParser {
             if (arguments.getBooleanAnnotation("prototypeUnarySlashFollows")) {
                 call.setAnnotation("prototypeUnarySlashFollows", true);
             }
+            if (!isMethod && prototype == null && arguments.getIndex() > currentIndex
+                    && endsWithCallbackLiteral(arguments)) {
+                // A terminal callback in a data literal advances Perl's
+                // caller location to the token completing the argument list.
+                call.setAnnotation("callerLineTokenOverride", arguments.getIndex());
+            }
             return call;
         } finally {
             // Restore the previous subroutine context
             parser.ctx.symbolTable.setCurrentSubroutine(previousSubroutine);
         }
+    }
+
+    private static boolean endsWithCallbackLiteral(ListNode arguments) {
+        if (arguments.elements.isEmpty()) return false;
+        List<Node> elements = switch (arguments.elements.getLast()) {
+            case ArrayLiteralNode array -> array.elements;
+            case HashLiteralNode hash -> hash.elements;
+            default -> List.of();
+        };
+        return !elements.isEmpty() && elements.getLast() instanceof SubroutineNode callback
+                && callback.name == null && !callback.useTryCatch;
     }
 
     private static void throwNumberAfterBarewordDiagnostic(Parser parser, String subName,
