@@ -30,6 +30,37 @@ final class DeparseSource {
         }
     }
 
+    static void noteDiscardedCommaConstants(Parser parser, ListNode list) {
+        if (parser.baseLineNumber > 0 || list.elements.size() < 2) return;
+        for (Node operand : list.elements) {
+            if (operand instanceof StringNode literal
+                    && literal.getAnnotation(STRING_SPAN) instanceof TokenSpan span) {
+                String original = TokenUtils.toText(parser.tokens, span.start, span.end - 1);
+                CvOptree.clearSourceEdits(literal);
+                CvOptree.attachSourceEdits(literal,
+                        new CvOptree.TokenEdit(span.start, original, null, true));
+            }
+        }
+    }
+
+    static void noteEscapedDoubleQuotedLiteral(Parser parser, StringNode literal,
+                                               StringParser.ParsedString parsed, String operator) {
+        if (parser.baseLineNumber > 0) return;
+        String value = literal.value;
+        if (value.indexOf('"') < 0 || value.chars().noneMatch(DeparseSource::isEscapedWhitespace)
+                || value.chars().anyMatch(ch -> !isEscapedWhitespace(ch)
+                        && (ch < ' ' || ch > '~' || ch == '[' || ch == ']'
+                            || ch == '$' || ch == '@' || ch == '\\'))) return;
+        int start = operator.equals("qq") ? lastNonSpace(parser, parsed.index) : parsed.index;
+        if (!canRecord(parser, start, operator)) return;
+        String replacement = "qq[" + value.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + "]";
+        CvOptree.attachSourceEdits(literal, edit(parser, start, parsed.next, replacement));
+    }
+
+    private static boolean isEscapedWhitespace(int value) {
+        return value == '\n' || value == '\r' || value == '\t';
+    }
+
     static void noteAssignment(Parser parser, BinaryOperatorNode assignment, int operatorToken) {
         if (!canRecord(parser, operatorToken, "=")) return;
         int previous = lastNonSpace(parser, operatorToken);

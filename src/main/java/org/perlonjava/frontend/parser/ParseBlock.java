@@ -4,6 +4,7 @@ import org.perlonjava.app.cli.CompilerOptions;
 
 import org.perlonjava.frontend.astnode.AbstractNode;
 import org.perlonjava.frontend.astnode.BlockNode;
+import org.perlonjava.frontend.astnode.CompilerFlagNode;
 import org.perlonjava.frontend.astnode.LabelNode;
 import org.perlonjava.frontend.astnode.ListNode;
 import org.perlonjava.frontend.astnode.Node;
@@ -132,6 +133,7 @@ public class ParseBlock {
         // resets copline.
         boolean swallowedLookahead = false;
         int previousStatementStart = -1;
+        ListNode previousCommaStatement = null;
 
         // Get the current token without consuming it
         LexerToken token = peek(parser);
@@ -230,6 +232,14 @@ public class ParseBlock {
                 if (statement instanceof AbstractNode statementNode) {
                     DeparseSource.noteStatementBoundary(parser, statementNode,
                             previousStatementStart, statementStartIndex);
+                    if (!(statementNode instanceof CompilerFlagNode)
+                            && !statementNode.getBooleanAnnotation("compileTimeOnly")
+                            && !statementNode.getBooleanAnnotation("noReturnValue")) {
+                        if (previousCommaStatement != null) {
+                            DeparseSource.noteDiscardedCommaConstants(parser, previousCommaStatement);
+                        }
+                        previousCommaStatement = statementNode instanceof ListNode list ? list : null;
+                    }
                 }
                 statements.add(statement);
                 previousStatementStart = statementStartIndex;

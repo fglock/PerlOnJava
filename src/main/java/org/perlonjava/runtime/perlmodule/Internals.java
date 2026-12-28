@@ -1542,6 +1542,7 @@ public class Internals extends PerlModuleBase {
             for (CvOptree.SourceEdit edit : edits) {
                 RuntimeArray row = new RuntimeArray(new RuntimeScalar(edit.offset()),
                         new RuntimeScalar(edit.original()), new RuntimeScalar(edit.replacement()));
+                if (edit.discardedConstant()) row.elements.add(new RuntimeScalar(true));
                 group.elements.add(row.createReference());
             }
             result.elements.add(group.createReference());

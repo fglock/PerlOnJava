@@ -1482,6 +1482,7 @@ public class StringParser {
                         DeparseSource.noteStringSpan(parser, stringNode, rawStr);
                         recordDeparseStringLiteral(stringNode, rawStr);
                     }
+                    DeparseSource.noteEscapedDoubleQuotedLiteral(parser, stringNode, rawStr, operator);
                     return ConstantOverloadParser.wrapStringConstant(parser, stringNode,
                             rawStr.buffers.getFirst(), rawStr.index, "qq", "q",
                             parser.ctx.symbolTable.isStrictOptionEnabled(org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8)

@@ -32,10 +32,14 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
     public record CaptureSource(String name, int offset) {}
 
     /** A parser-confirmed replacement at an original source token. */
-    public record TokenEdit(int token, String original, String replacement) {}
+    public record TokenEdit(int token, String original, String replacement, boolean discardedConstant) {
+        public TokenEdit(int token, String original, String replacement) {
+            this(token, original, replacement, false);
+        }
+    }
 
     /** A source edit in the same character coordinates as a captured identifier. */
-    public record SourceEdit(int offset, String original, String replacement) {}
+    public record SourceEdit(int offset, String original, String replacement, boolean discardedConstant) {}
 
     /** Attach a replacement to the AST node that established its meaning. */
     public static void attachSourceEdits(AbstractNode node, TokenEdit... edits) {
@@ -161,7 +165,7 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
                 ArrayList<SourceEdit> resolved = new ArrayList<>(group.length);
                 for (TokenEdit edit : group) {
                     int offset = offsets[Arrays.binarySearch(tokens, edit.token())];
-                    resolved.add(new SourceEdit(offset, edit.original(), edit.replacement()));
+                    resolved.add(new SourceEdit(offset, edit.original(), edit.replacement(), edit.discardedConstant()));
                 }
                 groups.add(List.copyOf(resolved));
             }

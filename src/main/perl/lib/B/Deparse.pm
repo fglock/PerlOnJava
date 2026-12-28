@@ -30,7 +30,10 @@ sub new {
                     $opts{indent_size} = $1;
                     next;
                 }
-                next if $style =~ s/\Av[^.]*\.?//;
+                if ($style =~ s/\Av([^.]*)(?:\.|\z)//) {
+                    $opts{discarded_constant} = $1;
+                    next;
+                }
                 last;
             }
         }
@@ -88,7 +91,13 @@ sub coderef2text {
                 $offset < $runtime_offset || $offset + length($original) > $runtime_end
                     || substr($runtime_source, $offset, length($original)) ne $original
             } @$group;
-            push @edits, @$group;
+            for my $edit (@$group) {
+                if ($edit->[3]) {
+                    push @edits, [@$edit[0, 1], $self->{discarded_constant} // "'???'"];
+                } else {
+                    push @edits, $edit;
+                }
+            }
         }
         push @edits, $self->_capture_edits(
             $coderef, $runtime_source, $runtime_offset, $runtime_end)
