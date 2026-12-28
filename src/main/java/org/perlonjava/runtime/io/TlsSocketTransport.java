@@ -56,6 +56,10 @@ final class TlsSocketTransport {
         return established ? engine.getSession() : null;
     }
 
+    synchronized String applicationProtocol() {
+        return established ? engine.getApplicationProtocol() : null;
+    }
+
     synchronized int pending() {
         return plaintext.position();
     }

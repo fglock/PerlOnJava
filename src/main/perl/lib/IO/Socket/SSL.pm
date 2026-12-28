@@ -169,7 +169,7 @@ sub _upgrade {
     return unless IO::Socket::SSL::_init_ssl_engine(
         $self, $host, $port, $verify_mode, $opts->{SSL_ca_file},
         $opts->{SSL_ca_path}, $sni, $server, $cert, $key, $verify_scheme,
-        $opts->{SSL_version}, $ciphers, $opts->{SSL_honor_cipher_order}
+        $opts->{SSL_version}, $ciphers, $opts->{SSL_honor_cipher_order}, $opts->{SSL_alpn_protocols}
     );
     ${*$self}{_ssl_engine} = 1;
     return 1 if $deferred;
@@ -220,7 +220,7 @@ sub _start_blocking_client {
     # Call into Java XS to perform the SSL upgrade
     my $ok = IO::Socket::SSL::_start_ssl(
         $self, $host, $port, $verify_mode, $ca_file, $ca_path,
-        $ssl_opts->{SSL_version}, $ssl_opts->{SSL_cipher_list}
+        $ssl_opts->{SSL_version}, $ssl_opts->{SSL_cipher_list}, $ssl_opts->{SSL_alpn_protocols}
     );
 
     unless ($ok) {

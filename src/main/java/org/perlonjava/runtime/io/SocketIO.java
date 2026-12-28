@@ -420,6 +420,13 @@ public class SocketIO implements IOHandle {
         return socket instanceof SSLSocket sslSocket ? sslSocket.getSession() : null;
     }
 
+    public String tlsApplicationProtocol() {
+        if (tlsTransport != null) {
+            return tlsTransport.applicationProtocol();
+        }
+        return socket instanceof SSLSocket sslSocket ? sslSocket.getApplicationProtocol() : null;
+    }
+
     public void installTls(SSLEngine engine, String peerIdentity) throws IOException {
         installTls(engine, peerIdentity, false);
     }

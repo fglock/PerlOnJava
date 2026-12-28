@@ -12,11 +12,15 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Java XS backend for IO::Socket::SSL.
@@ -47,6 +51,7 @@ public class IOSocketSSL extends PerlModuleBase {
             mod.registerMethod("_stop_ssl", null);
             mod.registerMethod("_is_ssl", null);
             mod.registerMethod("_pending", null);
+            mod.registerMethod("alpn_selected", null);
             mod.registerMethod("can_client_sni", "");
             mod.registerMethod("can_server_sni", "");
             mod.registerMethod("can_alpn", "");
@@ -62,7 +67,7 @@ public class IOSocketSSL extends PerlModuleBase {
     }
 
     /**
-     * _start_ssl($glob, $host, $port, $verify_mode, $ssl_ca_file, $ssl_ca_path, $version, $ciphers)
+     * _start_ssl($glob, $host, $port, $verify_mode, $ssl_ca_file, $ssl_ca_path, $version, $ciphers, $alpn)
      * Upgrades an existing connected socket to SSL/TLS.
      * Returns 1 on success, sets $SSL_ERROR and returns 0 on failure.
      */
@@ -76,6 +81,7 @@ public class IOSocketSSL extends PerlModuleBase {
             String caPath = args.size() > 5 && args.get(5).getDefinedBoolean() ? args.get(5).toString() : null;
             String version = args.size() > 6 ? optionalString(args.get(6)) : null;
             String cipherList = args.size() > 7 ? optionalString(args.get(7)) : null;
+            String[] alpn = args.size() > 8 ? applicationProtocols(args.get(8)) : new String[0];
 
             // Get the SocketIO from the glob
             SocketIO socketIO = getSocketIO(selfScalar);
@@ -113,6 +119,7 @@ public class IOSocketSSL extends PerlModuleBase {
                 params.setEndpointIdentificationAlgorithm("HTTPS");
             }
             TlsOptions.apply(params, version, cipherList);
+            params.setApplicationProtocols(alpn);
             sslSocket.setSSLParameters(params);
             sslSocket.startHandshake();
 
@@ -157,6 +164,7 @@ public class IOSocketSSL extends PerlModuleBase {
             String version = optionalString(args.get(11));
             String cipherList = optionalString(args.get(12));
             RuntimeScalar honorCipherOrder = args.get(13);
+            String[] alpn = applicationProtocols(args.get(14));
             if (key == null) {
                 key = cert;
             }
@@ -219,13 +227,43 @@ public class IOSocketSSL extends PerlModuleBase {
             if (server && (cipherList != null || honorCipherOrder.getDefinedBoolean())) {
                 params.setUseCipherSuitesOrder(!honorCipherOrder.getDefinedBoolean() || honorCipherOrder.getBoolean());
             }
+            params.setApplicationProtocols(alpn);
             engine.setSSLParameters(params);
+            if (server && alpn.length > 0) {
+                Set<String> supported = new HashSet<>(Arrays.asList(alpn));
+                // Perl's Net::SSLeay selector follows the client's offer order.
+                engine.setHandshakeApplicationProtocolSelector((peer, offered) ->
+                        offered.stream().filter(supported::contains).findFirst().orElse(""));
+            }
             socket.installTls(engine, separatePeerIdentity, ipCommonName);
             return new RuntimeScalar(1).getList();
         } catch (Exception e) {
             setSSLError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
             return new RuntimeScalar(0).getList();
         }
+    }
+
+    private static String[] applicationProtocols(RuntimeScalar option) throws SSLException {
+        RuntimeScalar value = RuntimeScalar.dereferenceAndFetchOnce(option);
+        if (!value.getDefinedBoolean()) {
+            return new String[0];
+        }
+        if (!(value.value instanceof RuntimeArray protocols)) {
+            throw new SSLException("SSL_alpn_protocols must be an array reference");
+        }
+        String[] result = new String[protocols.size()];
+        for (int i = 0; i < result.length; i++) {
+            RuntimeScalar protocol = RuntimeScalar.dereferenceAndFetchOnce(protocols.get(i));
+            String name = protocol.toString();
+            if (Utf8.isUtf8(protocol)) {
+                name = new String(name.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
+            }
+            if (name.isEmpty() || name.length() > 255) {
+                throw new SSLException("Each SSL_alpn_protocols identifier must contain one to 255 bytes");
+            }
+            result[i] = name;
+        }
+        return result;
     }
 
     private static boolean allowsIpCommonName(String host, String scheme) {
@@ -422,6 +460,15 @@ public class IOSocketSSL extends PerlModuleBase {
 
     public static RuntimeList can_server_sni(RuntimeArray args, int ctx) {
         return new RuntimeScalar(1).getList();
+    }
+
+    public static RuntimeList alpn_selected(RuntimeArray args, int ctx) {
+        SocketIO socket = getSocketIO(args.get(0));
+        String protocol = socket == null ? null : socket.tlsApplicationProtocol();
+        if (protocol == null || protocol.isEmpty()) {
+            return new RuntimeScalar().getList();
+        }
+        return new RuntimeScalar(protocol.getBytes(StandardCharsets.ISO_8859_1)).getList();
     }
 
     public static RuntimeList can_alpn(RuntimeArray args, int ctx) {
