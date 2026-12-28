@@ -833,14 +833,25 @@ public class XMLParserExpat extends PerlModuleBase {
     public static RuntimeList ParseDone(RuntimeArray args, int ctx) {
         ParserState state = getState(args.get(0));
 
-        if (state.partialBuffer == null) {
+        if (state.partialBuffer == null && state.inputBytes != null) {
             return scalarTrue.getList();
         }
 
+        String xml = state.partialBuffer == null ? "" : state.partialBuffer.toString();
+        state.partialBuffer = null;
+        state.partialMode = false;
+        if (xml.isEmpty()) {
+            state.partialIsByteString = false;
+            state.currentLine = 1;
+            state.currentColumn = 0;
+            state.currentByteIndex = 0;
+            state.currentByteCount = 0;
+            state.errorMessage = "\nno element found at line 1, column 0, byte 0";
+            state.selfRef.hashDeref().put("ErrorMessage", new RuntimeScalar(state.errorMessage));
+            return scalarZero.getList();
+        }
+
         try {
-            String xml = state.partialBuffer.toString();
-            state.partialBuffer = null;
-            state.partialMode = false;
             // Use ISO_8859_1 if any chunk was BYTE_STRING to avoid double-encoding
             byte[] xmlBytes = state.partialIsByteString
                     ? xml.getBytes(StandardCharsets.ISO_8859_1)
