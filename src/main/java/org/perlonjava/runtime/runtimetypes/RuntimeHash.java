@@ -2,6 +2,7 @@ package org.perlonjava.runtime.runtimetypes;
 
 import org.perlonjava.backend.bytecode.FutureAsyncAwaitRuntime;
 import org.perlonjava.runtime.operators.WarnDie;
+import org.perlonjava.runtime.perlmodule.Autovivification;
 
 import java.util.*;
 
@@ -2585,6 +2586,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         resetIterator();
 
         if (ctx == RuntimeContextType.SCALAR) {
+            vivifyForKeys();
             // In scalar context, return the key count without materializing the key list.
             // For tied hashes, we must iterate to count keys - don't use size() which
             // would call the SCALAR method. keys() in scalar context should count keys
@@ -2599,6 +2601,18 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
             return new RuntimeScalar(this.size());
         }
         return keys();
+    }
+
+    @Override
+    public RuntimeScalar keysBoolean() {
+        vivifyForKeys();
+        return scalar();
+    }
+
+    private void vivifyForKeys() {
+        if (type == AUTOVIVIFY_HASH && !Autovivification.suppresses(Autovivification.FETCH)) {
+            AutovivificationHash.vivify(this);
+        }
     }
 
     /**

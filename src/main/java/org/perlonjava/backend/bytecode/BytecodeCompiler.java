@@ -7353,6 +7353,7 @@ public class BytecodeCompiler implements Visitor {
             emit(packageIdx);
             emit(node.getBooleanAnnotation("autovivificationHashSliceStore") ? 1 : 0);
         } else if (isStrictRefsEnabled() && (node.getBooleanAnnotation("callArgumentHashDereference")
+                || node.getBooleanAnnotation("keysBooleanHashDereference")
                 || isLvalueSubroutineResultContext()
                 || currentCallContext == RuntimeContextType.LVALUE
                 || currentCallContext == RuntimeContextType.LVALUE_LIST)) {

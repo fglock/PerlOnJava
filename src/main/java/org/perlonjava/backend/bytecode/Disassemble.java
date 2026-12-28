@@ -1326,7 +1326,9 @@ public class Disassemble {
                     case Opcodes.HASH_KEYS_SCALAR:
                         rd = interpretedCode.bytecode[pc++];
                         int hashKeysScalarReg = interpretedCode.bytecode[pc++];
-                        sb.append("HASH_KEYS_SCALAR r").append(rd).append(" = scalar keys(r")
+                        boolean booleanKeys = interpretedCode.bytecode[pc++] != 0;
+                        sb.append("HASH_KEYS_SCALAR r").append(rd)
+                                .append(booleanKeys ? " = boolean keys(r" : " = scalar keys(r")
                                 .append(hashKeysScalarReg).append(")\n");
                         break;
                     case Opcodes.HASH_VALUES:

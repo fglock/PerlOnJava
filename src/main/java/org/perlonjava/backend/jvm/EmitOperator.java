@@ -1808,7 +1808,7 @@ public class EmitOperator {
             keys.operand.accept(emitterVisitor.with(RuntimeContextType.LIST));
             emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
                     "org/perlonjava/runtime/runtimetypes/RuntimeBase",
-                    "scalar", "()Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
+                    "keysBoolean", "()Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
             emitOperatorWithKey("not", node, emitterVisitor);
             return;
         }

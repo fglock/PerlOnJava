@@ -2967,6 +2967,11 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
         return list;
     }
 
+    /** Return the scalar value used when {@code keys} is tested for truth. */
+    public RuntimeScalar keysBoolean() {
+        return scalar();
+    }
+
     /**
      * Retrieves the result of values() as a RuntimeArray instance.
      *
