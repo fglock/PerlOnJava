@@ -2145,7 +2145,7 @@ public class CompileOperator {
             bc.emitReg(messageReg);
             bc.emitReg(locationReg);
         }
-        lengthOperand.accept(bc);
+        bc.compileNode(lengthOperand, -1, RuntimeContextType.SCALAR);
         int stringReg = bc.lastResultReg;
         int rd = bc.allocateOutputRegister(); bc.emit(bc.isBytesEnabled() ? Opcodes.LENGTH_BYTES : Opcodes.LENGTH_OP); bc.emitReg(rd); bc.emitReg(stringReg);
         bc.lastResultReg = rd;
