@@ -73,6 +73,7 @@ public class Internals extends PerlModuleBase {
             internals.registerMethod("jperl_eval_backend_stop", "jperlEvalBackendStop", "");
             internals.registerMethod("jperl_cv_forward_reference_package", "jperlCvForwardReferencePackage", "$");
             internals.registerMethod("jperl_cv_deparse_info", "jperlCvDeparseInfo", "$");
+            internals.registerMethod("jperl_cv_capture_sources", "jperlCvCaptureSources", "$");
             internals.registerMethod("jperl_cv_is_constant", "jperlCvIsConstant", "$");
             internals.registerMethod("jperl_cv_is_lexical_sub", "jperlCvIsLexicalSub", "$");
             internals.registerMethod("jperl_is_anonymous_stash", "jperlIsAnonymousStash", "$");
@@ -1429,6 +1430,18 @@ public class Internals extends PerlModuleBase {
                 : new RuntimeScalar();
         return new RuntimeList(source, new RuntimeScalar(code.deparseFlags),
                 new RuntimeScalar(code.deparseSourceOffset), new RuntimeScalar(code.deparseSourceEnd));
+    }
+
+    public static RuntimeList jperlCvCaptureSources(RuntimeArray args, int ctx) {
+        if (args.isEmpty() || !(args.get(0).value instanceof RuntimeCode code) || code.cvOptree == null) {
+            return new RuntimeList();
+        }
+        RuntimeList result = new RuntimeList();
+        for (CvOptree.CaptureSource source : code.cvOptree.captureSources()) {
+            RuntimeArray row = new RuntimeArray(new RuntimeScalar(source.name()), new RuntimeScalar(source.offset()));
+            result.elements.add(row.createReference());
+        }
+        return result;
     }
 
     /**

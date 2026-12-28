@@ -62,6 +62,12 @@ sub coderef2text {
     # still retains an exact source span for them.
     my ($runtime_source, $runtime_flags, $runtime_offset, $runtime_end)
         = _runtime_deparse_info($coderef);
+    if (defined $runtime_source && defined $runtime_offset && defined $runtime_end
+            && $runtime_offset >= 0 && $runtime_end > $runtime_offset
+            && $self->can('padname') != \&padname) {
+        ($runtime_source, $runtime_end) = $self->_rename_captures(
+            $coderef, $runtime_source, $runtime_offset, $runtime_end);
+    }
     my $runtime_format_flags = $self->{ambient_pragmas} ? 0 : $runtime_flags;
     my $runtime_span = _extract_runtime_source_span(
         $runtime_source, $runtime_flags, $runtime_offset, $runtime_end,
@@ -81,6 +87,41 @@ sub coderef2text {
     # Fallback: return a placeholder
     # In real Perl, B::Deparse would decompile the optree
     return '{ "DUMMY" }';
+}
+
+sub padname_sv {
+    my ($self, $index) = @_;
+    return $self->{curcv}->PADLIST->ARRAYelt(0)->ARRAYelt($index);
+}
+
+sub padname {
+    my ($self, $index) = @_;
+    return $self->padname_sv($index)->PVX;
+}
+
+sub _rename_captures {
+    my ($self, $coderef, $source, $start, $end) = @_;
+    my @occurrences = Internals::jperl_cv_capture_sources($coderef);
+    return ($source, $end) unless @occurrences;
+    require B;
+    require PadWalker;
+    local $self->{curcv} = B::svref_2object($coderef);
+    my (undef, $captures) = PadWalker::closed_over($coderef);
+    my $names = $self->{curcv}->PADLIST->ARRAYelt(0);
+    my %index = map { $names->ARRAYelt($_)->PVX => $_ } keys %$captures;
+    my %visited;
+    for my $occurrence (sort { $b->[1] <=> $a->[1] } @occurrences) {
+        my ($lexical, $offset) = @$occurrence;
+        next if $visited{$offset}++ || !exists $index{$lexical} || $offset < $start || $offset >= $end;
+        my $name = substr($lexical, 1);
+        next unless substr($source, $offset, length($name)) eq $name;
+        my $renamed = $self->padname($index{$lexical});
+        next unless defined $renamed && substr($renamed, 0, 1) eq substr($lexical, 0, 1);
+        $renamed = substr($renamed, 1);
+        substr($source, $offset, length($name), $renamed);
+        $end += length($renamed) - length($name);
+    }
+    return ($source, $end);
 }
 
 sub _extract_runtime_source_span {

@@ -11,7 +11,8 @@ import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** A structural projection of a compiled CV's Perl operations, shared by both backends. */
-public record CvOptree(List<Operation> operations, int start, boolean linear, long identityBase) {
+public record CvOptree(List<Operation> operations, int start, boolean linear, long identityBase,
+                       List<CaptureSource> captureSources) {
     private static final AtomicLong NEXT_IDENTITY = new AtomicLong();
     private static final Map<Class<?>, CvOptree> COMPILED_TREES =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -19,6 +20,12 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
     /** Links are one-based indices in the tree. Zero denotes the missing operation. */
     public record Operation(String name, String lexical, int privateFlags, int first,
                             int sibling, int next, int other, String file, int line) {}
+
+    /** Source coordinates of a parsed identifier and its resolved lexical declaration. */
+    public record LexicalOccurrence(String name, int token, int offsetInToken, int declarationToken) {}
+
+    /** Character offset of a capture name within the source of the compiled CV. */
+    public record CaptureSource(String name, int offset) {}
 
     public static CvOptree fromBody(Node body, ErrorMessageUtil locations) {
         return body == null ? null : new Projector(locations).project(body, "leavesub");
@@ -44,22 +51,25 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
     private static final class Projector {
         private final ArrayList<Operation> operations = new ArrayList<>();
         private final ArrayList<Integer> evaluationOrder = new ArrayList<>();
+        private final ArrayList<CaptureSource> captureSources = new ArrayList<>();
         private final ErrorMessageUtil locations;
         private boolean branching;
         private boolean unsupportedFlow;
+        private int bodyToken;
 
         private Projector(ErrorMessageUtil locations) {
             this.locations = locations;
         }
 
         private CvOptree project(Node body, String root) {
+            bodyToken = body.getIndex();
             int rootIndex = add(root, null, 0, body, List.of(body));
             // Some control operations have no projected execution links yet.
             // Leave their CV's structural tree available without guessing.
             int start = unsupportedFlow ? evaluationOrder.getFirst() : link(rootIndex, 0);
 
             return new CvOptree(List.copyOf(operations), start, !branching,
-                    NEXT_IDENTITY.getAndAdd(operations.size() + 1L));
+                    NEXT_IDENTITY.getAndAdd(operations.size() + 1L), List.copyOf(captureSources));
         }
 
         private int emit(Node node, int privateFlags) {
@@ -106,6 +116,7 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
         }
 
         private int emitUnary(OperatorNode op, int privateFlags) {
+            if (privateFlags == 0) noteCaptureSource(op);
             if ((op.operator.equals("my") || op.operator.equals("state")) && op.operand != null) {
                 return emit(op.operand, 128);
             }
@@ -129,6 +140,15 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
             };
             return add(name, null, privateFlags, op,
                     op.operand == null ? List.of() : List.of(op.operand));
+        }
+
+        private void noteCaptureSource(OperatorNode op) {
+            if (locations == null || !(op.getAnnotation("lexicalSource") instanceof LexicalOccurrence source)
+                    || source.declarationToken >= bodyToken || source.token < bodyToken) return;
+            int start = locations.getSourceOffset(source.token);
+            if (start >= 0) {
+                captureSources.add(new CaptureSource(source.name, start + source.offsetInToken));
+            }
         }
 
         private int emitList(ListNode list, int privateFlags) {
@@ -168,6 +188,7 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
                     && op.right != null) {
                 int index = reserve();
                 String lexical = (name.equals("aelem") ? "@" : "%") + identifier.name;
+                noteCaptureSource(variable);
                 int aggregate = add("variable", lexical, 0, variable, List.of());
                 return complete(index, name, null, 0, op, List.of(aggregate, emit(op.right, 0)));
             }

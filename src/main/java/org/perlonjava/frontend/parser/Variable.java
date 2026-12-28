@@ -2,6 +2,7 @@ package org.perlonjava.frontend.parser;
 
 import org.perlonjava.app.cli.CompilerOptions;
 
+import org.perlonjava.frontend.analysis.CvOptree;
 import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.frontend.lexer.LexerToken;
 import org.perlonjava.frontend.lexer.LexerTokenType;
@@ -366,6 +367,9 @@ public class Variable {
             // Normal variable: create a simple variable reference node
             OperatorNode result = new OperatorNode(sigil,
                     new IdentifierNode(varName, parser.tokenIndex), parser.tokenIndex);
+            if (parser.baseLineNumber <= 0) {
+                attachLexicalSource(parser, result, sigil, varName, nextNonWsIndex, 0);
+            }
             SymbolTable.SymbolEntry ourBinding = parser.ctx.symbolTable.getSymbolEntry(sigil + varName);
             if (ourBinding != null && "our".equals(ourBinding.decl())) {
                 // Preserve the package alias on a parsed `our` reference. Some
@@ -397,6 +401,27 @@ public class Variable {
             checkStrictVarsAtParseTime(parser, "$", identifier.name, false);
         }
         return new OperatorNode(sigil, operand, parser.tokenIndex);
+    }
+
+    static void attachLexicalSource(Parser parser, OperatorNode node, String sigil, String name,
+                                    int sourceToken, int offsetInToken) {
+        if (name.isEmpty() || sourceToken < 0 || name.contains("::")) return;
+        String padSigil = sigil;
+        int nextIndex = Whitespace.skipWhitespace(parser, parser.tokenIndex, parser.tokens);
+        String next = nextIndex < parser.tokens.size() ? parser.tokens.get(nextIndex).text : "";
+        if (sigil.equals("$#") || sigil.equals("$") && next.equals("[")) {
+            padSigil = "@";
+        } else if ((sigil.equals("$") || sigil.equals("@")) && next.equals("{")) {
+            padSigil = "%";
+        }
+        if (!(padSigil.equals("$") || padSigil.equals("@") || padSigil.equals("%"))) return;
+        String lexical = padSigil + name;
+        SymbolTable.SymbolEntry binding = parser.ctx.symbolTable.getSymbolEntry(lexical);
+        if (binding != null && binding.ast() != null
+                && ("my".equals(binding.decl()) || "state".equals(binding.decl()))) {
+            node.setAnnotation("lexicalSource", new CvOptree.LexicalOccurrence(
+                    lexical, sourceToken, offsetInToken, binding.ast().getIndex()));
+        }
     }
 
     private static SymbolTable.SymbolEntry getLexicalExportEntry(Parser parser, String sigil, String varName) {

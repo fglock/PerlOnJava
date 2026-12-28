@@ -761,7 +761,14 @@ public abstract class StringSegmentParser {
                 }
             }
 
-            return new OperatorNode(sigil, new IdentifierNode(identifier, tokenIndex), tokenIndex);
+            OperatorNode variable = new OperatorNode(sigil, new IdentifierNode(identifier, tokenIndex), tokenIndex);
+            if (!isRegex && !isRegexReplacement) {
+                int offsetInQuote = 0;
+                for (int i = 0; i < startIndex; i++) offsetInQuote += parser.tokens.get(i).text.length();
+                Variable.attachLexicalSource(parser, variable, sigil, identifier,
+                        originalTokenOffset, offsetInQuote);
+            }
+            return variable;
         } else {
             // No identifier found after sigil
             // Check if we're at end of string for $ sigil
