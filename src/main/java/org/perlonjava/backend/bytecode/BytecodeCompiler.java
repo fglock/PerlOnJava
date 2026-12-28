@@ -607,6 +607,7 @@ public class BytecodeCompiler implements Visitor {
     boolean isInsideForeach() { return foreachCompileDepth > 0; }
     // Token index tracking for error reporting
     private final TreeMap<Integer, Integer> pcToTokenIndex = new TreeMap<>();
+    private final Map<Integer, Integer> callOperationTokens = new HashMap<>();
     int currentTokenIndex = -1;  // Track current token for error reporting
     // Perl attributes calls inside boolean short-circuit expressions to the
     // outermost expression's first line.
@@ -1961,6 +1962,7 @@ public class BytecodeCompiler implements Visitor {
                 evalSitePragmaFlags.isEmpty() ? null : evalSitePragmaFlags,
                 warningBitsString
         );
+        code.callOperationTokens = Map.copyOf(callOperationTokens);
         Map<Integer, java.util.List<String>> lexicalNames = new LinkedHashMap<>();
         for (Map.Entry<Integer, java.util.LinkedHashSet<String>> entry
                 : myScalarNamesByRegister.entrySet()) {
@@ -7788,6 +7790,15 @@ public class BytecodeCompiler implements Visitor {
         int pc = bytecodeSize;
         pcToTokenIndex.put(pc, tokenIndex);
         emitRaw(opcode);
+    }
+
+    void emitCallWithToken(short opcode, int lineToken, int operationToken) {
+        if (operationToken > 0) callOperationTokens.put(bytecodeSize, operationToken);
+        if (lineToken > 0) {
+            emitWithToken(opcode, lineToken);
+        } else {
+            emit(opcode);
+        }
     }
 
     void emit(int value) {

@@ -11913,6 +11913,39 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return null;
     }
 
+    public record CallerOperations(RuntimeCode owner, int statement, int resume) {}
+
+    /** Get the actual source call and continuation for a visible Perl frame. */
+    public static CallerOperations callerOperations(int level) {
+        if (level < 0) return null;
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        Iterator<RuntimeCode> codes = state.activeCodeStack.iterator();
+        Iterator<CallerStack.CallerInfo> sites = state.activeCodeCallSites.iterator();
+        RuntimeCode previous = null;
+        int visible = -1;
+        int operationToken = -1;
+        while (codes.hasNext() && sites.hasNext()) {
+            RuntimeCode code = codes.next();
+            CallerStack.CallerInfo site = sites.next();
+            if (isCompilerWrapperPair(code, previous)) {
+                if (visible == level && operationToken < 0) operationToken = site.operationToken();
+                continue;
+            }
+            previous = code;
+            if (code.isBuiltin || code.isMapGrepBlock) continue;
+            if (++visible == level) {
+                operationToken = site.operationToken();
+            } else if (visible == level + 1) {
+                if (operationToken < 0 || code.cvOptree == null) return null;
+                CvOptree.CallSite callSite = code.cvOptree.callSites().get(operationToken);
+                if (callSite == null || callSite.entersub() == 0) return null;
+                int next = code.cvOptree.operations().get(callSite.entersub() - 1).next();
+                return new CallerOperations(code, callSite.statement(), next);
+            }
+        }
+        return null;
+    }
+
     private static boolean isExecutingBeginCallSite(int logicalFrame) {
         CallerStack.CallerInfo site = activeCallerSiteAt(logicalFrame);
         return site != null && SpecialBlockParser.isExecutingBeginCallSite(
@@ -13435,6 +13468,15 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                               RuntimeBase[] args, int callContext,
                                               String callerPackage, String callerFile,
                                               int callerLine, ExecutionRuntimeState executionState) {
+        return applyAtLocation(runtimeScalar, subroutineName, args, callContext,
+                callerPackage, callerFile, callerLine, -1, executionState);
+    }
+
+    public static RuntimeList applyAtLocation(RuntimeScalar runtimeScalar, String subroutineName,
+                                              RuntimeBase[] args, int callContext,
+                                              String callerPackage, String callerFile,
+                                              int callerLine, int operationToken,
+                                              ExecutionRuntimeState executionState) {
         CallArguments stagedArguments = args.length == 0
                 ? executionState.recycledEmptyCallArguments : null;
         if (stagedArguments == null) {
@@ -13449,7 +13491,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 stagedArguments.add(arg);
             }
             RuntimeList result = applyAtLocation(runtimeScalar, subroutineName, stagedArguments,
-                    callContext, callerPackage, callerFile, callerLine, executionState);
+                    callContext, callerPackage, callerFile, callerLine, operationToken, executionState);
             completed = true;
             return result;
         } finally {
@@ -13473,9 +13515,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                               CallArguments args, int callContext,
                                               String callerPackage, String callerFile,
                                               int callerLine, ExecutionRuntimeState executionState) {
+        return applyAtLocation(runtimeScalar, subroutineName, args, callContext,
+                callerPackage, callerFile, callerLine, -1, executionState);
+    }
+
+    public static RuntimeList applyAtLocation(RuntimeScalar runtimeScalar, String subroutineName,
+                                              CallArguments args, int callContext,
+                                              String callerPackage, String callerFile,
+                                              int callerLine, int operationToken,
+                                              ExecutionRuntimeState executionState) {
         String pkg = callerPackage == null ? "main" : callerPackage;
         CallerStack.CallerInfo directCallSite =
-                new CallerStack.CallerInfo(pkg, callerFile, callerLine);
+                new CallerStack.CallerInfo(pkg, callerFile, callerLine, operationToken);
         executionState.pendingDirectCallSites.push(directCallSite);
         RuntimeScalar resolved = resolveDirectCallTarget(runtimeScalar, subroutineName);
         RuntimeScalar target = resolved;

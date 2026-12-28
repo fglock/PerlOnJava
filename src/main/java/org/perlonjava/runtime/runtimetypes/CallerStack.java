@@ -150,17 +150,9 @@ public class CallerStack {
      * Each frame contains the source location information including package,
      * file and line number where the call originated.
      */
-    public record CallerInfo(String packageName, String filename, int line) {
-        /**
-         * Creates a CallerInfo frame with source location details.
-         * The canonical constructor is used since no additional validation
-         * or processing is needed for the parameters.
-         *
-         * @param packageName The fully qualified package name of the calling code
-         * @param filename    The source file name containing the call
-         * @param line        The source line number of the call
-         */
-        public CallerInfo {
+    public record CallerInfo(String packageName, String filename, int line, int operationToken) {
+        public CallerInfo(String packageName, String filename, int line) {
+            this(packageName, filename, line, -1);
         }
 
         @Override

@@ -4724,6 +4724,11 @@ public class BytecodeInterpreter {
         final String lazyPkg = currentPackageScalar.toString();
         final int lazyPc = callSitePc;
         CallerStack.pushLazy(lazyPkg, () -> getCallSiteInfo(code, lazyPc, lazyPkg));
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        Integer operationToken = code.callOperationTokens.get(callSitePc);
+        CallerStack.CallerInfo operationSite = operationToken == null ? null
+                : new CallerStack.CallerInfo(null, null, 0, operationToken);
+        if (operationSite != null) state.pendingDirectCallSites.push(operationSite);
         RuntimeList result;
         try {
             // Route interpreted code through RuntimeCode.apply too. Its wrapper
@@ -4744,6 +4749,9 @@ public class BytecodeInterpreter {
             result = RuntimeCode.resolveTailCalls(result, context);
         } finally {
             CallerStack.pop();
+            if (operationSite != null && state.pendingDirectCallSites.peek() == operationSite) {
+                state.pendingDirectCallSites.pop();
+            }
             if (shareArgs && stagedArgs != null) {
                 // `&$code` passes the caller's @_; the staged argument frame is
                 // never handed to the callee, so retire it here instead of leaving

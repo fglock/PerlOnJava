@@ -5,6 +5,7 @@ import org.perlonjava.runtime.runtimetypes.ErrorMessageUtil;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -12,7 +13,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /** A structural projection of a compiled CV's Perl operations, shared by both backends. */
 public record CvOptree(List<Operation> operations, int start, boolean linear, long identityBase,
-                       List<CaptureSource> captureSources) {
+                       List<CaptureSource> captureSources, Map<Integer, CallSite> callSites) {
     private static final AtomicLong NEXT_IDENTITY = new AtomicLong();
     private static final Map<Class<?>, CvOptree> COMPILED_TREES =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -26,6 +27,9 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
 
     /** Character offset of a capture name within the source of the compiled CV. */
     public record CaptureSource(String name, int offset) {}
+
+    /** Statement COP and entersub indices for a source-level call. */
+    public record CallSite(int statement, int entersub) {}
 
     public static CvOptree fromBody(Node body, ErrorMessageUtil locations) {
         return body == null ? null : new Projector(locations).project(body, "leavesub");
@@ -52,10 +56,12 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
         private final ArrayList<Operation> operations = new ArrayList<>();
         private final ArrayList<Integer> evaluationOrder = new ArrayList<>();
         private final ArrayList<CaptureSource> captureSources = new ArrayList<>();
+        private final Map<Integer, CallSite> callSites = new HashMap<>();
         private final ErrorMessageUtil locations;
         private boolean branching;
         private boolean unsupportedFlow;
         private int bodyToken;
+        private int statementCop;
 
         private Projector(ErrorMessageUtil locations) {
             this.locations = locations;
@@ -69,7 +75,7 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
             int start = unsupportedFlow ? evaluationOrder.getFirst() : link(rootIndex, 0);
 
             return new CvOptree(List.copyOf(operations), start, !branching,
-                    NEXT_IDENTITY.getAndAdd(operations.size() + 1L), List.copyOf(captureSources));
+                    NEXT_IDENTITY.getAndAdd(operations.size() + 1L), List.copyOf(captureSources), Map.copyOf(callSites));
         }
 
         private int emit(Node node, int privateFlags) {
@@ -101,6 +107,7 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
         private int emitBlock(BlockNode block) {
             int index = reserve();
             ArrayList<Integer> children = new ArrayList<>();
+            int containingCop = statementCop;
             for (Node child : block.elements) {
                 if (child == null || child instanceof CompilerFlagNode
                         || child instanceof AbstractNode statement && statement.getBooleanAnnotation("compileTimeOnly")) {
@@ -108,10 +115,12 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
                 }
                 if (!(child instanceof OperatorNode operator && operator.operator.equals("package"))
                         && !(child instanceof AbstractNode statement && statement.getBooleanAnnotation("skipDebug"))) {
-                    children.add(add("nextstate", null, 0, child, List.of()));
+                    statementCop = add("nextstate", null, 0, child, List.of());
+                    children.add(statementCop);
                 }
                 children.add(emit(child, 0));
             }
+            statementCop = containingCop;
             return complete(index, "lineseq", null, 0, block, children);
         }
 
@@ -161,6 +170,10 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
         }
 
         private int emitBinary(BinaryOperatorNode op) {
+            if (op.operator.equals("(") || op.operator.equals("()")
+                    || op.operator.equals("->") && op.right instanceof ListNode) {
+                return emitCall(op);
+            }
             String name = switch (op.operator) {
                 case "+" -> "add";
                 case "-" -> "subtract";
@@ -170,7 +183,6 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
                 case "**" -> "pow";
                 case "." -> "concat";
                 case "=" -> "sassign";
-                case "(" -> "entersub";
                 case "[" -> "aelem";
                 case "{" -> "helem";
                 case "&&", "and" -> "and";
@@ -194,6 +206,30 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
             }
             return add(name, null, 0, op, name.equals("sassign")
                     ? nonNull(op.right, op.left) : nonNull(op.left, op.right));
+        }
+
+        private int emitCall(BinaryOperatorNode op) {
+            int index = reserve();
+            ArrayList<Integer> children = new ArrayList<>();
+            children.add(add("pushmark", null, 0, op, List.of()));
+            if (op.right instanceof ListNode arguments) {
+                for (Node argument : arguments.elements) {
+                    if (argument != null) children.add(emit(argument, 0));
+                }
+            } else if (op.right != null) {
+                children.add(emit(op.right, 0));
+            }
+            if (op.left instanceof OperatorNode target && target.operator.equals("&")
+                    && target.operand instanceof IdentifierNode) {
+                children.add(add("gv", null, 0, target, List.of()));
+            } else if (op.left != null) {
+                children.add(emit(op.left, 0));
+            }
+            if (op.getIndex() > 0) {
+                callSites.merge(op.getIndex(), new CallSite(statementCop, index),
+                        (first, duplicate) -> new CallSite(0, 0));
+            }
+            return complete(index, "entersub", null, 0, op, children);
         }
 
         private int emitIf(IfNode branch) {
