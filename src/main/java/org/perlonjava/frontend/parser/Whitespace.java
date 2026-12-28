@@ -78,6 +78,7 @@ public class Whitespace {
                         while (tokenIndex < tokens.size()
                                 && !(tokens.get(tokenIndex).type == LexerTokenType.NEWLINE
                                 && "\n".equals(tokens.get(tokenIndex).text))) {
+                            if (tokens == parser.tokens) SourceByteUtf8.validateToken(parser, tokenIndex);
                             tokenIndex++;
                         }
                     } else if (token.text == "="

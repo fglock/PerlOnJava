@@ -91,7 +91,6 @@ public class StatementResolver {
      * @return A Node representing the parsed statement.
      */
     public static Node parseStatement(Parser parser, String label) {
-        parser.validateRemainingByteSourceUtf8();
         int currentIndex = parser.tokenIndex;
         LexerToken token = peek(parser);
         validateFunctionParametersHint(parser, currentIndex);

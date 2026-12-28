@@ -308,7 +308,7 @@ public class PerlLanguageProvider {
         // Create the AST
         // Create an instance of ErrorMessageUtil with the file name and token list
         ctx.errorUtil = new ErrorMessageUtil(ctx.compilerOptions.fileName, tokens);
-        Parser parser = new Parser(ctx, tokens); // Parse the tokens
+        Parser parser = new Parser(ctx, tokens, compilerOptions.sourceHasMalformedUtf8Bytes); // Parse the tokens
         parser.isTopLevelScript = isTopLevelScript;
 
         // Create placeholder DATA filehandle early so it's available during BEGIN block execution
@@ -1226,7 +1226,7 @@ public class PerlLanguageProvider {
 
         // Parse
         ctx.errorUtil = new ErrorMessageUtil(ctx.compilerOptions.fileName, tokens);
-        Parser parser = new Parser(ctx, tokens);
+        Parser parser = new Parser(ctx, tokens, compilerOptions.sourceHasMalformedUtf8Bytes);
         parser.isTopLevelScript = false;  // Not top-level for compiled script
         Node ast = parser.parse();
 

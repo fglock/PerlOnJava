@@ -28,6 +28,7 @@ public class ParseHeredoc {
         }
         OperatorNode node = new OperatorNode("HEREDOC", null, parser.tokenIndex);
         node.setAnnotation("indent", indent);
+        if (SourceByteUtf8.isActive(parser)) node.setAnnotation("heredocByteSourceUtf8", true);
 
         LexerToken token = TokenUtils.peek(parser);
         if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("Heredoc " + token);
@@ -318,6 +319,12 @@ public class ParseHeredoc {
             }
 
             String string = content.toString();
+            if (heredocNode.getBooleanAnnotation("heredocByteSourceUtf8")) {
+                for (int i = newlineIndex + 1; i < currentIndex; i++) {
+                    SourceByteUtf8.validateActiveToken(parser, i);
+                }
+                string = SourceByteUtf8.decodeValidated(string);
+            }
             if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("Final heredoc content: <<" + string + ">>");
 
             // Without `use utf8`, convert Unicode chars back to UTF-8 byte values,

@@ -209,6 +209,7 @@ public class StringParser {
         StringBuilder pendingBuffer = new StringBuilder();  // Buffer for content pending heredoc check
 
         while (state != END_TOKEN) {
+            if (parser != null && tokens == parser.tokens) SourceByteUtf8.validateToken(parser, tokPos);
             LexerToken currentToken = tokens.get(tokPos);
             if (state != END_TOKEN && currentToken.type == LexerTokenType.CONFLICT_MARKER) {
                 // The parser has established that this token belongs to a
@@ -391,6 +392,7 @@ public class StringParser {
         buffer.append(pendingBuffer);
 
         boolean unicodeEvalByteSource = ctx.compilerOptions.isByteStringSource
+                && !ctx.compilerOptions.sourceHasMalformedUtf8Bytes
                 && ctx.symbolTable.isFeatureCategoryEnabled("unicode_eval");
         if ((ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8)
                 || ctx.compilerOptions.isUnicodeSource)
@@ -399,9 +401,13 @@ public class StringParser {
             // Decode only after the parser has applied that lexical pragma;
             // whole-source substring detection would misclassify comments and
             // quoted text containing the words "use utf8".
-            buffers.add(ctx.compilerOptions.isByteStringSource
-                    ? decodeUtf8ByteSource(buffer.toString())
-                    : buffer.toString());
+            String contents = buffer.toString();
+            if (parser != null && parser.sourceTokensAreOctets && tokens == parser.tokens) {
+                contents = SourceByteUtf8.decodeValidated(contents);
+            } else if (ctx.compilerOptions.isByteStringSource && !ctx.compilerOptions.sourceHasMalformedUtf8Bytes) {
+                contents = decodeUtf8ByteSource(contents);
+            }
+            buffers.add(contents);
 
             // System.out.println("buffers utf8: " + buffer.toString().length() + " " + buffer.toString());
         } else if (ctx.compilerOptions.isEvalbytes) {

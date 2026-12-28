@@ -433,6 +433,9 @@ public class Parser {
      */
     public boolean preprocessBracedBackslashQuotesInInterpolation = true;
 
+    /** True only for the original token stream of a byte-backed source file. */
+    final boolean sourceTokensAreOctets;
+
     /**
      * Constructs a Parser with the given context and tokens.
      *
@@ -440,8 +443,14 @@ public class Parser {
      * @param tokens The list of tokens to parse.
      */
     public Parser(EmitterContext ctx, List<LexerToken> tokens) {
+        this(ctx, tokens, false);
+    }
+
+    /** Parse source-file tokens which may combine UTF-8 and unencoded octets. */
+    public Parser(EmitterContext ctx, List<LexerToken> tokens, boolean sourceTokensAreOctets) {
         this.ctx = ctx;
         this.tokens = tokens;
+        this.sourceTokensAreOctets = sourceTokensAreOctets;
         if (ctx != null && ctx.symbolTable != null) {
             setCurrentScope(ctx.symbolTable);
         }
@@ -465,6 +474,7 @@ public class Parser {
         this.tokenIndex = 0;
         // Share the heredoc nodes list instead of creating a new one
         this.heredocNodes = sharedHeredocNodes;
+        this.sourceTokensAreOctets = false;
         if (ctx != null && ctx.symbolTable != null) {
             setCurrentScope(ctx.symbolTable);
         }
@@ -953,104 +963,6 @@ public class Parser {
      */
     public void throwErrorAtToken(int index, String message) {
         throw new PerlCompilerException(this.ctx.errorUtil.errorMessageAtToken(index, message));
-    }
-
-    /**
-     * A source file without an encoding declaration is decoded byte-for-byte
-     * when it contains invalid UTF-8.  A BEGIN block may subsequently turn on
-     * the UTF-8 hint through {@code $^H}; validate the remaining raw bytes at
-     * the next statement boundary, before they are interpreted as identifiers.
-     */
-    public void validateRemainingByteSourceUtf8() {
-        if (!ctx.compilerOptions.sourceHasMalformedUtf8Bytes
-                || !ctx.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)) {
-            return;
-        }
-        for (int i = tokenIndex; i < tokens.size(); i++) {
-            LexerToken token = tokens.get(i);
-            if (token.type == LexerTokenType.EOF) {
-                return;
-            }
-            for (int offset = 0; offset < token.text.length(); offset++) {
-                int value = token.text.charAt(offset);
-                if (value < 0x80 || value > 0xFF) {
-                    continue;
-                }
-                ErrorMessageUtil.SourceLocation location =
-                        ctx.errorUtil.getSourceLocationAccurate(i);
-                String byteText = String.format("\\x%02x", value);
-                String detail;
-                if (value >= 0x80 && value <= 0xBF) {
-                    detail = "Malformed UTF-8 character: " + byteText
-                            + " (unexpected continuation byte 0x"
-                            + String.format("%02x", value)
-                            + ", with no preceding start byte)";
-                } else {
-                    int needed = value <= 0xDF ? 2
-                            : value <= 0xEF ? 3
-                            : value <= 0xF7 ? 4
-                            : value <= 0xFB ? 5
-                            : value <= 0xFD ? 6
-                            : value == 0xFE ? 7 : 13;
-                    int followingByte = -1;
-                    outer:
-                    for (int j = i; j < tokens.size(); j++) {
-                        if (tokens.get(j).type == LexerTokenType.EOF) {
-                            break;
-                        }
-                        String text = tokens.get(j).text;
-                        int start = j == i ? offset + 1 : 0;
-                        for (int k = start; k < text.length(); k++) {
-                            followingByte = text.charAt(k);
-                            break outer;
-                        }
-                    }
-                    if (followingByte >= 0
-                            && (followingByte < 0x80 || followingByte > 0xBF)) {
-                        String sequence = byteText + String.format("\\x%02x", followingByte);
-                        detail = "Malformed UTF-8 character: " + sequence
-                                + " (unexpected non-continuation byte 0x"
-                                + String.format("%02x", followingByte)
-                                + ", immediately after start byte 0x"
-                                + String.format("%02x", value)
-                                + "; need " + needed + " bytes, got 1)";
-                        String at = " at " + location.fileName() + " line "
-                                + location.lineNumber() + ".";
-                        String overlong = (value == 0xC0 || value == 0xC1)
-                                ? "\nMalformed UTF-8 character: " + byteText
-                                        + " (any UTF-8 sequence that starts with \"" + byteText
-                                        + "\" is overlong which can and should be represented with a different, shorter sequence)"
-                                : "";
-                        String supplementalDiagnostic = overlong.isEmpty()
-                                ? "" : overlong + at;
-                        throw new PerlCompilerException(detail + at + supplementalDiagnostic + "\n"
-                                + "Malformed UTF-8 character (fatal)" + at);
-                    }
-                    int available = 1;
-                    for (int j = i; j < tokens.size(); j++) {
-                        String text = tokens.get(j).text;
-                        int start = j == i ? offset + 1 : 0;
-                        for (int k = start; k < text.length(); k++) {
-                            int following = text.charAt(k);
-                            if (following < 0x80 || following > 0xFF) {
-                                break;
-                            }
-                            available++;
-                        }
-                        if (j > i && !text.isEmpty() && text.charAt(0) < 0x80) {
-                            break;
-                        }
-                    }
-                    detail = "Malformed UTF-8 character: " + byteText
-                            + " (too short; " + available + " byte"
-                            + (available == 1 ? " available, need " : "s available, need ")
-                            + needed + ")";
-                }
-                String at = " at " + location.fileName() + " line " + location.lineNumber() + ".";
-                throw new PerlCompilerException(detail + at + "\n"
-                        + "Malformed UTF-8 character (fatal)" + at);
-            }
-        }
     }
 
     /**
