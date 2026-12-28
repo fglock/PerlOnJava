@@ -2311,6 +2311,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         RuntimeArray savedArray = GlobalVariable.globalArrays.get(this.globName);
         RuntimeHash savedHash = GlobalVariable.globalHashes.get(this.globName);
         RuntimeScalar savedCode = GlobalVariable.globalCodeRefs.get(this.globName);
+        RuntimeFormat savedFormat = GlobalVariable.globalFormatRefs.get(this.globName);
         RuntimeScalar savedPseudoConstant =
                 GlobalVariable.getGlobalPseudoConstant(this.globName);
         RuntimeScalar savedCompactStashValue =
@@ -2348,7 +2349,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         globSlotStack().push(new GlobSlotSnapshot(this.globName,
                 savedScalar, savedArray, savedHash,
                 savedCode, savedAliasedCodes, savedGlobAliasTarget, savedIO, savedSelectedHandle, savedIOVisible,
-                savedIOGlobName, savedPseudoConstant, savedCompactStashValue,
+                savedIOGlobName, savedPseudoConstant, savedCompactStashValue, savedFormat,
                 RuntimeCode.argsStackDepth()));
 
         // Replace global table entries with NEW empty objects instead of mutating the
@@ -2408,7 +2409,9 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         for (String alias : codeAliasGroup) {
             GlobalVariable.replacePinnedCodeRef(alias, newCode);
         }
-        GlobalVariable.getGlobalFormatRef(this.globName).dynamicSaveState();
+        // A FORMAT definition belongs to this GV. A localized GV starts
+        // without it, while aliases and references can still use the old one.
+        GlobalVariable.globalFormatRefs.remove(this.globName);
 
         // Create a NEW RuntimeGlob for the local scope and install it in globalIORefs.
         // This matches Perl 5 behavior where `local *FH` replaces the stash entry with a fresh GV.
@@ -2604,10 +2607,9 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         GlobalVariable.exitLocalizedCodeRef(snap.globName, snap.code);
         InheritanceResolver.invalidateCache();
 
-        GlobalVariable.getGlobalFormatRef(snap.globName).dynamicRestoreState();
-        if (this instanceof RuntimeStashEntry
-                && snap.scalar == null && snap.array == null && snap.hash == null && snap.code == null
-                && !snap.ioWasVisible) {
+        if (snap.format != null) {
+            GlobalVariable.globalFormatRefs.put(snap.globName, snap.format);
+        } else {
             GlobalVariable.globalFormatRefs.remove(snap.globName);
         }
         // Restoring the other glob slots may mark the stash entry visible as a
@@ -2632,6 +2634,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
             String savedIOGlobName,
             RuntimeScalar pseudoConstant,
             RuntimeScalar compactStashValue,
+            RuntimeFormat format,
             int argsStackDepth) {
     }
 
