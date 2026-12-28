@@ -10,7 +10,6 @@ import org.perlonjava.frontend.analysis.LValueVisitor;
 import org.perlonjava.frontend.analysis.RegexUsageDetector;
 import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.frontend.semantic.SymbolTable;
-import org.perlonjava.runtime.perlmodule.Warnings;
 import org.perlonjava.runtime.runtimetypes.NameNormalizer;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
 import org.perlonjava.runtime.runtimetypes.RuntimeCode;
@@ -241,11 +240,6 @@ public class EmitForeach {
         if (variableNode instanceof OperatorNode opNode &&
                 (opNode.operator.equals("my") || opNode.operator.equals("our"))) {
             isDeclaredInFor = true;
-            boolean isWarningEnabled = Warnings.warningManager.isWarningEnabled("redefine");
-            if (isWarningEnabled) {
-                // turn off "masks earlier declaration" warning
-                Warnings.warningManager.setWarningState("redefine", false);
-            }
             // emit the variable declarations
             variableNode.accept(emitterVisitor.with(RuntimeContextType.VOID));
             // Use the variable node without the declaration for codegen, but do not mutate the AST.
@@ -277,11 +271,6 @@ public class EmitForeach {
                             false);
                     mv.visitVarInsn(Opcodes.ASTORE, varIndex);
                 }
-            }
-
-            if (isWarningEnabled) {
-                // restore warnings
-                Warnings.warningManager.setWarningState("redefine", true);
             }
 
             // Reset global variable check after rewriting
