@@ -135,7 +135,7 @@ public class TieOperators {
                 array.threadShared = false;
                 array.threadSharedIdentity = null;
                 array.type = TIED_ARRAY;
-                array.elements = new TieArray(className, previousValue, self, array);
+                array.replaceElementStorageAfterTie(new TieArray(className, previousValue, self, array));
             }
             case HASHREFERENCE -> {
                 RuntimeHash hash = variable.hashDeref();
@@ -303,7 +303,7 @@ public class TieOperators {
                     TieArray.tiedUntie(array);
                     RuntimeArray previousValue = tieArray.getPreviousValue();
                     array.type = previousValue.type;
-                    array.elements = previousValue.elements;
+                    array.replaceElementStorageAfterTie(previousValue.elements);
                     tieArray.releaseTiedObject();
                 }
                 return scalarTrue;

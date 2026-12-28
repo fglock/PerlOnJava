@@ -795,6 +795,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
     }
 
+    private volatile int additionalArrayAliasSlots;
+
     /** Return the aggregate slot that directly owns this scalar, if any. */
     public RuntimeBase getContainerOwner() {
         return containerOwner;
@@ -1419,16 +1421,11 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     /** Additional live array slots represented by shared alias ledger entries. */
     public int additionalArrayAliasSlotCount() {
-        if (ownerSlotCount(PerlOwnerSlot.Kind.ARRAY_ALIAS_CELL) == 0) return 0;
-        int count = 0;
-        for (PerlOwnerSlot slot : ownerSlotArraySnapshot()) {
-            if (slot.kind() != PerlOwnerSlot.Kind.ARRAY_ALIAS_CELL) continue;
-            RuntimeArray array = slot.arrayAliasOwner();
-            if (array != null && array.ownsReferenceListAliasCellOwner(slot, this)) {
-                count += Math.max(0, array.countElementCellOccurrences(this) - 1);
-            }
-        }
-        return count;
+        return additionalArrayAliasSlots;
+    }
+
+    synchronized void adjustAdditionalArrayAliasSlots(int difference) {
+        additionalArrayAliasSlots += difference;
     }
 
     /** Number of live aggregates in which this cell still occupies storage. */
