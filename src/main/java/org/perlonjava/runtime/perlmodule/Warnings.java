@@ -886,9 +886,15 @@ public class Warnings extends PerlModuleBase {
         RuntimeScalar where = getCallerLocation(bitsLevel);
         
         if (!categoryEnabled) {
-            // The legacy flag applies only when there is no lexical warning mask.
-            if (bits == null && isWarnFlagSet()) {
-                WarnDie.warn(message, where);
+            // A zero-filled caller mask can mean there is no lexical pragma.
+            // Its suppression metadata distinguishes that case from no warnings.
+            boolean implicitMask = bits == null || bits.chars().allMatch(bit -> bit == 0);
+            if (implicitMask && isWarnFlagSet()) {
+                Set<String> disabled = externalDisabledCategories != null ? externalDisabledCategories
+                        : WarningBitsRegistry.getCallerDisabledWarningsAtFrame(bitsLevel);
+                if (disabled == null || (!disabled.contains("all") && !disabled.contains(category))) {
+                    WarnDie.warn(message, where);
+                }
             }
             return new RuntimeScalar().getList();
         }
