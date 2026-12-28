@@ -333,11 +333,12 @@ public class SubroutineParser {
         if (!subExists && !isMethod && GlobalVariable.isSubs.containsKey(fullName)) {
             subExists = true;
         }
-        // A named function's body is parsed before its final RuntimeCode is
-        // installed. Treat a call back to that same declaration as a direct
-        // subroutine call so an initial scalar argument is not mistaken for
-        // indirect-object syntax (for example, `recur $n - 1, ...`).
-        if (!isMethod && parser.compilingSubroutineBodies.contains(fullName)) {
+        // A first ordinary declaration does not make `name $object` a
+        // direct call inside its own body. A previous declaration already
+        // sets subExists above. Function::Parameters makes its named
+        // declaration available for recursive calls while parsing the body.
+        if (!isMethod && parser.compilingSubroutineBodies.contains(fullName)
+                && (parser.parsingFunctionParametersDeclaration || !"$".equals(peek(parser).text))) {
             subExists = true;
         }
         boolean prototypeWasPredeclared = prototype != null;
