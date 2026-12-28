@@ -170,7 +170,12 @@ public class CompileBinaryOperator {
                         bytecodeCompiler.statementTokenIndex > 0
                                 ? bytecodeCompiler.statementTokenIndex
                                 : node.left.getIndex());
-                bytecodeCompiler.emitCallWithToken(Opcodes.CALL_SUB, callSiteToken, node.getIndex());
+                bytecodeCompiler.recordCallOperationToken(node.getIndex());
+                if (callSiteToken > 0) {
+                    bytecodeCompiler.emitWithToken(Opcodes.CALL_SUB, callSiteToken);
+                } else {
+                    bytecodeCompiler.emit(Opcodes.CALL_SUB);
+                }
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(coderefReg);
                 bytecodeCompiler.emitReg(argsReg);
