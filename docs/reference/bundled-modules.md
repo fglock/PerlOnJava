@@ -403,6 +403,7 @@ print "repeatable\n";
 | Module | Implementation | Notes |
 |--------|---------------|-------|
 | `Math::BigInt` | Java | Uses `java.math.BigInteger` |
+| `Math::Random::MT` | Java XS + Perl | MT19937, compatible with CPAN version 1.17 |
 
 ### Process Control
 
