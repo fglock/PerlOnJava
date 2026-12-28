@@ -1030,8 +1030,10 @@ public class Disassemble {
                         rd = interpretedCode.bytecode[pc++];
                         rs = interpretedCode.bytecode[pc++];
                         int fileScopeCallSite = interpretedCode.bytecode[pc++];
+                        int callSiteLine = interpretedCode.bytecode[pc++];
                         sb.append("REQUIRE r").append(rd).append(" = require(r").append(rs)
-                                .append(") fileScope=").append(fileScopeCallSite != 0).append("\n");
+                                .append(") fileScope=").append(fileScopeCallSite != 0)
+                                .append(" line=").append(callSiteLine).append("\n");
                         break;
                     case Opcodes.POS:
                         rd = interpretedCode.bytecode[pc++];

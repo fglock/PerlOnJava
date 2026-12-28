@@ -1667,6 +1667,11 @@ public class CompileOperator {
                 bytecodeCompiler.emitReg(rd);
                 bytecodeCompiler.emitReg(operandReg);
                 bytecodeCompiler.emitInt(node.getBooleanAnnotation("requireFileScope") ? 1 : 0);
+                int callSiteLine = bytecodeCompiler.errorUtil == null
+                        ? 0
+                        : bytecodeCompiler.errorUtil
+                                .getSourceLocationAccurate(node.tokenIndex).lineNumber();
+                bytecodeCompiler.emitInt(callSiteLine);
                 bytecodeCompiler.lastResultReg = rd;
             }
             case "pos" -> {

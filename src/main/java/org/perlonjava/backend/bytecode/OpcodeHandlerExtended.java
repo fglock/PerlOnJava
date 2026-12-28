@@ -751,14 +751,15 @@ public class OpcodeHandlerExtended {
 
     /**
      * Execute require operation.
-     * Format: REQUIRE rd rs fileScopeCallSite
+     * Format: REQUIRE rd rs fileScopeCallSite callSiteLine
      */
     public static int executeRequire(int[] bytecode, int pc, RuntimeBase[] registers) {
         int rd = bytecode[pc++];
         int rs = bytecode[pc++];
         boolean fileScopeCallSite = bytecode[pc++] != 0;
+        int callSiteLine = bytecode[pc++];
         registers[rd] = ModuleOperators.requireAtRuntime(
-                (RuntimeScalar) registers[rs], fileScopeCallSite);
+                (RuntimeScalar) registers[rs], fileScopeCallSite, callSiteLine);
         return pc;
     }
 
