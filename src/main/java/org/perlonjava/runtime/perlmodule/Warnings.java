@@ -737,10 +737,24 @@ public class Warnings extends PerlModuleBase {
      * @return A RuntimeList.
      */
     public static RuntimeList warn(RuntimeArray args, int ctx) {
-        if (args.size() < 1) {
-            throw new IllegalStateException("Bad number of arguments for warn()");
+        if (args.size() < 1 || args.size() > 2) {
+            throw new PerlCompilerException("Usage: warnings::warn([category,] 'message')");
         }
-        RuntimeScalar message = args.get(args.size() > 1 ? 1 : 0);
+        RuntimeScalar message = args.get(0);
+        if (args.size() == 2) {
+            RuntimeScalar categoryArgument = args.get(0);
+            int blessId = RuntimeScalarType.blessedId(categoryArgument);
+            if (blessId == 0 && RuntimeScalarType.isReference(categoryArgument)) {
+                throw new PerlCompilerException("not an object");
+            }
+            String category = blessId == 0
+                    ? categoryArgument.toString()
+                    : NameNormalizer.getBlessStr(blessId);
+            if (!warningExists(category)) {
+                throw new PerlCompilerException("Unknown warnings category '" + category + "'");
+            }
+            message = args.get(1);
+        }
         WarnDie.warn(message, getCallerLocation(0));
         return new RuntimeScalar().getList();
     }
