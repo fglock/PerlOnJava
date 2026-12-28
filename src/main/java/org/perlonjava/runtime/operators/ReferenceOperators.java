@@ -391,7 +391,7 @@ public class ReferenceOperators {
                         ref = switch (scalar.type) {
                             case VSTRING -> "VSTRING";
                             case REGEX -> "REF";
-                            case ARRAYREFERENCE, HASHREFERENCE, CODE, GLOBREFERENCE, REFERENCE -> "REF";
+                            case ARRAYREFERENCE, HASHREFERENCE, CODE, GLOBREFERENCE, REFERENCE, FORMAT -> "REF";
                             case GLOB -> "GLOB";
                             case READONLY_SCALAR -> {
                                 // A reference to a read-only scalar is REF when the scalar holds

@@ -188,7 +188,7 @@ public class ScalarUtil extends PerlModuleBase {
                     yield switch (inner.type) {
                         case VSTRING -> "VSTRING";
                         case REGEX -> "REF";
-                        case ARRAYREFERENCE, HASHREFERENCE, CODE, GLOBREFERENCE, REFERENCE -> "REF";
+                        case ARRAYREFERENCE, HASHREFERENCE, CODE, GLOBREFERENCE, REFERENCE, FORMAT -> "REF";
                         case GLOB -> "GLOB";
                         default -> "SCALAR";
                     };

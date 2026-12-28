@@ -18,7 +18,6 @@ public class RuntimeScalarType {
     // without updating those guards.
     public static final int TIED_SCALAR = 9;
     public static final int DUALVAR = 10;
-    public static final int FORMAT = 11;
     public static final int READONLY_SCALAR = 12;
     public static final int PROXY = 13;  // Proxy with lazy evaluation (e.g. ScalarSpecialVariable)
     // Reference types (with high bit set)
@@ -32,6 +31,7 @@ public class RuntimeScalarType {
     public static final int ARRAYREFERENCE = 103 | REFERENCE_BIT;
     public static final int HASHREFERENCE = 104 | REFERENCE_BIT;
     public static final int GLOBREFERENCE = 105 | REFERENCE_BIT;
+    public static final int FORMAT = 106 | REFERENCE_BIT;
 
     private RuntimeScalarType() {
     } // Prevent instantiation
@@ -52,11 +52,6 @@ public class RuntimeScalarType {
         // ordinary numeric and string operations query blessing frequently.
         if (type < TIED_SCALAR) return 0;
         if (type == READONLY_SCALAR) return blessedId((RuntimeScalar) runtimeScalar.value);
-        if (type == FORMAT) {
-            return runtimeScalar.value instanceof RuntimeBase base
-                    ? NameNormalizer.getEffectiveBlessId(base.blessId)
-                    : 0;
-        }
         if ((type & REFERENCE_BIT) != 0) {
             if (runtimeScalar.value == null) return 0;
             return NameNormalizer.getEffectiveBlessId(((RuntimeBase) runtimeScalar.value).blessId);
@@ -66,7 +61,6 @@ public class RuntimeScalarType {
 
     public static boolean isReference(RuntimeScalar runtimeScalar) {
         if (runtimeScalar.type == READONLY_SCALAR) return isReference((RuntimeScalar) runtimeScalar.value);
-        if (runtimeScalar.type == FORMAT) return true;
         return (runtimeScalar.type & REFERENCE_BIT) != 0;
     }
 }
