@@ -626,6 +626,15 @@ public class WarnDie {
         };
     }
 
+    public static void warnPipeExecFailure(String executable, String error) {
+        // Perl handles these warnings in the forked child. A failed
+        // ProcessBuilder start has no child in which to die or run a handler.
+        if (categoryDecision("exec", false, null) == CATEGORY_WARN && !hasCustomWarningHandler()) {
+            warn(new RuntimeScalar("Can't exec \"" + executable + "\": " + error),
+                    RuntimeScalarCache.scalarEmptyString);
+        }
+    }
+
     private static final int CATEGORY_SUPPRESSED = 0;
     private static final int CATEGORY_WARN = 1;
     private static final int CATEGORY_FATAL = 2;
