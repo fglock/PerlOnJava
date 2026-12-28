@@ -8824,6 +8824,18 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return new RuntimeScalarIterator(this);
     }
 
+    @Override
+    public Iterator<RuntimeScalar> foreachAliasIterator() {
+        if (getClass() == RuntimeScalar.class && type != READONLY_SCALAR
+                && (type & REFERENCE_BIT) == 0 && !(value instanceof RuntimeBase)
+                && !firstClassRegexScalar) {
+            // Iterating an ordinary scalar aliases the cell directly. A
+            // temporary array would register an aggregate owner on each visit.
+            return iterator();
+        }
+        return super.foreachAliasIterator();
+    }
+
     public RuntimeIO getRuntimeIO() {
         return RuntimeIO.getRuntimeIO(this);
     }
