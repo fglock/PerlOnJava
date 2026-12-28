@@ -48,7 +48,8 @@ public final class ParserExtensionRegistry {
                 ParserExtensionRegistry::applySyntaxFeatureMethod);
         registerModuleProvider("syntax",
                 ParserExtensionRegistry::applySyntaxDispatcher);
-        registerModuleProvider("autobox", ParserExtensionRegistry::applyAutobox);
+        registerModuleProvider("autobox",
+                (parser, enabled, arguments) -> applyAutobox(parser.ctx.symbolTable, enabled, arguments));
         registerModuleProvider("autobox::Core", ParserExtensionRegistry::applyAutoboxCore);
         registerModuleProvider("Moose::Autobox", ParserExtensionRegistry::applyMooseAutobox);
         for (ParserModuleProvider provider : ServiceLoader.load(ParserModuleProvider.class)) {
@@ -78,7 +79,14 @@ public final class ParserExtensionRegistry {
     }
 
     public static void applyModulePragma(
-            Parser parser, String moduleName, boolean enabled, RuntimeList arguments) {
+            Parser parser, String moduleName, boolean enabled, RuntimeList arguments,
+            boolean autoboxAppliedByImport) {
+        // The Perl provider applies the bindings itself. Keep parser-side
+        // providers for wrappers that do not delegate to the bundled pragma.
+        if (autoboxAppliedByImport && (moduleName.equals("autobox")
+                || moduleName.equals("autobox::Core") || moduleName.equals("Moose::Autobox"))) {
+            return;
+        }
         ModuleProvider provider = PROVIDERS.get(moduleName);
         if (provider != null) provider.apply(parser, enabled, arguments);
     }
@@ -247,10 +255,21 @@ public final class ParserExtensionRegistry {
             "UNDEF", "INTEGER", "FLOAT", "NUMBER", "STRING", "SCALAR",
             "ARRAY", "HASH", "CODE", "UNIVERSAL");
 
+    /** Apply an autobox import to its source scope while compile-time code runs. */
+    public static void applyDynamicAutoboxImport(boolean enabled, RuntimeList arguments) {
+        ScopedSymbolTable scope = SpecialBlockParser.markAutoboxPragmaMutation();
+        if (scope == null && getActiveParser() != null) {
+            scope = SpecialBlockParser.getCompileTimeMutationScope();
+        }
+        if (scope != null) {
+            applyAutobox(scope, enabled, arguments);
+        }
+    }
+
     private static void applyAutobox(
-            Parser parser, boolean enabled, RuntimeList arguments) {
+            ScopedSymbolTable scope, boolean enabled, RuntimeList arguments) {
         Map<String, List<String>> bindings = new LinkedHashMap<>(
-                parser.ctx.symbolTable.getAutoboxBindings());
+                scope.getAutoboxBindings());
         List<RuntimeBase> values = arguments == null
                 ? List.of() : arguments.elements;
 
@@ -264,8 +283,8 @@ public final class ParserExtensionRegistry {
                     }
                 }
             }
-            parser.ctx.symbolTable.setAutoboxBindings(bindings);
-            updateAutoboxHintBits(parser, bindings);
+            scope.setAutoboxBindings(bindings);
+            updateAutoboxHintBits(scope, bindings);
             return;
         }
 
@@ -321,8 +340,8 @@ public final class ParserExtensionRegistry {
                 bindings.remove(type);
             }
         }
-        parser.ctx.symbolTable.setAutoboxBindings(bindings);
-        updateAutoboxHintBits(parser, bindings);
+        scope.setAutoboxBindings(bindings);
+        updateAutoboxHintBits(scope, bindings);
         invokeAutoboxDebug(debugOption, bindings);
     }
 
@@ -339,7 +358,7 @@ public final class ParserExtensionRegistry {
             forwarded.elements.add(new RuntimeScalar("autobox::Core::"));
         }
         if (arguments != null) forwarded.elements.addAll(arguments.elements);
-        applyAutobox(parser, enabled, forwarded);
+        applyAutobox(parser.ctx.symbolTable, enabled, forwarded);
     }
 
     /** Moose::Autobox likewise delegates its lexical setup through import(). */
@@ -353,12 +372,13 @@ public final class ParserExtensionRegistry {
             forwarded.elements.add(new RuntimeScalar("Moose::Autobox::Undef"));
         }
         if (arguments != null) forwarded.elements.addAll(arguments.elements);
-        applyAutobox(parser, enabled, forwarded);
+        applyAutobox(parser.ctx.symbolTable, enabled, forwarded);
     }
 
-    private static void updateAutoboxHintBits(Parser parser, Map<String, List<String>> bindings) {
-        int strictOptions = parser.ctx.symbolTable.getStrictOptions();
-        parser.ctx.symbolTable.setStrictOptions(bindings.isEmpty()
+    private static void updateAutoboxHintBits(
+            ScopedSymbolTable scope, Map<String, List<String>> bindings) {
+        int strictOptions = scope.getStrictOptions();
+        scope.setStrictOptions(bindings.isEmpty()
                 ? strictOptions & ~AUTOBOX_HINT_BITS
                 : strictOptions | AUTOBOX_HINT_BITS);
     }

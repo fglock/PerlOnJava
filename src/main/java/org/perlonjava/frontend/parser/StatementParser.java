@@ -1678,6 +1678,7 @@ public class StatementParser {
                             // `use Module` executes at compile time, but under
                             // -d it is still an ordinary Perl subroutine entry
                             // and must be visible to DB::sub.
+                            boolean autoboxAppliedByImport;
                             SpecialBlockParser.pushCompileTimePragmaMutationScope(
                                     parser.ctx.symbolTable);
                             try {
@@ -1700,7 +1701,8 @@ public class StatementParser {
                                     }
                                 }
                             } finally {
-                                SpecialBlockParser.popCompileTimePragmaMutationScope();
+                                autoboxAppliedByImport =
+                                        SpecialBlockParser.popCompileTimePragmaMutationScope();
                             }
 
                             // overloading.pm stores HINT_NO_AMAGIC in $^H. Its
@@ -1742,7 +1744,7 @@ public class StatementParser {
                             }
 
                             ParserExtensionRegistry.applyModulePragma(
-                                    parser, packageName, !isNoDeclaration, args);
+                                    parser, packageName, !isNoDeclaration, args, autoboxAppliedByImport);
                         }
                     }
                 }
