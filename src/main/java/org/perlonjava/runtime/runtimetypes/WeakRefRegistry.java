@@ -354,6 +354,8 @@ public class WeakRefRegistry {
                 || referent.hasOwnerSlots()
                 || PerlRuntime.currentOrNull() == null
                 || !hasWeakRefsTo(referent)
+                || (referent instanceof RuntimeScalar scalar && scalar.referencedByScalarReference
+                    && scalar.liveAggregateStorageOwnerCount() > 0)
                 || referent.localBindingExists
                 || referent.hasClosureCaptureOwner()
                 || referent.hasPendingReturnOwner()
@@ -367,6 +369,14 @@ public class WeakRefRegistry {
             DestroyDispatch.callDestroy(referent);
         } else {
             clearWeakRefsTo(referent);
+        }
+    }
+
+    /** Recheck a weakly observed scalar cell after its aggregate slot retires. */
+    static void onAggregateCellStorageReleased(RuntimeScalar cell) {
+        if (cell.referencedByScalarReference && !cell.isRefCountTracked()
+                && PerlRuntime.currentOrNull() != null && hasWeakRefsTo(cell)) {
+            onStrongOwnerSlotReleased(cell);
         }
     }
 

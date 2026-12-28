@@ -861,6 +861,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && value instanceof RuntimeBase base ? base : null;
         removeContainerOwnerTracking(expectedOwner);
         refreshUntrackedReferenceOwner();
+        WeakRefRegistry.onAggregateCellStorageReleased(this);
         WeakRefRegistry.onContainerValueOwnerReleased(referent);
     }
 
@@ -868,6 +869,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     void dropContainerOwnerEdge(RuntimeBase owner) {
         if (owner == null || isSharedImmutableLiteralWithoutOwnerTracking()) return;
         removeContainerOwnerTracking(owner);
+        WeakRefRegistry.onAggregateCellStorageReleased(this);
     }
 
     /** Retire this aggregate edge after a slot mutation removed its last copy. */
@@ -881,6 +883,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             }
         } else {
             removeContainerOwnerTracking(owner);
+            WeakRefRegistry.onAggregateCellStorageReleased(this);
         }
         refreshUntrackedReferenceOwner();
         WeakRefRegistry.onContainerValueOwnerReleased(
@@ -1398,13 +1401,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
      * B inspects the existing storage and reference edges without acquiring an owner.
      */
     public int untrackedCellReferenceCount() {
-        int count = 0;
-        PerlRuntime runtime = PerlRuntime.currentOrNull();
-        for (RuntimeBase owner : containerOwnerSnapshot()) {
-            if (isStoredInContainer(owner) && hasLiveContainerOwner(owner, true, runtime)) {
-                count++;
-            }
-        }
+        int count = liveAggregateStorageOwnerCount();
         for (PerlOwnerSlot slot : ownerSlotArraySnapshot()) {
             if (slot.kind() != PerlOwnerSlot.Kind.UNTRACKED_REFERENCE || slot.referent() != this) {
                 continue;
@@ -1414,6 +1411,18 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     && owner.type == RuntimeScalarType.REFERENCE && owner.value == this
                     && !owner.isTransientArgumentValueOwner() && !WeakRefRegistry.isweak(owner)
                     && owner.hasLiveDurableStrongValueSlot()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Number of live aggregates in which this cell still occupies storage. */
+    int liveAggregateStorageOwnerCount() {
+        int count = 0;
+        PerlRuntime runtime = PerlRuntime.currentOrNull();
+        for (RuntimeBase owner : containerOwnerSnapshot()) {
+            if (isStoredInContainer(owner) && hasLiveContainerOwner(owner, true, runtime)) {
                 count++;
             }
         }
