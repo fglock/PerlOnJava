@@ -239,6 +239,7 @@ These are loaded automatically or via `use`:
 | Module | Implementation | Notes |
 |--------|---------------|-------|
 | `Data::Dumper` | Java + Perl | |
+| `UUID` | Java XS + Perl | CPAN 0.40 API, binary and text UUIDs, versions 0, 1, 3–7, and optional clock-state persistence |
 | `JSON` / `JSON::PP` | Perl | `JSON` delegates to the bundled pure-Perl `JSON::PP` |
 | `JSON::SL` | Perl | Bundled facade reuses `JSON::PP`; `feed` can emit completed pointer matches from an incomplete enclosing document, with limited streaming compatibility |
 | `Cpanel::JSON::XS` (+ `::Type`, `::Boolean`) | Perl | Same encoder/decoder as `JSON::PP`; XS-only type-aware `encode_json` / `decode_json` arguments are not supported |
