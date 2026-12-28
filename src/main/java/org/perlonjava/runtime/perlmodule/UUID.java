@@ -6,7 +6,6 @@ import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeArray;
 import org.perlonjava.runtime.runtimetypes.RuntimeList;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
-import org.perlonjava.runtime.runtimetypes.ScalarUtils;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -74,7 +73,7 @@ public final class UUID extends PerlModuleBase {
         provider.registerMethod("uuid7", "");
         provider.registerMethod("variant", "$");
         provider.registerMethod("version", "$");
-        provider.registerMethod("_defer", "@");
+        provider.registerMethod("_defer_seconds", "@");
         provider.registerMethod("_persist", "@");
         provider.registerMethod("_hide_mac", "");
         provider.registerMethod("_hide_always", "");
@@ -224,18 +223,11 @@ public final class UUID extends PerlModuleBase {
         return new RuntimeScalar(seconds).getList();
     }
 
-    public static RuntimeList _defer(RuntimeArray args, int ctx) {
+    public static RuntimeList _defer_seconds(RuntimeArray args, int ctx) {
         if (args.isEmpty()) {
             return new RuntimeScalar(clock().deferSeconds()).getList();
         }
-        if (args.size() > 1) {
-            return error("Too many arguments for _defer()");
-        }
-        RuntimeScalar value = args.get(0);
-        if (!ScalarUtils.looksLikeNumber(value)) {
-            return error("Non-numeric :defer argument");
-        }
-        clock().setDeferSeconds(value.getDouble());
+        clock().setDeferSeconds(args.get(0).getDouble());
         return scalarTrue.getList();
     }
 

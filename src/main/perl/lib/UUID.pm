@@ -3,6 +3,7 @@ require 5.005063; # see MIN_PERL_VERSION in Makefile.PL
 use strict;
 use warnings;
 use Carp 'croak';
+use Scalar::Util ();
 
 require Exporter;
 require XSLoader;
@@ -24,6 +25,23 @@ $VERSION = '0.40';
 @EXPORT_OK = @{$EXPORT_TAGS{'all'}};
 
 XSLoader::load('UUID', $VERSION);
+
+sub _defer (@) {
+    my ($error, $depth);
+    if (@_ > 1) {
+        ($error, $depth) = ('Too many arguments for _defer()', 0);
+    } elsif (@_ && !Scalar::Util::looks_like_number($_[0])) {
+        # Native UUID reports the caller of the containing subroutine.
+        ($error, $depth) = ('Non-numeric :defer argument', 1);
+    }
+
+    if (defined $error) {
+        my (undef, $file, $line) = caller($depth);
+        (undef, $file, $line) = caller unless defined $file;
+        die defined $file ? "$error at $file line $line.\n" : $error;
+    }
+    return _defer_seconds(@_);
+}
 
 sub import {
     for (my $i=scalar(@_)-1 ; $i>0 ; --$i) {
