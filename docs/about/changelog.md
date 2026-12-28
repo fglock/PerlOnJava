@@ -8,6 +8,7 @@ priorities and future plans.
 
 - Show classifications for repeated CPAN failures and recognize path-qualified
   Build failures and Perl-version prerequisite rejections in CPAN logs.
+- Preserve blessed localized filehandles when opening tied stderr relays.
 - Fix function-form readpipe overrides, chained array deletion through hash references,
   sysopen ENOENT and closed-pipe EPIPE reporting, IO::Socket::SSL inet4 imports,
   compiled Safe exit denial, CPAN resolver failure classification, decimal-zero
