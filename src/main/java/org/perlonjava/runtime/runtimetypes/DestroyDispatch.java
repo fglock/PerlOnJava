@@ -686,6 +686,14 @@ public class DestroyDispatch {
         return false;
     }
 
+    static boolean canProveCurrentPerlOwnership(PerlOwnerSlot.Kind kind) {
+        return switch (kind) {
+            case TEMPORARY_ROOT, IO_RESOURCE_HOLDER, ARGUMENT_ALIAS, ARGUMENT_VALUE,
+                    RETURN_VALUE, ACTIVE_CODE -> false;
+            default -> true;
+        };
+    }
+
     /**
      * Check one newly installed slot as an owner after DESTROY. Call and
      * return transfer slots, argument aliases, active frames, and temporary
@@ -697,11 +705,8 @@ public class DestroyDispatch {
     static boolean isCurrentPerlOwnerSlot(RuntimeBase referent, PerlOwnerSlot slot) {
         if (slot == null || !slot.isActive() || slot.referent() != referent) return false;
         PerlOwnerSlot.Kind kind = slot.kind();
-        if (!PerlOwnerSlot.isPerlOwnerKind(kind)) return false;
+        if (!canProveCurrentPerlOwnership(kind)) return false;
         switch (kind) {
-            case TEMPORARY_ROOT, ARGUMENT_ALIAS, ARGUMENT_VALUE, RETURN_VALUE, ACTIVE_CODE -> {
-                return false;
-            }
             case ARGUMENT_CONTAINER -> {
                 RuntimeScalar owner = slot.countedScalarOwner();
                 return owner != null && owner.isCurrentCountedScalarOwner(referent, slot);

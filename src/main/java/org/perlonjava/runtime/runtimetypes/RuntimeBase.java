@@ -1,6 +1,7 @@
 package org.perlonjava.runtime.runtimetypes;
 
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 
 import static org.perlonjava.runtime.runtimetypes.RuntimeScalarCache.scalarUndef;
@@ -617,6 +618,9 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
     /** Identity ledger for migrated slots; selective refCount remains the
      * lifecycle bridge while owner families move to this API. */
     private java.util.Set<PerlOwnerSlot> ownerSlots = null;
+    // Keep the first candidate inline and validate its liveness outside the ledger lock.
+    private volatile PerlOwnerSlot argumentOwnerCandidate;
+    private LinkedHashSet<PerlOwnerSlot> otherArgumentOwnerCandidates;
     private static final PerlOwnerSlot[] EMPTY_OWNER_SLOT_ARRAY = new PerlOwnerSlot[0];
     private static final int OWNER_SLOT_KIND_COUNT = PerlOwnerSlot.Kind.values().length;
     /** Immutable one-owner count arrays, distinguished by one extra element. */
@@ -713,6 +717,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
                 untrackedReferentOwnersNeedRecheck = true;
             }
             adjustIndexedOwnerSlotCount(kind, 1);
+            if (DestroyDispatch.canProveCurrentPerlOwnership(kind)) addArgumentOwnerCandidate(slot);
             if (PerlOwnerSlot.isCountedKind(kind)) countedOwnerSlots++;
             if (PerlOwnerSlot.isPerlOwnerKind(kind)) perlStrongOwnerSlots++;
             if (kind == PerlOwnerSlot.Kind.CODE_SLOT) {
@@ -739,6 +744,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
         if (ownerSlots != null && ownerSlots.remove(slot)) {
             PerlOwnerSlot.Kind kind = slot.kind();
             adjustIndexedOwnerSlotCount(kind, -1);
+            if (DestroyDispatch.canProveCurrentPerlOwnership(kind)) removeArgumentOwnerCandidate(slot);
             if (PerlOwnerSlot.isCountedKind(kind)) countedOwnerSlots--;
             if (PerlOwnerSlot.isPerlOwnerKind(kind)) perlStrongOwnerSlots--;
             if (kind == PerlOwnerSlot.Kind.CODE_SLOT) {
@@ -911,6 +917,10 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
             untrackedReferentOwnersNeedRecheck = true;
             adjustIndexedOwnerSlotCount(oldKind, -1);
             adjustIndexedOwnerSlotCount(newKind, 1);
+            boolean oldArgumentCandidate = DestroyDispatch.canProveCurrentPerlOwnership(oldKind);
+            boolean newArgumentCandidate = DestroyDispatch.canProveCurrentPerlOwnership(newKind);
+            if (!oldArgumentCandidate && newArgumentCandidate) addArgumentOwnerCandidate(slot);
+            if (oldArgumentCandidate && !newArgumentCandidate) removeArgumentOwnerCandidate(slot);
             if (PerlOwnerSlot.isCountedKind(oldKind) != PerlOwnerSlot.isCountedKind(newKind)) {
                 countedOwnerSlots += PerlOwnerSlot.isCountedKind(newKind) ? 1 : -1;
             }
@@ -1431,10 +1441,67 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
         return transientUntrackedReferenceOwnerSlots;
     }
 
+    private void addArgumentOwnerCandidate(PerlOwnerSlot slot) {
+        if (argumentOwnerCandidate == null) {
+            argumentOwnerCandidate = slot;
+            return;
+        }
+        if (otherArgumentOwnerCandidates == null) {
+            otherArgumentOwnerCandidates = new LinkedHashSet<>();
+        }
+        otherArgumentOwnerCandidates.add(slot);
+    }
+
+    private void removeArgumentOwnerCandidate(PerlOwnerSlot slot) {
+        if (argumentOwnerCandidate == slot) {
+            argumentOwnerCandidate = otherArgumentOwnerCandidates == null
+                    ? null : otherArgumentOwnerCandidates.removeFirst();
+        } else if (otherArgumentOwnerCandidates != null) {
+            otherArgumentOwnerCandidates.remove(slot);
+        }
+        if (otherArgumentOwnerCandidates != null && otherArgumentOwnerCandidates.isEmpty()) {
+            otherArgumentOwnerCandidates = null;
+        }
+    }
+
+    synchronized PerlOwnerSlot[] remainingArgumentOwnerCandidates(PerlOwnerSlot checked) {
+        PerlOwnerSlot first = argumentOwnerCandidate;
+        LinkedHashSet<PerlOwnerSlot> others = otherArgumentOwnerCandidates;
+        if (first == checked || first == null) {
+            return others == null ? EMPTY_OWNER_SLOT_ARRAY : others.toArray(PerlOwnerSlot[]::new);
+        }
+        if (others == null) return new PerlOwnerSlot[] { first };
+        PerlOwnerSlot[] candidates = new PerlOwnerSlot[1 + others.size()];
+        candidates[0] = first;
+        int offset = 1;
+        for (PerlOwnerSlot slot : others) {
+            candidates[offset++] = slot;
+        }
+        return candidates;
+    }
+
+    private synchronized void preferArgumentOwnerCandidate(PerlOwnerSlot slot) {
+        if (otherArgumentOwnerCandidates != null && otherArgumentOwnerCandidates.remove(slot)) {
+            otherArgumentOwnerCandidates.add(argumentOwnerCandidate);
+            argumentOwnerCandidate = slot;
+        }
+    }
+
     /** Whether a current Perl storage identity already owns this value. */
     boolean hasIndependentPerlOwnerSlotForArgument() {
-        for (PerlOwnerSlot slot : ownerSlotArraySnapshot()) {
-            if (DestroyDispatch.isCurrentPerlOwnerSlot(this, slot)) return true;
+        LifecycleHotPathDiagnostics.argumentOwnerLookup();
+        PerlOwnerSlot first = argumentOwnerCandidate;
+        if (first == null) return false;
+        // A registered identity can be stale. Validation takes slot locks and
+        // must never run while holding this referent's ledger lock.
+        if (DestroyDispatch.isCurrentPerlOwnerSlot(this, first)) return true;
+        PerlOwnerSlot[] others = remainingArgumentOwnerCandidates(first);
+        LifecycleHotPathDiagnostics.argumentOwnerFallback(others.length);
+        for (PerlOwnerSlot slot : others) {
+            if (slot != first && DestroyDispatch.isCurrentPerlOwnerSlot(this, slot)) {
+                preferArgumentOwnerCandidate(slot);
+                return true;
+            }
         }
         return false;
     }
