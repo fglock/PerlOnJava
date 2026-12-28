@@ -2,6 +2,7 @@ package org.perlonjava.runtime.perlmodule.storable;
 
 import org.perlonjava.runtime.operators.ReferenceOperators;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalarType;
 
 import java.nio.charset.StandardCharsets;
 
@@ -54,23 +55,7 @@ public final class Blessed {
         byte[] nameBytes = c.readBytes(len);
         String classname = new String(nameBytes, StandardCharsets.UTF_8);
         c.recordClass(classname);
-        RuntimeScalar inner = r.dispatch(c);
-        // Note: we do NOT drain the bare-container flag here. The
-        // surrounding SX_REF should still see the body as bare
-        // (because in our type model, blessed HASHREFERENCE / blessed
-        // ARRAYREFERENCE is a one-level scalar, just like the bare
-        // container — bless mutates the underlying AV/HV's blessId
-        // without changing the ref level). Draining would force
-        // SX_REF to wrap, which over-counts levels for `freeze
-        // tied-hash` (the tying object is a blessed ref that the
-        // user expects to round-trip as a one-level blessed ref,
-        // not a ref-to-ref). The cost: `freeze \$blessed_ref`
-        // round-trips with one level lost. See item 8 in
-        // dev/modules/storable_binary_format.md.
-        if (!org.perlonjava.runtime.runtimetypes.RuntimeScalarType.isReference(inner)) {
-            inner = inner.createReference();
-        }
-        return ReferenceOperators.bless(inner, new RuntimeScalar(classname));
+        return readBlessedBody(r, c, classname);
     }
 
     /**
@@ -95,10 +80,23 @@ public final class Blessed {
             ix = (int) longIx;
         }
         String classname = c.getClass(ix);
+        return readBlessedBody(r, c, classname);
+    }
+
+    private static RuntimeScalar readBlessedBody(StorableReader r, StorableContext c, String classname) {
+        int opcode = c.peekU8();
+        boolean weak = opcode == Opcodes.SX_WEAKREF || opcode == Opcodes.SX_WEAKOVERLOAD;
+        if (weak || opcode == Opcodes.SX_REF || opcode == Opcodes.SX_OVERLOAD) {
+            // Bless the scalar slot that holds the decoded reference, not
+            // the object to which that reference points.
+            c.readU8();
+            return Refs.readRef(r, c, classname, weak);
+        }
+
         RuntimeScalar inner = r.dispatch(c);
-        // See readBless above for the bare-container-flag rationale.
-        if (!org.perlonjava.runtime.runtimetypes.RuntimeScalarType.isReference(inner)) {
+        if (!RuntimeScalarType.isReference(inner)) {
             inner = inner.createReference();
+            c.markBareContainer();
         }
         return ReferenceOperators.bless(inner, new RuntimeScalar(classname));
     }
