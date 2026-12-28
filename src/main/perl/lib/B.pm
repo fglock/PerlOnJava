@@ -777,9 +777,8 @@ sub svref_2object {
     }
 
     if ($rtype eq 'GLOB') {
-        my $name = *{$_[0]}{NAME} // '';
-        my $pkg  = *{$_[0]}{PACKAGE} // 'main';
-        my $gv = B::GV->new($name, $pkg);
+        my ($name, $pkg) = Internals::jperl_b_gv_metadata($_[0]);
+        my $gv = B::GV->new($name // '', $pkg // 'main');
         Internals::jperl_b_object_store_reference($gv, $_[0]);
         return $gv;
     }

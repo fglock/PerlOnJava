@@ -87,6 +87,7 @@ public class Internals extends PerlModuleBase {
             internals.registerMethod("jperl_end_av_ref", "jperlEndAvRef", "");
             internals.registerMethod("jperl_b_object_2svref", "jperlBObject2svref", "$");
             internals.registerMethod("jperl_b_object_store_reference", "jperlBObjectStoreReference", "$$");
+            internals.registerMethod("jperl_b_gv_metadata", "jperlBGvMetadata", "$");
             internals.registerMethod("jperl_b_format_at", "jperlBFormatAt", "$");
             internals.registerMethod("jperl_b_format_name", "jperlBFormatName", "$");
             internals.registerMethod("jperl_b_format_lines", "jperlBFormatLines", "$");
@@ -119,6 +120,15 @@ public class Internals extends PerlModuleBase {
         }
         wrapper.putBObjectReference("ref", args.get(1));
         return new RuntimeList();
+    }
+
+    /** Inspect the referent directly, without invoking a blessed glob's dereference overload. */
+    public static RuntimeList jperlBGvMetadata(RuntimeArray args, int ctx) {
+        RuntimeScalar reference = args.get(0);
+        RuntimeScalar referent = reference.value instanceof RuntimeScalar scalar ? scalar : reference;
+        if (!(referent.value instanceof RuntimeGlob glob)) return new RuntimeList();
+        return new RuntimeList(glob.getGlobSlot(new RuntimeScalar("NAME")),
+                glob.getGlobSlot(new RuntimeScalar("PACKAGE")));
     }
 
     public static RuntimeList jperlBFormatAt(RuntimeArray args, int ctx) {
