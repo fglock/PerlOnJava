@@ -2571,10 +2571,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     /**
-     * True once a scalar reference has been created to this scalar, e.g.
-     * {@code \$x}. Interpreter lexical assignment must preserve the scalar
-     * object's identity after that point so existing references continue to
-     * observe later assignments to the lexical.
+     * True once a scalar reference or escaped aggregate alias can expose
+     * this cell. Lexical assignment must preserve the cell's identity so
+     * those references and aliases continue to observe later writes.
      */
     public boolean referencedByScalarReference;
 

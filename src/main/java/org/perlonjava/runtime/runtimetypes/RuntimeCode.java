@@ -388,6 +388,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                             && (hasPersistentArgumentCell(scalar) || scalar.hasCurrentAggregateStorageSlot());
                 if (borrowed) {
                     arguments.retainArrayAliasCell(scalar);
+                    // The escaped array can observe this exact cell after
+                    // the caller's original storage slot goes away.
+                    scalar.referencedByScalarReference = true;
                 } else {
                     arguments.retainEscapedArgumentCell(scalar);
                     temporaryArgumentCells.remove(scalar);

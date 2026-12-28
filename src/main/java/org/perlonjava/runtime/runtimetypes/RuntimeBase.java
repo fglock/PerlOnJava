@@ -683,6 +683,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
         return ownerSlotCount(PerlOwnerSlot.Kind.SCALAR_CELL) != 0
                 || ownerSlotCount(PerlOwnerSlot.Kind.CODE_SLOT) != 0
                 || ownerSlotCount(PerlOwnerSlot.Kind.SCALAR_CAPTURE) != 0
+                || ownerSlotCount(PerlOwnerSlot.Kind.ARRAY_ALIAS_CELL) != 0
                 || ownerSlotCount(PerlOwnerSlot.Kind.ACTIVE_LEXICAL) != 0
                 || ownerSlotCount(PerlOwnerSlot.Kind.SUSPENDED_FRAME) != 0
                 || ownerSlotCount(PerlOwnerSlot.Kind.SCALAR_REFERENCE_CONTENTS) != 0;
