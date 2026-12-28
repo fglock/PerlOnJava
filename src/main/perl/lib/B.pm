@@ -258,6 +258,16 @@ package B::CV {
         return B::OP->new();
     }
 
+    sub PADLIST {
+        my ($self) = @_;
+        return B::NULL->new() unless defined($self->{ref}) && ref($self->START) ne 'B::NULL';
+        require PadWalker;
+        my $pad = PadWalker::peek_sub($self->{ref});
+        my @names = PadWalker::_ordered_pad_names($pad);
+        my @cells = (B::SPECIAL->new(0), map { B::svref_2object($pad->{$_}) } @names[1 .. $#names]);
+        return B::PADLIST->new(B::PADNAMELIST->new(\@names), B::AV->_from_pad(\@cells));
+    }
+
     sub const_sv {
         # Return a scalar ref to 0 so ${$cv->const_sv} is false
         return \0;
@@ -444,6 +454,56 @@ package B::AV {
         return bless { ref => $ref }, $class;
     }
 
+    sub _from_pad {
+        my ($class, $cells) = @_;
+        return bless { cells => $cells }, $class;
+    }
+
+    sub MAX {
+        my ($self) = @_;
+        return $self->{cells} ? $#{ $self->{cells} } : $#{ $self->{ref} };
+    }
+
+    sub ARRAYelt {
+        my ($self, $index) = @_;
+        return B::SPECIAL->new(0) if $index < 0 || $index > $self->MAX;
+        return $self->{cells} ? $self->{cells}[$index]
+            : B::svref_2object(\$self->{ref}[$index]);
+    }
+
+    sub ARRAY {
+        my ($self) = @_;
+        my @cells = map { $self->ARRAYelt($_) } 0 .. $self->MAX;
+        return wantarray ? @cells : $cells[-1];
+    }
+}
+
+package B::PADLIST {
+    sub new { bless [$_[1], $_[2]], $_[0] }
+    sub MAX { 1 }
+    sub ARRAYelt { $_[0][$_[1]] // B::SPECIAL->new(0) }
+    sub ARRAY { return wantarray ? @{ $_[0] } : $_[0][1] }
+}
+
+package B::PADNAMELIST {
+    sub new { bless $_[1], $_[0] }
+    sub MAX { $#{ $_[0] } }
+    sub ARRAYelt {
+        my ($self, $index) = @_;
+        return B::SPECIAL->new(0) if $index < 0 || $index > $self->MAX;
+        return B::PADNAME->new($self->[$index]);
+    }
+    sub ARRAY {
+        my ($self) = @_;
+        my @names = map { B::PADNAME->new($_) } @$self;
+        return wantarray ? @names : $names[-1];
+    }
+}
+
+package B::PADNAME {
+    sub new { bless [$_[1]], $_[0] }
+    sub PV { $_[0][0] }
+    sub PVX { $_[0][0] }
 }
 
 package B::STASH {
