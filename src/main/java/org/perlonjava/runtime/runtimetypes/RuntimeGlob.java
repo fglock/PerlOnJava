@@ -2312,6 +2312,12 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         RuntimeHash savedHash = GlobalVariable.globalHashes.get(this.globName);
         RuntimeScalar savedCode = GlobalVariable.globalCodeRefs.get(this.globName);
         RuntimeFormat savedFormat = GlobalVariable.globalFormatRefs.get(this.globName);
+        PerlOwnerSlot savedFormatOwner = null;
+        if (savedFormat != null) {
+            // The saved GV still owns its format until this scope restores it.
+            savedFormatOwner = new PerlOwnerSlot(PerlOwnerSlot.Kind.PACKAGE_FORMAT_SLOT);
+            savedFormatOwner.acquirePackageFormatIdentity(savedFormat);
+        }
         RuntimeScalar savedPseudoConstant =
                 GlobalVariable.getGlobalPseudoConstant(this.globName);
         RuntimeScalar savedCompactStashValue =
@@ -2349,7 +2355,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         globSlotStack().push(new GlobSlotSnapshot(this.globName,
                 savedScalar, savedArray, savedHash,
                 savedCode, savedAliasedCodes, savedGlobAliasTarget, savedIO, savedSelectedHandle, savedIOVisible,
-                savedIOGlobName, savedPseudoConstant, savedCompactStashValue, savedFormat,
+                savedIOGlobName, savedPseudoConstant, savedCompactStashValue, savedFormatOwner,
                 RuntimeCode.argsStackDepth()));
 
         // Replace global table entries with NEW empty objects instead of mutating the
@@ -2607,8 +2613,9 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         GlobalVariable.exitLocalizedCodeRef(snap.globName, snap.code);
         InheritanceResolver.invalidateCache();
 
-        if (snap.format != null) {
-            GlobalVariable.globalFormatRefs.put(snap.globName, snap.format);
+        if (snap.formatOwner != null) {
+            GlobalVariable.globalFormatRefs.put(snap.globName, (RuntimeFormat) snap.formatOwner.referent());
+            snap.formatOwner.release();
         } else {
             GlobalVariable.globalFormatRefs.remove(snap.globName);
         }
@@ -2634,7 +2641,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
             String savedIOGlobName,
             RuntimeScalar pseudoConstant,
             RuntimeScalar compactStashValue,
-            RuntimeFormat format,
+            PerlOwnerSlot formatOwner,
             int argsStackDepth) {
     }
 

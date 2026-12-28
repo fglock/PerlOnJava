@@ -855,11 +855,13 @@ public class GlobalVariable {
                     ? state.packageIoGlobOwnerSlots() : null;
         }
 
-        private void updatePackageIoGlobOwner(
-                GlobalRuntimeState state, String key, T value) {
-            RuntimeGlob nextGlob = value instanceof RuntimeGlob glob ? glob : null;
-            if (packageIoGlobOwnerSlots(state) == null) return;
-            updatePackageIoGlobOwnerForState(state, key, nextGlob);
+        private void updateNamedStashSlotOwner(GlobalRuntimeState state, String key, T value) {
+            if (packageIoGlobOwnerSlots(state) != null) {
+                updatePackageIoGlobOwnerForState(state, key,
+                        value instanceof RuntimeGlob glob ? glob : null);
+            } else {
+                state.updatePackageFormatOwner(key, value instanceof RuntimeFormat format ? format : null);
+            }
         }
 
         private static void updatePackageIoGlobOwnerForState(
@@ -898,7 +900,7 @@ public class GlobalVariable {
             Map<String, T> entries = table.apply(state);
             boolean newKey = !entries.containsKey(key);
             T previous = entries.put(key, value);
-            updatePackageIoGlobOwner(state, key, value);
+            updateNamedStashSlotOwner(state, key, value);
             if (newKey) {
                 invalidateStashEnumerationCache();
             }
@@ -911,7 +913,7 @@ public class GlobalVariable {
             Map<String, T> entries = table.apply(state);
             T previous = entries.putIfAbsent(key, value);
             if (previous == null) {
-                updatePackageIoGlobOwner(state, key, value);
+                updateNamedStashSlotOwner(state, key, value);
                 invalidateStashEnumerationCache();
             }
             return previous;
@@ -923,7 +925,7 @@ public class GlobalVariable {
             T previous = table.apply(state).remove(key);
             if (previous != null) {
                 if (key instanceof String name) {
-                    updatePackageIoGlobOwner(state, name, null);
+                    updateNamedStashSlotOwner(state, name, null);
                 }
                 invalidateStashEnumerationCache();
             }
@@ -939,6 +941,8 @@ public class GlobalVariable {
             table.apply(state).clear();
             if (packageIoGlobOwnerSlots(state) != null) {
                 state.releasePackageIoGlobOwnerSlots();
+            } else {
+                state.releasePackageFormatOwnerSlots();
             }
         }
 
@@ -976,7 +980,7 @@ public class GlobalVariable {
                             if (!canRemove) throw new IllegalStateException("next() has not been called");
                             String key = current.getKey();
                             iterator.remove();
-                            updatePackageIoGlobOwner(ownerState, key, null);
+                            updateNamedStashSlotOwner(ownerState, key, null);
                             canRemove = false;
                             invalidateStashEnumerationCache();
                         }

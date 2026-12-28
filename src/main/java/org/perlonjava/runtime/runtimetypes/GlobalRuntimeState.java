@@ -56,6 +56,7 @@ public final class GlobalRuntimeState {
     private final Map<String, RuntimeGlob> ioSlots = new HashMap<>();
     private final Map<String, PerlOwnerSlot> packageIoGlobOwnerSlots = new HashMap<>();
     private final Map<String, RuntimeFormat> formatSlots = new HashMap<>();
+    private final Map<String, PerlOwnerSlot> packageFormatOwnerSlots = new HashMap<>();
     private final Set<String> hiddenIoSlotsAfterStashDelete = new HashSet<>();
     /** Packages whose current stashes were made anonymous by undef %Pkg::. */
     private final Set<String> anonymousStashPackages = new HashSet<>();
@@ -373,6 +374,23 @@ public final class GlobalRuntimeState {
         return formatSlots;
     }
 
+    void updatePackageFormatOwner(String key, RuntimeFormat format) {
+        if (format == null) {
+            PerlOwnerSlot previous = packageFormatOwnerSlots.remove(key);
+            if (previous != null) previous.release();
+            return;
+        }
+        PerlOwnerSlot owner = packageFormatOwnerSlots.computeIfAbsent(key,
+                ignored -> new PerlOwnerSlot(PerlOwnerSlot.Kind.PACKAGE_FORMAT_SLOT));
+        owner.acquirePackageFormatIdentity(format);
+    }
+
+    void releasePackageFormatOwnerSlots() {
+        var owners = new ArrayList<>(packageFormatOwnerSlots.values());
+        packageFormatOwnerSlots.clear();
+        for (PerlOwnerSlot owner : owners) owner.release();
+    }
+
     Set<String> hiddenIoSlotsAfterStashDelete() {
         return hiddenIoSlotsAfterStashDelete;
     }
@@ -644,6 +662,7 @@ public final class GlobalRuntimeState {
         releasePackageIoGlobOwnerSlots();
         ioSlots.clear();
         formatSlots.clear();
+        releasePackageFormatOwnerSlots();
         hiddenIoSlotsAfterStashDelete.clear();
         anonymousStashPackages.clear();
         freedStashPackages.clear();

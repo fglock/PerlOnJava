@@ -58,6 +58,8 @@ public final class PerlOwnerSlot {
         PACKAGE_AGGREGATE_SLOT,
         /** Named IO stash entry owning one typeglob. */
         PACKAGE_GLOB_SLOT,
+        /** Named or temporarily displaced FORMAT slot owning its compiled format. */
+        PACKAGE_FORMAT_SLOT,
         /** Detached typeglob slot retaining one scalar, aggregate, or CODE cell. */
         GLOB_COMPONENT_SLOT,
         /** RuntimeStash field retaining a deferred namespace move. */
@@ -700,6 +702,15 @@ public final class PerlOwnerSlot {
         if (legacyCaptureCount != 0) {
             throw new IllegalStateException("package glob slot has pending legacy releases");
         }
+        transferWithoutRuntimeRoot(target, true);
+    }
+
+    /** Record one FORMAT slot as an identity-owned format object. */
+    synchronized void acquirePackageFormatIdentity(RuntimeFormat target) {
+        if (kind != Kind.PACKAGE_FORMAT_SLOT) {
+            throw new IllegalStateException("format acquisition requires a format-slot identity");
+        }
+        Objects.requireNonNull(target, "target");
         transferWithoutRuntimeRoot(target, true);
     }
 
