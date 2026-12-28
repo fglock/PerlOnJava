@@ -2220,6 +2220,9 @@ public class Disassemble {
                     case Opcodes.GET_LOCAL_LEVEL:
                         sb.append("GET_LOCAL_LEVEL r").append(interpretedCode.bytecode[pc++]).append("\n");
                         break;
+                    case Opcodes.PUSH_SCOPE_MARKER:
+                        sb.append("PUSH_SCOPE_MARKER\n");
+                        break;
                     case Opcodes.SET_PACKAGE:
                         sb.append("SET_PACKAGE '").append(interpretedCode.stringPool[interpretedCode.bytecode[pc++]]).append("'\n");
                         break;

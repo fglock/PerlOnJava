@@ -6,6 +6,7 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
@@ -17,6 +18,78 @@ import java.util.function.Supplier;
 public class DynamicVariableManager {
     private static final ThreadLocal<Integer> DEFER_EXECUTION_DEPTH =
             ThreadLocal.withInitial(() -> 0);
+
+    private static final AtomicLong NEXT_SCOPE_CONTEXT = new AtomicLong(-1);
+
+    private static final class ScopeMarker implements DynamicState {
+        long context;
+        final List<ScopeCallback> outerCallbacks = new ArrayList<>();
+
+        @Override public void dynamicSaveState() {}
+        @Override public void dynamicRestoreState() {}
+        @Override public Object dynamicSuspendState() { return null; }
+    }
+
+    private static final class ScopeCallback implements DynamicState {
+        private final RuntimeScalar callback;
+
+        ScopeCallback(RuntimeScalar callback) {
+            this.callback = new RuntimeScalar(callback);
+        }
+
+        @Override public void dynamicSaveState() {}
+
+        @Override
+        public void dynamicRestoreState() {
+            RuntimeCode.apply(callback, new RuntimeArray(), RuntimeContextType.VOID);
+        }
+
+        @Override public Object dynamicSuspendState() { return null; }
+    }
+
+    /** Whether generated code in this interpreter needs Scope::Upper contexts. */
+    public static boolean tracksScopeContexts() {
+        return GlobalVariable.isGlobalCodeRefDefined("Scope::Upper::reap");
+    }
+
+    /** Mark a Perl scope after its dynamic-local level has been saved. */
+    public static void pushScopeMarker(ExecutionRuntimeState executionState) {
+        variableStack(executionState).addLast(new ScopeMarker());
+    }
+
+    /** Capture the identity of an active scope rather than its current depth. */
+    public static long scopeContext(int depth) {
+        if (depth < 0) throw new IllegalArgumentException("Invalid scope depth: " + depth);
+        for (var scopes = variableStack().descendingIterator(); scopes.hasNext();) {
+            if (!(scopes.next() instanceof ScopeMarker marker)) continue;
+            if (depth-- == 0) {
+                if (marker.context == 0) marker.context = NEXT_SCOPE_CONTEXT.getAndDecrement();
+                return marker.context;
+            }
+        }
+        throw new IllegalArgumentException("Scope::Upper target scope is not tracked");
+    }
+
+    /** Schedule a callback in the selected active scope without moving saved levels. */
+    public static void registerScopeCallback(long context, RuntimeScalar callback) {
+        ScopeMarker child = null;
+        for (var scopes = variableStack().descendingIterator(); scopes.hasNext();) {
+            if (!(scopes.next() instanceof ScopeMarker marker)) continue;
+            if (marker.context == context) {
+                ScopeCallback action = new ScopeCallback(callback);
+                if (child == null) {
+                    variableStack().addLast(action);
+                } else {
+                    // Transfer the action when control crosses the boundary
+                    // back into the target scope, after the child's locals.
+                    child.outerCallbacks.add(action);
+                }
+                return;
+            }
+            child = marker;
+        }
+        throw new IllegalArgumentException("Scope::Upper target scope is no longer active");
+    }
 
     public record SuspendedState(
             DynamicState state, Object token, List<PerlOwnerSlot> ownerSlots) {}
@@ -165,10 +238,22 @@ public class DynamicVariableManager {
 
         // Track the last exception so we can re-throw after all cleanup
         Throwable pendingException = null;
+        List<ScopeCallback> retainedScopeCallbacks = null;
 
         // Pop variables until the stack size matches the target local level
         while (variableStack.size() > targetLocalLevel) {
             DynamicState variable = variableStack.removeLast();
+            if (variable instanceof ScopeMarker marker && !marker.outerCallbacks.isEmpty()) {
+                if (isLeavingEnclosingScope(variableStack, targetLocalLevel)) {
+                    // Continue unwinding the parent, including registrations
+                    // that would otherwise be installed on return to it.
+                    variableStack.addAll(marker.outerCallbacks);
+                } else {
+                    if (retainedScopeCallbacks == null) retainedScopeCallbacks = new ArrayList<>();
+                    retainedScopeCallbacks.addAll(marker.outerCallbacks);
+                }
+                marker.outerCallbacks.clear();
+            }
             try {
                 variable.dynamicRestoreState();
             } catch (Throwable t) {
@@ -177,6 +262,8 @@ public class DynamicVariableManager {
                 pendingException = t;
             }
         }
+
+        if (retainedScopeCallbacks != null) variableStack.addAll(retainedScopeCallbacks);
 
         // Re-throw the last exception after all cleanup is done
         if (pendingException != null) {
@@ -188,6 +275,15 @@ public class DynamicVariableManager {
                 throw new RuntimeException(pendingException);
             }
         }
+    }
+
+    private static boolean isLeavingEnclosingScope(Deque<DynamicState> stack, int targetLevel) {
+        int position = stack.size();
+        for (var states = stack.descendingIterator(); states.hasNext();) {
+            --position;
+            if (states.next() instanceof ScopeMarker) return position >= targetLevel;
+        }
+        return true;
     }
 
     /**

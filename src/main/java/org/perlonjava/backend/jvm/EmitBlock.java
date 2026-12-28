@@ -706,7 +706,7 @@ public class EmitBlock {
         // Setup 'local' environment if needed
         Local.localRecord localRecord = node.getBooleanAnnotation("regexCallbackBody")
                 ? new Local.localRecord(false, -1)
-                : Local.localSetup(emitterVisitor.ctx, node, mv, true);
+                : Local.localSetup(emitterVisitor.ctx, node, mv, false);
 
         int regexStateLocal = -1;
         if (!node.getBooleanAnnotation("blockIsSubroutine")
@@ -726,6 +726,7 @@ public class EmitBlock {
         // Restore 'local' environment if 'redo' was called
         Local.localTeardown(localRecord, mv,
                 emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
+        if (localRecord.trackScope()) Local.pushScopeMarker(emitterVisitor.ctx, mv);
 
         boolean switchContinueTarget = node.getBooleanAnnotation("switchContinueTarget");
         if (node.isLoop || switchContinueTarget) {

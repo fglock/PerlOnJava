@@ -2248,6 +2248,8 @@ public class BytecodeCompiler implements Visitor {
         // This matches the JVM compiler's Local.localSetup/localTeardown pattern.
         int localLevelReg = -1;
         boolean needsLocalRestore = false;
+        boolean trackScope = !node.getBooleanAnnotation("regexCallbackBody")
+                && DynamicVariableManager.tracksScopeContexts();
         if (!node.getBooleanAnnotation("blockIsSubroutine")) {
             // Check for scoped package: package Foo { ... }
             boolean hasScopedPackage = !node.elements.isEmpty()
@@ -2269,7 +2271,7 @@ public class BytecodeCompiler implements Visitor {
             }
             // Check for both local operators and defer statements - both need scope cleanup
             boolean hasLocalOrDefer = evalStringHasLocalOrDefer && FindDeclarationVisitor.containsLocalOrDefer(node);
-            if (hasScopedPackage || hasNonScopedPackage || hasLocalOrDefer) {
+            if (trackScope || hasScopedPackage || hasNonScopedPackage || hasLocalOrDefer) {
                 needsLocalRestore = true;
                 localLevelReg = allocateRegister();
                 emit(Opcodes.GET_LOCAL_LEVEL);
@@ -2285,6 +2287,11 @@ public class BytecodeCompiler implements Visitor {
                     emit(pkgIdx);
                 }
             }
+        }
+
+        if (trackScope) {
+            emit(Opcodes.PUSH_SCOPE_MARKER);
+            usesLocalization = true;
         }
 
         pushGotoLabelScope(node);

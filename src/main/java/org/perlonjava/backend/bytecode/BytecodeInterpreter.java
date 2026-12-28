@@ -1123,7 +1123,7 @@ public class BytecodeInterpreter {
                                     pc = executeOpcodeGroup1(opcode, pc, bytecode, registers, code, callContext, pcHolder, frame);
 
                             // Handlers using frame stacks; see executeFrameStateOpcode.
-                            case Opcodes.MORTAL_PUSH_MARK, Opcodes.MORTAL_PUSH_SCOPE_MARK, Opcodes.MORTAL_POP_FLUSH, Opcodes.MORTAL_POP_SCOPE_FLUSH, Opcodes.SCOPE_EXIT_CLEANUP, Opcodes.SCOPE_EXIT_CLEANUP_HASH, Opcodes.SCOPE_EXIT_CLEANUP_ARRAY, Opcodes.LAST, Opcodes.NEXT, Opcodes.REDO, Opcodes.LOCAL_SCALAR_SAVE_LEVEL, Opcodes.POP_LOCAL_LEVEL, Opcodes.SAVE_REGEX_STATE, Opcodes.RESTORE_REGEX_STATE, Opcodes.RESTORE_LOOP_REGEX_STATE, Opcodes.FOREACH_GLOBAL_NEXT_OR_EXIT, Opcodes.CREATE_CLOSURE, Opcodes.FOREACH_NEXT_OR_EXIT, Opcodes.HOLD_METHOD_INVOCANT, Opcodes.RELEASE_METHOD_INVOCANT, Opcodes.GOTO_TAILCALL, Opcodes.EVAL_TRY, Opcodes.EVAL_END, Opcodes.EVAL_CATCH, Opcodes.PUSH_LABELED_BLOCK, Opcodes.POP_LABELED_BLOCK, Opcodes.PUSH_CONTROL_BLOCK, Opcodes.POP_CONTROL_BLOCK, Opcodes.GET_LOCAL_LEVEL ->
+                            case Opcodes.MORTAL_PUSH_MARK, Opcodes.MORTAL_PUSH_SCOPE_MARK, Opcodes.MORTAL_POP_FLUSH, Opcodes.MORTAL_POP_SCOPE_FLUSH, Opcodes.SCOPE_EXIT_CLEANUP, Opcodes.SCOPE_EXIT_CLEANUP_HASH, Opcodes.SCOPE_EXIT_CLEANUP_ARRAY, Opcodes.LAST, Opcodes.NEXT, Opcodes.REDO, Opcodes.LOCAL_SCALAR_SAVE_LEVEL, Opcodes.POP_LOCAL_LEVEL, Opcodes.SAVE_REGEX_STATE, Opcodes.RESTORE_REGEX_STATE, Opcodes.RESTORE_LOOP_REGEX_STATE, Opcodes.FOREACH_GLOBAL_NEXT_OR_EXIT, Opcodes.CREATE_CLOSURE, Opcodes.FOREACH_NEXT_OR_EXIT, Opcodes.HOLD_METHOD_INVOCANT, Opcodes.RELEASE_METHOD_INVOCANT, Opcodes.GOTO_TAILCALL, Opcodes.EVAL_TRY, Opcodes.EVAL_END, Opcodes.EVAL_CATCH, Opcodes.PUSH_LABELED_BLOCK, Opcodes.POP_LABELED_BLOCK, Opcodes.PUSH_CONTROL_BLOCK, Opcodes.POP_CONTROL_BLOCK, Opcodes.GET_LOCAL_LEVEL, Opcodes.PUSH_SCOPE_MARKER ->
                                     pc = executeFrameStateOpcode(opcode, pc, bytecode, registers, code, callContext, pcHolder, frame, savedLocalLevel, currentPackageScalar, firstMyVarReg);
 
                             // Handlers that may return from the frame; see executeFrameExitOpcode.
@@ -5663,6 +5663,9 @@ public class BytecodeInterpreter {
                                     controlBlockStack.removeLast();
                                 }
                             }
+
+                            case Opcodes.PUSH_SCOPE_MARKER ->
+                                DynamicVariableManager.pushScopeMarker(PerlRuntime.current().executionState());
 
                             case Opcodes.GET_LOCAL_LEVEL -> {
                                 int rd = bytecode[pc++];

@@ -2874,6 +2874,9 @@ public class Opcodes {
     /** use integer multiplication with uninitialized-value warnings. Format: rd rs1 rs2. */
     public static final short INTEGER_MULTIPLY_WARN = 675;
 
+    /** Enter a tracked Scope::Upper scope after saving its local level. */
+    public static final short PUSH_SCOPE_MARKER = 677;
+
     private Opcodes() {
     } // Utility class - no instantiation
 }
