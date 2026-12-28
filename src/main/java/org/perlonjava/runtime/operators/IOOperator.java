@@ -1084,6 +1084,13 @@ public class IOOperator {
         RuntimeGlob targetGlob = null;
         if ((fileHandle.type == RuntimeScalarType.GLOB || fileHandle.type == RuntimeScalarType.GLOBREFERENCE) && fileHandle.value instanceof RuntimeGlob glob) {
             targetGlob = glob;
+        } else if (fileHandle.type == RuntimeScalarType.REFERENCE
+                && fileHandle.value instanceof RuntimeScalar referent
+                && referent.type == RuntimeScalarType.GLOB
+                && referent.value instanceof RuntimeGlob glob) {
+            // A reference to a localized typeglob carries its own IO slot and
+            // blessing. Open that slot without replacing the caller's reference.
+            targetGlob = glob;
         } else if ((fileHandle.type == RuntimeScalarType.STRING || fileHandle.type == RuntimeScalarType.BYTE_STRING) && fileHandle.value instanceof String name) {
             // Symbolic filehandle: open($fh, ...) where $fh contains "TST" should open main::TST
             // so later bareword usage like <TST> resolves to the correct global handle.
