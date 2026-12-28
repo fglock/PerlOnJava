@@ -911,6 +911,10 @@ sub parse_all_module_results {
             $dependency_failures{$last_mod} = $1;
         }
 
+        record_perl_prerequisite_failure(
+            $line, \%dist_to_mod, $canonical_modules, \%seen, \@results,
+        );
+
         # CPAN reports a recursive resolver failure before any build or test
         # block exists. Keep it as a target failure so the Perl oracle can
         # classify the same resolver outcome.
@@ -1080,6 +1084,10 @@ sub parse_all_module_results_from_file {
                     $dependency_failures{$marked_module} = $dependency;
                 }
             }
+
+            record_perl_prerequisite_failure(
+                $line, \%dist_to_mod, $canonical_modules, \%seen, \@results,
+            );
 
             if ($last_mod && !$seen{$last_mod}
                 && $line =~ /\[depend\]\s*--\s*NOT OK/i) {
@@ -1317,6 +1325,28 @@ sub finish_streamed_test_block {
     $r{status} = 'FAIL';
     $r{error}  = 'Unknown test outcome';
     push @$results, \%r;
+}
+
+sub record_perl_prerequisite_failure {
+    my ($line, $dist_to_mod, $canonical_modules, $seen, $results) = @_;
+
+    # The terminal diagnostic identifies the archive even when the most recent
+    # module selection was for one of its prerequisites.
+    my ($dist) = $line =~ m{
+        \A \h* \S+/ ([^/\s]+) \.(?:tar\.gz|tgz)
+        \h+ requires\ perl\ '[^'\r\n]+' (?:\ for\ testing)?;
+        \h+ you\ have\ only\ [0-9.]+; \h+ giving\ up \s* \z
+    }x;
+    return unless defined $dist;
+    my $module = ($canonical_modules && $canonical_modules->{$dist})
+        || $dist_to_mod->{$dist};
+    return unless $module && !$seen->{$module}++;
+
+    push @$results, {
+        module => $module, dist => $dist, status => 'FAIL',
+        tests => undef, pass_count => undef,
+        error => 'Perl prerequisite not satisfied', reason => '',
+    };
 }
 
 sub is_module_build_failure {
