@@ -62,6 +62,7 @@ public class Internals extends PerlModuleBase {
             // such as Pod::Coverage can skip imported helpers.
             internals.registerMethod("jperl_is_imported_sub", "jperl_is_imported_sub", "$");
             internals.registerMethod("jperl_cv_start_location", "jperlCvStartLocation", "$");
+            internals.registerMethod("jperl_cv_start_identity", "jperlCvStartIdentity", "$");
             internals.registerMethod("jperl_cv_optree", "jperlCvOptree", "$");
             internals.registerMethod("jperl_main_cv", "jperlMainCv", "");
             internals.registerMethod("jperl_cv_end_location", "jperlCvEndLocation", "$");
@@ -1300,6 +1301,14 @@ public class Internals extends PerlModuleBase {
     public static RuntimeList jperlMainCv(RuntimeArray args, int ctx) {
         RuntimeCode code = RuntimeCode.getMainCode();
         return (code == null ? new RuntimeScalar() : new RuntimeScalar(code)).getList();
+    }
+
+    public static RuntimeList jperlCvStartIdentity(RuntimeArray args, int ctx) {
+        if (args.isEmpty() || !(args.get(0).value instanceof RuntimeCode code)
+                || code.cvOptree == null) {
+            return new RuntimeScalar().getList();
+        }
+        return new RuntimeScalar(code.cvOptree.sourceStartIdentity()).getList();
     }
 
     public static RuntimeList jperlCvOptree(RuntimeArray args, int ctx) {

@@ -37,6 +37,10 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
         return COMPILED_TREES.get(owner);
     }
 
+    public long sourceStartIdentity() {
+        return identityBase + operations.size() + 1;
+    }
+
     private static final class Projector {
         private final ArrayList<Operation> operations = new ArrayList<>();
         private final ArrayList<Integer> evaluationOrder = new ArrayList<>();
@@ -61,7 +65,7 @@ public record CvOptree(List<Operation> operations, int start, boolean linear, lo
             }
             int start = evaluationOrder.size() < 2 ? 1 : evaluationOrder.getFirst();
             return new CvOptree(List.copyOf(operations), start, !branching,
-                    NEXT_IDENTITY.getAndAdd(operations.size()));
+                    NEXT_IDENTITY.getAndAdd(operations.size() + 1L));
         }
 
         private int emit(Node node, int privateFlags) {

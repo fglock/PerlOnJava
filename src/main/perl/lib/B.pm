@@ -249,7 +249,8 @@ package B::CV {
                 return B::NULL->new()
                     if defined($forward_pkg) && length($forward_pkg);
                 $self->_introspect;
-                my $start = B::COP->new($file, $line, $self->{_pkg_name});
+                my $identity = Internals::jperl_cv_start_identity($ref);
+                my $start = B::COP->new($file, $line, $self->{_pkg_name}, $identity);
                 my @end_loc = Internals->can('jperl_cv_end_location')
                     ? Internals::jperl_cv_end_location($ref) : ();
                 if (@end_loc >= 2 && $end_loc[1] > $line) {
@@ -631,13 +632,13 @@ package B::COP {
     our @ISA = ('B::OP');
 
     sub new {
-        my ($class, $file, $line, $stash) = @_;
+        my ($class, $file, $line, $stash, $identity) = @_;
         return bless {
             file => $file // "-e",
             line => $line // 0,
             stash => $stash // 'main',
             next => undef,
-            identity => B::_next_op_identity(),
+            identity => $identity // B::_next_op_identity(),
         }, $class;
     }
 
