@@ -122,6 +122,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
     public final TreeMap<Integer, Integer> pcToTokenIndex;  // Map bytecode PC to tokenIndex for error reporting (TreeMap for floorEntry lookup)
     public final ErrorMessageUtil errorUtil; // For converting token index to line numbers
     Map<Integer, Integer> callOperationTokens = Map.of();
+    public boolean isSubroutineBody;
 
     // BitSet of register indices that are actual "my" variables (not temporaries).
     // Computed from scope-exit cleanup opcodes in the bytecode.
@@ -751,6 +752,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
                 ? null : new java.util.LinkedHashSet<>(this.lexicalVariableNames);
         copy.cvOptree = this.cvOptree;
         copy.callOperationTokens = this.callOperationTokens;
+        copy.isSubroutineBody = this.isSubroutineBody;
         copy.lexicalAliases = this.lexicalAliases == null
                 ? null : new java.util.HashMap<>(this.lexicalAliases);
         if (capturedVars != null) {

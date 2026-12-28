@@ -950,8 +950,9 @@ public class WarnDie {
                 // Perl still gives __DIE__ the formatted exception value, but
                 // that value must not alias the mutable global while the
                 // handler is executing.
-                RuntimeList res = RuntimeCode.apply(sigHandler,
-                        new RuntimeArray(new RuntimeScalar(errVariable)),
+                // Invoke the handler with its own @_ frame.
+                RuntimeList res = RuntimeCode.apply(sigHandler, null,
+                        new RuntimeBase[]{new RuntimeScalar(errVariable)},
                         RuntimeContextType.SCALAR);
 
                 // Handle TAILCALL with trampoline loop (for goto &sub in __DIE__ handlers)

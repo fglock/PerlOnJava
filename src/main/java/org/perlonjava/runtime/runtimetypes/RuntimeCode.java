@@ -10888,9 +10888,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             }
             stackTrace.addAll(insertAt, framesToInsert);
         }
-        if (insideDieHandler) {
-            remapEvalStringFramesToCallSites(stackTrace);
-        }
+        Map<ArrayList<String>, EvalFrameSource> evalFrameSources = insideDieHandler
+                ? remapEvalStringFramesToCallSites(stackTrace) : Map.of();
         int stackTraceSize = stackTrace.size();
         // Skip the first frame for JVM-compiled code, where the first frame represents
         // the sub's own location (not the call site). For interpreter code, the first
@@ -11082,7 +11081,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 String locationLine = locationFrameInfo.get(2);
                 boolean hasInterpreterEvalEntryLocation = locationFrameInfo.size() > 7
                         && "interpreter-virtual-eval".equals(locationFrameInfo.get(4));
-                if (hasInterpreterEvalEntryLocation) {
+                EvalFrameSource evalSource = currentFrameIsVirtualEval
+                        ? null : evalFrameSources.get(locationFrameInfo);
+                if (evalSource != null) {
+                    locationFile = evalSource.filename();
+                    locationLine = evalSource.line();
+                } else if (hasInterpreterEvalEntryLocation) {
                     locationFile = locationFrameInfo.get(6);
                     locationLine = locationFrameInfo.get(7);
                 }
@@ -11146,8 +11150,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     ArrayList<String> skippedFrame = stackTrace.get(frame - 1);
                     String skippedName = skippedFrame.size() > 3 ? skippedFrame.get(3) : null;
                     evalSlotOfSkippedJvmSub = skippedFrame.size() == 4
-                            && skippedName != null && !skippedName.isEmpty()
-                            && !skippedName.startsWith("(");
+                            && (skippedName == null ? evalFrameSources.containsKey(frameInfo)
+                                : !skippedName.isEmpty() && !skippedName.startsWith("("));
                 }
 
                 // Synthetic frames such as eval blocks describe the frame itself,
@@ -11605,6 +11609,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     ? applyAnonNameOverride(callerSubNameForCode(activeCode))
                     : null;
             boolean missingInterpreterDieFrame = activeCode != null
+                    && activeCode != getMainCode()
                     && activeCode instanceof org.perlonjava.backend.bytecode.InterpretedCode
                     && frame == stackTraceSize + 1
                     && PerlRuntime.current().executionState().insideDieHandler;
@@ -12257,14 +12262,18 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 && frame.get(1) != null && frame.get(1).startsWith("(eval ");
     }
 
+    private record EvalFrameSource(String filename, String line) {}
+
     /**
      * A frame from an eval STRING names the temporary source ((eval N)), but
      * caller() inside __DIE__ reports the eval expression at its Perl call
      * site. Reuse the following Perl frame's location while retaining one
-     * explicit (eval) level ahead of that caller.
+     * explicit (eval) level ahead of that caller. Keep the original eval
+     * location for the handler's own caller entry.
      */
-    private static void remapEvalStringFramesToCallSites(
+    private static Map<ArrayList<String>, EvalFrameSource> remapEvalStringFramesToCallSites(
             ArrayList<ArrayList<String>> stackTrace) {
+        Map<ArrayList<String>, EvalFrameSource> evalFrameSources = new IdentityHashMap<>();
         for (int i = 0; i < stackTrace.size(); i++) {
             ArrayList<String> frame = stackTrace.get(i);
             if (!isEvalStringImplementationFrame(frame) || isSubFrameInEvalString(frame)) {
@@ -12286,6 +12295,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 i--;
                 continue;
             }
+            evalFrameSources.put(frame, new EvalFrameSource(frame.get(1), frame.get(2)));
             frame.set(0, callSite.get(0));
             frame.set(1, callSite.get(1));
             frame.set(2, callSite.get(2));
@@ -12310,6 +12320,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 i--;
             }
         }
+        return evalFrameSources;
     }
 
     /** Place an eval outside the contiguous interpreted calls executing inside it. */

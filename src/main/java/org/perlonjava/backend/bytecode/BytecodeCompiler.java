@@ -1966,6 +1966,7 @@ public class BytecodeCompiler implements Visitor {
                 warningBitsString
         );
         code.callOperationTokens = Map.copyOf(callOperationTokens);
+        code.isSubroutineBody = isSubroutineBody;
         Map<Integer, java.util.List<String>> lexicalNames = new LinkedHashMap<>();
         for (Map.Entry<Integer, java.util.LinkedHashSet<String>> entry
                 : myScalarNamesByRegister.entrySet()) {

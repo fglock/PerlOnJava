@@ -385,6 +385,12 @@ public class ExceptionFormatter {
 
                             String subName = frame.subroutineName();
                             if (!frame.virtualEvalFrame() && frame.code().hasBodyDefinition) {
+                                // The interpreter's default label also covers code without a
+                                // declared name. A subroutine body has a real callee frame.
+                                if (frame.code().isSubroutineBody && frame.code().subName == null
+                                        && "(eval)".equals(subName)) {
+                                    subName = "__ANON__";
+                                }
                                 String localizedAnonName = RuntimeCode.localizedAnonymousCallerName(frame.code());
                                 if (localizedAnonName != null) {
                                     // An anonymous CV compiled by eval can have the
