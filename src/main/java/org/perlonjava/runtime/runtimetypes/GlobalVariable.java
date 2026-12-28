@@ -203,15 +203,11 @@ public class GlobalVariable {
 
     static void registerCompiledDirectCallSite(String key, CompiledDirectCallSite site) {
         if (key == null || site == null) return;
-        Set<String> keys = compiledDirectCallSiteKeys(key);
-        site.registeredKeys = keys;
-        for (String related : keys) {
-            globalState().registerCompiledDirectCallSite(related, site);
-        }
+        globalState().registerCompiledDirectCallSite(key, resolveAliasedFqn(key), site);
     }
 
-    static void unregisterCompiledDirectCallSite(String key, CompiledDirectCallSite site) {
-        if (site != null) globalState().unregisterCompiledDirectCallSite(site, site.registeredKeys);
+    static void unregisterCompiledDirectCallSite(CompiledDirectCallSite site) {
+        globalState().unregisterCompiledDirectCallSite(site);
     }
 
     static RuntimeScalar resolveRegisteredCompiledDirectCallSite(String key, int siteIndex) {

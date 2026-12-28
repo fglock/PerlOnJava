@@ -48,8 +48,8 @@ public final class GlobalRuntimeState {
     private final Set<String> deletedCodeRefPins = new HashSet<>();
     private final Map<Integer, RuntimeScalar> compiledCodeRefs = new HashMap<>();
     /** Weak observers dispatch visible CODE-slot changes to their owning optrees. */
-    private final Map<String, ArrayList<WeakReference<CompiledDirectCallSite>>>
-            compiledDirectCallSites = new HashMap<>();
+    private final CompiledDirectCallSiteRegistry compiledDirectCallSites =
+            new CompiledDirectCallSiteRegistry();
     private final Map<String, Integer> localizedCodeRefDepth = new HashMap<>();
     private final IdentityHashMap<RuntimeScalar, ArrayList<String>> displacedLocalizedCodeRefs =
             new IdentityHashMap<>();
@@ -233,11 +233,8 @@ public final class GlobalRuntimeState {
     }
 
     synchronized void registerCompiledDirectCallSite(
-            String key, CompiledDirectCallSite callSite) {
-        if (key == null || callSite == null) return;
-        ArrayList<WeakReference<CompiledDirectCallSite>> sites =
-                compiledDirectCallSites.computeIfAbsent(key, ignored -> new ArrayList<>());
-        registerCompiledDirectCallSite(sites, callSite);
+            String key, String alias, CompiledDirectCallSite callSite) {
+        compiledDirectCallSites.register(key, alias, callSite);
     }
 
     static <T> void registerCompiledDirectCallSite(
@@ -256,82 +253,27 @@ public final class GlobalRuntimeState {
         sites.add(new WeakReference<>(callSite));
     }
 
-    synchronized void unregisterCompiledDirectCallSite(
-            CompiledDirectCallSite callSite, java.util.Collection<String> keys) {
-        if (callSite == null) return;
-        java.util.function.Predicate<WeakReference<CompiledDirectCallSite>> stale = reference -> {
-            CompiledDirectCallSite value = reference.get();
-            return value == null || value == callSite;
-        };
-        if (keys == null) {
-            compiledDirectCallSites.values().removeIf(sites -> {
-                sites.removeIf(stale);
-                return sites.isEmpty();
-            });
-            return;
-        }
-        for (String key : keys) {
-            ArrayList<WeakReference<CompiledDirectCallSite>> sites = compiledDirectCallSites.get(key);
-            if (sites == null) continue;
-            sites.removeIf(stale);
-            if (sites.isEmpty()) compiledDirectCallSites.remove(key);
-        }
+    synchronized int unregisterCompiledDirectCallSite(CompiledDirectCallSite callSite) {
+        return compiledDirectCallSites.unregister(callSite);
     }
 
     synchronized CompiledDirectCallSite findCompiledDirectCallSite(String key, int siteIndex) {
-        ArrayList<WeakReference<CompiledDirectCallSite>> sites = compiledDirectCallSites.get(key);
-        if (sites == null) return null;
-        CompiledDirectCallSite match = null;
-        var iterator = sites.iterator();
-        while (iterator.hasNext()) {
-            CompiledDirectCallSite site = iterator.next().get();
-            if (site == null) {
-                iterator.remove();
-            } else if (site.index() == siteIndex) {
-                // A pad-constant tree can transfer from a compiled body to its
-                // published CV. The latest live registration owns that transfer.
-                match = site;
-            }
-        }
-        if (sites.isEmpty()) compiledDirectCallSites.remove(key);
-        return match;
+        return compiledDirectCallSites.latest(key, siteIndex);
     }
 
     synchronized List<CompiledDirectCallSite> findCompiledDirectCallSites(
             String key, int siteIndex) {
-        ArrayList<WeakReference<CompiledDirectCallSite>> sites = compiledDirectCallSites.get(key);
-        if (sites == null) return List.of();
-        ArrayList<CompiledDirectCallSite> matches = new ArrayList<>();
-        var iterator = sites.iterator();
-        while (iterator.hasNext()) {
-            CompiledDirectCallSite site = iterator.next().get();
-            if (site == null) {
-                iterator.remove();
-            } else if (site.index() == siteIndex) {
-                matches.add(site);
-            }
-        }
-        if (sites.isEmpty()) compiledDirectCallSites.remove(key);
-        return matches;
+        return compiledDirectCallSites.matching(key, siteIndex);
+    }
+
+    synchronized List<CompiledDirectCallSite> liveCompiledDirectCallSites(String key) {
+        return compiledDirectCallSites.visibleObservers(key);
     }
 
     void notifyCompiledDirectCallSites(
             String key, RuntimeScalar previous, RuntimeScalar replacement) {
         if (key == null) return;
-        ArrayList<CompiledDirectCallSite> live = new ArrayList<>();
-        synchronized (this) {
-            ArrayList<WeakReference<CompiledDirectCallSite>> sites =
-                    compiledDirectCallSites.get(key);
-            if (sites == null) return;
-            sites.removeIf(reference -> {
-                CompiledDirectCallSite site = reference.get();
-                if (site == null) return true;
-                live.add(site);
-                return false;
-            });
-            if (sites.isEmpty()) compiledDirectCallSites.remove(key);
-        }
-        for (CompiledDirectCallSite site : live) {
+        for (CompiledDirectCallSite site : liveCompiledDirectCallSites(key)) {
             site.visibleCodeSlotChanged(previous, replacement);
         }
     }

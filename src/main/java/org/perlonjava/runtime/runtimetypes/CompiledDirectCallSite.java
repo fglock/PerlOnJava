@@ -10,8 +10,9 @@ final class CompiledDirectCallSite {
     private boolean compileTimePinned;
     private boolean ownsRetiredTarget;
     private boolean explicitlyUndefined;
-    /** Registry keys this site was registered under; null if never registered. */
-    java.util.Set<String> registeredKeys;
+    /** Intrusive links to this site's registrations in its runtime. */
+    CompiledDirectCallSiteRegistry.Registration registrations;
+    Object registrationOwner;
 
     CompiledDirectCallSite(
             String name,
@@ -177,7 +178,7 @@ final class CompiledDirectCallSite {
     }
 
     void release() {
-        GlobalVariable.unregisterCompiledDirectCallSite(name, this);
+        GlobalVariable.unregisterCompiledDirectCallSite(this);
         releaseRetiredTarget();
         cachedRef.clearCompiledDirectCallCache(name, cachedRef.compiledDirectCallSiteIndex());
     }
