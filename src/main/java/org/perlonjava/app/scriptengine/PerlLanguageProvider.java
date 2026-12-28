@@ -336,7 +336,7 @@ public class PerlLanguageProvider {
         SpecialBlockParser.pushCompileTimeMutationScope(ctx.symbolTable);
         try {
             try {
-                ast = parser.parse(); // Generate the abstract syntax tree (AST)
+                ast = parseFile(parser, isTopLevelScript);
             } catch (PerlExitException exit) {
                 if (isTopLevelScript) {
                     finishCompileTimeExit(ctx);
@@ -500,6 +500,23 @@ public class PerlLanguageProvider {
                 compilationLock.close();
             }
         }
+        }
+    }
+
+    private static Node parseFile(Parser parser, boolean isTopLevelScript) {
+        if (!isTopLevelScript) {
+            return parser.parse();
+        }
+
+        // Files loaded by use execute during the main compilation, so an INIT
+        // declared by their eval is still eligible for the program-start queue.
+        RuntimeScalar phase = GlobalVariable.getGlobalVariable(GlobalContext.GLOBAL_PHASE);
+        String previousPhase = phase.toString();
+        phase.set("START");
+        try {
+            return parser.parse();
+        } finally {
+            phase.set(previousPhase);
         }
     }
 
