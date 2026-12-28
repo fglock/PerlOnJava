@@ -1944,7 +1944,7 @@ public class StatementParser {
 
         // Parse class attributes (e.g., :isa(ParentClass))
         if (isClass) {
-            parseClassAttributes(parser, packageNode, packageName);
+            parseClassAttributes(parser, packageNode);
         }
 
         BlockNode block;
@@ -2020,7 +2020,7 @@ public class StatementParser {
      * @param parser      The Parser instance
      * @param packageNode The OperatorNode representing the class declaration
      */
-    private static void parseClassAttributes(Parser parser, OperatorNode packageNode, String className) {
+    private static void parseClassAttributes(Parser parser, OperatorNode packageNode) {
         LexerToken token = TokenUtils.peek(parser);
 
         while (token.text.equals(":")) {
@@ -2056,12 +2056,8 @@ public class StatementParser {
                 // Store parent class in annotations
                 packageNode.setAnnotation("parentClass", parentClass);
 
-                // A class declared as a nested package loads its enclosing
-                // class before validating :isa.  Perl does this while loading
-                // `A/B.pm` for `class A::B :isa(A)`, so A need not have been
-                // explicitly used by the child module.
-                if (!ClassRegistry.isClass(parentClass)
-                        && className.startsWith(parentClass + "::")) {
+                // Perl loads an unresolved parent before checking that it is a class.
+                if (!ClassRegistry.isClass(parentClass)) {
                     ModuleOperators.require(new RuntimeScalar(
                             NameNormalizer.moduleToFilename(parentClass)));
                 }
