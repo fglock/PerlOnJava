@@ -40,6 +40,50 @@ sub new {
 
 my %browse_op = map { $_ => 1 } qw(lstat readlink stat);
 
+# Recognize the complete source before treating a denied word as data.
+# Anything outside this literal subset keeps the conservative source scan.
+my $data_space = qr/[ \t\r\n\f]+|\#[^\n]*/;
+my $data_token = qr{
+      '(?:[^'\\]|\\[^\n])*'
+    | "(?:[^"\\\$\@]|\\[\\\"\$\@nrtfae])*"
+    | -?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?
+    | => | [,+] | ([\[\]{}()])
+}x;
+my %data_closing = ('[' => ']', '{' => '}', '(' => ')');
+
+sub _is_literal_data {
+    my ($source) = @_;
+    pos($source) = 0;
+
+    # An empty-delimited single-quoted heredoc is literal through the next
+    # empty line. Here its constant left operand prevents evaluation.
+    if ($source =~ /\A0&&<<'';[ \t]*(?:\#[^\n]*)?\n/gc) {
+        return unless $source =~ /\G(?:[^\n]+\n)*+\n/gc;
+    }
+
+    1 while $source =~ /\G$data_space/gc;
+    $source =~ /\G\$[A-Za-z_][A-Za-z_0-9]*[ \t]*=/gc;
+
+    my @closers;
+    while ($source =~ /\G(?:$data_space|$data_token)/gc) {
+        next unless defined $1;
+        if (exists $data_closing{$1}) {
+            push @closers, $data_closing{$1};
+        } else {
+            return unless @closers && pop(@closers) eq $1;
+        }
+    }
+    return if @closers;
+
+    my $ended_statement = $source =~ /\G;/gc;
+    1 while $source =~ /\G$data_space/gc;
+    return 1 if pos($source) == length($source);
+
+    # Only a marker at the beginning of a physical line after the complete
+    # statement can make the rest of the source non-executable.
+    return $ended_statement && $source =~ /\G(?<=\n)__END__(?=\n|\z)/gc;
+}
+
 sub _masked_operation {
     my ($self, $code) = @_;
     my $mode = $self->{mask_mode} // 'none';
@@ -54,12 +98,12 @@ sub _masked_operation {
     for my $op (keys %ops_to_scan) {
         next unless $code =~ /\b\Q$op\E\b/;
         if ($mode eq 'deny') {
-            return $op if $self->{deny}{$op};
-            next;
+            next unless $self->{deny}{$op};
+        } else {
+            next if $self->{permit}{$op};
+            next if $self->{permit}{':browse'} && $browse_op{$op};
         }
-        next if $self->{permit}{$op};
-        next if $self->{permit}{':browse'} && $browse_op{$op};
-        return $op;
+        return _is_literal_data($code) ? undef : $op;
     }
     return;
 }
