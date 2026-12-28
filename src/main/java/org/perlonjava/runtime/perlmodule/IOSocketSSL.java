@@ -52,6 +52,7 @@ public class IOSocketSSL extends PerlModuleBase {
             mod.registerMethod("_is_ssl", null);
             mod.registerMethod("_pending", null);
             mod.registerMethod("alpn_selected", null);
+            mod.registerMethod("get_servername", null);
             mod.registerMethod("can_client_sni", "");
             mod.registerMethod("can_server_sni", "");
             mod.registerMethod("can_alpn", "");
@@ -460,6 +461,18 @@ public class IOSocketSSL extends PerlModuleBase {
 
     public static RuntimeList can_server_sni(RuntimeArray args, int ctx) {
         return new RuntimeScalar(1).getList();
+    }
+
+    public static RuntimeList get_servername(RuntimeArray args, int ctx) {
+        SocketIO socket = getSocketIO(args.get(0));
+        if (socket != null && socket.tlsSession() instanceof ExtendedSSLSession session) {
+            for (SNIServerName name : session.getRequestedServerNames()) {
+                if (name instanceof SNIHostName hostname) {
+                    return new RuntimeScalar(hostname.getAsciiName()).getList();
+                }
+            }
+        }
+        return new RuntimeScalar().getList();
     }
 
     public static RuntimeList alpn_selected(RuntimeArray args, int ctx) {
