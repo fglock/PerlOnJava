@@ -2,14 +2,9 @@ package org.perlonjava.runtime.perlmodule;
 
 import org.perlonjava.runtime.runtimetypes.*;
 
-import java.time.LocalDate;
-import java.time.Year;
-import java.time.temporal.JulianFields;
-
 /**
  * Java XS implementation for DateTime.
- * Uses java.time APIs where possible for optimized date/time calculations.
- * 
+ *
  * This replaces the C XS code in DateTime.xs, providing:
  * - _rd2ymd: Convert Rata Die days to year/month/day
  * - _ymd2rd: Convert year/month/day to Rata Die days
@@ -29,8 +24,18 @@ public class DateTime extends PerlModuleBase {
      * Used by XSLoader to warn if the Perl module expects a different version.
      */
     public static final String XS_VERSION = "1.65";
-    
+
     private static final int SECONDS_PER_DAY = 86400;
+    private static final long DAYS_PER_400_YEARS = 146097L;
+    private static final long DAYS_PER_4_YEARS = 1461L;
+    private static final long MARCH_1 = 306L;
+
+    private static final long MAX_YEAR = Long.MAX_VALUE / 400L;
+    private static final long MAX_MONTH = Long.MAX_VALUE / 16L;
+    private static final long MAX_DAY = Long.MAX_VALUE / 32L;
+
+    private static final int[] PREVIOUS_MONTH_DOY = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
+    private static final int[] PREVIOUS_MONTH_DOLY = {0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335};
     
     // Leap seconds table (from DateTime's leap_seconds.h)
     // Each entry: [rd_day, accumulated_leap_seconds]
@@ -88,89 +93,131 @@ public class DateTime extends PerlModuleBase {
         }
     }
 
+    private static boolean isLeapYear(long y) {
+        return (y % 4 == 0) && ((y % 100 != 0) || (y % 400 == 0));
+    }
+
     /**
      * _is_leap_year(self, year)
-     * Uses java.time.Year.isLeap() for accurate leap year calculation.
      */
     public static RuntimeList _is_leap_year(RuntimeArray args, int ctx) {
         long year = args.get(1).getLong();
-        return new RuntimeScalar(Year.isLeap(year) ? 1 : 0).getList();
+        return new RuntimeScalar(isLeapYear(year) ? 1 : 0).getList();
     }
 
     /**
      * _rd2ymd(self, rd_days, extra)
-     * Convert Rata Die days to year/month/day using java.time.JulianFields.RATA_DIE.
+     * Convert Rata Die days to year/month/day using 400-year cycle integer arithmetic
+     * across the full signed 64-bit range.
      * If extra is true, also returns day_of_week, day_of_year, quarter, day_of_quarter.
      */
     public static RuntimeList _rd2ymd(RuntimeArray args, int ctx) {
         long rdDays = args.get(1).getLong();
         int extra = args.size() > 2 ? args.get(2).getInt() : 0;
-        
-        // Use Java's built-in Rata Die support
-        LocalDate date = LocalDate.MIN.with(JulianFields.RATA_DIE, rdDays);
-        
-        int year = date.getYear();
-        int month = date.getMonthValue();
-        int day = date.getDayOfMonth();
-        
+
+        long d = rdDays;
+        long yadj = d / DAYS_PER_400_YEARS;
+        d = d % DAYS_PER_400_YEARS;
+        if (d < 0) {
+            yadj--;
+            d += DAYS_PER_400_YEARS;
+        }
+
+        d += MARCH_1;
+
+        long c = ((d * 4) - 1) / DAYS_PER_400_YEARS;
+        d -= c * DAYS_PER_400_YEARS / 4;
+        long y = ((d * 4) - 1) / DAYS_PER_4_YEARS;
+        d -= y * DAYS_PER_4_YEARS / 4;
+        long m = ((d * 12) + 1093) / 367L;
+        d -= ((m * 367) - 1094) / 12;
+        y += (c * 100) + (yadj * 400);
+
+        if (m > 12) {
+            ++y;
+            m -= 12;
+        }
+
+        int month = (int) m;
+        int day = (int) d;
+
         RuntimeList result = new RuntimeList();
-        result.add(new RuntimeScalar(year));
+        result.add(new RuntimeScalar(y));
         result.add(new RuntimeScalar(month));
         result.add(new RuntimeScalar(day));
-        
+
         if (extra != 0) {
-            int dow = date.getDayOfWeek().getValue();  // 1=Monday to 7=Sunday
-            int doy = date.getDayOfYear();
-            int quarter = (month - 1) / 3 + 1;
-            
-            // Day of quarter calculation
-            int quarterStartMonth = (quarter - 1) * 3 + 1;
-            LocalDate quarterStart = LocalDate.of(year, quarterStartMonth, 1);
-            int doq = (int) (date.toEpochDay() - quarterStart.toEpochDay()) + 1;
-            
+            long dow = rdDays % 7;
+            if (dow <= 0) {
+                dow += 7;
+            }
+            int quarter = (int) (((1.0 / 3.1) * month) + 1);
+            int[] prevMonth = isLeapYear(y) ? PREVIOUS_MONTH_DOLY : PREVIOUS_MONTH_DOY;
+            int doy = prevMonth[month - 1] + day;
+            int doq = doy - prevMonth[(3 * quarter) - 3];
+
             result.add(new RuntimeScalar(dow));
             result.add(new RuntimeScalar(doy));
             result.add(new RuntimeScalar(quarter));
             result.add(new RuntimeScalar(doq));
         }
-        
+
         return result;
+    }
+
+    private static long dtIvInRange(RuntimeScalar sv, long max, String name) {
+        if (sv.type == RuntimeScalarType.TIED_SCALAR) {
+            sv = sv.tiedFetch();
+        }
+        if (sv.getDefinedBoolean()) {
+            double dv = sv.getDouble();
+            if (!(dv >= -(double) max && dv <= (double) max)) {
+                throw new PerlCompilerException(name + " " + sv.toString() + " is out of the range that DateTime supports");
+            }
+        }
+        long iv = sv.getLong();
+        if (iv > max || iv < -max) {
+            throw new PerlCompilerException(name + " " + sv.toString() + " is out of the range that DateTime supports");
+        }
+        return iv;
     }
 
     /**
      * _ymd2rd(self, year, month, day)
-     * Convert year/month/day to Rata Die days using java.time.JulianFields.RATA_DIE.
-     * 
-     * DateTime relies on special handling:
-     * - day=0 means "last day of previous month"
-     * - day > last_day_of_month overflows to next month(s)
-     * - day < 0 goes back into previous month(s)
+     * Convert year/month/day to Rata Die days using 400-year cycle integer arithmetic
+     * with range validation matching DateTime.xs.
      */
     public static RuntimeList _ymd2rd(RuntimeArray args, int ctx) {
-        int year = args.get(1).getInt();
-        int month = args.get(2).getInt();
-        int day = args.get(3).getInt();
-        
-        // Handle month overflow/underflow (DateTime allows month > 12 or < 1)
-        while (month > 12) {
-            year++;
-            month -= 12;
+        long y = dtIvInRange(args.get(1), MAX_YEAR, "Year");
+        long m = dtIvInRange(args.get(2), MAX_MONTH, "Month");
+        long d = dtIvInRange(args.get(3), MAX_DAY, "Day");
+
+        long adj;
+        if (m <= 2) {
+            adj = (14 - m) / 12;
+            y -= adj;
+            m += 12 * adj;
+        } else if (m > 14) {
+            adj = (m - 3) / 12;
+            y += adj;
+            m -= 12 * adj;
         }
-        while (month < 1) {
-            year--;
-            month += 12;
+
+        if (y > MAX_YEAR + 1 || y < -MAX_YEAR - 1) {
+            throw new PerlCompilerException("Year " + y + " is out of the range that DateTime supports");
         }
-        
-        // Start with the first day of the month, then add (day - 1) to get the target date
-        // This correctly handles:
-        // - day=0 → last day of previous month (1st + (-1) = last day of prev)
-        // - day=1 → first day of month (1st + 0 = 1st)
-        // - day > last_day → overflows to next month
-        // - day < 0 → goes back into previous months
-        LocalDate date = LocalDate.of(year, month, 1).plusDays(day - 1);
-        long rd = date.getLong(JulianFields.RATA_DIE);
-        
-        return new RuntimeScalar(rd).getList();
+
+        if (y < 0) {
+            adj = (399 - y) / 400;
+            d -= DAYS_PER_400_YEARS * adj;
+            y += 400 * adj;
+        }
+
+        d += (m * 367 - 1094) / 12
+                + y % 100 * DAYS_PER_4_YEARS / 4
+                + (y / 100 * 36524 + y / 400) - MARCH_1;
+
+        return new RuntimeScalar(d).getList();
     }
 
     /**
@@ -229,32 +276,33 @@ public class DateTime extends PerlModuleBase {
     public static RuntimeList _normalize_tai_seconds(RuntimeArray args, int ctx) {
         RuntimeScalar daysScalar = args.get(1);
         RuntimeScalar secsScalar = args.get(2);
-        
+
         double daysDouble = daysScalar.getDouble();
         double secsDouble = secsScalar.getDouble();
-        
-        // Check for infinity - don't normalize infinite values
-        if (Double.isInfinite(daysDouble) || Double.isInfinite(secsDouble)) {
+
+        // Check for infinity/NaN - don't normalize non-finite values
+        if (!Double.isFinite(daysDouble) || !Double.isFinite(secsDouble)) {
             return new RuntimeList();
         }
-        
-        long d = (long) daysDouble;
-        long s = (long) secsDouble;
-        
-        long adj;
-        if (s < 0) {
-            adj = (s - (SECONDS_PER_DAY - 1)) / SECONDS_PER_DAY;
-        } else {
-            adj = s / SECONDS_PER_DAY;
+
+        long d = daysScalar.getLong();
+        long s = secsScalar.getLong();
+
+        long adj = Math.floorDiv(s, SECONDS_PER_DAY);
+        long rem = Math.floorMod(s, SECONDS_PER_DAY);
+
+        if ((adj > 0 && d > Long.MAX_VALUE - adj)
+                || (adj < 0 && d < Long.MIN_VALUE - adj)) {
+            return new RuntimeList();
         }
-        
+
         d += adj;
-        s -= adj * SECONDS_PER_DAY;
-        
+        s = rem;
+
         // Modify in place
         daysScalar.set(d);
         secsScalar.set(s);
-        
+
         return new RuntimeList();
     }
 
@@ -295,35 +343,46 @@ public class DateTime extends PerlModuleBase {
     public static RuntimeList _normalize_leap_seconds(RuntimeArray args, int ctx) {
         RuntimeScalar daysScalar = args.get(1);
         RuntimeScalar secsScalar = args.get(2);
-        
+
         double daysDouble = daysScalar.getDouble();
         double secsDouble = secsScalar.getDouble();
-        
-        // Check for infinity
-        if (Double.isInfinite(daysDouble) || Double.isInfinite(secsDouble)) {
+
+        // Check for infinity/NaN
+        if (!Double.isFinite(daysDouble) || !Double.isFinite(secsDouble)) {
             return new RuntimeList();
         }
-        
-        long d = (long) daysDouble;
-        long s = (long) secsDouble;
-        
-        long dayLength;
-        while (s < 0) {
+
+        long d = daysScalar.getLong();
+        long s = secsScalar.getLong();
+
+        long deltaDays = Math.floorDiv(s, SECONDS_PER_DAY);
+        long rem = Math.floorMod(s, SECONDS_PER_DAY);
+
+        if ((deltaDays > 0 && d > Long.MAX_VALUE - deltaDays - 1)
+                || (deltaDays < 0 && d < Long.MIN_VALUE - deltaDays + 1)) {
+            return new RuntimeList();
+        }
+
+        long newD = d + deltaDays;
+        long leapsBefore = getAccumulatedLeapSeconds(d);
+        long leapsAfter = getAccumulatedLeapSeconds(newD);
+
+        s = rem - (leapsAfter - leapsBefore);
+        d = newD;
+
+        long dayLength = getDayLength(d);
+        if (s >= dayLength) {
+            s -= dayLength;
+            d++;
+        } else if (s < 0) {
             dayLength = getDayLength(d - 1);
             s += dayLength;
             d--;
         }
-        
-        dayLength = getDayLength(d);
-        while (s > dayLength - 1) {
-            s -= dayLength;
-            d++;
-            dayLength = getDayLength(d);
-        }
-        
+
         daysScalar.set(d);
         secsScalar.set(s);
-        
+
         return new RuntimeList();
     }
 
