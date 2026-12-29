@@ -1229,6 +1229,7 @@ public class GlobalVariable {
         PerlRuntime runtime = PerlRuntime.currentOrNull();
         if (runtime != null) {
             runtime.resetStandardIOGlobVisibility();
+            runtime.executionState().explicitlyUndefinedGlobArraySlots.clear();
         }
         globalFormatRefs.clear();
         globalState().clearIoAndFormatValues();
