@@ -1681,6 +1681,8 @@ public class SubroutineParser {
         int definitionStrictOptions = SpecialBlockParser.runtimeStrictOptions(
                 parser.ctx.symbolTable, parser.parsingEvalString);
 
+        int definitionAutovivificationHintId = HintHashRegistry.snapshotAutovivificationHintHash();
+
         try {
             // A subroutine body is a lexical pragma scope. ParseBlock manages
             // the symbol-table scope, while %^H needs its own matching scope so
@@ -1705,6 +1707,11 @@ public class SubroutineParser {
                         parser.tokens, block, sourceEndTokenIndex - 1);
             } finally {
                 HintHashRegistry.exitScope();
+            }
+            if (definitionAutovivificationHintId != 0) {
+                CompilerFlagNode definitionHints = StatementParser.callbackDefinitionFlags(
+                        parser, definitionAutovivificationHintId);
+                if (definitionHints != null) block.elements.add(0, definitionHints);
             }
             if (signature != null) {
                 boolean previousSignatureWarningState = parser.signatureArgsWarningsEnabled;

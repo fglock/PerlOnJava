@@ -50,7 +50,7 @@ public class MathOperators {
 
         RuntimeScalar dual = new RuntimeScalar();
         dual.type = DUALVAR;
-        dual.value = new DualVar(result, new RuntimeScalar(result.toString()));
+        dual.value = new DualVar(result, new RuntimeScalar(result.toString()), true);
         dual.tainted = result.tainted;
         dual.numericLiteralText = result.numericLiteralText;
         return dual;
