@@ -342,9 +342,12 @@ public class Time {
             return getScalarInt(0);
         }
 
+        // Round the delay up to a whole nanosecond so a fractional-millisecond
+        // request such as 0.0105 never returns before its deadline.
+        long delayNanos = (long) Math.ceil(runtimeScalar.getDouble() * 1_000_000_000.0);
         long startTime = System.nanoTime();
         try {
-            TimeUnit.MILLISECONDS.sleep(s);
+            TimeUnit.NANOSECONDS.sleep(delayNanos);
         } catch (InterruptedException e) {
             handleInterruptedSleep();
         }

@@ -18,6 +18,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.*;
 import java.nio.ByteBuffer;
+import java.util.concurrent.TimeUnit;
 import java.nio.ByteOrder;
 import java.net.StandardProtocolFamily;
 import java.nio.channels.DatagramChannel;
@@ -226,6 +227,13 @@ public class IOOperator {
         return new RuntimeScalar(argument);
     }
 
+    /** Milliseconds left before the deadline, rounded up; Long.MAX_VALUE when unbounded. */
+    private static long remainingMillis(long startNanos, long timeoutNanos) {
+        if (timeoutNanos < 0) return Long.MAX_VALUE;
+        long leftNanos = timeoutNanos - (System.nanoTime() - startNanos);
+        return leftNanos <= 0 ? 0 : (leftNanos + 999_999L) / 1_000_000L;
+    }
+
     private static RuntimeScalar selectWithNIO(RuntimeScalar rbits, RuntimeScalar wbits,
                                                 RuntimeScalar ebits, RuntimeScalar timeout) throws IOException {
         byte[] rdata = rbits.getDefinedBoolean() ? getVecBytes(rbits) : new byte[0];
@@ -352,15 +360,18 @@ public class IOOperator {
                 }
             } else if (!channelToFd.isEmpty() || !pollableFds.isEmpty() || !pollableSslFds.isEmpty()) {
                 // Poll loop: check both NIO selector and pollable fds
-                long deadlineMs = (timeoutSec < 0) ? Long.MAX_VALUE
-                        : System.currentTimeMillis() + (long) (timeoutSec * 1000);
+                // The deadline is kept in nanoseconds and rounded up so a wait
+                // never returns before the requested timeout.
+                long startNanos = System.nanoTime();
+                long timeoutNanos = timeoutSec < 0 ? -1
+                        : (long) Math.min(Math.ceil(timeoutSec * 1_000_000_000.0), Long.MAX_VALUE / 4);
                 long pollIntervalMs = 10; // 10ms poll interval for pipes
 
                 while (true) {
                     // Check NIO selector
                     if (!channelToFd.isEmpty()) {
                         long remainMs = Math.min(pollIntervalMs,
-                                Math.max(0, deadlineMs - System.currentTimeMillis()));
+                                remainingMillis(startNanos, timeoutNanos));
                         if (timeoutSec < 0 && pollableFds.isEmpty()) {
                             selector.select(pollIntervalMs); // block with poll interval
                         } else {
@@ -399,13 +410,13 @@ public class IOOperator {
                     if (nonSocketReady > 0) break;
 
                     // Check timeout
-                    if (timeoutSec >= 0 && System.currentTimeMillis() >= deadlineMs) break;
+                    if (timeoutSec >= 0 && System.nanoTime() - startNanos >= timeoutNanos) break;
 
                     // Sleep before next poll if no NIO channels to select on
                     if (channelToFd.isEmpty()) {
                         try {
                             long sleepMs = Math.min(pollIntervalMs,
-                                    Math.max(1, deadlineMs - System.currentTimeMillis()));
+                                    Math.max(1, remainingMillis(startNanos, timeoutNanos)));
                             Thread.sleep(sleepMs);
                         } catch (InterruptedException e) {
                             // Java uses the thread interrupt to wake blocking I/O
@@ -425,7 +436,7 @@ public class IOOperator {
             } else if (timeoutSec > 0) {
                 // Nothing to monitor — just sleep for timeout
                 try {
-                    Thread.sleep((long) (timeoutSec * 1000));
+                    TimeUnit.NANOSECONDS.sleep((long) Math.ceil(timeoutSec * 1_000_000_000.0));
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
