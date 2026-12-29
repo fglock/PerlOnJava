@@ -24,6 +24,22 @@ subtest 'generated Unix and Windows launcher forms are accepted' => sub {
         windows_assignment => qq{set "CLASSPATH=%APP_HOME%\\lib\\$jar_name"\r\n});
     ($status, $output) = run_tool($distribution);
     is($status, 0, 'quoted Windows set syntax verifies');
+
+    $distribution = fixture('gradle-call-exit-windows',
+        windows => windows_assignment()
+            . "endlocal & \"%JAVA_EXE%\" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %PERLONJAVA_OPTS% "
+            . "-classpath \"%CLASSPATH%\" org.perlonjava.app.cli.Main %* "
+            . "& call :exitWithErrorLevel\r\n");
+    ($status, $output) = run_tool($distribution);
+    is($status, 0, 'Windows launcher with call :exitWithErrorLevel verifies');
+
+    $distribution = fixture('gradle-994-windows',
+        windows => windows_assignment()
+            . "endlocal & \"%JAVA_EXE%\" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %PERLONJAVA_OPTS%  "
+            . "-classpath \"%CLASSPATH%\" org.perlonjava.app.cli.Main %* "
+            . "& call :exitWithErrorLevel & goto exitWithErrorLevel\r\n");
+    ($status, $output) = run_tool($distribution);
+    is($status, 0, 'Gradle 9.9.4 Windows launcher with goto exitWithErrorLevel verifies');
 };
 
 subtest 'JAR inventory is case-insensitive' => sub {

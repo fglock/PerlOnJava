@@ -213,7 +213,8 @@ sub verify_windows_launcher {
             (?:\h+%(?:DEFAULT_JVM_OPTS|JAVA_OPTS|PERLONJAVA_OPTS)%)*
             \h+-classpath\h+"%CLASSPATH%"\h+
             org\.perlonjava\.app\.cli\.Main\h+%\*
-            (?:\h+&\h+call\h+:exitWithErrorLevel)?\h*\z/ix
+            (?:\h+&\h+call\h+:exitWithErrorLevel
+                (?:\h+&\h+goto\h+exitWithErrorLevel)?)?\h*\z/ix
     } 0 .. $#lines;
     die "Installed Windows launcher must contain exactly one effective CLASSPATH command (found "
         . scalar(@commands) . ")\n" unless @commands == 1;
