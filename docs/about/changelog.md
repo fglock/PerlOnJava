@@ -16,6 +16,9 @@ priorities and future plans.
 - Preserve escaped temporary `@_` cells, mortal return owners across non-local
   `map`/`grep` returns, `caller()[4]` alignment across interpreted fallback and
   virtual `eval` frames, and `*_{ARRAY}` state across sequential script runs.
+- Fix `caller()[4]` (`hasargs`) for anonymous `__DIE__` handlers invoked from
+  `eval STRING` and keep cached `RuntimeScalarReadOnly` constants intact across
+  script resets.
 - Add bundled DB_File, UUID, Math::Random, Math::Random::MT, and
   List::MoreUtils::XS compatibility providers.
 - Improve B introspection and deparsing, Scope::Upper cleanup, Mouse
