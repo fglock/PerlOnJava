@@ -597,8 +597,34 @@ public class EmitControlFlow {
                     false);
         }
 
+        // Materialize direct references to lexical aggregates before cleanup.
+        // The short-lived root installed below protects `return \@nodes` and
+        // `return \%items` without extending lifetimes for ordinary object
+        // returns, whose DESTROY timing must remain unchanged.
+        if (protectsLexicalAggregate) {
+            ctx.mv.visitVarInsn(Opcodes.ILOAD, 2);
+            ctx.mv.visitInsn(copyScopeReturn ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
+            ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                    "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                    "returnList",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;IZ)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
+                    false);
+        }
+
+        ctx.mv.visitVarInsn(Opcodes.ILOAD, 2);
+        ctx.mv.visitInsn(copyScopeReturn ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
+        ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/RuntimeCode", "prepareScopeReturn",
+                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;IZ)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                false);
+        ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                "materializeReturnedIoAliases",
+                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                false);
+
         if (ctx.javaClassInfo.isMapGrepBlock) {
-            // Non-local return from map/grep block: wrap the return value in a
+            // Non-local return from map/grep block: wrap the prepared return value in a
             // RuntimeControlFlowList(RETURN) marker so it propagates to the enclosing subroutine.
             // Stack: [returnValue : RuntimeBase]
             int tempSlot = ctx.javaClassInfo.acquireSpillSlot();
@@ -628,32 +654,6 @@ public class EmitControlFlow {
                 ctx.javaClassInfo.releaseSpillSlot();
             }
         }
-
-        // Materialize direct references to lexical aggregates before cleanup.
-        // The short-lived root installed below protects `return \@nodes` and
-        // `return \%items` without extending lifetimes for ordinary object
-        // returns, whose DESTROY timing must remain unchanged.
-        if (protectsLexicalAggregate) {
-            ctx.mv.visitVarInsn(Opcodes.ILOAD, 2);
-            ctx.mv.visitInsn(copyScopeReturn ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
-            ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                    "org/perlonjava/runtime/runtimetypes/RuntimeCode",
-                    "returnList",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;IZ)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
-                    false);
-        }
-
-        ctx.mv.visitVarInsn(Opcodes.ILOAD, 2);
-        ctx.mv.visitInsn(copyScopeReturn ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
-        ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                "org/perlonjava/runtime/runtimetypes/RuntimeCode", "prepareScopeReturn",
-                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;IZ)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
-                false);
-        ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                "org/perlonjava/runtime/runtimetypes/RuntimeCode",
-                "materializeReturnedIoAliases",
-                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
-                false);
 
         JavaClassInfo.TryFinallyContext tryFinally =
                 ctx.javaClassInfo.activeTryFinallyContext;
