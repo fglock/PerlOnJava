@@ -23,7 +23,10 @@ priorities and future plans.
   with zero explicit arguments.
 - Fix Windows subprocess resolution for `jperl` and `./jperl` so `PATHEXT`
   binaries (`jperl.bat`) and direct Java argv dispatch are preferred over the
-  extensionless Unix shell script.
+  extensionless Unix shell script, unquote wrapped `$^X` paths, escape `-M`
+  arguments, and capture `GetLastError` atomically on Windows pipe polling.
+- Fix malformed UTF-8 source diagnostics under `use utf8` and recognize
+  multi-token numeric literal keys such as `0x01` in hash-reference literals.
 - Add bundled DB_File, UUID, Math::Random, Math::Random::MT, and
   List::MoreUtils::XS compatibility providers.
 - Improve B introspection and deparsing, Scope::Upper cleanup, Mouse
