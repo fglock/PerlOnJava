@@ -61,6 +61,7 @@ public class FFMPosixWindows implements FFMPosixInterface {
     private static MethodHandle winWriteHandle;
     private static MethodHandle winLseekHandle;
     private static MethodHandle winGetOsfHandle;
+    private static MethodHandle winGetStdHandle;
     private static MethodHandle winGetFileType;
     private static MethodHandle winPeekNamedPipe;
     private static MethodHandle winGetLastError;
@@ -124,6 +125,12 @@ public class FFMPosixWindows implements FFMPosixInterface {
             winGetOsfHandle = linker.downcallHandle(
                 ucrt.find("_get_osfhandle").orElseThrow(),
                 FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT)
+            );
+
+            // HANDLE GetStdHandle(DWORD nStdHandle)
+            winGetStdHandle = linker.downcallHandle(
+                kernel32.find("GetStdHandle").orElseThrow(),
+                FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.JAVA_INT)
             );
 
             // DWORD GetFileType(HANDLE handle)
@@ -457,11 +464,17 @@ public class FFMPosixWindows implements FFMPosixInterface {
         try (Arena arena = Arena.ofConfined()) {
             ensureFdOpsInitialized();
             long rawHandle = (long) winGetOsfHandle.invokeExact(fd);
-            if (rawHandle == -1L) {
-                return false;
+            MemorySegment handle;
+            if (fd == 0) {
+                // The process standard handle tracks redirected stdin. The
+                // CRT descriptor can remain valid while referring elsewhere.
+                handle = (MemorySegment) winGetStdHandle.invokeExact(-10); // STD_INPUT_HANDLE
+                if (handle.address() == 0L || handle.address() == -1L) return false;
+            } else {
+                if (rawHandle == -1L) return false;
+                handle = MemorySegment.ofAddress(rawHandle);
             }
 
-            MemorySegment handle = MemorySegment.ofAddress(rawHandle);
             int fileType = (int) winGetFileType.invokeExact(handle);
 
             // Regular files never block: EOF is readable just like on POSIX.

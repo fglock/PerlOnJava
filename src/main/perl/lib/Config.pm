@@ -178,6 +178,18 @@ my $system_cc = do {
 $os_name = _perl_os_name($os_name);
 my $is_windows = $os_name eq 'MSWin32';
 my $perl_launcher_suffix = _perl_launcher_suffix($is_windows, $^X);
+# Config's signal size must match both of its signal tables.
+my ($sig_name, $sig_num);
+if ($is_windows) {
+    $sig_name = 'ZERO INT ILL FPE SEGV TERM ABRT BREAK';
+    $sig_num = '0 2 4 8 11 15 22 21';
+} elsif ($os_name eq 'darwin') {
+    $sig_name = 'ZERO HUP INT QUIT ILL TRAP ABRT EMT FPE KILL BUS SEGV SYS PIPE ALRM TERM URG STOP TSTP CONT CHLD TTIN TTOU IO XCPU XFSZ VTALRM PROF WINCH INFO USR1 USR2 IOT';
+    $sig_num = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 6';
+} else {
+    $sig_name = 'ZERO HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM';
+    $sig_num = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15';
+}
 my $startperl = '#!' . $^X;
 
 sub TIEHASH  { bless $_[1], $_[0] }
@@ -374,15 +386,11 @@ tie %Config, 'Config', {
     d_getprotobyname => 'define',
     d_getservbyname => 'define',
 
-    # Signal handling - signal 0 is ZERO (used for process existence checks)
-    # Note: Signal names vary by OS. This is a common POSIX subset.
-    # The index in the space-separated list corresponds to the signal number.
-    sig_name => ($is_windows
-        ? 'ZERO INT ILL FPE SEGV TERM ABRT BREAK'
-        : 'ZERO HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM'),
-    sig_num => ($is_windows
-        ? '0 2 4 8 11 15 22 21'
-        : '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15'),
+    # Signal handling - signal 0 is ZERO (used for process existence checks).
+    # Keep the platform's names and numbers paired; derive the size from them.
+    sig_name => $sig_name,
+    sig_num => $sig_num,
+    sig_size => scalar(split ' ', $sig_name),
 
     # Executable
     obj_ext => '.o',

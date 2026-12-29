@@ -102,6 +102,7 @@ public class KillOperator {
             case 13 -> "PIPE";
             case 14 -> "ALRM";
             case 15 -> "TERM";
+            case 17 -> "CHLD";
             default -> null;
         };
     }
@@ -209,6 +210,7 @@ public class KillOperator {
             case "TRAP":
                 return 5;
             case "ABRT":
+            case "IOT":
                 return 6;
             case "BUS":
                 return 7;
@@ -231,6 +233,7 @@ public class KillOperator {
             case "STKFLT":
                 return 16;
             case "CHLD":
+            case "CLD":
                 return 17;
             case "CONT":
                 return 18;

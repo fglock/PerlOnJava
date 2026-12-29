@@ -547,6 +547,13 @@ public class HTMLParser extends PerlModuleBase {
             cb = handlers.get("default_cb");
             handlerName = "default";
             if (cb == null || !cb.getDefinedBoolean()) {
+                if (eventName.equals("text")) {
+                    RuntimeScalar skipped = pstate.get("_skipped_text");
+                    String previous = skipped != null && skipped.getDefinedBoolean()
+                            ? skipped.toString() : "";
+                    pstate.put("_skipped_text",
+                            parsedScalar(pstate, previous + eventArgs[0].toString()));
+                }
                 return;
             }
         }
@@ -867,7 +874,9 @@ public class HTMLParser extends PerlModuleBase {
                     break;
 
                 case "skipped_text":
-                    RuntimeArray.push(result, new RuntimeScalar(""));
+                    RuntimeScalar skippedText = pstate.get("_skipped_text");
+                    RuntimeArray.push(result, skippedText != null ? skippedText : new RuntimeScalar(""));
+                    pstate.put("_skipped_text", new RuntimeScalar(""));
                     break;
 
                 default:
@@ -1242,7 +1251,8 @@ public class HTMLParser extends PerlModuleBase {
                             && !Character.isWhitespace(html.charAt(i))) {
                         i++;
                     }
-                    String tagName = html.substring(nameStart, i).toLowerCase();
+                    String rawTagName = html.substring(nameStart, i);
+                    String tagName = rawTagName.toLowerCase();
 
                     // Parse attributes
                     RuntimeHash attrs = new RuntimeHash();
@@ -1325,8 +1335,10 @@ public class HTMLParser extends PerlModuleBase {
                     }
 
                     String origText = html.substring(tagStart, i);
+                    String reportedTagName = pstate.get("case_sensitive").getBoolean()
+                            ? rawTagName : tagName;
                     String callbackTagName = selfClosing && attrs.elements.isEmpty()
-                            ? tagName + "/" : tagName;
+                            ? reportedTagName + "/" : reportedTagName;
 
                     boolean ignoreElement = !selfClosing && isIgnoredElement(pstate, tagName);
                     if (ignoreElement) {

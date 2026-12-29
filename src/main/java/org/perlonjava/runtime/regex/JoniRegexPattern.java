@@ -34,6 +34,8 @@ import static org.joni.constants.SyntaxProperties.OP_POSIX_BRACKET;
 
 import org.joni.constants.internal.AnchorType;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Iterator;
@@ -1154,6 +1156,8 @@ final class JoniRegexPattern {
                 RuntimeLocaleState localeState) {
             return new LocaleResolver() {
                 private boolean warnedWideSubject;
+                private String cachedCtypeName;
+                private int[] cachedLocaleCodePoints;
 
                 private RuntimeLocaleState.Snapshot current() {
                     return localeState.snapshot();
@@ -1217,27 +1221,28 @@ final class JoniRegexPattern {
                     if (codePoint < 0) return false;
                     String name = current().ctypeName();
                     boolean cLocale = isCLocale(name);
-                    boolean wide = codePoint > 0xff;
+                    int localeCodePoint = localeCodePoint(codePoint, name);
+                    boolean wide = localeCodePoint > 0xff;
                     boolean alpha = cLocale
-                            ? codePoint >= 'A' && codePoint <= 'Z'
-                                    || codePoint >= 'a' && codePoint <= 'z'
-                            : Character.isLetter(codePoint);
+                            ? localeCodePoint >= 'A' && localeCodePoint <= 'Z'
+                                    || localeCodePoint >= 'a' && localeCodePoint <= 'z'
+                            : Character.isLetter(localeCodePoint);
                     // Perl resolves characters outside a non-UTF-8 locale's
                     // byte domain with Unicode character semantics (and emits
                     // a wide-character warning at the runtime adapter).
-                    if (wide) alpha = Character.isLetter(codePoint);
-                    boolean upper = alpha && Character.isUpperCase(codePoint);
-                    boolean lower = alpha && Character.isLowerCase(codePoint);
-                    boolean digit = codePoint >= '0' && codePoint <= '9';
-                    boolean blank = codePoint == ' ' || codePoint == '\t';
-                    boolean space = blank || codePoint == '\n'
-                            || codePoint == '\r' || codePoint == '\f';
-                    boolean control = codePoint < 0x20 || codePoint == 0x7f;
-                    boolean print = codePoint >= 0x20 && codePoint <= 0x7e
-                            || wide || !cLocale && codePoint >= 0xa1;
+                    if (wide) alpha = Character.isLetter(localeCodePoint);
+                    boolean upper = alpha && Character.isUpperCase(localeCodePoint);
+                    boolean lower = alpha && Character.isLowerCase(localeCodePoint);
+                    boolean digit = localeCodePoint >= '0' && localeCodePoint <= '9';
+                    boolean blank = localeCodePoint == ' ' || localeCodePoint == '\t';
+                    boolean space = blank || localeCodePoint == '\n'
+                            || localeCodePoint == '\r' || localeCodePoint == '\f';
+                    boolean control = localeCodePoint < 0x20 || localeCodePoint == 0x7f;
+                    boolean print = localeCodePoint >= 0x20 && localeCodePoint <= 0x7e
+                            || wide || !cLocale && localeCodePoint >= 0xa1;
                     boolean graph = print && !space;
                     return switch (characterType) {
-                        case CharacterType.NEWLINE -> codePoint == '\n';
+                        case CharacterType.NEWLINE -> localeCodePoint == '\n';
                         case CharacterType.ALPHA -> alpha;
                         case CharacterType.BLANK -> blank;
                         case CharacterType.CNTRL -> control;
@@ -1249,13 +1254,43 @@ final class JoniRegexPattern {
                         case CharacterType.SPACE -> space;
                         case CharacterType.UPPER -> upper;
                         case CharacterType.XDIGIT -> digit
-                                || codePoint >= 'A' && codePoint <= 'F'
-                                || codePoint >= 'a' && codePoint <= 'f';
-                        case CharacterType.WORD -> alpha || digit || codePoint == '_';
+                                || localeCodePoint >= 'A' && localeCodePoint <= 'F'
+                                || localeCodePoint >= 'a' && localeCodePoint <= 'f';
+                        case CharacterType.WORD -> alpha || digit || localeCodePoint == '_';
                         case CharacterType.ALNUM -> alpha || digit;
                         case CharacterType.ASCII -> codePoint < 0x80;
                         default -> false;
                     };
+                }
+
+                private int localeCodePoint(int codePoint, String name) {
+                    if (codePoint < 0 || codePoint > 0xff || isUtf8(name)) {
+                        return codePoint;
+                    }
+                    if (!name.equals(cachedCtypeName)) {
+                        cachedCtypeName = name;
+                        cachedLocaleCodePoints = null;
+                        int dot = name.indexOf('.');
+                        if (dot >= 0) {
+                            String encoding = name.substring(dot + 1);
+                            int modifier = encoding.indexOf('@');
+                            if (modifier >= 0) encoding = encoding.substring(0, modifier);
+                            try {
+                                Charset charset = Charset.forName(encoding);
+                                cachedLocaleCodePoints = new int[256];
+                                for (int value = 0; value < cachedLocaleCodePoints.length; value++) {
+                                    String decoded = charset.decode(ByteBuffer.wrap(
+                                            new byte[] {(byte) value})).toString();
+                                    cachedLocaleCodePoints[value] = decoded.length() == 1
+                                            ? decoded.charAt(0) : value;
+                                }
+                            } catch (IllegalArgumentException ignored) {
+                                // Keep byte values unchanged for unknown locale encodings.
+                            }
+                        }
+                    }
+                    return cachedLocaleCodePoints == null
+                            ? codePoint : cachedLocaleCodePoints[codePoint];
                 }
 
                 @Override

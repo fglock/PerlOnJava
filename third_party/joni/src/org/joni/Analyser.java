@@ -3290,15 +3290,6 @@ final class Analyser extends Parser {
         ListNode previous = null;
         for (ListNode start = sequence; start != null;
                 previous = start, start = start.tail) {
-            if (start.value instanceof CClassNode charClass) {
-                Node expandedClass = addPerlReverseFoldClassFullFolds(charClass);
-                if (expandedClass != charClass) {
-                    start.setValue(expandedClass);
-                    perlReverseFoldClassSequenceExpanded = true;
-                    disablePerlReverseFoldClassOptimization(sequence);
-                    continue;
-                }
-            }
             if (!isReverseFoldClassSequenceRunAtom(start.value)) continue;
             // A literal with no case variants is carried as the prefix of the
             // run that follows it; treating it as a run member would end the
@@ -3313,7 +3304,7 @@ final class Analyser extends Parser {
                 count++;
                 cursor = cursor.tail;
             }
-            if (count < 2) continue;
+            if (count < 2 || !isPerlReverseFoldExpansionEnabled(classes, count)) continue;
             ListNode replacementStart = start;
             int replacementCount = count;
             int prefix = -1;
@@ -3514,8 +3505,18 @@ final class Analyser extends Parser {
         return null;
     }
 
+    private boolean isPerlReverseFoldExpansionEnabled(Node[] classes, int count) {
+        for (int index = 0; index < count; index++) {
+            if (classes[index] instanceof CClassNode charClass
+                    && !charClass.isPerlReverseFoldExpansionEnabled()) return false;
+        }
+        return true;
+    }
+
     private Node addPerlReverseFoldClassFullFolds(CClassNode charClass) {
-        if (charClass.isNot() || charClass.isPerlExtendedClass()
+        if (!charClass.isPerlReverseFoldExpansionEnabled()
+                || charClass.isNot() || charClass.isPerlExtendedClass()
+                || charClass.isPerlReverseFoldOptimizationUnsafe()
                 || enc.isSingleByte()) return charClass;
         ListNode[] alternatives = new ListNode[2];
         Set<String> seenFolds = new HashSet<>();

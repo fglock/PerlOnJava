@@ -17,6 +17,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.net.*;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.net.StandardProtocolFamily;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.FileChannel;
@@ -3617,6 +3619,18 @@ public class IOOperator {
             // Handle socket option setting
             SocketIO socketIOHandle = socketIO.getSocketHandle();
             if (socketIOHandle != null) {
+                if (level == Socket.SOL_SOCKET && optname == Socket.SO_LINGER) {
+                    byte[] bytes = optval.getBytes(StandardCharsets.ISO_8859_1);
+                    if (bytes.length < 2 * Integer.BYTES) {
+                        getGlobalVariable("main::!").set("Invalid SO_LINGER option length");
+                        return scalarFalse;
+                    }
+                    ByteBuffer linger = ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder());
+                    int enabled = linger.getInt();
+                    int seconds = linger.getInt();
+                    int value = enabled == 0 ? -1 : Math.max(0, seconds);
+                    return socketIOHandle.setSocketOption(level, optname, value) ? scalarTrue : scalarFalse;
+                }
 
                 // Extract the integer value from the optval - handle both integer and string representations
                 int optionValue = 0;
@@ -3708,6 +3722,14 @@ public class IOOperator {
 
                 // Use Java's native socket option support via SocketIO
                 int optionValue = socketIOHandle.getSocketOption(level, optname);
+
+                if (level == Socket.SOL_SOCKET && optname == Socket.SO_LINGER) {
+                    int enabled = optionValue >= 0 ? 1 : 0;
+                    int seconds = Math.max(0, optionValue);
+                    ByteBuffer linger = ByteBuffer.allocate(2 * Integer.BYTES).order(ByteOrder.nativeOrder());
+                    linger.putInt(enabled).putInt(seconds);
+                    return new RuntimeScalar(linger.array());
+                }
 
                 // For SO_ERROR, check actual socket connection status
                 if (level == Socket.SOL_SOCKET && optname == Socket.SO_ERROR) {

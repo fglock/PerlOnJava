@@ -1067,7 +1067,7 @@ public class Opcodes {
 
     /**
      * Require module or version: rd = ModuleOperators.require(rs)
-     * Format: REQUIRE rd rs
+     * Format: REQUIRE rd rs fileScopeCallSite callSiteLine
      */
     public static final short REQUIRE = 170;
 

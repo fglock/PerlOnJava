@@ -102,8 +102,8 @@ public class IOSocketSSL extends PerlModuleBase {
                 // Custom CA trust store
                 sslContext = createCustomSSLContext(caFile, caPath, false);
             } else {
-                // Default JVM trust store (includes standard CAs)
-                sslContext = SSLContext.getDefault();
+                // Combine OS CA roots with the JVM roots used by HTTP::Tiny.
+                sslContext = createDefaultVerifiedSSLContext();
             }
 
             // Perform the SSL upgrade
@@ -618,5 +618,10 @@ public class IOSocketSSL extends PerlModuleBase {
         tmf.init(trustStore);
 
         return tmf;
+    }
+
+    static SSLContext createDefaultVerifiedSSLContext() throws Exception {
+        SSLContext systemCaContext = HttpTiny.createSystemCaSSLContext();
+        return systemCaContext != null ? systemCaContext : SSLContext.getDefault();
     }
 }

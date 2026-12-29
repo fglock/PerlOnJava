@@ -636,6 +636,10 @@ public class CompareOperators {
         if (blessId < 0 || blessId2 < 0) {
             RuntimeScalar result = OverloadContext.tryTwoArgumentOverload(arg1, arg2, blessId, blessId2, "(<=>", "<=>");
             if (result != null) {
+                result = RuntimeScalar.fetchTiedOnce(result);
+                if (!result.getDefinedBoolean()) {
+                    return scalarUndef;
+                }
                 // Normalize the overloaded result to -1, 0, or 1
                 int cmpResult = result.getInt();
                 return getScalarInt(Integer.compare(cmpResult, 0));
@@ -672,6 +676,10 @@ public class CompareOperators {
         if (blessId < 0 || blessId2 < 0) {
             RuntimeScalar result = OverloadContext.tryTwoArgumentOverload(runtimeScalar, arg2, blessId, blessId2, "(cmp", "cmp");
             if (result != null) {
+                result = RuntimeScalar.fetchTiedOnce(result);
+                if (!result.getDefinedBoolean()) {
+                    return scalarUndef;
+                }
                 // Normalize the overloaded result to -1, 0, or 1
                 int cmpResult = result.getInt();
                 return getScalarInt(Integer.compare(cmpResult, 0));

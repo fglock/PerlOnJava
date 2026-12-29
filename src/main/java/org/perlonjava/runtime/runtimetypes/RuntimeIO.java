@@ -805,6 +805,12 @@ public class RuntimeIO extends RuntimeScalar {
                 errno = 17; // EEXIST
             } else if (msg.contains("directory not empty")) {
                 errno = ENOTEMPTY;
+            } else if (msg.contains("broken pipe")) {
+                errno = ErrnoVariable.EPIPE();
+            } else if (msg.contains("connection reset")) {
+                errno = ErrnoVariable.ECONNRESET();
+            } else if (msg.contains("connection abort")) {
+                errno = ErrnoVariable.ECONNABORTED();
             } else if (msg.contains("invalid argument")) {
                 errno = 22; // EINVAL
             }

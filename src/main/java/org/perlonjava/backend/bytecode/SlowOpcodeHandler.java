@@ -1146,8 +1146,11 @@ public class SlowOpcodeHandler {
         int scalarReg = bytecode[pc++];
         int pkgIdx = bytecode[pc++];
         boolean storing = bytecode[pc++] != 0;
+        boolean strictRefs = bytecode[pc++] != 0;
+        boolean allowUndefinedRead = bytecode[pc++] != 0;
         RuntimeScalar scalar = registers[scalarReg].scalar();
-        registers[rd] = scalar.hashDerefForSlice(code.stringPool[pkgIdx], storing);
+        registers[rd] = scalar.hashDerefForSlice(
+                code.stringPool[pkgIdx], storing, strictRefs, allowUndefinedRead);
         return pc;
     }
 

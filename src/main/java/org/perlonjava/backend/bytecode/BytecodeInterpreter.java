@@ -3959,7 +3959,7 @@ public class BytecodeInterpreter {
 
                             case Opcodes.REQUIRE -> {
                                 // Require module or version
-                                // Format: REQUIRE rd rs
+                                // Format: REQUIRE rd rs fileScopeCallSite callSiteLine
                                 pc = OpcodeHandlerExtended.executeRequire(bytecode, pc, registers);
                             }
 

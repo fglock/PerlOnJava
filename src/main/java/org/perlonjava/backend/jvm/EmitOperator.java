@@ -1655,11 +1655,17 @@ public class EmitOperator {
         // no thread-local "current sub's package" tracker for compiled subs,
         // so we embed the compile-time package string at every call site.
         emitterVisitor.pushCurrentPackage();
+        emitterVisitor.ctx.mv.visitInsn(node.getBooleanAnnotation("requireFileScope")
+                ? org.objectweb.asm.Opcodes.ICONST_1 : org.objectweb.asm.Opcodes.ICONST_0);
+        int callSiteLine = emitterVisitor.ctx.errorUtil == null
+                ? 0
+                : emitterVisitor.ctx.errorUtil.getSourceLocationAccurate(node.tokenIndex).lineNumber();
+        emitterVisitor.ctx.mv.visitLdcInsn(callSiteLine);
         emitterVisitor.ctx.mv.visitMethodInsn(
                 org.objectweb.asm.Opcodes.INVOKESTATIC,
                 "org/perlonjava/runtime/operators/ModuleOperators",
                 "requireInPackage",
-                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;ZI)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
                 false);
         // Match emitOperator's post-processing for context handling.
         if (emitterVisitor.ctx.contextType == RuntimeContextType.VOID) {

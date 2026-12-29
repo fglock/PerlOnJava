@@ -88,9 +88,15 @@ public class TimePiece extends PerlModuleBase {
             }
         }
 
+        // Reject numeric months outside Perl's accepted range before lenient
+        // date resolution normalizes them into a different year.
+        if (hasInvalidNumericMonth(dateString, format)) {
+            return new RuntimeList();
+        }
+
         // Convert strftime format to Java DateTimeFormatter pattern
         String javaPattern = convertStrftimeToJava(format, locales);
-        
+
         try {
             // Use a lenient parser so non-padded numeric fields are accepted,
             // matching POSIX strptime / Perl's Time::Piece::strptime. Without
@@ -152,22 +158,58 @@ public class TimePiece extends PerlModuleBase {
         while (i < format.length()) {
             char c = format.charAt(i);
             if (c == '%' && i + 1 < format.length()) {
-                char code = format.charAt(i + 1);
-                String replacement = strftimeCodeToJava(code);
-                result.append(replacement);
+                result.append(strftimeCodeToJava(format.charAt(i + 1)));
                 i += 2;
             } else if (c == '\'') {
                 result.append("''");
                 i++;
             } else if (Character.isLetter(c)) {
-                result.append("'").append(c).append("'");
-                i++;
+                int end = i + 1;
+                while (end < format.length() && Character.isLetter(format.charAt(end))) {
+                    end++;
+                }
+                result.append('\'').append(format, i, end).append('\'');
+                i = end;
             } else {
                 result.append(c);
                 i++;
             }
         }
         return result.toString();
+    }
+
+    private static boolean hasInvalidNumericMonth(String dateString, String format) {
+        int monthDirective = format.indexOf("%m");
+        if (monthDirective < 0) {
+            return false;
+        }
+
+        StringBuilder prefix = new StringBuilder("^");
+        for (int i = 0; i < monthDirective; i++) {
+            char c = format.charAt(i);
+            if (c == '%' && i + 1 < monthDirective) {
+                char directive = format.charAt(++i);
+                switch (directive) {
+                    case 'Y': prefix.append("\\d{4}"); break;
+                    case 'y': prefix.append("\\d{2}"); break;
+                    case 'd': case 'e': case 'H': case 'I': case 'M': case 'S':
+                        prefix.append("\\d{1,2}"); break;
+                    case 'a': prefix.append("\\p{L}{1,12}"); break;
+                    case 'b': case 'h': prefix.append("\\p{L}{1,16}"); break;
+                    default: prefix.append(".*?"); break;
+                }
+            } else {
+                prefix.append(java.util.regex.Pattern.quote(String.valueOf(c)));
+            }
+        }
+        prefix.append("(\\d{1,2})");
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(prefix.toString())
+                .matcher(dateString);
+        if (!matcher.find()) {
+            return false;
+        }
+        int month = Integer.parseInt(matcher.group(1));
+        return month < 1 || month > 12;
     }
 
     private static String strftimeCodeToJava(char code) {

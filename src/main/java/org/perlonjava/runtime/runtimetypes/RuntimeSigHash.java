@@ -1,6 +1,7 @@
 package org.perlonjava.runtime.runtimetypes;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.perlonjava.runtime.operators.WarnDie;
@@ -62,6 +63,23 @@ public class RuntimeSigHash extends RuntimeHash {
             "INT", "TERM", "ABRT", "FPE", "ILL", "SEGV", "BREAK"
     );
 
+    private static final Map<String, String> SIGNAL_ALIASES;
+
+    static {
+        String os = System.getProperty("os.name", "").toLowerCase();
+        if (os.contains("mac") || os.contains("darwin")) {
+            SIGNAL_ALIASES = Map.of("IOT", "ABRT");
+        } else if (os.contains("linux")) {
+            SIGNAL_ALIASES = Map.of("CLD", "CHLD");
+        } else {
+            SIGNAL_ALIASES = Map.of();
+        }
+    }
+
+    private static String canonicalSignalKey(String key) {
+        return SIGNAL_ALIASES.getOrDefault(key, key);
+    }
+
     /**
      * Construct a pre-populated %SIG hash. Like Perl, all available OS signal
      * names appear as keys with undef values. __WARN__ and __DIE__ are Perl
@@ -99,6 +117,7 @@ public class RuntimeSigHash extends RuntimeHash {
      */
     @Override
     public void put(String key, RuntimeScalar value) {
+        key = canonicalSignalKey(key);
         if (!KNOWN_SIGNALS.contains(key)) {
             String visibleKey = key.replace("\0", "\\0");
             int nulIndex = key.indexOf('\0');
@@ -120,6 +139,7 @@ public class RuntimeSigHash extends RuntimeHash {
      */
     @Override
     public RuntimeScalar get(String key) {
+        key = canonicalSignalKey(key);
         if (type == TIED_HASH) {
             return get(new RuntimeScalar(key));
         }
@@ -136,9 +156,9 @@ public class RuntimeSigHash extends RuntimeHash {
      */
     @Override
     public RuntimeScalar get(RuntimeScalar keyScalar) {
+        String key = canonicalSignalKey(keyScalar.toString());
         return switch (this.type) {
             case PLAIN_HASH, AUTOVIVIFY_HASH -> {
-                String key = keyScalar.toString();
                 var value = elements.get(key);
                 if (value != null) {
                     qualifyIfNeeded(key, value);
@@ -149,11 +169,57 @@ public class RuntimeSigHash extends RuntimeHash {
             case TIED_HASH -> {
                 RuntimeScalar v = new RuntimeScalar();
                 v.type = TIED_SCALAR;
-                v.value = new RuntimeTiedHashProxyEntry(this, keyScalar);
+                v.value = new RuntimeTiedHashProxyEntry(this, new RuntimeScalar(key));
                 yield v;
             }
             default -> throw new IllegalStateException("Unknown hash type: " + this.type);
         };
+    }
+
+    @Override
+    public RuntimeScalar getForLocal(String key) {
+        return super.getForLocal(canonicalSignalKey(key));
+    }
+
+    @Override
+    public RuntimeScalar getForLocal(RuntimeScalar keyScalar) {
+        return super.getForLocal(new RuntimeScalar(canonicalSignalKey(keyScalar.toString())));
+    }
+
+    @Override
+    public RuntimeScalar exists(String key) {
+        return super.exists(canonicalSignalKey(key));
+    }
+
+    @Override
+    public RuntimeScalar exists(RuntimeScalar key) {
+        return super.exists(new RuntimeScalar(canonicalSignalKey(key.toString())));
+    }
+
+    @Override
+    public boolean containsKey(String key) {
+        return super.containsKey(canonicalSignalKey(key));
+    }
+
+    @Override
+    public RuntimeScalar deleteInContext(String key, int callContext) {
+        return super.deleteInContext(canonicalSignalKey(key), callContext);
+    }
+
+    @Override
+    public RuntimeScalar deleteInContext(RuntimeScalar key, int callContext) {
+        return super.deleteInContext(
+                new RuntimeScalar(canonicalSignalKey(key.toString())), callContext);
+    }
+
+    @Override
+    public RuntimeScalar deleteLocal(String key) {
+        return super.deleteLocal(canonicalSignalKey(key));
+    }
+
+    @Override
+    public RuntimeScalar deleteLocal(RuntimeScalar keyScalar) {
+        return super.deleteLocal(new RuntimeScalar(canonicalSignalKey(keyScalar.toString())));
     }
 
     /**

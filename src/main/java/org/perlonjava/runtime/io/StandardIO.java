@@ -194,6 +194,13 @@ public class StandardIO implements IOHandle {
 
     @Override
     public RuntimeScalar eof() {
+        if (!isEOF && inputStream != null && FFMPosix.get().pollReadReady(fileno)) {
+            try {
+                isEOF = inputStream.available() == 0;
+            } catch (IOException e) {
+                isEOF = true;
+            }
+        }
         return new RuntimeScalar(isEOF);
     }
 
