@@ -4,10 +4,13 @@ import java.io.Console;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
+import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.StructLayout;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.VarHandle;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -64,7 +67,8 @@ public class FFMPosixWindows implements FFMPosixInterface {
     private static MethodHandle winGetStdHandle;
     private static MethodHandle winGetFileType;
     private static MethodHandle winPeekNamedPipe;
-    private static MethodHandle winGetLastError;
+    private static StructLayout captureStateLayout;
+    private static VarHandle winLastErrorHandle;
     private static MethodHandle winGetConsoleMode;
     private static MethodHandle winGetNumberOfConsoleInputEvents;
     
@@ -140,16 +144,18 @@ public class FFMPosixWindows implements FFMPosixInterface {
             );
 
             // BOOL PeekNamedPipe(HANDLE, void *, DWORD, DWORD *, DWORD *, DWORD *)
+            // Capture GetLastError in the downcall so JVM activity cannot clobber it.
+            Linker.Option captureGetLastError = Linker.Option.captureCallState("GetLastError");
+            captureStateLayout = Linker.Option.captureStateLayout();
+            winLastErrorHandle = captureStateLayout.varHandle(
+                MemoryLayout.PathElement.groupElement("GetLastError")
+            );
             winPeekNamedPipe = linker.downcallHandle(
                 kernel32.find("PeekNamedPipe").orElseThrow(),
                 FunctionDescriptor.of(ValueLayout.JAVA_INT,
                     ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
-                    ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS)
-            );
-
-            winGetLastError = linker.downcallHandle(
-                kernel32.find("GetLastError").orElseThrow(),
-                FunctionDescriptor.of(ValueLayout.JAVA_INT)
+                    ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS),
+                captureGetLastError
             );
 
             // Console handles need an event-count check; other character
@@ -483,8 +489,10 @@ public class FFMPosixWindows implements FFMPosixInterface {
             }
 
             if (fileType == 0x0003) { // FILE_TYPE_PIPE
+                MemorySegment capturedState = arena.allocate(captureStateLayout);
                 MemorySegment bytesAvailable = arena.allocate(ValueLayout.JAVA_INT);
                 int ok = (int) winPeekNamedPipe.invokeExact(
+                    capturedState,
                     handle, MemorySegment.NULL, 0, MemorySegment.NULL,
                     bytesAvailable, MemorySegment.NULL
                 );
@@ -492,7 +500,7 @@ public class FFMPosixWindows implements FFMPosixInterface {
                     return bytesAvailable.get(ValueLayout.JAVA_INT, 0) > 0;
                 }
 
-                int error = (int) winGetLastError.invokeExact();
+                int error = (int) winLastErrorHandle.get(capturedState, 0L);
                 // A closed or disconnected pipe makes read return EOF/error
                 // immediately, and is therefore readable for select().
                 return error == 109  // ERROR_BROKEN_PIPE

@@ -540,6 +540,16 @@ public class SystemOperator {
         if (command == null || command.isEmpty()) {
             return commandArgs;
         }
+        if (isWindows && command.length() >= 2
+                && command.startsWith("\"") && command.endsWith("\"")) {
+            String unquoted = command.substring(1, command.length() - 1);
+            if (!unquoted.isEmpty()) {
+                List<String> unquotedArgs = new ArrayList<>(commandArgs);
+                unquotedArgs.set(0, unquoted);
+                commandArgs = unquotedArgs;
+                command = unquoted;
+            }
+        }
         if (commandHasPathComponent(command, isWindows)) {
             if (isWindows && !hasWindowsExecutableSuffix(command)) {
                 File target = new File(command);

@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -230,9 +231,26 @@ class SystemOperatorWindowsCommandTest {
         List<String> decoded = WindowsBatchArgvLauncher.decodeArguments(
                 batchTransport.subList(launcherClass + 1, batchTransport.size())
                         .toArray(String[]::new));
-        assertEquals(batchWrapper.toAbsolutePath().toString(),
-                Path.of(decoded.getFirst()).normalize().toString());
+        assertEquals(batchWrapper.toAbsolutePath().toString().toLowerCase(Locale.ROOT),
+                Path.of(decoded.getFirst()).normalize().toString().toLowerCase(Locale.ROOT));
         assertEquals(List.of("-e", multiline), decoded.subList(1, decoded.size()));
+    }
+
+    @Test
+    void windowsProcessBuilderResolutionUnquotesWrappedJperlBatchPath(
+            @TempDir Path temporary) throws Exception {
+        Path batchWrapper = Files.createFile(temporary.resolve("jperl.bat"));
+        String quotedBatch = "\"" + batchWrapper.toAbsolutePath() + "\"";
+
+        List<String> resolved = SystemOperator.resolveCommandForProcessBuilder(
+                List.of(quotedBatch, "-T", "t/00-prerequisite.t"),
+                temporary.toFile(),
+                true);
+        int main = resolved.indexOf("org.perlonjava.app.cli.Main");
+        assertTrue(main > 0, "quoted jperl.bat resolves to direct Java CLI");
+        assertEquals(List.of("-T", "t/00-prerequisite.t"),
+                resolved.subList(main + 1, resolved.size()));
+        assertFalse(resolved.contains("cmd.exe"));
     }
 
     private static String encode(String value) {

@@ -1892,11 +1892,21 @@ public class ArgumentParser {
                 if (rawArgs) {
                     return useOrNo + " " + moduleName + " " + args + ";";
                 }
-                // Split the arguments by comma and wrap each in quotes
+                if (args.isEmpty()) {
+                    return useOrNo + " " + moduleName + " ();";
+                }
+                // Split the arguments by comma and wrap each in double quotes,
+                // escaping backslashes, quotes, and sigils so Windows paths
+                // and literal values are not interpolated.
                 String[] splitArgs = args.split(",");
                 StringBuilder formattedArgs = new StringBuilder();
                 for (int i = 0; i < splitArgs.length; i++) {
-                    formattedArgs.append("\"").append(splitArgs[i].trim()).append("\"");
+                    String escaped = splitArgs[i].trim()
+                            .replace("\\", "\\\\")
+                            .replace("\"", "\\\"")
+                            .replace("$", "\\$")
+                            .replace("@", "\\@");
+                    formattedArgs.append("\"").append(escaped).append("\"");
                     if (i < splitArgs.length - 1) {
                         formattedArgs.append(", ");
                     }
