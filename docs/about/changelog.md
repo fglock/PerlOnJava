@@ -6,6 +6,16 @@ priorities and future plans.
 
 ## Work in progress
 
+- Make `POSIX::strptime` `%z` parsing timezone-independent on macOS.
+- Report arithmetic results on strings without string flags in `B` and preserve
+  `autovivification` pragma hints inside subroutines.
+- Prevent `Time::HiRes::sleep` and four-argument `select` from returning before
+  a fractional-millisecond deadline (#2506).
+- Update `dev/regex/tools/verify-joni-distribution.pl` for Gradle 9.9.4's
+  Windows launcher (`#2600`).
+- Preserve escaped temporary `@_` cells, mortal return owners across non-local
+  `map`/`grep` returns, `caller()[4]` alignment across interpreted fallback and
+  virtual `eval` frames, and `*_{ARRAY}` state across sequential script runs.
 - Add bundled DB_File, UUID, Math::Random, Math::Random::MT, and
   List::MoreUtils::XS compatibility providers.
 - Improve B introspection and deparsing, Scope::Upper cleanup, Mouse
