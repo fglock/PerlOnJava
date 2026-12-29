@@ -440,6 +440,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         else RuntimeCode.pushArgs(args);
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
+        RuntimeCode.pushInheritedOrMethodHasArgs();
         // Like JVM-created sub calls, readline's delayed diagnostic context is
         // scoped to the current Perl call. A helper that reads a file must not
         // decorate a later error after returning to its caller.
@@ -568,6 +569,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         else RuntimeCode.pushArgs(args);
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
+        RuntimeCode.pushHasArgs(true);
         RuntimeIO.ReadlineDiagnosticContext callerReadlineContext =
                 RuntimeIO.captureReadlineDiagnosticContext();
         try {

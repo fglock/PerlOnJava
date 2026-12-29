@@ -2036,6 +2036,19 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         return PerlRuntime.current().executionState().hasArgsStack;
     }
 
+    /** Push caller()[4] hasargs for a Perl subroutine call frame. */
+    public static void pushHasArgs(boolean hasArgs) {
+        hasArgsStack().push(hasArgs);
+    }
+
+    /** Push caller()[4] hasargs for a 2-arg apply(), honoring method dispatch overrides. */
+    public static void pushInheritedOrMethodHasArgs() {
+        ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
+        boolean methodHasArgs = !executionState.methodCallHasArgsOverrides.isEmpty()
+                && executionState.methodCallHasArgsOverrides.pop();
+        executionState.hasArgsStack.push(methodHasArgs);
+    }
+
     /**
      * Thread-local stack tracking the context each active subroutine was called in.
      * Perl exposes this as caller(EXPR)[5]: undef for void, false for scalar, true
@@ -4180,11 +4193,37 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      *         inherited @_ (via &amp;func with no parens), null if depth is out of range
      */
     public static Boolean getHasArgsAt(int depth) {
-        Deque<Boolean> stack = hasArgsStack();
-        int i = 0;
-        for (Boolean b : stack) {
-            if (i == depth) return b;
-            i++;
+        if (depth < 0) return null;
+        if (depth == 0) {
+            Iterator<RuntimeCode> codeIterator = activeCodeStack().iterator();
+            Iterator<Boolean> hasArgsIterator = hasArgsStack().iterator();
+            if (!codeIterator.hasNext() || !hasArgsIterator.hasNext()) return null;
+            RuntimeCode innermost = codeIterator.next();
+            Boolean outermostHasArgs = hasArgsIterator.next();
+            while (codeIterator.hasNext() && hasArgsIterator.hasNext()) {
+                RuntimeCode next = codeIterator.next();
+                Boolean nextHasArgs = hasArgsIterator.next();
+                if (!isCompilerWrapperPair(next, innermost)) break;
+                outermostHasArgs = nextHasArgs;
+            }
+            return outermostHasArgs;
+        }
+        java.util.List<RuntimeCode> codes = new java.util.ArrayList<>(activeCodeStack());
+        java.util.List<Boolean> hasArgsList = new java.util.ArrayList<>(hasArgsStack());
+        int size = Math.min(codes.size(), hasArgsList.size());
+        int logicalIndex = 0;
+        for (int i = 0; i < size; ) {
+            RuntimeCode innermost = codes.get(i);
+            Boolean outermostHasArgs = hasArgsList.get(i);
+            int j = i + 1;
+            while (j < size) {
+                RuntimeCode next = codes.get(j);
+                if (!isCompilerWrapperPair(next, innermost)) break;
+                outermostHasArgs = hasArgsList.get(j);
+                j++;
+            }
+            if (logicalIndex++ == depth) return outermostHasArgs;
+            i = j;
         }
         return null;
     }
@@ -11333,11 +11372,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             // current subroutine. That entry is already represented by the
             // active-code stack, so do not subtract it when selecting the
             // logical caller frame.
-            int interpreterEvalFramesBefore = currentFrameIsInterpreter
-                    ? countInterpreterVirtualEvalFramesBefore(stackTrace, originalFrame) : 0;
+            int interpreterEvalFramesBefore = countInterpreterVirtualEvalFramesBefore(stackTrace, frame);
             int trackedLogicalCodeFrame = result.firstFrameFromInterpreter()
                     ? Math.max(0, originalFrame - interpreterEvalFramesBefore)
-                    : trackedOriginalFrame;
+                    : Math.max(0, trackedOriginalFrame - interpreterEvalFramesBefore);
             int trackedActiveCodeFrame = activeCodeFrameForCaller(trackedLogicalCodeFrame);
             // Required-file eval frames also have an `(eval N)` host filename,
             // but their package belongs to the required file, not the eval caller.
@@ -11858,8 +11896,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 // (e.g., top-level code, eval frames).
                 boolean evalCallerFrame = subName != null
                         && (subName.equals("(eval)") || subName.endsWith("::(eval)"));
-                int invocationFrame = callerFrameIncludingHiddenNativeFrames(trackedOriginalFrame);
-                Boolean hasArgsFromStack = getHasArgsAt(invocationFrame);
+                int invocationFrame = callerFrameIncludingHiddenNativeFrames(trackedLogicalCodeFrame);
+                Boolean hasArgsFromStack = virtualEvalFrame
+                        ? Boolean.FALSE : getHasArgsAt(invocationFrame);
                 if (calledFromDB && (hasArgsFromStack == null || !hasArgsFromStack)
                         && previousFrameSubName != null
                         && previousFrameSubName.endsWith("::__ANON__")
