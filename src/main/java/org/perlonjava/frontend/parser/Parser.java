@@ -435,6 +435,8 @@ public class Parser {
 
     /** True only for the original token stream of a byte-backed source file. */
     final boolean sourceTokensAreOctets;
+    /** Highest token index already validated by {@link SourceByteUtf8}. */
+    int validatedByteUtf8Through = -1;
 
     /**
      * Constructs a Parser with the given context and tokens.

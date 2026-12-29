@@ -24,7 +24,29 @@ final class SourceByteUtf8 {
     }
 
     static void validateToken(Parser parser, int tokenIndex) {
-        if (isActive(parser)) validateActiveToken(parser, tokenIndex);
+        if (isActive(parser)) {
+            validateActiveToken(parser, tokenIndex);
+        }
+    }
+
+    static void validateLine(Parser parser, int tokenIndex) {
+        if (!isActive(parser) || tokenIndex <= parser.validatedByteUtf8Through) {
+            return;
+        }
+        // Validate through the end of the current source line at statement boundaries,
+        // matching Perl's line-at-a-time UTF-8 decoding before syntax errors on later tokens.
+        for (int i = tokenIndex; i < parser.tokens.size(); i++) {
+            LexerToken token = parser.tokens.get(i);
+            if (token.type == LexerTokenType.EOF) {
+                parser.validatedByteUtf8Through = i;
+                break;
+            }
+            validateActiveToken(parser, i);
+            parser.validatedByteUtf8Through = i;
+            if (token.type == LexerTokenType.NEWLINE) {
+                break;
+            }
+        }
     }
 
     static void validateActiveToken(Parser parser, int tokenIndex) {
@@ -109,12 +131,18 @@ final class SourceByteUtf8 {
             int next = byteAt.applyAsInt(index);
             if (next < 0) {
                 return invalid(escapedBytes(byteAt, index) + " (too short; " + index
-                        + " bytes available, need " + length + ")");
+                        + " byte" + (index == 1 ? "" : "s") + " available, need " + length + ")");
             }
             if (!continuation(next)) {
-                return invalid(escapedBytes(byteAt, index + 1) + " (unexpected non-continuation byte "
+                String msg = escapedBytes(byteAt, index + 1) + " (unexpected non-continuation byte "
                         + hex(next) + ", immediately after start byte " + hex(lead)
-                        + "; need " + length + " bytes, got " + index + ")");
+                        + "; need " + length + " bytes, got " + index + ")";
+                if (lead == 0xc0 || lead == 0xc1) {
+                    msg += "\nMalformed UTF-8 character: " + escape(lead)
+                            + " (any UTF-8 sequence that starts with \"" + escape(lead)
+                            + "\" is overlong which can and should be represented with a different, shorter sequence)";
+                }
+                return invalid(msg);
             }
             if (value >>> 58 != 0) {
                 return invalid(escapedBytes(byteAt, length) + " (code point overflow)");
@@ -152,7 +180,8 @@ final class SourceByteUtf8 {
     private static void malformed(Parser parser, Position position, Sequence sequence) {
         var location = parser.ctx.errorUtil.getSourceLocationAccurate(position.token());
         String at = " at " + location.fileName() + " line " + location.lineNumber() + ".";
-        throw new PerlCompilerException(sequence.error() + at + "\nMalformed UTF-8 character (fatal)" + at);
+        throw new PerlCompilerException(sequence.error().replace("\n", at + "\n") + at
+                + "\nMalformed UTF-8 character (fatal)" + at);
     }
 
     static String decodeValidated(String octets) {

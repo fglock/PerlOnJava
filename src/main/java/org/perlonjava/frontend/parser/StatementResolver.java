@@ -93,6 +93,7 @@ public class StatementResolver {
     public static Node parseStatement(Parser parser, String label) {
         int currentIndex = parser.tokenIndex;
         LexerToken token = peek(parser);
+        SourceByteUtf8.validateLine(parser, parser.tokenIndex);
         validateFunctionParametersHint(parser, currentIndex);
         boolean coreQualifiedControl = false;
 
@@ -1496,6 +1497,31 @@ public class StatementResolver {
                 && parser.tokens.get(next).text.equals(text);
     }
 
+    private static int skipLeadingNumber(List<LexerToken> tokens, int index) {
+        int next = index + 1;
+        if (next >= tokens.size()) {
+            return next;
+        }
+        LexerToken first = tokens.get(index);
+        LexerToken second = tokens.get(next);
+        if (first.text.equals("0") && second.type == LexerTokenType.IDENTIFIER && !second.text.isEmpty()) {
+            char prefix = Character.toLowerCase(second.text.charAt(0));
+            if (prefix == 'x' || prefix == 'b' || prefix == 'o') {
+                return next + 1;
+            }
+        }
+        if (second.type == LexerTokenType.IDENTIFIER && !second.text.isEmpty()
+                && Character.toLowerCase(second.text.charAt(0)) == 'e') {
+            next++;
+            if (second.text.length() == 1 && next + 1 < tokens.size()
+                    && (tokens.get(next).text.equals("+") || tokens.get(next).text.equals("-"))
+                    && tokens.get(next + 1).type == LexerTokenType.NUMBER) {
+                next += 2;
+            }
+        }
+        return next;
+    }
+
     private static int skipKeyWhitespace(List<LexerToken> tokens, int index) {
         while (index < tokens.size()) {
             LexerTokenType type = tokens.get(index).type;
@@ -1544,7 +1570,8 @@ public class StatementResolver {
         // A separator can select a constructor only immediately after the
         // first simple key, before any indexing, calls, or other operators.
         int leadingKeySeparator = switch (firstToken.type) {
-            case IDENTIFIER, NUMBER, STRING -> skipKeyWhitespace(parser.tokens, parser.tokenIndex + 1);
+            case IDENTIFIER, STRING -> skipKeyWhitespace(parser.tokens, parser.tokenIndex + 1);
+            case NUMBER -> skipKeyWhitespace(parser.tokens, skipLeadingNumber(parser.tokens, parser.tokenIndex));
             default -> -1;
         };
         boolean inLeadingKeyQuote = false;
