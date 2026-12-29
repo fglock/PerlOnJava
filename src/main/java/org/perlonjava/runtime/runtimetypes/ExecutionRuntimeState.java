@@ -114,6 +114,8 @@ public final class ExecutionRuntimeState {
      * deeper calls at the tail instead of scanning every active frame.
      */
     boolean callArgumentFramesDepthOrdered = true;
+    /** Number of active call frames whose temporary argument cells are shielded from destruction. */
+    int protectedTemporaryCellFrames;
     /** Temporary chained-method invocant owners active in the generated caller. */
     final ArrayList<RuntimeCode.MethodInvocantLease> methodInvocantHolds = new ArrayList<>();
     public final Deque<RuntimeCode> activeCodeStack = new ArrayDeque<>();

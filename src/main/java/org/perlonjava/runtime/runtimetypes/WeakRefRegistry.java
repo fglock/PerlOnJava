@@ -416,7 +416,12 @@ public class WeakRefRegistry {
                 || referent.hasOwnerSlots() || referent.localBindingExists
                 || referent.hasClosureCaptureOwner() || referent.hasPendingReturnOwner()
                 || referent.countedOwnerSlotCount() != 0
-                || (referent instanceof RuntimeCode code && RuntimeCode.isActiveCode(code))) {
+                || (referent instanceof RuntimeCode code && RuntimeCode.isActiveCode(code))
+                // A scalar cell still stored in a live aggregate is owned by
+                // that storage slot, not by the reference that just left scope.
+                || (referent instanceof RuntimeScalar cell
+                    && (cell.hasPersistentArgumentStorageCell()
+                        || cell.hasCurrentAggregateStorageSlot()))) {
             return;
         }
         DestroyDispatch.callDestroy(referent);

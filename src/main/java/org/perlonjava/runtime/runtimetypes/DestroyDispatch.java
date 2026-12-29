@@ -169,6 +169,10 @@ public class DestroyDispatch {
     }
 
     private static void callDestroy(RuntimeBase referent, boolean finalCountedOwner) {
+        if (referent instanceof RuntimeScalar cell
+                && RuntimeCode.isProtectedTemporaryArgumentCell(cell)) {
+            return;
+        }
         if (referent instanceof RuntimeCode code && code.hasActiveCodeOwner()) {
             code.deferFinalReleaseToActiveCode();
             return;

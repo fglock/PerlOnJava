@@ -171,6 +171,13 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         private int argumentDepth;
         private RuntimeArray materializedArguments;
         private boolean escapedArguments;
+        /**
+         * Set once a reference to the staged {@code @_} exists. A callee can
+         * then take and release a reference to a temporary argument cell while
+         * the escaped array still aliases it, so the final reference release
+         * must not destroy the cell; this frame owns its retirement.
+         */
+        private boolean temporaryCellsProtected;
         /** Number of argument-stack entries that currently refer to this frame. */
         private int argumentStackEntries;
         /** Whether this frame is listed in its runtime's active staging frames. */
@@ -202,6 +209,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         /** Remove this frame; it is normally the most recently registered one. */
         private void unregister() {
             registered = false;
+            if (temporaryCellsProtected) {
+                temporaryCellsProtected = false;
+                ownerState.protectedTemporaryCellFrames--;
+            }
             ArrayList<CallArguments> frames = ownerState.callArgumentFrames;
             for (int i = frames.size() - 1; i >= 0; i--) {
                 if (frames.get(i) == this) {
@@ -375,6 +386,16 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         @Override
         public RuntimeArray getArrayOfAlias() {
             return toRuntimeArray();
+        }
+
+        void protectTemporaryCells() {
+            if (temporaryCellsProtected || !registered) return;
+            temporaryCellsProtected = true;
+            ownerState.protectedTemporaryCellFrames++;
+        }
+
+        private boolean holdsProtectedTemporaryCell(RuntimeScalar scalar) {
+            return temporaryCellsProtected && temporaryArgumentCells.containsKey(scalar);
         }
 
         private void retainEscapedArguments(RuntimeArray arguments) {
@@ -756,6 +777,23 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 }
             }
         }
+    }
+
+    /**
+     * Whether {@code scalar} is a temporary argument cell of an active call
+     * frame whose {@code @_} has been referenced. Such a cell stays alive
+     * until its frame retires it or the escaped array takes ownership.
+     */
+    static boolean isProtectedTemporaryArgumentCell(RuntimeScalar scalar) {
+        PerlRuntime runtime = PerlRuntime.currentOrNull();
+        if (runtime == null) return false;
+        ExecutionRuntimeState state = runtime.executionState();
+        if (state.protectedTemporaryCellFrames == 0) return false;
+        ArrayList<CallArguments> frames = state.callArgumentFrames;
+        for (int i = frames.size() - 1; i >= 0; i--) {
+            if (frames.get(i).holdsProtectedTemporaryCell(scalar)) return true;
+        }
+        return false;
     }
 
     static boolean hasPersistentArgumentCell(RuntimeScalar scalar) {

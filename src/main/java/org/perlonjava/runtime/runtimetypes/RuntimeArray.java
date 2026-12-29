@@ -2980,7 +2980,10 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
      * @return A scalar representing the array reference.
      */
     public RuntimeScalar createReference() {
-        if (stagingCallFrame != null) argumentFrameReferenceTaken = true;
+        if (stagingCallFrame != null) {
+            argumentFrameReferenceTaken = true;
+            stagingCallFrame.protectTemporaryCells();
+        }
         // Opt into refCount tracking when a reference to a named array is created.
         // Named arrays begin untracked. When \@array creates a reference, we
         // enter the tracked mode with zero counted external refs.
