@@ -163,8 +163,8 @@ public class WeakRefRegistry {
                     base, release, "WeakRefRegistry.weaken");
         } else if (base.isRefCountUntracked()
                 && base instanceof RuntimeScalarReadOnly
-                && RuntimeCode.isInstalledPadConstant(base)) {
-            // A live CV optree owns this constant through an explicit owner slot.
+                && !(base instanceof ReadOnlyAlias)) {
+            // Immutable Perl constants (cached literals and pad constants) are never destroyed.
         } else if (base.isRefCountUntracked() && !(base instanceof RuntimeCode)) {
             // Untracked non-CODE object: transition to weak-tracked state so that
             // undefine() and scopeExitCleanup() can clear weak refs
@@ -361,7 +361,7 @@ public class WeakRefRegistry {
                 || referent.hasPendingReturnOwner()
                 || referent.countedOwnerSlotCount() != 0
                 || (referent instanceof RuntimeScalarReadOnly
-                    && RuntimeCode.isInstalledPadConstant(referent))) return;
+                    && !(referent instanceof ReadOnlyAlias))) return;
 
         if (referent.blessId != 0
                 || referent instanceof RuntimeArray

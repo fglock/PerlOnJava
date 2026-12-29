@@ -404,10 +404,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 if (scalar == null || !arguments.containsElementCell(scalar)) continue;
                 // Keep the exact cell and take ownership only where the
                 // argument array, rather than a caller variable, owns it.
-                boolean borrowed = argumentAliasMagicProxy(scalar) != null
+                boolean immutableConstant = scalar instanceof RuntimeScalarReadOnly
+                        && !(scalar instanceof ReadOnlyAlias);
+                boolean borrowed = !immutableConstant && (argumentAliasMagicProxy(scalar) != null
                         || !arguments.ownsElement(scalar)
                             && !temporaryArgumentCells.containsKey(scalar)
-                            && (hasPersistentArgumentCell(scalar) || scalar.hasCurrentAggregateStorageSlot());
+                            && (hasPersistentArgumentCell(scalar) || scalar.hasCurrentAggregateStorageSlot()));
                 if (borrowed) {
                     arguments.retainArrayAliasCell(scalar);
                     // The escaped array can observe this exact cell after
@@ -11897,7 +11899,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 boolean evalCallerFrame = subName != null
                         && (subName.equals("(eval)") || subName.endsWith("::(eval)"));
                 int invocationFrame = callerFrameIncludingHiddenNativeFrames(trackedLogicalCodeFrame);
-                Boolean hasArgsFromStack = virtualEvalFrame
+                Boolean hasArgsFromStack = (virtualEvalFrame && evalCallerFrame)
                         ? Boolean.FALSE : getHasArgsAt(invocationFrame);
                 if (calledFromDB && (hasArgsFromStack == null || !hasArgsFromStack)
                         && previousFrameSubName != null
@@ -12669,11 +12671,22 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private static boolean isCompilerWrapperPair(RuntimeCode left, RuntimeCode right) {
-        return left != null && right != null
-                && Objects.equals(left.packageName, right.packageName)
-                && Objects.equals(left.subName, right.subName)
-                && (left instanceof org.perlonjava.backend.bytecode.InterpretedCode)
-                        != (right instanceof org.perlonjava.backend.bytecode.InterpretedCode);
+        if (left == null || right == null) return false;
+        if ((left instanceof org.perlonjava.backend.bytecode.InterpretedCode)
+                == (right instanceof org.perlonjava.backend.bytecode.InterpretedCode)) {
+            return false;
+        }
+        if (!Objects.equals(left.packageName, right.packageName)
+                || !Objects.equals(left.subName, right.subName)) {
+            return false;
+        }
+        if (left.subName != null && !left.subName.isEmpty()) {
+            return true;
+        }
+        return left.cvStartFile != null
+                && Objects.equals(left.cvStartFile, right.cvStartFile)
+                && left.cvStartLine > 0
+                && left.cvStartLine == right.cvStartLine;
     }
 
     /** True when two adjacent active-code entries implement one Perl caller frame. */

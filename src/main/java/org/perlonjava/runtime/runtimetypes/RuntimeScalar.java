@@ -7456,7 +7456,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && !hasClosureCaptureOwner()
                 && (!isPackageGlobalRoot || GlobalVariable.isTemporaryGlobalAliasValue(this))
                 && containerOwner == null
-                && !RuntimeCode.isInstalledPadConstant(this)) {
+                && !RuntimeCode.isInstalledPadConstant(this)
+                && !(this instanceof RuntimeScalarReadOnly && !(this instanceof ReadOnlyAlias))) {
             // An unbound scalar value returned from a subroutine is an
             // ephemeral Perl SV. Birth-track it so weaken(\(sub_return()))
             // consumes its sole owner immediately. Bound lexicals, closure
