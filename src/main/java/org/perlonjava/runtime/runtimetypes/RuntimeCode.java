@@ -11117,7 +11117,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 acquireUntrackedMethodInvocantAlias(runtimeScalar, invHold);
         // Insert `this` into the parameter list. Literal class-name invocants
         // remain read-only when the callee accesses them through $_[0].
-        args.elements.addFirst(prepareMethodInvocantArgument(runtimeScalar));
+        args.prependMethodCallInvocant(prepareMethodInvocantArgument(runtimeScalar));
         try {
             int calleeContext = callContext == RuntimeContextType.METHOD_CODEREF
                     ? RuntimeContextType.SCALAR : callContext;

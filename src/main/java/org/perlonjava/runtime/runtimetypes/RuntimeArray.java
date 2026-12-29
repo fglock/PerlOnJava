@@ -240,6 +240,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         } else {
             elements.add(0, invocant);
         }
+        elementsAliased = true;
     }
 
     /** Return a compiler-proven non-escaping method argument array to its thread-local pool. */
