@@ -21,6 +21,9 @@ priorities and future plans.
   script resets.
 - Fix premature invocant destruction when taking `\@_` inside a method called
   with zero explicit arguments.
+- Fix Windows subprocess resolution for `jperl` and `./jperl` so `PATHEXT`
+  binaries (`jperl.bat`) and direct Java argv dispatch are preferred over the
+  extensionless Unix shell script.
 - Add bundled DB_File, UUID, Math::Random, Math::Random::MT, and
   List::MoreUtils::XS compatibility providers.
 - Improve B introspection and deparsing, Scope::Upper cleanup, Mouse
