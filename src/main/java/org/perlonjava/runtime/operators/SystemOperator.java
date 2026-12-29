@@ -526,6 +526,12 @@ public class SystemOperator {
 
     static List<String> resolveCommandForProcessBuilder(
             List<String> commandArgs, File currentDirectory) {
+        return resolveCommandForProcessBuilder(
+                commandArgs, currentDirectory, SystemUtils.osIsWindows());
+    }
+
+    static List<String> resolveCommandForProcessBuilder(
+            List<String> commandArgs, File currentDirectory, boolean isWindows) {
         if (commandArgs.isEmpty()) {
             return commandArgs;
         }
@@ -534,16 +540,37 @@ public class SystemOperator {
         if (command == null || command.isEmpty()) {
             return commandArgs;
         }
-        if (commandHasPathComponent(command)) {
-            return expandResolvedCommandForProcessBuilder(commandArgs, currentDirectory);
+        if (commandHasPathComponent(command, isWindows)) {
+            if (isWindows && !hasWindowsExecutableSuffix(command)) {
+                File target = new File(command);
+                if (!target.isAbsolute()) {
+                    target = new File(currentDirectory, command);
+                }
+                File parentDir = target.toPath().normalize().getParent() != null
+                        ? target.toPath().normalize().getParent().toFile()
+                        : null;
+                String baseName = target.getName();
+                if (parentDir != null && !baseName.isEmpty()) {
+                    List<String> pathCommand = new ArrayList<>(commandArgs);
+                    pathCommand.set(0, baseName);
+                    List<String> resolved = resolveExecutableInDirectory(
+                            pathCommand, parentDir, isWindows);
+                    if (resolved != null) {
+                        return expandResolvedCommandForProcessBuilder(
+                                resolved, currentDirectory, isWindows);
+                    }
+                }
+            }
+            return expandResolvedCommandForProcessBuilder(
+                    commandArgs, currentDirectory, isWindows);
         }
 
-        if (SystemUtils.osIsWindows()) {
+        if (isWindows) {
             List<String> currentDirectoryCommand = resolveExecutableInDirectory(
-                    commandArgs, currentDirectory);
+                    commandArgs, currentDirectory, isWindows);
             if (currentDirectoryCommand != null) {
                 return expandResolvedCommandForProcessBuilder(
-                        currentDirectoryCommand, currentDirectory);
+                        currentDirectoryCommand, currentDirectory, isWindows);
             }
         }
 
@@ -552,7 +579,7 @@ public class SystemOperator {
             return commandArgs;
         }
 
-        String pathSeparator = SystemUtils.osIsWindows() ? ";" : ":";
+        String pathSeparator = isWindows ? ";" : ":";
         for (String dir : path.split(Pattern.quote(pathSeparator), -1)) {
             File pathDir = dir.isEmpty() ? currentDirectory : new File(dir);
             if (!pathDir.isAbsolute()) {
@@ -560,9 +587,10 @@ public class SystemOperator {
             }
 
             List<String> resolved = resolveExecutableInDirectory(
-                    commandArgs, pathDir);
+                    commandArgs, pathDir, isWindows);
             if (resolved != null) {
-                return expandResolvedCommandForProcessBuilder(resolved, currentDirectory);
+                return expandResolvedCommandForProcessBuilder(
+                        resolved, currentDirectory, isWindows);
             }
         }
 
@@ -570,11 +598,11 @@ public class SystemOperator {
     }
 
     private static List<String> resolveExecutableInDirectory(
-            List<String> commandArgs, File directory) {
+            List<String> commandArgs, File directory, boolean isWindows) {
         String command = commandArgs.getFirst();
-        for (String candidateName : executableCandidateNames(command)) {
+        for (String candidateName : executableCandidateNames(command, isWindows)) {
             File candidate = new File(directory, candidateName);
-            if (isExecutableCandidate(candidate, candidateName)) {
+            if (isExecutableCandidate(candidate, candidateName, isWindows)) {
                 List<String> resolved = new ArrayList<>(commandArgs);
                 resolved.set(0, candidate.getAbsolutePath());
                 return resolved;
@@ -584,9 +612,10 @@ public class SystemOperator {
     }
 
     private static List<String> expandResolvedCommandForProcessBuilder(
-            List<String> commandArgs, File currentDirectory) {
-        if (SystemUtils.osIsWindows()) {
-            return expandWindowsBatchForProcessBuilder(commandArgs, currentDirectory);
+            List<String> commandArgs, File currentDirectory, boolean isWindows) {
+        if (isWindows) {
+            return buildWindowsResolvedCommand(
+                    commandArgs, currentDirectory, getCurrentJperlPath());
         }
         // Resolve an explicit nested $^X invocation in this JVM.  Starting
         // the shell launcher again would make Java discovery depend on the
@@ -611,24 +640,14 @@ public class SystemOperator {
         }
     }
 
-    private static boolean isExecutableCandidate(File candidate, String candidateName) {
+    static boolean isExecutableCandidate(File candidate, String candidateName, boolean isWindows) {
         if (!candidate.isFile()) {
             return false;
         }
-        if (!SystemUtils.osIsWindows()) {
+        if (!isWindows) {
             return candidate.canExecute();
         }
-        return candidate.canExecute() || hasWindowsExecutableSuffix(candidateName);
-    }
-
-    private static List<String> expandWindowsBatchForProcessBuilder(
-            List<String> commandArgs, File currentDirectory) {
-        if (!SystemUtils.osIsWindows() || commandArgs.isEmpty()) {
-            return commandArgs;
-        }
-
-        return buildWindowsResolvedCommand(
-                commandArgs, currentDirectory, getCurrentJperlPath());
+        return hasWindowsExecutableSuffix(candidateName);
     }
 
     static List<String> buildWindowsResolvedCommand(
@@ -636,16 +655,23 @@ public class SystemOperator {
         if (commandArgs.isEmpty()) {
             return commandArgs;
         }
-        if (isCurrentJperlBatch(commandArgs.getFirst(), currentJperlPath)) {
-            File script = new File(commandArgs.getFirst());
+        String command = commandArgs.getFirst();
+        if (isCurrentJperlBatch(command, currentJperlPath)) {
+            return resolveJperlWindowsCommand(command, commandArgs, currentDirectory);
+        }
+        if (isJperlExecutableName(command)) {
+            File script = new File(command);
             if (!script.isAbsolute()) {
-                script = new File(currentDirectory, commandArgs.getFirst());
+                script = new File(currentDirectory, command);
             }
-            if (script.isFile() && commandArgs.subList(1, commandArgs.size()).stream()
-                    .anyMatch(value -> value.indexOf('\n') >= 0
-                            || value.indexOf('\r') >= 0 || value.indexOf('"') >= 0
-                            || value.codePoints().anyMatch(codePoint -> codePoint > 0x7f))) {
-                return buildWindowsBatchCommand(commandArgs, currentDirectory);
+            File parentDir = script.getParentFile();
+            File batchFile = parentDir != null
+                    ? new File(parentDir, "jperl.bat")
+                    : new File(currentDirectory, "jperl.bat");
+            if (batchFile.isFile()) {
+                return resolveJperlWindowsCommand(
+                        batchFile.toPath().normalize().toAbsolutePath().toString(),
+                        commandArgs, currentDirectory);
             }
             List<String> direct = new ArrayList<>(ForkOpenState.currentJavaCommand());
             direct.addAll(commandArgs.subList(1, commandArgs.size()));
@@ -653,6 +679,33 @@ public class SystemOperator {
         }
 
         return buildWindowsBatchCommand(commandArgs, currentDirectory);
+    }
+
+    private static List<String> resolveJperlWindowsCommand(
+            String batchPath, List<String> commandArgs, File currentDirectory) {
+        File script = new File(batchPath);
+        if (!script.isAbsolute()) {
+            script = new File(currentDirectory, batchPath);
+        }
+        if (script.isFile() && commandArgs.subList(1, commandArgs.size()).stream()
+                .anyMatch(value -> value.indexOf('\n') >= 0
+                        || value.indexOf('\r') >= 0 || value.indexOf('"') >= 0
+                        || value.codePoints().anyMatch(codePoint -> codePoint > 0x7f))) {
+            List<String> batchArgs = new ArrayList<>(commandArgs);
+            batchArgs.set(0, batchPath);
+            return buildWindowsBatchCommand(batchArgs, currentDirectory);
+        }
+        List<String> direct = new ArrayList<>(ForkOpenState.currentJavaCommand());
+        direct.addAll(commandArgs.subList(1, commandArgs.size()));
+        return direct;
+    }
+
+    private static boolean isJperlExecutableName(String command) {
+        String normalized = command.replace('\\', '/');
+        int separator = normalized.lastIndexOf('/');
+        String executableName = separator >= 0
+                ? normalized.substring(separator + 1) : normalized;
+        return "jperl".equalsIgnoreCase(executableName);
     }
 
     private static boolean isCurrentJperlBatch(String command, String currentJperlPath) {
@@ -829,16 +882,16 @@ public class SystemOperator {
         return System.getenv("PERLONJAVA_EXECUTABLE");
     }
 
-    private static boolean commandHasPathComponent(String command) {
+    private static boolean commandHasPathComponent(String command, boolean isWindows) {
         return command.contains("/") || command.contains("\\")
-                || (SystemUtils.osIsWindows()
+                || (isWindows
                 && command.length() >= 2
                 && Character.isLetter(command.charAt(0))
                 && command.charAt(1) == ':');
     }
 
-    private static List<String> executableCandidateNames(String command) {
-        if (!SystemUtils.osIsWindows() || hasWindowsExecutableSuffix(command)) {
+    static List<String> executableCandidateNames(String command, boolean isWindows) {
+        if (!isWindows || hasWindowsExecutableSuffix(command)) {
             return List.of(command);
         }
 
@@ -848,12 +901,12 @@ public class SystemOperator {
         }
 
         List<String> candidates = new ArrayList<>();
-        candidates.add(command);
         for (String ext : pathext.split(";", -1)) {
             if (!ext.isEmpty()) {
                 candidates.add(command + ext);
             }
         }
+        candidates.add(command);
         return candidates;
     }
 
