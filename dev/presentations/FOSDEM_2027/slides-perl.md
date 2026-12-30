@@ -115,7 +115,7 @@ PerlOnJava uses Java 24's Foreign Function and Memory API (FFM, JEP 454) for POS
 
 <div class="define">At the German Perl/Raku Workshop in 2026, three Perl features were listed as incompatible with the JVM: <code>DESTROY</code>, threads, and <code>fork</code>.</div>
 
-| Feature | Early 2026 | Today |
+| Feature | GPW 2026 | Today |
 |---|---|---|
 | `DESTROY` & `weaken` | "JVM-incompatible" | Fires at scope exit, like `perl` |
 | Threads | Not implemented | `threads`, `threads::shared`, `Thread::Queue` |
@@ -129,8 +129,8 @@ PerlOnJava uses Java 24's Foreign Function and Memory API (FFM, JEP 454) for POS
 <div class="answer fragment"><strong>Two of three:</strong> <code>DESTROY</code> and threads. Only <code>fork</code> is still missing.</div>
 
 Note:
-The "Early 2026" column comes from dev/presentations/German_Perl_Raku_Workshop_2026, framed so attendees who were not there follow immediately.
-Taint mode (-T) was also completed in the same year. Do not skip the last row.
+The "GPW 2026" column comes from dev/presentations/German_Perl_Raku_Workshop_2026, framed so attendees who were not there follow immediately.
+Taint mode (-T) was also completed since then. Do not skip the last row.
 
 ---
 
@@ -316,6 +316,7 @@ say "rejected: bad type" if $@;            # rejected: bad type
 
 Note:
 Upstream Moose and Class::MOP ship in the JAR; their XS parts are implemented in Java.
+Verbal nod for modern Perl users: Moo + Type::Tiny and core `use feature 'class'` (Corinna) work too — Moose is shown here because `make_immutable` is a tough stress test for MOP, typeglobs, and string eval.
 Identical output under perl, jperl, and jperl --interpreter; checked for this deck.
 
 ---
@@ -459,6 +460,7 @@ Startup is not measured in this benchmark, so do not quote a startup figure. for
 <div class="answer fragment">A <strong>second engine</strong> — PerlOnJava's own bytecode interpreter — runs one-shot <code>eval</code> strings, subs over the JVM's 64 KB limit, and <code>jperl -d</code>.</div>
 
 Note:
+Pacing: keep this slide under 40 seconds — the Perl room cares about workload fit and why eval works, not HotSpot internals. Keep energy for Slide 20 and Q&A.
 Both engines share one runtime and call each other transparently; Perl code cannot tell which engine ran a sub.
 Precision on eval: the eval body and anonymous closures (sub { ... }, including Moose's Eval::Closure / make_immutable) currently compile to InterpretedCode without generating JVM classes (issue #2591 tracks compiling eval closures to JVM classes). Named subs defined inside string eval (eval 'sub foo { ... }') are parsed eagerly and compiled lazily to a JVM class on first call in default JVM mode.
 Time your real workload end-to-end on both runtimes, and verify outputs match before comparing elapsed time.
@@ -474,6 +476,7 @@ Time your real workload end-to-end on both runtimes, and verify outputs match be
 - **Inspect the JAR:** a CycloneDX bill of materials (`META-INF/sbom/sbom.json`) lists every Java library and bundled Perl module.
 - **No C build step for Perl modules:** XS replacements run in Java on a memory-safe VM.
 - **Security process:** `SECURITY.md`, private advisories, and CPANSec coordination for bundled CPAN modules.
+- **Transparent provenance:** AI-assisted commits are labelled in git and human-reviewed (`AI_POLICY.md`); behaviour is verified by upstream tests.
 
 <div class="ask">How do you decide whether to trust a new Perl runtime with your code?</div>
 
@@ -483,7 +486,7 @@ Note:
 The CycloneDX SBOM is generated on every build and works with standard vulnerability scanners. Only the latest release gets fixes.
 Precision on native code: Perl modules never build or load XS/JNI libraries and PerlOnJava's POSIX calls use JDK 24 FFM (no sun.misc.Unsafe). Three bundled Java libraries (sqlite-jdbc, snappy-java, zstd-jni) ship prebuilt JNI inside the JAR and are listed in sbom.json.
 Taint mode (-T) is implemented, but SECURITY.md says not to rely on it as the primary control.
-If asked about AI: AI-assisted commits are labelled in git, human-reviewed, and judged by the same external test suites (AI_POLICY.md).
+AI policy details (if asked): commits carry Generated-with and Co-Authored-By trailers; a human committer reviews and takes responsibility for correctness and licensing.
 
 ---
 
@@ -503,7 +506,7 @@ prove -l t/parser.t
 "$poj/jprove" -l t/parser.t
 ```
 
-- Missing a dependency? Install it with `"$poj/jcpan" install Module::Name` and rerun.
+- Existing `local::lib` / Carton pure-Perl tree? Point `jprove` at it via `-Ilocal/lib/perl5` or `PERL5LIB`, or install with `"$poj/jcpan" install`.
 - Found a difference? Reduce it to a small reproducer and open an issue with both outputs.
 
 <div class="takeaway">Once one test matches <code>perl</code>, compare the full suite with <code>prove -lr t/</code> and <code>jprove -lr t/</code>.</div>

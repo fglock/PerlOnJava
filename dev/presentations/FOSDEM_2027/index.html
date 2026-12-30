@@ -262,7 +262,15 @@
             margin: 0.4em 0 0.5em 0;
         }
         .bars .w { align-self: center; }
+        .bars .w.hl { font-weight: 700; color: var(--amber); }
         .bars .pair { position: relative; }
+        .bars .pair.hl {
+            background: var(--amber-soft);
+            border-radius: 3px;
+            padding: 3px 0;
+            margin: -3px 0;
+        }
+        .bars .pair.hl .bar:not(.other) { background: var(--amber); }
         .bars .bar {
             position: relative;
             height: 15px;
