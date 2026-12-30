@@ -7,6 +7,8 @@ priorities and future plans.
 ## Work in progress
 
 - Reduce cached method-call overhead: skip a redundant invocant alias owner, avoid per-call allocations in argument staging, and keep the warning-scope lookup cached across implicit-topic loops.
+- Scope mortal flush suppression to the active mark depth so nested subroutine and method calls inside `map` blocks, list assignments, array literals, and scalar overwrites drain their own deferred releases without retaining unbounded memory.
+- Isolate subroutine argument-staging protected ranges from outer block control-flow dispatchers so nested call arguments followed by comparisons compile on the JVM without `VerifyError` interpreter fallback.
 - Make `POSIX::strptime` `%z` parsing timezone-independent on macOS.
 - Report arithmetic results on strings without string flags in `B` and preserve
   `autovivification` pragma hints inside subroutines.
