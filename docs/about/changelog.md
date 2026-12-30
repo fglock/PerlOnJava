@@ -27,9 +27,9 @@ priorities and future plans.
   arguments, and capture `GetLastError` atomically on Windows pipe polling.
 - Fix malformed UTF-8 source diagnostics under `use utf8` and recognize
   multi-token numeric literal keys such as `0x01` in hash-reference literals.
-- Support full 64-bit date and epoch ranges in `DateTime` XS and `gmtime`, with
-  O(1) leap-second normalization, `TIME_UPPER_BOUND` overflow checks, and
-  `no warnings 'overflow'` support.
+- Support full 64-bit date and epoch ranges in `DateTime` XS (`DateTime` 1.70
+  range diagnostics) and `gmtime`, with O(1) leap-second normalization,
+  `TIME_UPPER_BOUND` overflow checks, and `no warnings 'overflow'` support.
 - Clear `sort`'s temporary alias array after copying results so repeated sorts
   do not accumulate `containerOwners` entries.
 - Anchor `required-file-eval` synthetic `caller()` frames at their `require`
