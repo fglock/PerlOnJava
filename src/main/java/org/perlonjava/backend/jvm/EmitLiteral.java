@@ -90,10 +90,9 @@ public class EmitLiteral {
         // because it keeps refcount accounting symmetric — see the long
         // note on RuntimeScalar.addToArray for why per-element incref had
         // DBIC TxnScopeGuard regressions.
-        mv.visitInsn(Opcodes.ICONST_1);
         mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                 "org/perlonjava/runtime/runtimetypes/MortalList",
-                "suppressFlush", "(Z)Z", false);
+                "suppressFlushAtCurrentMark", "()I", false);
         int wasFlushingSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
         mv.visitVarInsn(Opcodes.ISTORE, wasFlushingSlot);
         int arrayLiteralThrowableSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
@@ -169,8 +168,7 @@ public class EmitLiteral {
         mv.visitVarInsn(Opcodes.ILOAD, wasFlushingSlot);
         mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                 "org/perlonjava/runtime/runtimetypes/MortalList",
-                "suppressFlush", "(Z)Z", false);
-        mv.visitInsn(Opcodes.POP);
+                "restoreFlushSuppression", "(I)V", false);
         mv.visitJumpInsn(Opcodes.GOTO, arrayLiteralDone);
 
         // If evaluating an element throws, abandon this literal's suppression
@@ -180,8 +178,7 @@ public class EmitLiteral {
         mv.visitVarInsn(Opcodes.ILOAD, wasFlushingSlot);
         mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                 "org/perlonjava/runtime/runtimetypes/MortalList",
-                "suppressFlush", "(Z)Z", false);
-        mv.visitInsn(Opcodes.POP);
+                "restoreFlushSuppression", "(I)V", false);
         mv.visitVarInsn(Opcodes.ALOAD, arrayLiteralThrowableSlot);
         mv.visitInsn(Opcodes.ATHROW);
 

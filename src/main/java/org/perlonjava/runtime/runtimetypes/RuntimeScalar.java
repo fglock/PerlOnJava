@@ -5373,13 +5373,13 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             // guard's DESTROY.  Keep deferred return owners dormant until the
             // replacement has been fully installed in this scalar; otherwise
             // nested DESTROY cleanup can release the just-returned value.
-            boolean flushWasSuppressed = MortalList.suppressFlush(true);
+            int prevSuppressionDepth = MortalList.suppressFlushAtCurrentMark();
             try {
                 if (oldScalarReferenceContentsOwner != null) {
                     oldScalarReferenceContentsOwner.releaseScalarReferenceContents();
                 }
             } finally {
-                MortalList.suppressFlush(flushWasSuppressed);
+                MortalList.restoreFlushSuppression(prevSuppressionDepth);
             }
         }
         // Weak-tracked objects: do NOT clear weak refs on overwrite.

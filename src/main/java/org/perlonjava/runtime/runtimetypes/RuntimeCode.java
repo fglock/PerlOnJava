@@ -2772,7 +2772,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     /** Runtime state that must be restored when one generated method frame exits. */
     public record JvmFrameSnapshot(int selfDepth, int sortComparatorDepth,
-                                   boolean flushSuppressed) {}
+                                   int flushSuppressionMarkDepth) {}
 
     /** Push generated-frame metadata through the state captured by its caller. */
     public static void pushJvmFrame(
@@ -2780,7 +2780,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         state.activeJvmFrameSnapshots.push(new JvmFrameSnapshot(
                 state.activeJvmSelfReferences.size(),
                 state.activeJvmSortComparators.size(),
-                MortalList.isFlushSuppressed()));
+                MortalList.flushSuppressionMarkDepth()));
         if (selfReference != null) {
             state.activeJvmSelfReferences.push(selfReference);
         }
@@ -2810,11 +2810,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         if (snapshot != null) {
             restoreJvmFrameMetadata(state, snapshot, false);
             // A return can bypass a Java finally block that entered a local
-            // suppression scope. Clear that leaked scope when the caller was
-            // not already suppressing; never reassert a stale true snapshot,
+            // suppression scope. Clear that leaked scope back to the caller's
+            // suppression depth; never reassert a shallower or stale snapshot,
             // since a finally block may already have restored it.
-            if (!snapshot.flushSuppressed() && MortalList.isFlushSuppressed()) {
-                MortalList.suppressFlush(false);
+            if (MortalList.flushSuppressionMarkDepth() > snapshot.flushSuppressionMarkDepth()) {
+                MortalList.restoreFlushSuppression(snapshot.flushSuppressionMarkDepth());
             }
             return;
         }
@@ -2858,7 +2858,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             state.activeJvmSortComparators.pop();
         }
         if (restoreFlushSuppression) {
-            MortalList.suppressFlush(snapshot.flushSuppressed());
+            MortalList.restoreFlushSuppression(snapshot.flushSuppressionMarkDepth());
         }
     }
 
