@@ -144,6 +144,11 @@ public class Time {
             return returnUndefOrEmptyList(ctx);
         }
         long arg = exact.longValue();
+        // Match Perl 5's TIME_UPPER_BOUND (2147483647-12-29 12:00:00 UTC).
+        if (arg > 67_767_976_233_316_800L) {
+            emitTimeOverflowWarnings("gmtime", arg);
+            return returnUndefOrEmptyList(ctx);
+        }
 
         long epochDay = Math.floorDiv(arg, 86400L);
         int secOfDay = (int) Math.floorMod(arg, 86400L);
