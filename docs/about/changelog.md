@@ -27,6 +27,11 @@ priorities and future plans.
   arguments, and capture `GetLastError` atomically on Windows pipe polling.
 - Fix malformed UTF-8 source diagnostics under `use utf8` and recognize
   multi-token numeric literal keys such as `0x01` in hash-reference literals.
+- Support full 64-bit date and epoch ranges in `DateTime` XS and `gmtime`, with
+  O(1) leap-second normalization and `no warnings 'overflow'` support.
+- Anchor `required-file-eval` synthetic `caller()` frames at their `require`
+  call site for anonymous subroutines and respect active `MortalList` scope
+  marks during `MortalList.flush()`.
 - Add bundled DB_File, UUID, Math::Random, Math::Random::MT, and
   List::MoreUtils::XS compatibility providers.
 - Improve B introspection and deparsing, Scope::Upper cleanup, Mouse
