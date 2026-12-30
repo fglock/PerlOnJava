@@ -10,6 +10,7 @@ priorities and future plans.
 - Scope mortal flush suppression to the active mark depth so nested subroutine and method calls inside `map` blocks, list assignments, array literals, and scalar overwrites drain their own deferred releases without retaining unbounded memory.
 - Isolate subroutine argument-staging protected ranges from outer block control-flow dispatchers so nested call arguments followed by comparisons compile on the JVM without `VerifyError` interpreter fallback.
 - Stop rebuilding the `#line` directive index for every quote literal while parsing, removing quadratic parse time for large generated sources with `#line` directives such as Parse::RecDescent grammars (`Farly::ASA::Parser->new` drops from about 20 s to 2 s).
+- Index glob aliases by target, cache negative package-existence probes, and skip stash enumeration during global destruction, so `local` on aliased globals, `UNIVERSAL::isa` on plain strings, and process exit no longer scan every symbol (Perl::Critic policy tests run about 1.6x faster).
 - Make `POSIX::strptime` `%z` parsing timezone-independent on macOS.
 - Report arithmetic results on strings without string flags in `B` and preserve
   `autovivification` pragma hints inside subroutines.
