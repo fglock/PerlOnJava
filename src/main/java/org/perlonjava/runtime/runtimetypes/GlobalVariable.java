@@ -3473,6 +3473,7 @@ public class GlobalVariable {
      */
     public static void clearPackageCache() {
         packageExistsCache.clear();
+        globalState().clearAbsentPackages();
     }
 
     /**
@@ -3487,6 +3488,13 @@ public class GlobalVariable {
         Boolean cached = packageExistsCache.get(className);
         if (Boolean.TRUE.equals(cached)) {
             return cached;
+        }
+        // Negative results stay valid until a new symbol key is created.
+        // Guards such as UNIVERSAL::isa($string, 'HASH') ask about the same
+        // non-package strings repeatedly, and each miss scans every symbol.
+        GlobalRuntimeState state = globalState();
+        if (state.isKnownAbsentPackage(className)) {
+            return false;
         }
 
         // The class string "Foo::" names its own package, whose symbols are
@@ -3512,6 +3520,9 @@ public class GlobalVariable {
 
         // Cache the result
         packageExistsCache.put(className, exists);
+        if (!exists) {
+            state.recordAbsentPackage(className);
+        }
         return exists;
     }
 

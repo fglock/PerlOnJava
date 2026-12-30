@@ -92,6 +92,8 @@ public final class GlobalRuntimeState {
             new CustomClassLoader(GlobalVariable.class.getClassLoader());
     private int nextCompiledCodeRefId = 1;
     private long stashEnumerationVersion;
+    private final Set<String> absentPackages = new HashSet<>();
+    private long absentPackagesVersion = -1;
     private long codeRefVersion;
     private long cachedStashEnumerationVersion = -1;
     private boolean coreGlobalsInitialized;
@@ -502,6 +504,28 @@ public final class GlobalRuntimeState {
 
     private java.util.Set<String> overloadOperatorPackages;
     private long overloadOperatorPackagesVersion;
+
+    /**
+     * Whether {@code packageName} was found to have no direct symbols since the
+     * last change to the global symbol key sets. New keys advance
+     * {@link #stashEnumerationVersion}, which invalidates every recorded absence.
+     */
+    boolean isKnownAbsentPackage(String packageName) {
+        return absentPackagesVersion == stashEnumerationVersion
+                && absentPackages.contains(packageName);
+    }
+
+    void recordAbsentPackage(String packageName) {
+        if (absentPackagesVersion != stashEnumerationVersion) {
+            absentPackages.clear();
+            absentPackagesVersion = stashEnumerationVersion;
+        }
+        absentPackages.add(packageName);
+    }
+
+    void clearAbsentPackages() {
+        absentPackages.clear();
+    }
 
     /**
      * Packages with at least one code-slot key of the form {@code Pkg::(op}
