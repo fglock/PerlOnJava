@@ -309,6 +309,17 @@ public class GlobalVariable {
         return globalState().compactStashValues();
     }
 
+    /**
+     * Values that a stash view can expose in place of a typeglob: compact
+     * stash values and scalar-reference pseudo-constants. Every other stash
+     * value is a typeglob over the scalar, code, array, and hash tables.
+     */
+    static List<RuntimeScalar> stashViewValueSnapshot() {
+        List<RuntimeScalar> values = new ArrayList<>(globalCompactStashValues().values());
+        values.addAll(globalPseudoConstants().values());
+        return values;
+    }
+
     private static Map<String, RuntimeScalar> pinnedCodeRefs() {
         return globalState().pinnedCodeRefs();
     }
