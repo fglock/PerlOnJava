@@ -2185,6 +2185,10 @@ public class MortalList {
         LifecycleRuntimeState state = state();
         if (!state.mortalActive) return;
         if (state.flushing || state.flushSuppressed) return;
+        if (state.markDepth > 0) {
+            flushAboveMark();
+            return;
+        }
         // A queued list-assignment RHS is drained only at a boundary of the
         // frame that queued it, so another frame's queue is no work here.
         boolean transientQueueDue = hasDueTransientListAssignmentQueue(state);
