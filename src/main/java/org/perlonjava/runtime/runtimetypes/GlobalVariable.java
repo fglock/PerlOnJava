@@ -373,6 +373,7 @@ public class GlobalVariable {
 
         @Override public T get(Object key) { return delegate().get(key); }
         @Override public boolean containsKey(Object key) { return delegate().containsKey(key); }
+        @Override public boolean containsValue(Object value) { return delegate().containsValue(value); }
         @Override public int size() { return delegate().size(); }
         @Override public boolean isEmpty() { return delegate().isEmpty(); }
         @Override public T put(String key, T value) {
@@ -1794,6 +1795,10 @@ public class GlobalVariable {
         if (globName == null || !globName.equals(resolveGlobAlias(globName))) {
             return null;
         }
+        // Only names recorded as an alias target can have aliases to detach.
+        if (!globAliases.containsValue(globName)) {
+            return null;
+        }
 
         List<String> aliases = new ArrayList<>();
         for (String candidate : globAliases.keySet()) {
@@ -1903,15 +1908,12 @@ public class GlobalVariable {
      * This is used when assigning to a glob slot - we need to update all aliases.
      */
     public static java.util.List<String> getGlobAliasGroup(String globName) {
-        String canonical = resolveGlobAlias(globName);
-        java.util.List<String> group = new java.util.ArrayList<>();
-        group.add(canonical);
-        for (Map.Entry<String, String> entry : globAliases.entrySet()) {
-            if (resolveGlobAlias(entry.getKey()).equals(canonical) && !group.contains(entry.getKey())) {
-                group.add(entry.getKey());
-            }
+        // Resolution only follows recorded aliases, so a name that is neither
+        // an alias nor an alias target forms a group of its own.
+        if (!isInGlobAliasGroup(globName)) {
+            return java.util.List.of(globName);
         }
-        return group;
+        return globalState().globAliases().groupOf(resolveGlobAlias(globName));
     }
 
     /**

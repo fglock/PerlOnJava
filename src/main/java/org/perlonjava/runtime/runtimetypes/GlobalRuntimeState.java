@@ -64,7 +64,7 @@ public final class GlobalRuntimeState {
     private final Set<String> freedStashPackages = new HashSet<>();
     private final Map<String, String> stashAliases = new HashMap<>();
     private final Map<String, String> resolvedStashAliases = new HashMap<>();
-    private final Map<String, String> globAliases = new HashMap<>();
+    private final GlobAliasTable globAliases = new GlobAliasTable();
     /** Glob names that received a CODE reference by glob assignment (Perl GvASSUMECV). */
     private final java.util.Set<String> assumedCodeGlobs = new java.util.HashSet<>();
     private final Map<String, List<HashSpecialVariable.StashEntryName>> stashEntryCache =
@@ -368,7 +368,7 @@ public final class GlobalRuntimeState {
         return resolvedStashAliases;
     }
 
-    Map<String, String> globAliases() {
+    GlobAliasTable globAliases() {
         return globAliases;
     }
 
