@@ -101,6 +101,36 @@ SKIP: {
         like( $@, qr/is out of the range that DateTime supports/, "_ymd2rd croaks for @$bad" );
     }
 
+    SKIP: {
+        my $has_dt_170 = ( $Config{archname} =~ /^java-/i
+                && eval { require XSLoader; XSLoader::load('DateTime'); defined(&DateTime::_rd2ymd) } )
+            || eval { require DateTime; DateTime->VERSION('1.70'); 1 };
+        skip 'DateTime >= 1.70 (or PerlOnJava DateTime XS) not available', 5 unless $has_dt_170;
+
+        my $max_month = do { use integer; $max_int / 16 };
+        my $max_day   = do { use integer; $max_int / 32 };
+        my %range     = (
+            Year  => quotemeta("(-$max_year to $max_year)"),
+            Month => quotemeta("(-$max_month to $max_month)"),
+            Day   => quotemeta("(-$max_day to $max_day)"),
+        );
+        for my $case (
+            [ Year  => $max_year + 1, 1, 1 ],
+            [ Year  => $max_year, 27, 1 ],
+            [ Year  => 1e30, 1, 1 ],
+            [ Month => 2020, $max_int, 1 ],
+            [ Day   => 2020, 1, $max_int ],
+        ) {
+            my ( $what, @ymd ) = @$case;
+            eval { DateTime->_ymd2rd(@ymd) };
+            like(
+                $@,
+                qr/\A$what \S+ is out of the range that DateTime supports $range{$what} at /,
+                "_ymd2rd range message includes bounds for $what (@ymd)"
+            );
+        }
+    }
+
     my $near_min = -9_223_372_036_854_775_807 + 9;
     {
         my ( $d, $s ) = ( 737425, $near_min );

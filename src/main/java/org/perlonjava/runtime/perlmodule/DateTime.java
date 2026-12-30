@@ -23,7 +23,7 @@ public class DateTime extends PerlModuleBase {
      * Version of the DateTime XS API this implementation is compatible with.
      * Used by XSLoader to warn if the Perl module expects a different version.
      */
-    public static final String XS_VERSION = "1.65";
+    public static final String XS_VERSION = "1.70";
 
     private static final int SECONDS_PER_DAY = 86400;
     private static final long DAYS_PER_400_YEARS = 146097L;
@@ -172,12 +172,12 @@ public class DateTime extends PerlModuleBase {
         if (sv.getDefinedBoolean()) {
             double dv = sv.getDouble();
             if (!(dv >= -(double) max && dv <= (double) max)) {
-                throw new PerlCompilerException(name + " " + sv.toString() + " is out of the range that DateTime supports");
+                throw new PerlCompilerException(name + " " + sv.toString() + " is out of the range that DateTime supports (" + (-max) + " to " + max + ")");
             }
         }
         long iv = sv.getLong();
         if (iv > max || iv < -max) {
-            throw new PerlCompilerException(name + " " + sv.toString() + " is out of the range that DateTime supports");
+            throw new PerlCompilerException(name + " " + sv.toString() + " is out of the range that DateTime supports (" + (-max) + " to " + max + ")");
         }
         return iv;
     }
@@ -204,7 +204,7 @@ public class DateTime extends PerlModuleBase {
         }
 
         if (y > MAX_YEAR + 1 || y < -MAX_YEAR - 1) {
-            throw new PerlCompilerException("Year " + y + " is out of the range that DateTime supports");
+            throw new PerlCompilerException("Year " + y + " is out of the range that DateTime supports (" + (-MAX_YEAR) + " to " + MAX_YEAR + ")");
         }
 
         if (y < 0) {
