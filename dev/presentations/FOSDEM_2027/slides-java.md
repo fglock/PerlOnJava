@@ -390,14 +390,14 @@ INVOKESTATIC MortalList.deferDecrementIfNotCaptured // scope-exit DESTROY check
 |---|---|
 | **Direct JVM call** | Normal `apply()` method — C2 can JIT-compile and inline it. |
 | **Dynamic / closure call** | Shared `PerlSubroutine.apply` turns megamorphic without `invokedynamic`. |
-| **Huge subs & engine 2** | >8 KB hits `DontCompileHugeMethods` (>64 KB → engine 2); in engine 2, C2 sees only the Java loop. |
+| **Huge subs & engine 2** | >8 KB hits HotSpot’s default huge-method cap (`jperl` sets `-XX:-DontCompileHugeMethods`); >64 KB → engine 2, where C2 sees only the Java loop. |
 
 <div class="takeaway">Valid bytecode is only step one; speed requires small, monomorphic, escape-friendly generated methods.</div>
 
 Note:
 Real disassembly excerpt from jperl --disassemble on sub add { my ($a, $b) = @_; return $a + $b }. Even a two-line function allocates RuntimeList containers, checks MortalList twice for DESTROY, and dispatches addition through a boxed helper.
-Keep the distinction clear between JVM class-file hard limits (64 KB per method, handled by block extraction + interpreter fallback) and HotSpot C1/C2 heuristics (DontCompileHugeMethods = 8,000 bytes, FreqInlineSize = 325 bytes, MaxInlineLevel = 15).
-Concrete example from profiling: an 8.3 KB bit-packed Game of Life kernel (examples/life_bitpacked.pl) bailed out of C1 with "out of virtual registers" due to helper inlining, staying interpreted for ~3 seconds — once C2 compiles it, steady-state throughput beats C perl (~71 vs ~46 Mcells/s).
+Keep the distinction clear between JVM class-file hard limits (64 KB per method, handled by block extraction + interpreter fallback) and HotSpot C1/C2 heuristics (DontCompileHugeMethods = 8,000 bytes, FreqInlineSize = 325 bytes, MaxInlineLevel = 15). Because generated subs and frontend methods can exceed 8 KB, the jperl launcher explicitly sets -XX:-DontCompileHugeMethods and -XX:C1MaxInlineSize=20 (embedded JSR-223 callers get stock JVM defaults unless they pass those flags).
+Concrete example from profiling: an 8.3 KB bit-packed Game of Life kernel (examples/life_bitpacked.pl) bailed out of C1 with "out of virtual registers" under default C1MaxInlineSize=35, staying interpreted for ~3 seconds — once compiled (or with C1MaxInlineSize=20), C2 steady-state throughput beats C perl (~71 vs ~46 Mcells/s).
 Unlike Graal/Truffle, standard HotSpot does not partially evaluate the Java interpreter loop per Perl closure.
 
 ---
@@ -417,20 +417,20 @@ $dbh->do("CREATE TABLE talks (title TEXT, minutes INT)");
 $dbh->do("INSERT INTO talks VALUES (?, ?)", undef, "PerlOnJava", 25);
 ```
 
-- Low-level OS/POSIX calls (`stat`, `fcntl`, `ioctl`, PTYs) use Java's **Foreign Function & Memory API (JEP 454)** — no JNI, no `sun.misc.Unsafe`.
+- PerlOnJava’s own OS/POSIX calls (`stat`, `fcntl`, `ioctl`, PTYs) use Java’s **FFM API (JEP 454)** — no JNI or `sun.misc.Unsafe` in our runtime.
 
 <div class="takeaway">Unmodified Perl code talks to any JDBC driver on the classpath, and to the OS via standard JDK FFM.</div>
 
 Note:
 SQLite is bundled; PostgreSQL, MySQL, Oracle, and others work by adding the JDBC driver JAR.
 Same pattern for JSON, DateTime, digests, compression, XML: Java libraries behind the Perl API.
-Migrating POSIX calls from JNR-POSIX to FFM (JEP 454) removed all sun.misc.Unsafe warnings on Java 24+.
+Migrating PerlOnJava's POSIX layer from JNR-POSIX to FFM (JEP 454) removed our own sun.misc.Unsafe usage; the jperl launcher still passes --sun-misc-unsafe-memory-access=allow for transitive third-party libraries and --enable-native-access=ALL-UNNAMED for FFM.
 
 ---
 
 ## Calling Perl from a Java application
 
-PerlOnJava registers itself with Java's standard Scripting API (**JSR-223**) — just put the JAR on the classpath:
+Standard Java Scripting API (**JSR-223**) — add the JAR with `--enable-native-access=ALL-UNNAMED`:
 
 ```java
 import javax.script.*;
@@ -441,14 +441,14 @@ Object result = perl.eval("2 + 2");                  // "4"
 perl.eval("print join(', ', sort qw(pear apple fig)), qq{\\n}");
 ```
 
-- **Isolated runtimes:** each `ScriptEngine` owns its own `PerlRuntime` (no shared static globals); `Compilable` caches compiled scripts.
-- **Virtual threads:** Perl's `threads` module clones the runtime onto Java 24 virtual threads by default.
-- **Limitation:** `ScriptEngine.put()` bindings are not bridged to Perl variables yet.
+- **Isolated & compilable:** each `ScriptEngine` owns its own `PerlRuntime`; `Compilable.compile()` lets callers reuse compiled scripts.
+- **Virtual threads:** `jperl` defaults to virtual threads; embedded callers opt in via `-Djperl.thread.mode=virtual`.
+- **Not bridged yet:** `ScriptEngine.put()` bindings and custom `ScriptContext` I/O streams.
 
 <div class="takeaway">Legacy Perl scripts that nobody wants to rewrite can run as an embedded library inside a Java service.</div>
 
 Note:
-State the missing put() binding bridge openly; someone in the room will try it.
+State the missing put() binding and ScriptContext I/O bridges openly, and mention --enable-native-access=ALL-UNNAMED so nobody hits a surprise JEP 472 warning when trying it live.
 This is the "Revivify" theme from the abstract: giving existing Perl software a new place to run on the JVM.
 
 ---
@@ -460,9 +460,9 @@ This is the "Revivify" theme from the abstract: giving existing Perl software a 
 Perl has no formal specification — **Perl's own tests and CPAN are the specification**:
 
 <div class="figure">
-<div><div class="n">575 / 575</div><div class="l">selected Perl core test files with 0 unexpected failures</div></div>
+<div><div class="n">575 / 575</div><div class="l">selected Perl core test files with 0 unexpected failures (2026-10-03)</div></div>
 <div><div class="n">680,762</div><div class="l">planned checks in those files (10,335 skipped)</div></div>
-<div><div class="n">73.4%</div><div class="l">of a random 10,000-module CPAN sample pass their own tests (5,606 of 7,634 green on perl)</div></div>
+<div><div class="n">73.4%</div><div class="l">of a random 10,000-module CPAN sample pass their own tests (5,606 of 7,634; 2026-12-25)</div></div>
 </div>
 
 - Continuously tested; both passes and failures are published in the repository.
