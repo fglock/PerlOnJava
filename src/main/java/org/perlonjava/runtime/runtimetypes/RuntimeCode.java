@@ -11323,7 +11323,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 && frame < stackTraceSize
                 && isEvalStringImplementationFrame(stackTrace.get(frame))
                 && !isSubFrameInEvalString(stackTrace.get(frame));
+        boolean currentInterpreterFrameIsEval = currentFrameIsInterpreter
+                && frame < stackTraceSize
+                && stackTrace.get(frame).size() > 3
+                && "(eval)".equals(stackTrace.get(frame).get(3));
         boolean interpreterFrameBeforeVirtualEval = currentFrameIsInterpreter
+                && !currentInterpreterFrameIsEval
                 && frame + 1 < stackTraceSize
                 && isVirtualEvalFrame(stackTrace.get(frame + 1));
         boolean interpreterFrameBeforeEvalString = currentFrameIsInterpreter
