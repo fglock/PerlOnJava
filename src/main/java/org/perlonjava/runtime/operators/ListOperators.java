@@ -449,9 +449,14 @@ public class ListOperators {
             };
             sortWithStableMergesort(array.elements, sortComparator);
 
-            // Create a new RuntimeList to hold the sorted elements
-            return new RuntimeList(array);
+            // Copy the sorted elements into a RuntimeList and clear the
+            // temporary alias array in finally so it does not remain
+            // registered in each element's containerOwners list.
+            RuntimeList result = new RuntimeList();
+            result.elements.addAll(array.elements);
+            return result;
         } finally {
+            array.elements.clear();
             DynamicVariableManager.popToLocalLevel(sortLocalLevel);
             releaseEphemeralCaptures(perlComparatorClosure);
         }
