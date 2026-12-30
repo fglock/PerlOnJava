@@ -57,7 +57,7 @@ A commit is tagged as AI-assisted when an AI tool (Devin, Copilot, Claude, etc.)
 
 - Define whether PerlOnJava should adopt a more structured trailer (e.g., `Assisted-by:`) in addition to or instead of `Co-Authored-By`.
 - Consider whether model version should be recorded.
-- Review implications for PerlOnJava's license (Artistic License 2.0 / GPL) regarding AI-generated code.
+- Review implications for PerlOnJava's license (Artistic License 1.0 / GPL v1+) regarding AI-generated code.
 
 ---
 
