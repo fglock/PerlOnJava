@@ -11276,7 +11276,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                     && !executingCode.packageName.equals(syntheticFrame.getFirst())) {
                                 syntheticFrame.set(0, callerSite.packageName());
                             }
-                            stackTrace.add(virtualEvalInsertAt(stackTrace), syntheticFrame);
+                            stackTrace.add(syntheticOwnSubInsertAt(stackTrace, syntheticFrame), syntheticFrame);
                         } else {
                             // Nested imports must see the required file's
                             // source frame before its outer require boundary.
