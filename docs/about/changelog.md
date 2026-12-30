@@ -6,6 +6,7 @@ priorities and future plans.
 
 ## Work in progress
 
+- Reduce cached method-call overhead: skip a redundant invocant alias owner, avoid per-call allocations in argument staging, and keep the warning-scope lookup cached across implicit-topic loops.
 - Make `POSIX::strptime` `%z` parsing timezone-independent on macOS.
 - Report arithmetic results on strings without string flags in `B` and preserve
   `autovivification` pragma hints inside subroutines.

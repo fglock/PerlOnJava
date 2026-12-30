@@ -228,7 +228,10 @@ public class WeakRefRegistry {
      * Check if a RuntimeScalar is a weak reference.
      */
     public static boolean isweak(RuntimeScalar ref) {
-        return state().weakScalars.contains(ref);
+        // Called on every argument and alias transfer; skip the identity
+        // probe while this runtime has no weak scalars at all.
+        Set<RuntimeScalar> weakScalars = state().weakScalars;
+        return !weakScalars.isEmpty() && weakScalars.contains(ref);
     }
 
     /**

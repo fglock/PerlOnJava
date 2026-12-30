@@ -570,7 +570,7 @@ public class GlobalVariable {
                     updatePackageScalarOwner(state, key,
                             value instanceof RuntimeScalar scalar ? scalar : null);
                 }
-                state.invalidateScalarBindingCache();
+                state.invalidateScalarBindingCache(key);
             } else {
                 updatePackageAggregateOwner(state, key, value);
             }

@@ -158,8 +158,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
         private final RuntimeBase[] values;
         private final java.util.ArrayList<RuntimeScalar> listResultOwners = new java.util.ArrayList<>();
-        private final IdentityHashMap<RuntimeScalar, TemporaryArgumentCell>
-                temporaryArgumentCells = new IdentityHashMap<>();
+        /** Created on first temporary argument; most calls pass only persistent cells. */
+        private IdentityHashMap<RuntimeScalar, TemporaryArgumentCell> temporaryArgumentCells;
         private final java.util.ArrayList<PerlOwnerSlot> temporaryCodeArgumentOwners =
                 new java.util.ArrayList<>();
         private final java.util.ArrayList<RuntimeScalar.ArgumentAliasOwner> argumentAliasOwners =
@@ -253,6 +253,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             if (value instanceof RuntimeScalar scalar) {
                 boolean persistentCell = hasPersistentArgumentCell(scalar);
                 if (!persistentCell) {
+                    if (temporaryArgumentCells == null) {
+                        temporaryArgumentCells = new IdentityHashMap<>(4);
+                    }
                     temporaryArgumentCells.computeIfAbsent(
                             scalar, TemporaryArgumentCell::new);
                 }
@@ -425,8 +428,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         public void finish() {
             unregister();
             Throwable failure = null;
-            Set<RuntimeScalar> cleanedArgumentCells =
-                    Collections.newSetFromMap(new IdentityHashMap<>());
+            // Allocated only when an owned alias element is actually cleaned.
+            Set<RuntimeScalar> cleanedArgumentCells = null;
             RuntimeArray finishedArguments = materializedArguments;
             if (materializedArguments != null) {
                 RuntimeArray arguments = materializedArguments;
@@ -443,6 +446,10 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                                 && owner.kind() == PerlOwnerSlot.Kind.ARGUMENT_VALUE) {
                             failure = attemptCleanup(
                                     failure, () -> RuntimeScalar.scopeExitCleanup(scalar));
+                            if (cleanedArgumentCells == null) {
+                                cleanedArgumentCells =
+                                        Collections.newSetFromMap(new IdentityHashMap<>());
+                            }
                             cleanedArgumentCells.add(scalar);
                         }
                         failure = attemptCleanup(
@@ -450,13 +457,14 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     }
                 }
             }
-            if (!temporaryArgumentCells.isEmpty()) {
+            if (temporaryArgumentCells != null && !temporaryArgumentCells.isEmpty()) {
                 TemporaryArgumentCell[] temporaryCells =
                         temporaryArgumentCells.values().toArray(new TemporaryArgumentCell[0]);
                 temporaryArgumentCells.clear();
                 for (TemporaryArgumentCell temporaryCell : temporaryCells) {
                     RuntimeScalar scalar = temporaryCell.scalar;
-                    if (!cleanedArgumentCells.contains(scalar) && temporaryCell.wasChanged()) {
+                    if ((cleanedArgumentCells == null || !cleanedArgumentCells.contains(scalar))
+                            && temporaryCell.wasChanged()) {
                         failure = attemptCleanup(
                                 failure, () -> RuntimeScalar.scopeExitCleanup(scalar));
                     }
@@ -487,6 +495,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
 
         private List<ArgumentContainerOwner> transferStagedContainerOwners() {
+            // The argument stack only pops and releases this list.
+            if (argumentContainerOwners.isEmpty()) return List.of();
             ArrayList<ArgumentContainerOwner> transferred = new ArrayList<>(argumentContainerOwners);
             argumentContainerOwners.clear();
             return transferred;
@@ -498,6 +508,22 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         || ((RuntimeScalar) values[i]).type == RuntimeScalarType.CODE) return false;
             }
             return true;
+        }
+
+        /**
+         * Whether this staging frame already holds the alias identity for a
+         * cell whose current value is a strong reference. The staging frame
+         * outlives the argument-stack frame entered for the same call, and
+         * alias owners are only tested for presence, so a second alias for
+         * that frame adds no protection. A strong reference value also gets a
+         * fresh alias when {@code goto &sub} hands the cell to a tail call.
+         */
+        boolean holdsStrongArgumentAlias(RuntimeScalar scalar) {
+            if (argumentAliasOwners.isEmpty() || !holdsStrongArgumentValue(scalar)) return false;
+            for (int i = 0, n = argumentAliasOwners.size(); i < n; i++) {
+                if (argumentAliasOwners.get(i).matches(scalar)) return true;
+            }
+            return false;
         }
 
         private void prependMethodInvocant(RuntimeScalar invocant) {
@@ -655,6 +681,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     private static Throwable releaseStagedArgumentOwners(
             List<RuntimeScalar> owners, Throwable failure) {
+        if (owners.isEmpty()) return failure;
         RuntimeScalar[] pendingOwners = owners.toArray(new RuntimeScalar[0]);
         owners.clear();
         for (RuntimeScalar owner : pendingOwners) {
@@ -666,17 +693,38 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     private static Throwable releaseArgumentAliasOwners(
             List<RuntimeScalar.ArgumentAliasOwner> owners, Throwable failure) {
+        if (owners.isEmpty()) return failure;
+        if (owners.size() == 1) {
+            // Common single-alias frame: detach it like the general path
+            // does, without a snapshot array or cleanup closure.
+            RuntimeScalar.ArgumentAliasOwner owner = owners.get(0);
+            owners.clear();
+            return releaseArgumentAliasOwner(owner, failure);
+        }
         RuntimeScalar.ArgumentAliasOwner[] pendingOwners =
                 owners.toArray(new RuntimeScalar.ArgumentAliasOwner[0]);
         owners.clear();
         for (RuntimeScalar.ArgumentAliasOwner owner : pendingOwners) {
-            failure = attemptCleanup(failure, owner::release);
+            failure = releaseArgumentAliasOwner(owner, failure);
         }
         return failure;
     }
 
+    /** {@link #attemptCleanup} for one alias owner, without allocating a closure. */
+    private static Throwable releaseArgumentAliasOwner(
+            RuntimeScalar.ArgumentAliasOwner owner, Throwable pendingFailure) {
+        try {
+            owner.release();
+        } catch (Throwable cleanupFailure) {
+            if (pendingFailure == null) return cleanupFailure;
+            if (pendingFailure != cleanupFailure) pendingFailure.addSuppressed(cleanupFailure);
+        }
+        return pendingFailure;
+    }
+
     private static Throwable releaseArgumentContainerOwners(
             List<ArgumentContainerOwner> owners, Throwable failure) {
+        if (owners.isEmpty()) return failure;
         ArgumentContainerOwner[] pendingOwners =
                 owners.toArray(new ArgumentContainerOwner[0]);
         owners.clear();
@@ -687,6 +735,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     private static Throwable releaseOwnerSlots(List<PerlOwnerSlot> owners, Throwable failure) {
+        if (owners.isEmpty()) return failure;
         PerlOwnerSlot[] pendingOwners = owners.toArray(new PerlOwnerSlot[0]);
         owners.clear();
         for (PerlOwnerSlot owner : pendingOwners) {
@@ -3400,7 +3449,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
 
     private static void pushStagedArgs(CallArguments staged, ExecutionRuntimeState state) {
         ArgumentSnapshot original = new ArgumentSnapshot(staged.size);
-        ArrayList<RuntimeScalar.ArgumentAliasOwner> aliases = new ArrayList<>();
+        // Frames on the alias stack are only searched, trimmed and released,
+        // so a call that retains no alias of its own can share an empty list.
+        List<RuntimeScalar.ArgumentAliasOwner> aliases = List.of();
         List<ArgumentContainerOwner> containers = null;
         boolean argsPushed = false, aliasesPushed = false, containersPushed = false;
         boolean pristinePushed = false;
@@ -3408,7 +3459,11 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             for (int i = 0; i < staged.size; i++) {
                 RuntimeScalar scalar = (RuntimeScalar) staged.values[i];
                 original.addOriginal(scalar);
-                if (hasPersistentArgumentCell(scalar)) aliases.add(scalar.retainArgumentAliasOwner());
+                if (!staged.holdsStrongArgumentAlias(scalar)
+                        && hasPersistentArgumentCell(scalar)) {
+                    if (aliases.isEmpty()) aliases = new ArrayList<>(staged.size);
+                    aliases.add(scalar.retainArgumentAliasOwner());
+                }
             }
             containers = staged.transferStagedContainerOwners();
             state.argsStack.pushStaged(staged);
@@ -4933,11 +4988,17 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
             RuntimeBase value = flow.getReturnValue();
             return value == null || containsNoReference(value.getList());
         }
-        return result != null && result.elements.stream().noneMatch(
-                element -> element instanceof RuntimeScalar scalar
-                        && ((scalar.type & RuntimeScalarType.REFERENCE_BIT) != 0
-                            || scalar.type == RuntimeScalarType.TIED_SCALAR
-                            || scalar instanceof TiedVariableBase));
+        if (result == null) return false;
+        // Runs after every cached method call; avoid stream allocation.
+        for (RuntimeBase element : result.elements) {
+            if (element instanceof RuntimeScalar scalar
+                    && ((scalar.type & RuntimeScalarType.REFERENCE_BIT) != 0
+                        || scalar.type == RuntimeScalarType.TIED_SCALAR
+                        || scalar instanceof TiedVariableBase)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -10656,7 +10717,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 compilationState.runtimeDisabledWarningCategories =
                         code.lexicalDisabledWarningCategories;
                 RuntimeScalar warningScopeScalar =
-                        GlobalVariable.getGlobalVariable(GlobalContext.WARNING_SCOPE);
+                        currentWarningScopeScalar(PerlRuntime.current());
                 int savedRuntimeWarningScope = enterCalleeWarningScope(warningScopeScalar);
                 WarningBitsRegistry.pushCallerBits(
                         compilationState,
@@ -13240,7 +13301,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     compilationState.runtimeDisabledWarningCategories;
             compilationState.runtimeDisabledWarningCategories =
                     code.lexicalDisabledWarningCategories;
-            RuntimeScalar warningScopeScalar = GlobalVariable.getGlobalVariable(GlobalContext.WARNING_SCOPE);
+            RuntimeScalar warningScopeScalar = currentWarningScopeScalar(PerlRuntime.current());
             int savedRuntimeWarningScope = enterCalleeWarningScope(warningScopeScalar);
             // Save caller's call-site warning bits so caller()[9] can retrieve them
             WarningBitsRegistry.pushCallerBits(
@@ -14233,7 +14294,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         compilationState.runtimeDisabledWarningCategories;
                 compilationState.runtimeDisabledWarningCategories =
                         code.lexicalDisabledWarningCategories;
-                RuntimeScalar warningScopeScalar = GlobalVariable.getGlobalVariable(GlobalContext.WARNING_SCOPE);
+                RuntimeScalar warningScopeScalar = currentWarningScopeScalar(PerlRuntime.current());
             int savedRuntimeWarningScope = enterCalleeWarningScope(warningScopeScalar);
                 // Save caller's call-site warning bits so caller()[9] can retrieve them
                 WarningBitsRegistry.pushCallerBits(
@@ -14696,7 +14757,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         compilationState.runtimeDisabledWarningCategories;
                 compilationState.runtimeDisabledWarningCategories =
                         code.lexicalDisabledWarningCategories;
-                RuntimeScalar warningScopeScalar = GlobalVariable.getGlobalVariable(GlobalContext.WARNING_SCOPE);
+                RuntimeScalar warningScopeScalar = currentWarningScopeScalar(PerlRuntime.current());
             int savedRuntimeWarningScope = enterCalleeWarningScope(warningScopeScalar);
                 // Save caller's call-site warning bits so caller()[9] can retrieve them
                 WarningBitsRegistry.pushCallerBits(
@@ -15864,7 +15925,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     WarningBitsRegistry.getRuntimeDisabledWarningCategories();
             WarningBitsRegistry.setRuntimeDisabledWarningCategories(
                     lexicalDisabledWarningCategories);
-            RuntimeScalar warningScopeScalar = GlobalVariable.getGlobalVariable(GlobalContext.WARNING_SCOPE);
+            RuntimeScalar warningScopeScalar = currentWarningScopeScalar(PerlRuntime.current());
             int savedRuntimeWarningScope = enterCalleeWarningScope(warningScopeScalar);
             JvmClosureFrame closureFrame = jvmClosureFrameRequired
                     ? pushJvmClosureFrame() : null;

@@ -172,6 +172,19 @@ public final class GlobalRuntimeState {
         warningScopeScalar = null;
     }
 
+    /**
+     * Invalidate after one package scalar slot changed. Only a change to the
+     * warning-scope slot itself can replace the cached warning-scope scalar;
+     * implicit-topic foreach rebinds {@code $_} on every iteration and must
+     * not force every call in the loop body to repeat the global lookup.
+     */
+    void invalidateScalarBindingCache(String key) {
+        scalarBindingVersion.incrementAndGet();
+        if (key == null || GlobalContext.WARNING_SCOPE.equals(key)) {
+            warningScopeScalar = null;
+        }
+    }
+
     /** Core package array slots owned by this runtime. */
     public Map<String, RuntimeArray> arrayValues() {
         return arrayValues;
