@@ -21,7 +21,6 @@ documentation lives in [`docs/`](../docs/README.md); contributor rules live in
 | [test-corpora/](test-corpora/) | Pinned third-party test files and checksum manifests used by `make` gates | Do not edit; replace only with a new pinned version |
 | [cpan-reports/](cpan-reports/README.md) | Generated CPAN compatibility data | Generated; publish with the `publish-cpan-reports` skill |
 | [presentations/](presentations/README.md) | Talks, workshop material, and blog drafts | Historical |
-| [faq/](faq/README.md) | Evidence-backed technical FAQ covering architecture trade-offs, compatibility limits, and benchmarks | Maintained; date all figures |
 | [sandbox/](sandbox/README.md) | Experiments, examples, reproducers, known-bug scripts, and raw diagnostic traces | Unsupported; may be outdated or broken |
 
 ## Rules

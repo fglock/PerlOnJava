@@ -11,7 +11,7 @@
 
 Today, warm PerlOnJava **is** slower than standard C `perl` on tight synthetic
 microbenchmarks — roughly **4× to 10× slower** (`0.08×–0.27×` of C `perl` across
-six workloads in [dev/bench/three_engine_comparison.md](../bench/three_engine_comparison.md),
+six workloads in [dev/bench/three_engine_comparison.md](../../dev/bench/three_engine_comparison.md),
 and well behind JRuby's `1.26×–4.50×`).
 
 However, profiling shows that **the `local` save stack by itself is not the
@@ -25,7 +25,7 @@ register interpreter.
 ### Measured baseline (warmed JVM, startup excluded)
 
 From the paired multi-engine benchmark suite
-([dev/bench/three_engine_comparison.md](../bench/three_engine_comparison.md),
+([dev/bench/three_engine_comparison.md](../../dev/bench/three_engine_comparison.md),
 Perl 5.42.2, JRuby 10.1.3.x, Groovy 4.0.33, Temurin OpenJDK 24.0.2 on macOS
 arm64; startup excluded, checksum-verified):
 
@@ -43,7 +43,7 @@ host and are directional rather than unloaded lab figures.)*
 
 By contrast, when PerlOnJava *does* emit a guarded native `long` fast path and
 HotSpot C2 compiles the loop — as in the bit-packed Conway's Game of Life kernel
-(`examples/life_bitpacked.pl`, [dev/design/performance-improvements-handoff.md](../design/performance-improvements-handoff.md))
+(`examples/life_bitpacked.pl`, [dev/design/performance-improvements-handoff.md](../../dev/design/performance-improvements-handoff.md))
 — steady-state throughput reaches **~71 Mcells/s vs. ~46 Mcells/s for C `perl`
 (~1.5× faster than C `perl`)**. That confirms the gap on other workloads is
 compiler/runtime specialization overhead, not an inherent JVM ceiling.
@@ -80,7 +80,7 @@ compiler/runtime specialization overhead, not an inherent JVM ceiling.
      evaluating individual Perl subs. Subs larger than the JVM's 65,535-byte
      classfile limit and anonymous closures returned by `eval STRING` currently
      stay on `InterpretedCode` (~2.7× slower than JVM-compiled PerlOnJava in
-     [OPTIMIZATION_RESULTS.md](../architecture/custom_bytecode/OPTIMIZATION_RESULTS.md)).
+     [OPTIMIZATION_RESULTS.md](../../dev/architecture/custom_bytecode/OPTIMIZATION_RESULTS.md)).
 4. **The other dominant C2 blockers found by profiling:**
    - **Always-boxed `RuntimeScalar` cells:** Because Perl allows `\$x` aliasing
      and mutable closure capture, `my $x` is a heap object rather than a
@@ -94,12 +94,12 @@ compiler/runtime specialization overhead, not an inherent JVM ceiling.
      `DontCompileHugeMethods` (8,000 bytes), or C1's register-allocation budget.
      In `examples/life_bitpacked.pl`, an 8,302-byte kernel skipped C1 ("out of
      virtual registers") and ran interpreted for ~3 seconds before C2 compiled
-     it ([dev/design/performance-improvements-handoff.md](../design/performance-improvements-handoff.md)).
+     it ([dev/design/performance-improvements-handoff.md](../../dev/design/performance-improvements-handoff.md)).
 
 ### Planned optimizations
 
-Active performance priorities ([docs/about/roadmap.md](../../docs/about/roadmap.md#objective-4-performance--optimization),
-[slides-java.md](../presentations/FOSDEM_2027/slides-java.md)):
+Active performance priorities ([docs/about/roadmap.md](../about/roadmap.md#objective-4-performance--optimization),
+[slides-java.md](../../dev/presentations/FOSDEM_2027/slides-java.md)):
 
 - `invokedynamic` inline caches with `SwitchPoint` invalidation for symbol-table
   mutations.
@@ -172,7 +172,7 @@ per-callsite pooled symbol tables and caches
 
 - **Eval-compilation throughput (warmed JVM, distinct source string on every
   iteration):**
-  - Earlier low-load run ([three_engine_comparison.md](../bench/three_engine_comparison.md#results)):
+  - Earlier low-load run ([three_engine_comparison.md](../../dev/bench/three_engine_comparison.md#results)):
     PerlOnJava achieved **201,193 ops/s** vs. Perl's **506,993 ops/s**
     (**`0.396×` perl**) and JRuby's **143,559 ops/s** (**`1.397×` JRuby**).
   - 2026-12-24 loaded-host run: PerlOnJava (`0.27×` perl) was essentially tied
@@ -194,8 +194,8 @@ per-callsite pooled symbol tables and caches
 
 ## References
 
-- [Three-Engine / Groovy Benchmark Report](../bench/three_engine_comparison.md)
-- [Performance Improvements Handoff (Life Warmup & C1/C2 Analysis)](../design/performance-improvements-handoff.md)
-- [Dynamic Scoping Architecture](../architecture/dynamic-scope.md)
-- [Interpreter Optimization Results](../architecture/custom_bytecode/OPTIMIZATION_RESULTS.md)
-- [Roadmap — Objective 4: Performance & Optimization](../../docs/about/roadmap.md#objective-4-performance--optimization)
+- [Three-Engine / Groovy Benchmark Report](../../dev/bench/three_engine_comparison.md)
+- [Performance Improvements Handoff (Life Warmup & C1/C2 Analysis)](../../dev/design/performance-improvements-handoff.md)
+- [Dynamic Scoping Architecture](../../dev/architecture/dynamic-scope.md)
+- [Interpreter Optimization Results](../../dev/architecture/custom_bytecode/OPTIMIZATION_RESULTS.md)
+- [Roadmap — Objective 4: Performance & Optimization](../about/roadmap.md#objective-4-performance--optimization)

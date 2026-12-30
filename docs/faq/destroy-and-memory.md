@@ -11,7 +11,7 @@
 PerlOnJava does **not** use JVM finalizers or `java.lang.ref.Cleaner` — neither
 gives scope-exit timing. Instead, it runs a **selective reference-counting
 overlay** on top of the JVM's tracing garbage collector
-([dev/architecture/weaken-destroy.md](../architecture/weaken-destroy.md)).
+([dev/architecture/weaken-destroy.md](../../dev/architecture/weaken-destroy.md)).
 Objects whose lifetime is Perl-observable (blessed into a class with `DESTROY`,
 weak-reference targets, and aggregates holding tracked references) are
 reference-counted and destroyed synchronously at scope exit or reassignment.
@@ -53,7 +53,7 @@ stay on the JVM's tracing GC with near-zero bookkeeping.
 3. **Lexical filehandles:** Ordinary lexical filehandles flush buffered writes
    and close descriptors deterministically when the last lexical handle leaves
    scope on both backends
-   ([Feature Matrix — I/O Operations](../../docs/reference/feature-matrix.md#basic-io-operators)).
+   ([Feature Matrix — I/O Operations](../reference/feature-matrix.md#basic-io-operators)).
 4. **Weak references (`Scalar::Util::weaken`, `isweak`, `unweaken`):**
    - Tracked in an external identity-based `WeakRefRegistry` (forward set +
      reverse map), avoiding extra fields on ordinary `RuntimeScalar` objects.
@@ -75,8 +75,8 @@ stay on the JVM's tracing GC with near-zero bookkeeping.
 
 This is tested against CPAN distributions that rely heavily on deterministic
 RAII guards, weak back-references, and destructor edge cases (figures from
-[dev/architecture/weaken-destroy.md](../architecture/weaken-destroy.md) and
-[docs/reference/bundled-modules.md](../../docs/reference/bundled-modules.md)):
+[dev/architecture/weaken-destroy.md](../../dev/architecture/weaken-destroy.md) and
+[docs/reference/bundled-modules.md](../reference/bundled-modules.md)):
 
 - **`DBIx::Class` 0.082843:** **314/314 test files, 13,858/13,858 subtests
   (100%)**, including `t/storage/txn_scope_guard.t` (which exercises RAII
@@ -115,13 +115,13 @@ RAII guards, weak back-references, and destructor edge cases (figures from
    ownership.
 5. **Measured hot-path overhead:** Untracked paths short-circuit on a single
    integer check and an empty-list check. In the 2026-04-08 benchmark
-   ([dev/architecture/weaken-destroy.md](../architecture/weaken-destroy.md#benchmark-results-2026-04-08)),
+   ([dev/architecture/weaken-destroy.md](../../dev/architecture/weaken-destroy.md#benchmark-results-2026-04-08)),
    enabling `DESTROY`/`weaken` added **+5.0%** CPU time on a 10M `bless`-heavy
    method loop and was within measurement noise on closure, lexical, and global
    increment loops.
 
 ## References
 
-- [Weaken & DESTROY Architecture Guide](../architecture/weaken-destroy.md)
-- [Owner-Slot Refcount Model](../architecture/refcount-owner-ledger.md)
-- [Feature Matrix — Objects and I/O](../../docs/reference/feature-matrix.md#objects)
+- [Weaken & DESTROY Architecture Guide](../../dev/architecture/weaken-destroy.md)
+- [Owner-Slot Refcount Model](../../dev/architecture/refcount-owner-ledger.md)
+- [Feature Matrix — Objects and I/O](../reference/feature-matrix.md#objects)

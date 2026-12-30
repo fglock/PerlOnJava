@@ -43,9 +43,9 @@ A full upstream Perl 5 *blead* repository contains **3,070 `.t` files**
 
 #### Exact selection criteria for the 575 files
 
-From [dev/import-perl5/config.yaml](../import-perl5/config.yaml),
-[dev/tools/perl_test_runner.pl](../tools/perl_test_runner.pl), and
-[docs/reference/testing.md](../../docs/reference/testing.md#core-suite-snapshot-2026-10-03):
+From [dev/import-perl5/config.yaml](../../dev/import-perl5/config.yaml),
+[dev/tools/perl_test_runner.pl](../../dev/tools/perl_test_runner.pl), and
+[docs/reference/testing.md](../reference/testing.md#core-suite-snapshot-2026-10-03):
 
 1. **Import step (`config.yaml`):** Copies all of `perl5/t/` into `perl5_t/t/`,
    excluding only `t/porting/` (39 files that validate a complete upstream C
@@ -69,7 +69,7 @@ From [dev/import-perl5/config.yaml](../import-perl5/config.yaml),
 
 #### Important caveats on the 575-file snapshot (2026-10-03)
 
-PerlOnJava's [Testing Guide](../../docs/reference/testing.md#core-suite-snapshot-2026-10-03)
+PerlOnJava's [Testing Guide](../reference/testing.md#core-suite-snapshot-2026-10-03)
 explicitly warns against reading "575/575" as "100% of Perl 5":
 
 - **Skips and TODOs:** The 575 files planned **680,762** TAP checks with **0**
@@ -95,7 +95,7 @@ explicitly warns against reading "575/575" as "100% of Perl 5":
 
 #### Current verified snapshot (2026-12-25)
 
-From [dev/cpan-reports/cpan-compatibility.md](../cpan-reports/cpan-compatibility.md):
+From [dev/cpan-reports/cpan-compatibility.md](../../dev/cpan-reports/cpan-compatibility.md):
 
 | Metric | Count | Share |
 |---|---:|---:|
@@ -119,7 +119,7 @@ Random sampling is still useful because it prevents cherry-picking and catches
 obscure language edge cases across 30 years of CPAN code. To balance it against
 non-trivial real-world applications, PerlOnJava also runs a fixed **heavy
 release acceptance gate** (`make test-cpan-release-acceptance` in
-[docs/reference/testing.md](../../docs/reference/testing.md)): `PPR`,
+[docs/reference/testing.md](../reference/testing.md)): `PPR`,
 `Catalyst`, `Mojolicious`, `Image::ExifTool`, `DateTime`, `Template`, and
 `DBIx::Class` (314 files, 13,858 assertions), alongside bundled `Moose` (~99%)
 and `Moo` (841/841).
@@ -142,7 +142,7 @@ It would be misleading to cite `XS unsupported = 72 (3.6%)` as the true XS
 failure share. `cpan_random_tester.pl` only assigns `XS unsupported` when exact
 error strings (`XS MODULE:`, `XS module not supported on PerlOnJava`, `Can't
 load loadable object`) surface in its top-level parser. Inspecting
-[dev/cpan-reports/cpan-compatibility-fail.dat](../cpan-reports/cpan-compatibility-fail.dat)
+[dev/cpan-reports/cpan-compatibility-fail.dat](../../dev/cpan-reports/cpan-compatibility-fail.dat)
 shows that many XS, native-build, and environment failures land in the other
 buckets:
 
@@ -174,8 +174,8 @@ narrow Perl/CPAN semantic differences**.
 
 ## References
 
-- [Testing Guide — Core Suite Snapshot (2026-10-03)](../../docs/reference/testing.md#core-suite-snapshot-2026-10-03)
-- [Perl Test Runner Exclusion Policy](../tools/perl_test_runner.pl)
-- [Perl 5 Import Manifest](../import-perl5/config.yaml)
-- [CPAN Compatibility Report (2026-12-25)](../cpan-reports/cpan-compatibility.md)
-- [CPAN Failure Data](../cpan-reports/cpan-compatibility-fail.dat)
+- [Testing Guide — Core Suite Snapshot (2026-10-03)](../reference/testing.md#core-suite-snapshot-2026-10-03)
+- [Perl Test Runner Exclusion Policy](../../dev/tools/perl_test_runner.pl)
+- [Perl 5 Import Manifest](../../dev/import-perl5/config.yaml)
+- [CPAN Compatibility Report (2026-12-25)](../../dev/cpan-reports/cpan-compatibility.md)
+- [CPAN Failure Data](../../dev/cpan-reports/cpan-compatibility-fail.dat)

@@ -89,7 +89,7 @@ Java's standard library lacks POSIX primitives:
   and SQLite FTS3 Perl tokenizer registration (`SQLitePerlTokenizer`).
 
 Migrating POSIX calls from JNR-POSIX to FFM eliminated `sun.misc.Unsafe`
-deprecation warnings on Java 24+ (see [dev/design/ffm_migration.md](../design/ffm_migration.md)).
+deprecation warnings on Java 24+ (see [dev/design/ffm_migration.md](../../dev/design/ffm_migration.md)).
 Perl modules themselves never compile or load native XS/JNI libraries. For full
 supply-chain transparency, three bundled third-party Java dependencies
 (`sqlite-jdbc`, `snappy-java`, `zstd-jni`) ship their own multi-platform JNI
@@ -130,10 +130,10 @@ dependency tree with `jprove` and `jcpan -t`:
      libraries (PDF, Excel, messaging, crypto, barcodes, parsers, database
      drivers) already have mature Maven/JDK libraries. Implementing only the
      Perl API surface as a `PerlModuleBase` class keeps the Perl application
-     code untouched (see [docs/guides/module-porting.md](../../docs/guides/module-porting.md)).
+     code untouched (see [docs/guides/module-porting.md](../guides/module-porting.md)).
      *Current packaging caveat:* today, Java XS providers are compiled into the
      PerlOnJava JAR; external ServiceLoader-based extension JARs are designed
-     ([dev/modules/dynamic_loading.md](../modules/dynamic_loading.md)) but not
+     ([dev/modules/dynamic_loading.md](../../dev/modules/dynamic_loading.md)) but not
      yet shipped.
    - **FFM bridge to a standalone C library:** If an in-house XS module is a
      wrapper around a plain C shared library (`libcorp.so`) rather than Perl C
@@ -152,8 +152,8 @@ dependency tree with `jprove` and `jcpan -t`:
 
 ## References
 
-- [XS Module Compatibility](../../docs/reference/xs-compatibility.md)
-- [Bundled Modules Reference](../../docs/reference/bundled-modules.md)
-- [Module Porting Guide](../../docs/guides/module-porting.md)
-- [FFM Migration Design](../design/ffm_migration.md)
-- [Modular Extensions Design](../modules/dynamic_loading.md)
+- [XS Module Compatibility](../reference/xs-compatibility.md)
+- [Bundled Modules Reference](../reference/bundled-modules.md)
+- [Module Porting Guide](../guides/module-porting.md)
+- [FFM Migration Design](../../dev/design/ffm_migration.md)
+- [Modular Extensions Design](../../dev/modules/dynamic_loading.md)

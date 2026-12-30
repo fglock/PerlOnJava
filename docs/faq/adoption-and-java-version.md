@@ -82,7 +82,7 @@ and it should be evaluated plainly:
      POSIX system calls (`stat`, `chmod`, `kill`, `fcntl`, `ioctl`, `waitpid`,
      PTYs) from JNR-POSIX to FFM specifically to eliminate `sun.misc.Unsafe`
      deprecation warnings introduced on Java 24+
-     ([dev/design/ffm_migration.md](../design/ffm_migration.md)).
+     ([dev/design/ffm_migration.md](../../dev/design/ffm_migration.md)).
   2. **Java 24 Virtual Threads:** Used as the default carrier for Perl
      `threads` (`ithreads`), taking advantage of Java 24's virtual-thread
      improvements without maintaining legacy pre-FFM / pre-virtual-thread
@@ -101,7 +101,7 @@ and it should be evaluated plainly:
 ### 4. Honest status of Java embedding today
 
 Teams evaluating PerlOnJava for in-process Java embedding should note its
-current boundaries ([docs/about/roadmap.md](../../docs/about/roadmap.md#objective-2-java-platform-alignment)):
+current boundaries ([docs/about/roadmap.md](../about/roadmap.md#objective-2-java-platform-alignment)):
 
 - **Working today:** JSR-223 `ScriptEngine`, `ScriptEngineFactory`, and
   `Compilable`/`CompiledScript` with per-engine isolated `PerlRuntime`
@@ -114,7 +114,7 @@ current boundaries ([docs/about/roadmap.md](../../docs/about/roadmap.md#objectiv
     writer redirection are not yet implemented.
   - No direct Perl-to-Java FFI like `Inline::Java` (Java integration from Perl
     uses `XSLoader` / `PerlModuleBase` classes).
-  - Maven Central publishing is planned ([dev/design/maven-central-publishing.md](../design/maven-central-publishing.md))
+  - Maven Central publishing is planned ([dev/design/maven-central-publishing.md](../../dev/design/maven-central-publishing.md))
     but not yet live; today the JAR is built locally or consumed from release
     artifacts.
   - PerlOnJava is **not a security sandbox** — untrusted Perl code still
@@ -122,8 +122,8 @@ current boundaries ([docs/about/roadmap.md](../../docs/about/roadmap.md#objectiv
 
 ## References
 
-- [Roadmap — Objective 2: Java Platform Alignment](../../docs/about/roadmap.md#objective-2-java-platform-alignment)
-- [Java Integration Guide](../../docs/guides/java-integration.md)
-- [Database Access Guide (DBI + JDBC)](../../docs/guides/database-access.md)
-- [FFM Migration Design](../design/ffm_migration.md)
-- [Feature Matrix](../../docs/reference/feature-matrix.md)
+- [Roadmap — Objective 2: Java Platform Alignment](../about/roadmap.md#objective-2-java-platform-alignment)
+- [Java Integration Guide](../guides/java-integration.md)
+- [Database Access Guide (DBI + JDBC)](../guides/database-access.md)
+- [FFM Migration Design](../../dev/design/ffm_migration.md)
+- [Feature Matrix](../reference/feature-matrix.md)

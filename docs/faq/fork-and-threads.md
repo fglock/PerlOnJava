@@ -11,7 +11,7 @@
 There is no OS-level `fork()` on the JVM, and PerlOnJava does not try to fake
 one: `$Config{d_fork}` is undefined and will stay undefined. The planned
 implementation ([issue #1144](https://github.com/fglock/PerlOnJava/issues/1144),
-[fork emulation plan](../design/fork_open_emulation.md)) follows Perl's Windows
+[fork emulation plan](../../dev/design/fork_open_emulation.md)) follows Perl's Windows
 [`perlfork`](https://perldoc.perl.org/perlfork) pseudo-process model: cloning
 mutable Perl state onto a Java thread with typed handle-inheritance policies
 and a heap-resident resumable call stack.
@@ -45,7 +45,7 @@ hard-terminate an arbitrary Java thread (cancellation is cooperative).
 ### 2. File descriptors and handle inheritance
 
 External Java and native handles are never shallow-copied generically. The fork
-plan ([dev/design/fork_open_emulation.md](../design/fork_open_emulation.md))
+plan ([dev/design/fork_open_emulation.md](../../dev/design/fork_open_emulation.md))
 defines explicit typed inheritance policies integrated with `RuntimeIO` and
 handle leases:
 
@@ -65,7 +65,7 @@ handle leases:
 - Commandless fork-open idioms (`open $fh, '-|'` and `open $fh, '|-'`) already
   have partial support via `exec` interception or child-JVM replay (with the
   documented caveat that replay can repeat work done before the `open`; see
-  [Feature Matrix — I/O Operations](../../docs/reference/feature-matrix.md#basic-io-operators)).
+  [Feature Matrix — I/O Operations](../reference/feature-matrix.md#basic-io-operators)).
 
 ### 3. Does missing `fork()` break a massive chunk of CPAN tooling?
 
@@ -82,7 +82,7 @@ CPAN:
   - Most CPAN distributions are pure libraries, parsers, clients, ORMs, or
     application frameworks that do not call `fork()` in normal operation. In the
     2026-12-25 random sample of 10,000 CPAN modules
-    ([cpan-compatibility.md](../cpan-reports/cpan-compatibility.md)), **5,606
+    ([cpan-compatibility.md](../../dev/cpan-reports/cpan-compatibility.md)), **5,606
     of 7,634** Perl-passing modules (**73.4%**) pass their complete test suites
     without `fork()`.
   - Test harnesses work: `jprove`, `App::Prove`, `TAP::Harness`, `Test::Harness`,
@@ -123,7 +123,7 @@ CPAN:
 
 Each Perl thread owns an isolated `PerlRuntime` instance created by
 `PerlRuntime.snapshotClone()` and `RuntimeGraphCloner` (see
-[docs/reference/threads.md](../../docs/reference/threads.md)):
+[docs/reference/threads.md](../reference/threads.md)):
 
 - **Default isolation:** `threads->create` snapshots the entry subroutine,
   arguments, globals/stashes, closures, `@_`, `$_`, regex state, dynamic
@@ -151,7 +151,7 @@ Each Perl thread owns an isolated `PerlRuntime` instance created by
   — **64 test files, 1,891 assertions**) plus all five non-regex Perl core
   thread files (**849/849 assertions**) pass on both the JVM compiler and
   bytecode interpreter backends across virtual and platform carriers
-  ([docs/reference/threads.md](../../docs/reference/threads.md)).
+  ([docs/reference/threads.md](../reference/threads.md)).
 
 ### 2. Why `ithreads` state cloning does not automatically give you `fork()`
 
@@ -172,7 +172,7 @@ In PerlOnJava, Perl calls currently execute on the **JVM's own call stack**:
   `Continuation` APIs).
 
 Because any loaded module, callback, or `eval` can reach `fork()`, the planned
-solution ([dev/design/fork_continuation.md](../design/fork_continuation.md))
+solution ([dev/design/fork_continuation.md](../../dev/design/fork_continuation.md))
 requires three major architectural pieces that `ithreads` did not need:
 
 1. **A full-call-chain heap-resident Perl call stack across both backends:**
@@ -204,8 +204,8 @@ steady-state overhead acceptable for programs that never call `fork()` — is wh
 
 ## References
 
-- [Perl Threads Reference](../../docs/reference/threads.md)
-- [Perl `fork` Emulation Plan (issue #1144)](../design/fork_open_emulation.md)
-- [Full-Call-Chain Continuations for Pseudofork](../design/fork_continuation.md)
-- [Feature Matrix](../../docs/reference/feature-matrix.md)
-- [CPAN Compatibility Report](../cpan-reports/cpan-compatibility.md)
+- [Perl Threads Reference](../reference/threads.md)
+- [Perl `fork` Emulation Plan (issue #1144)](../../dev/design/fork_open_emulation.md)
+- [Full-Call-Chain Continuations for Pseudofork](../../dev/design/fork_continuation.md)
+- [Feature Matrix](../reference/feature-matrix.md)
+- [CPAN Compatibility Report](../../dev/cpan-reports/cpan-compatibility.md)
