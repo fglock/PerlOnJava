@@ -6,6 +6,13 @@ priorities and future plans.
 
 ## Work in progress
 
+- Fix parser/lexer handling for octal/binary `p`-exponents, `//` after
+  unprototyped calls, braced element interpolation trailing brackets, indirect
+  calls with trailing `::`, whitespace before `->` and nested sigils in braced
+  dereferences, empty-paren `last()`/`next()`/`redo()`, `print`/`say`/`printf`
+  indirect handle parens, `$__DATA__`, `packageExistsCache` collisions, and
+  general `Syntax::Feature::*` dispatch (#2648, #2647, #2646, #2645, #2644,
+  #2625, #2617, #2606, #2596, #2590, #2613).
 - Fix two-dot flip-flop (`..`) right-hand evaluation on initial match, void
   `$v++` on read-only `foreach` aliases, hash-value aliasing in `@_`,
   void-context `m/.../g` `NOTEMPTY` retry, and inner flag preservation in
