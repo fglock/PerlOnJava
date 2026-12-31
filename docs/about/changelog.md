@@ -6,6 +6,8 @@ priorities and future plans.
 
 ## Work in progress
 
+- Further reduce cached method-call overhead: reuse argument staging frames, skip regex state snapshots for subroutines that only read, increment and add elements, and skip the return copy for fresh arithmetic results (method-call benchmark about 1.8x `master`).
+- Fix a JVM-backend bug where a recycled scalar result list could skip the return copy, so a reference to a returned package variable could modify it.
 - Reduce cached method-call overhead: skip a redundant invocant alias owner, avoid per-call allocations in argument staging, and keep the warning-scope lookup cached across implicit-topic loops.
 - Scope mortal flush suppression to the active mark depth so nested subroutine and method calls inside `map` blocks, list assignments, array literals, and scalar overwrites drain their own deferred releases without retaining unbounded memory.
 - Isolate subroutine argument-staging protected ranges from outer block control-flow dispatchers so nested call arguments followed by comparisons compile on the JVM without `VerifyError` interpreter fallback.
