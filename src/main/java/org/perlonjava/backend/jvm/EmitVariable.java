@@ -3413,7 +3413,7 @@ public class EmitVariable {
                     boolean combinedMyScalarSetup = false;
 
                     if (operator.equals("my")) {
-                        Integer beginId = RuntimeCode.evalBeginIds().get(sigilNode);
+                        Integer beginId = ctx.isAnonymousSubroutine ? null : RuntimeCode.evalBeginIds().get(sigilNode);
                         if (beginId == null && sigil.equals("$")
                                 && !isDeclaredReference
                                 && (node.annotations == null

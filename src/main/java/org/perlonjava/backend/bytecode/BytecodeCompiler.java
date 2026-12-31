@@ -315,6 +315,7 @@ public class BytecodeCompiler implements Visitor {
     private int splitAssignmentLimit = -1;
     /** True while compiling the body of a {@code :lvalue} subroutine. */
     private boolean compilingLvalueSubroutine;
+    boolean isAnonymousSubroutine;
 
     public int getSplitAssignmentLimit() { return splitAssignmentLimit; }
     public void setSplitAssignmentLimit(int limit) { splitAssignmentLimit = limit; }
@@ -4449,7 +4450,7 @@ public class BytecodeCompiler implements Visitor {
                     boolean isDeclaredReference = node.annotations != null &&
                             Boolean.TRUE.equals(node.annotations.get("isDeclaredReference"));
 
-                    Integer beginId = RuntimeCode.evalBeginIds().get(sigilOp);
+                    Integer beginId = isAnonymousSubroutine ? null : RuntimeCode.evalBeginIds().get(sigilOp);
                     if (beginId != null) {
                         // BEGIN-captured variable: use RETRIEVE_BEGIN_* (destructive removal from global storage)
                         int persistId = beginId;
@@ -4908,7 +4909,7 @@ public class BytecodeCompiler implements Visitor {
                                 continue;
                             }
 
-                            Integer beginId2 = RuntimeCode.evalBeginIds().get(sigilOp);
+                            Integer beginId2 = isAnonymousSubroutine ? null : RuntimeCode.evalBeginIds().get(sigilOp);
                             if (beginId2 != null) {
                                 int persistId = beginId2;
                                 int reg = allocateLexicalRegister();
@@ -8141,6 +8142,7 @@ public class BytecodeCompiler implements Visitor {
         // but named subs are NOT eval strings - clear the flag.
         subCompiler.isEvalString = false;
         subCompiler.isSubroutineBody = true;
+        subCompiler.isAnonymousSubroutine = (node.name == null || node.name.equals("<anon>")) && !node.useTryCatch;
         subCompiler.isSortComparator = node.getBooleanAnnotation("isSortComparator");
         subCompiler.compilingLvalueSubroutine = node.getBooleanAnnotation("subroutineIsLvalue");
         subCompiler.isSmartmatchPredicate = node.getBooleanAnnotation("smartmatchPredicate");
@@ -8276,6 +8278,7 @@ public class BytecodeCompiler implements Visitor {
         // but anonymous subs are NOT eval strings - clear the flag.
         subCompiler.isEvalString = false;
         subCompiler.isSubroutineBody = true;
+        subCompiler.isAnonymousSubroutine = (node.name == null || node.name.equals("<anon>")) && !node.useTryCatch;
         subCompiler.isSortComparator = node.getBooleanAnnotation("isSortComparator");
         subCompiler.isSmartmatchPredicate = node.getBooleanAnnotation("smartmatchPredicate");
         subCompiler.symbolTable.setCurrentPackage(getCurrentPackage(),

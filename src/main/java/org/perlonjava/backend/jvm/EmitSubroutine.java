@@ -339,6 +339,7 @@ public class EmitSubroutine {
                         ctx.compilerOptions,
                         null);
         subCtx.sourceLexicalSlotMap = sourceLexicalSlotMap;
+        subCtx.isAnonymousSubroutine = (node.name == null || node.name.equals("<anon>")) && !node.useTryCatch;
         
         int skipVariables = EmitterMethodCreator.skipVariables; // Skip (this, @_, wantarray)
         
