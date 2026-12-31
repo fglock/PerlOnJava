@@ -232,15 +232,18 @@ public final class ParserExtensionRegistry {
             return;
         }
         for (RuntimeBase argument : arguments.elements) {
-            String feature = unwrap(argument).toString();
-            if (!"method".equals(feature)) {
-                throw new IllegalArgumentException(
-                        "syntax: unsupported feature " + feature);
+            RuntimeBase unwrapped = unwrap(argument);
+            if (unwrapped instanceof RuntimeScalar rs
+                    && org.perlonjava.runtime.runtimetypes.RuntimeScalarType.isReference(rs)) {
+                continue;
             }
-            if (enabled) {
-                parser.registerKeywordPlugin("method", FunctionParametersKeywordPlugin.METHOD);
-            } else {
-                parser.removeKeywordPlugin("method");
+            String feature = unwrapped.toString();
+            if ("method".equals(feature)) {
+                if (enabled) {
+                    parser.registerKeywordPlugin("method", FunctionParametersKeywordPlugin.METHOD);
+                } else {
+                    parser.removeKeywordPlugin("method");
+                }
             }
         }
     }
