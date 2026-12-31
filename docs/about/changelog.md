@@ -6,6 +6,14 @@ priorities and future plans.
 
 ## Work in progress
 
+- Fix two-dot flip-flop (`..`) right-hand evaluation on initial match, void
+  `$v++` on read-only `foreach` aliases, hash-value aliasing in `@_`,
+  void-context `m/.../g` `NOTEMPTY` retry, and inner flag preservation in
+  `qr{$re}<flags>` (#2641, #2642, #2640, #2601).
+- Emit `pack` wrap warnings for `pack('c'/'C', ...)`, align `unpack` cursor on
+  explicit zero-length slash constructs, classify `REF`/`VSTRING`/`LVALUE`/
+  `REGEXP` in `UNIVERSAL::isa`, and implement Unix 25-round DES `crypt(3)`
+  (#2626, #2507, #2609, #2518).
 - Support `opendir()`/`readdir()` on `jar-resource:` virtual directories, allow
   `rename()` on dangling symlinks, return `"0 but true"` from `fcntl()` on zero
   results, and skip unplanned `Test::More` subtests cleanly on `fork()` (#2638,
