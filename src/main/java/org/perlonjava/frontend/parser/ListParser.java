@@ -291,7 +291,7 @@ public class ListParser {
             }
         }
 
-        if (!looksLikeEmptyList(parser)) {
+        if (!looksLikeEmptyList(parser, true)) {
             // It doesn't look like an empty list
             token = TokenUtils.peek(parser);
             // obeyParentheses means "if the WHOLE arg list is wrapped in parens,
@@ -300,7 +300,7 @@ public class ListParser {
             // consumed above; a later `(` mid-stream is grouping, not
             // whole-list-parens, and we must keep parsing more comma-separated
             // args after the `)` closes).
-            if (obeyParentheses && expr.elements.isEmpty() && token.text.equals("(")) {
+            if (obeyParentheses && expr.handle == null && expr.elements.isEmpty() && token.text.equals("(")) {
                 // Arguments in parentheses, can be 0 or more arguments: print(), print(10)
                 // Commas are allowed after the arguments: print(10,)
                 TokenUtils.consume(parser);
@@ -540,6 +540,10 @@ public class ListParser {
      * @return True if the sequence looks like an empty list, false otherwise.
      */
     public static boolean looksLikeEmptyList(Parser parser) {
+        return looksLikeEmptyList(parser, false);
+    }
+
+    public static boolean looksLikeEmptyList(Parser parser, boolean allowEmptyRegex) {
         boolean isEmptyList = false;
         int previousIndex = parser.tokenIndex;
 
@@ -635,10 +639,9 @@ public class ListParser {
             } else if (token.text.equals(".") && token1.type == LexerTokenType.NUMBER) {
                 // Looks like a fractional number, not an infix `.`
                 if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("parseZeroOrMoreList looks like Number");
-            } else if (token.text.equals("/")) {
-                // Looks like a regex pattern, not division
-                // In Perl, /pattern/ at the start of a list context is a regex match
-                // Note: // is the defined-or operator, not a regex, so we don't include it here
+            } else if (token.text.equals("/") || (allowEmptyRegex && token.text.equals("//"))) {
+                // Looks like a regex pattern (or empty regex m//), not division or defined-or,
+                // when starting an argument list for an unprototyped/list-operator call.
                 if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("parseZeroOrMoreList looks like regex");
             } else {
                 // Subroutine call with zero arguments, followed by infix operator: `pos = 3`
