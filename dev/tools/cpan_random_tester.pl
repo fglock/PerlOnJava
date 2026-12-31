@@ -911,6 +911,19 @@ sub parse_all_module_results {
             $dependency_failures{$last_mod} = $1;
         }
 
+        # CPAN reports an archive extraction failure before any build or test
+        # block exists. Keep it as a target failure so the Perl oracle can
+        # classify the same unarchive outcome.
+        if ($last_mod && !$seen{$last_mod}
+            && $line =~ /Had problems unarchiving/) {
+            $seen{$last_mod}++;
+            push @results, {
+                module => $last_mod, status => 'FAIL',
+                tests => undef, pass_count => undef,
+                error => 'Unarchive failed', reason => '',
+            };
+        }
+
         # CPAN reports a recursive resolver failure before any build or test
         # block exists. Keep it as a target failure so the Perl oracle can
         # classify the same resolver outcome.
@@ -1079,6 +1092,16 @@ sub parse_all_module_results_from_file {
                 } elsif ($marker eq 'Dependency fail') {
                     $dependency_failures{$marked_module} = $dependency;
                 }
+            }
+
+            if ($last_mod && !$seen{$last_mod}
+                && $line =~ /Had problems unarchiving/) {
+                $seen{$last_mod}++;
+                push @results, {
+                    module => $last_mod, status => 'FAIL',
+                    tests => undef, pass_count => undef,
+                    error => 'Unarchive failed', reason => '',
+                };
             }
 
             if ($last_mod && !$seen{$last_mod}
