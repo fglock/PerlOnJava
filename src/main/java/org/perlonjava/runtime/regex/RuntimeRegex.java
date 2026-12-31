@@ -5112,7 +5112,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                 base.isGlobalMatch() || operation.isGlobalMatch(),
                 base.keepCurrentPosition() || operation.keepCurrentPosition(),
                 base.isNonDestructive() || operation.isNonDestructive(),
-                base.isMatchExactlyOnce(),
+                base.isMatchExactlyOnce() || operation.isMatchExactlyOnce(),
                 base.useGAssertion(),
                 base.isExtendedWhitespace(),
                 base.isEnhancedExtendedWhitespace(),
