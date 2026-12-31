@@ -49,6 +49,7 @@ public class TokenUtils {
         if (parser.tokenIndex >= parser.tokens.size()) {
             return new LexerToken(LexerTokenType.EOF, "");
         }
+        SourceByteUtf8.validateToken(parser, parser.tokenIndex);
         return parser.tokens.get(parser.tokenIndex);
     }
 
@@ -123,6 +124,7 @@ public class TokenUtils {
         if (parser.tokenIndex >= parser.tokens.size()) {
             return new LexerToken(LexerTokenType.EOF, "");
         }
+        SourceByteUtf8.validateToken(parser, parser.tokenIndex);
         return parser.tokens.get(parser.tokenIndex++);
     }
 

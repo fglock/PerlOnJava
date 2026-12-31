@@ -795,6 +795,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
     }
 
+    private volatile int additionalArrayAliasSlots;
+
     /** Return the aggregate slot that directly owns this scalar, if any. */
     public RuntimeBase getContainerOwner() {
         return containerOwner;
@@ -861,6 +863,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && value instanceof RuntimeBase base ? base : null;
         removeContainerOwnerTracking(expectedOwner);
         refreshUntrackedReferenceOwner();
+        WeakRefRegistry.onAggregateCellStorageReleased(this);
         WeakRefRegistry.onContainerValueOwnerReleased(referent);
     }
 
@@ -868,6 +871,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     void dropContainerOwnerEdge(RuntimeBase owner) {
         if (owner == null || isSharedImmutableLiteralWithoutOwnerTracking()) return;
         removeContainerOwnerTracking(owner);
+        WeakRefRegistry.onAggregateCellStorageReleased(this);
     }
 
     /** Retire this aggregate edge after a slot mutation removed its last copy. */
@@ -881,6 +885,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             }
         } else {
             removeContainerOwnerTracking(owner);
+            WeakRefRegistry.onAggregateCellStorageReleased(this);
         }
         refreshUntrackedReferenceOwner();
         WeakRefRegistry.onContainerValueOwnerReleased(
@@ -1309,7 +1314,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     boolean isMortalReturnSnapshot() {
         return mortalReturnSnapshot && !hasStorageOwnerForVoidDiscard()
-                && !RuntimeCode.isCurrentArgumentAlias(this);
+                && !RuntimeCode.isCurrentMortalArgumentAlias(this);
     }
 
     boolean hasMortalReturnSnapshot() {
@@ -1391,6 +1396,54 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             if (isStoredInContainer(owner)) return true;
         }
         return false;
+    }
+
+    /**
+     * Perl owners of a scalar cell omitted by selective reference counting.
+     * B inspects the existing storage and reference edges without acquiring an owner.
+     */
+    public int untrackedCellReferenceCount() {
+        int count = liveAggregateStorageOwnerCount();
+        for (PerlOwnerSlot slot : ownerSlotArraySnapshot()) {
+            if (slot.kind() != PerlOwnerSlot.Kind.UNTRACKED_REFERENCE || slot.referent() != this) {
+                continue;
+            }
+            RuntimeScalar owner = slot.untrackedScalarOwner();
+            if (owner != null && owner.untrackedReferenceOwnerSlot() == slot
+                    && owner.type == RuntimeScalarType.REFERENCE && owner.value == this
+                    && !owner.isTransientArgumentValueOwner() && !WeakRefRegistry.isweak(owner)
+                    && owner.hasLiveDurableStrongValueSlot()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Strong reference holders omitted by selective scalar reference counting. */
+    public synchronized int untrackedHeldScalarReferenceCount() {
+        return Math.max(0, ownerSlotCount(PerlOwnerSlot.Kind.UNTRACKED_REFERENCE)
+                - transientUntrackedReferenceOwnerCount());
+    }
+
+    /** Additional live array slots represented by shared alias ledger entries. */
+    public int additionalArrayAliasSlotCount() {
+        return additionalArrayAliasSlots;
+    }
+
+    synchronized void adjustAdditionalArrayAliasSlots(int difference) {
+        additionalArrayAliasSlots += difference;
+    }
+
+    /** Number of live aggregates in which this cell still occupies storage. */
+    int liveAggregateStorageOwnerCount() {
+        int count = 0;
+        PerlRuntime runtime = PerlRuntime.currentOrNull();
+        for (RuntimeBase owner : containerOwnerSnapshot()) {
+            if (isStoredInContainer(owner) && hasLiveContainerOwner(owner, true, runtime)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** Whether a slot is attached to a container that itself still has a Perl owner. */
@@ -1475,7 +1528,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     private boolean isStoredInContainer(RuntimeBase owner) {
         return owner instanceof RuntimeHash hash
                 ? hash.containsElementCellIdentity(this)
-                : owner instanceof RuntimeArray array && !array.elementsAliased
+                : owner instanceof RuntimeArray array && array.ownsStorageCell(this)
                     && array.containsElementCell(this);
     }
 
@@ -1892,7 +1945,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             return true;
         }
         if (containerOwner instanceof RuntimeHash) return true;
-        return containerOwner instanceof RuntimeArray array && !array.elementsAliased;
+        return containerOwner instanceof RuntimeArray array && array.ownsStorageCell(this);
     }
 
     /** Compatibility bridge for fixtures and pre-slot scalar construction. */
@@ -2034,7 +2087,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         if (slot.kind() == PerlOwnerSlot.Kind.ARRAY_ELEMENT) {
             return containerOwner instanceof RuntimeArray array
-                    && !array.elementsAliased && array.containsElementCell(this);
+                    && array.ownsStorageCell(this) && array.containsElementCell(this);
         }
         return slot.kind() == PerlOwnerSlot.Kind.HASH_ELEMENT
                 && containerOwner instanceof RuntimeHash hash
@@ -2045,7 +2098,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                                                    PerlOwnerSlot.Kind kind) {
         return switch (kind) {
             case ARRAY_ELEMENT -> container instanceof RuntimeArray array
-                    && !array.elementsAliased
+                    && array.ownsStorageCell(this)
                     && array.containsElementCell(this);
             case HASH_ELEMENT -> container instanceof RuntimeHash hash
                     && hash.containsElementCellIdentity(this);
@@ -2217,7 +2270,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return codeSlotBindings != 0 ? PerlOwnerSlot.Kind.CODE_SLOT
                 : containerOwner instanceof RuntimeHash ? PerlOwnerSlot.Kind.HASH_ELEMENT
                 : containerOwner instanceof RuntimeArray array
-                    && !array.elementsAliased
+                    && array.ownsStorageCell(this)
                     ? PerlOwnerSlot.Kind.ARRAY_ELEMENT : PerlOwnerSlot.Kind.SCALAR_CELL;
     }
 
@@ -2571,10 +2624,9 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     /**
-     * True once a scalar reference has been created to this scalar, e.g.
-     * {@code \$x}. Interpreter lexical assignment must preserve the scalar
-     * object's identity after that point so existing references continue to
-     * observe later assignments to the lexical.
+     * True once a scalar reference or escaped aggregate alias can expose
+     * this cell. Lexical assignment must preserve the cell's identity so
+     * those references and aliases continue to observe later writes.
      */
     public boolean referencedByScalarReference;
 
@@ -4132,6 +4184,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         acquireCountedOwnerForCurrentValue(scalar, base, intendedOwnerKind,
                 "RuntimeScalar.incrementRefCountForContainerStore");
+        retainWrappedFormatContents(scalar);
         if (scalar.untrackedReferenceOwnerSlot != null) {
             scalar.releaseUntrackedReferenceOwner(
                     scalar.untrackedReferenceOwnerSlot.referent());
@@ -4351,12 +4404,26 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (this.scalarReferenceContentsOwner != null) {
             this.releaseOwnedScalarReferenceContents();
         }
-        if (!scalarReferenceContentsNeedRetain(value)) return;
+        if (!scalarReferenceContentsNeedRetain(value)) {
+            retainWrappedFormatContents(value);
+            return;
+        }
         RuntimeScalar scalarReferent = (RuntimeScalar) value.value;
         RuntimeBase inner = (RuntimeBase) scalarReferent.value;
         PerlOwnerSlot owner = new PerlOwnerSlot(PerlOwnerSlot.Kind.SCALAR_REFERENCE_CONTENTS);
         owner.acquireScalarReferenceContents(inner, scalarReferent, this);
         this.scalarReferenceContentsOwner = owner;
+    }
+
+    private static void retainWrappedFormatContents(RuntimeScalar reference) {
+        if (reference != null && reference.type == REFERENCE
+                && reference.value instanceof RuntimeScalar holder
+                && holder.ephemeralScalarReferenceReferent && holder.type == FORMAT
+                && holder.value instanceof RuntimeFormat format && !format.isRefCountTracked()) {
+            // A reference to a FORMAT slot owns a fresh scalar wrapper. The
+            // wrapper becomes durable only when the outer reference is stored.
+            holder.refreshUntrackedReferenceOwner();
+        }
     }
 
     public void releaseOwnedScalarReferenceContents() {
@@ -7389,7 +7456,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && !hasClosureCaptureOwner()
                 && (!isPackageGlobalRoot || GlobalVariable.isTemporaryGlobalAliasValue(this))
                 && containerOwner == null
-                && !RuntimeCode.isInstalledPadConstant(this)) {
+                && !RuntimeCode.isInstalledPadConstant(this)
+                && !(this instanceof RuntimeScalarReadOnly && !(this instanceof ReadOnlyAlias))) {
             // An unbound scalar value returned from a subroutine is an
             // ephemeral Perl SV. Birth-track it so weaken(\(sub_return()))
             // consumes its sole owner immediately. Bound lexicals, closure
@@ -7565,7 +7633,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (scalar == null) return;
         if (!finalRelease && RuntimeCode.isCurrentArgumentAlias(scalar)) return;
         if (scalar.hasCodeSlotBinding()) return;
-        if (scalar instanceof RuntimeGlob glob) glob.releaseDetachedComponentsIfUnowned();
+        if (scalar instanceof RuntimeGlob glob) {
+            if (finalRelease) glob.releaseGeneratedSlots();
+            glob.releaseDetachedComponentsIfUnowned();
+        }
         if (finalRelease || (!scalar.hasClosureCaptureOwner() && !scalar.hasOwnerSlots()
                 && !scalar.hasScalarCellOwner())) {
             scalar.releaseDetachedGlobValueOwner();
@@ -8843,6 +8914,18 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return new RuntimeScalarIterator(this);
     }
 
+    @Override
+    public Iterator<RuntimeScalar> foreachAliasIterator() {
+        if (getClass() == RuntimeScalar.class && type != READONLY_SCALAR
+                && (type & REFERENCE_BIT) == 0 && !(value instanceof RuntimeBase)
+                && !firstClassRegexScalar) {
+            // Iterating an ordinary scalar aliases the cell directly. A
+            // temporary array would register an aggregate owner on each visit.
+            return iterator();
+        }
+        return super.foreachAliasIterator();
+    }
+
     public RuntimeIO getRuntimeIO() {
         return RuntimeIO.getRuntimeIO(this);
     }
@@ -9105,15 +9188,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             return;
         }
 
-        // EmitBlock materializes anonymous-IO aliases only for list-like
-        // implicit returns, so the returned list contains independent scalar
-        // containers before this lexical owner is cleaned up.  Hand the owner
-        // token to that container first; ordinary scopeExitCleanup then sees
-        // that the lexical no longer owns the socket and cannot close it.
-        // A scalar return deliberately stays on the historical path: it is
-        // not materialized here and its final ownership transfer happens in
-        // RuntimeCode's normal return coercion.
-        if (returnedLvalue instanceof RuntimeList || returnedLvalue instanceof RuntimeArray) {
+        // Keep a holder on the materialized return value before releasing
+        // the lexical's holder, even when the sub returns only one scalar.
+        if (returnedLvalue instanceof RuntimeList || returnedLvalue instanceof RuntimeArray
+                || (returnedLvalue instanceof RuntimeScalar returnedScalar
+                        && returnedScalar.type == GLOBREFERENCE
+                        && scalar != null && returnedScalar.value == scalar.value)) {
             releaseIoOwnerPreservingReturned(scalar, returnedLvalue);
         }
         scopeExitCleanup(scalar);

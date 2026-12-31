@@ -333,11 +333,12 @@ public class SubroutineParser {
         if (!subExists && !isMethod && GlobalVariable.isSubs.containsKey(fullName)) {
             subExists = true;
         }
-        // A named function's body is parsed before its final RuntimeCode is
-        // installed. Treat a call back to that same declaration as a direct
-        // subroutine call so an initial scalar argument is not mistaken for
-        // indirect-object syntax (for example, `recur $n - 1, ...`).
-        if (!isMethod && parser.compilingSubroutineBodies.contains(fullName)) {
+        // A first ordinary declaration does not make `name $object` a
+        // direct call inside its own body. A previous declaration already
+        // sets subExists above. Function::Parameters makes its named
+        // declaration available for recursive calls while parsing the body.
+        if (!isMethod && parser.compilingSubroutineBodies.contains(fullName)
+                && (parser.parsingFunctionParametersDeclaration || !"$".equals(peek(parser).text))) {
             subExists = true;
         }
         boolean prototypeWasPredeclared = prototype != null;
@@ -599,8 +600,9 @@ public class SubroutineParser {
                         // No arguments after class variable
                         arguments = new ListNode(currentIndex);
                     } else {
-                        // Parse remaining arguments
-                        arguments = consumeArgsWithPrototype(parser, "@");
+                        // Parentheses after the invocant group the first argument
+                        // expression within the indirect method's argument list.
+                        arguments = consumeArgsWithPrototype(parser, "@", false);
                     }
                     // Create method call: $classVar->method(args)
                     return makeIndirectCall(parser, classVar, subName, arguments,
@@ -998,6 +1000,15 @@ public class SubroutineParser {
                     target = parseTimeCodeRef.value;
                     preserveHashConstantCall = true;
                 }
+                boolean directConstantCall = !isMethod && arguments.elements.isEmpty()
+                        && prototype != null && (prototype.isEmpty() || "()".equals(prototype))
+                        && target instanceof RuntimeCode code
+                        && (code.isConstantCv || code.constantValue != null);
+                if (directConstantCall) {
+                    // Constants selected during parsing keep the original CV
+                    // when the mutable package slot is replaced at runtime.
+                    codeRefNode.setAnnotation("directConstantCall", true);
+                }
                 boolean knownAtParseTime = target instanceof RuntimeCode runtimeCode
                         && (runtimeCode.defined() || runtimeCode.isDeclared);
                 codeRefNode.setAnnotation("subroutineKnownAtParseTime", knownAtParseTime);
@@ -1018,7 +1029,7 @@ public class SubroutineParser {
                 if (codeRefNode.getBooleanAnnotation("directNamedCall")
                         && parseTimeCodeRef.type == RuntimeScalarType.CODE
                         && parseTimeCodeRef.value instanceof RuntimeCode parseTimeCode
-                        && parseTimeCode.defined()) {
+                        && (directConstantCall || parseTimeCode.defined())) {
                     // A generated closure may be emitted after compile-time
                     // namespace cleanup has removed this imported CV's stash
                     // entry. Keep the parse-time target owned until its
@@ -1042,11 +1053,28 @@ public class SubroutineParser {
             if (arguments.getBooleanAnnotation("prototypeUnarySlashFollows")) {
                 call.setAnnotation("prototypeUnarySlashFollows", true);
             }
+            if (!isMethod && prototype == null && arguments.getIndex() > currentIndex
+                    && endsWithCallbackLiteral(arguments)) {
+                // A terminal callback in a data literal advances Perl's
+                // caller location to the token completing the argument list.
+                call.setAnnotation("callerLineTokenOverride", arguments.getIndex());
+            }
             return call;
         } finally {
             // Restore the previous subroutine context
             parser.ctx.symbolTable.setCurrentSubroutine(previousSubroutine);
         }
+    }
+
+    private static boolean endsWithCallbackLiteral(ListNode arguments) {
+        if (arguments.elements.isEmpty()) return false;
+        List<Node> elements = switch (arguments.elements.getLast()) {
+            case ArrayLiteralNode array -> array.elements;
+            case HashLiteralNode hash -> hash.elements;
+            default -> List.of();
+        };
+        return !elements.isEmpty() && elements.getLast() instanceof SubroutineNode callback
+                && callback.name == null && !callback.useTryCatch;
     }
 
     private static void throwNumberAfterBarewordDiagnostic(Parser parser, String subName,
@@ -1619,6 +1647,7 @@ public class SubroutineParser {
         String previousSubroutine = parser.ctx.symbolTable.getCurrentSubroutine();
         boolean previousInSubroutineBody = parser.ctx.symbolTable.isInSubroutineBody();
         boolean previousFutureAsyncAwaitSub = parser.parsingFutureAsyncAwaitSub;
+        String previousForbiddenContext = parser.futureAsyncAwaitForbiddenContext;
 
         // Set the current subroutine name (use empty string for anonymous subs)
         // Use fully qualified name so ByteCodeSourceMapper records the declaration-time
@@ -1633,6 +1662,8 @@ public class SubroutineParser {
         // We are now parsing inside a subroutine body (named or anonymous)
         parser.ctx.symbolTable.setInSubroutineBody(true);
         parser.parsingFutureAsyncAwaitSub = futureAsyncAwaitSub;
+        // A nested subroutine runs outside the enclosing expression or loop.
+        parser.futureAsyncAwaitForbiddenContext = null;
         Parser.LexicalSubWarningFrame lexicalSubWarningFrame =
                 new Parser.LexicalSubWarningFrame(subName == null);
         parser.lexicalSubWarningFrames().push(lexicalSubWarningFrame);
@@ -1649,6 +1680,8 @@ public class SubroutineParser {
         int definitionFeatureFlags = parser.ctx.symbolTable.featureFlagsStack.peek();
         int definitionStrictOptions = SpecialBlockParser.runtimeStrictOptions(
                 parser.ctx.symbolTable, parser.parsingEvalString);
+
+        int definitionAutovivificationHintId = HintHashRegistry.snapshotAutovivificationHintHash();
 
         try {
             // A subroutine body is a lexical pragma scope. ParseBlock manages
@@ -1674,6 +1707,11 @@ public class SubroutineParser {
                         parser.tokens, block, sourceEndTokenIndex - 1);
             } finally {
                 HintHashRegistry.exitScope();
+            }
+            if (definitionAutovivificationHintId != 0) {
+                CompilerFlagNode definitionHints = StatementParser.callbackDefinitionFlags(
+                        parser, definitionAutovivificationHintId);
+                if (definitionHints != null) block.elements.add(0, definitionHints);
             }
             if (signature != null) {
                 boolean previousSignatureWarningState = parser.signatureArgsWarningsEnabled;
@@ -1710,9 +1748,7 @@ public class SubroutineParser {
                         lexicalSubWarningFrame.location);
             }
 
-            if (attributes != null && !attributes.isEmpty()) {
-                block.setAnnotation("subroutineSourceEndTokenIndex", sourceEndTokenIndex);
-            }
+            block.setAnnotation("subroutineSourceEndTokenIndex", sourceEndTokenIndex);
 
             // Insert signature code in the block
             if (signature != null) {
@@ -1806,6 +1842,7 @@ public class SubroutineParser {
             parser.ctx.symbolTable.setCurrentSubroutine(previousSubroutine);
             parser.ctx.symbolTable.setInSubroutineBody(previousInSubroutineBody);
             parser.parsingFutureAsyncAwaitSub = previousFutureAsyncAwaitSub;
+            parser.futureAsyncAwaitForbiddenContext = previousForbiddenContext;
             parser.parsingSignaturedSubroutine = previousParsingSignaturedSubroutine;
             parser.lexicalSubWarningFrames().remove(lexicalSubWarningFrame);
             if (subName != null) {
@@ -2462,6 +2499,10 @@ public class SubroutineParser {
             attributes.remove("lvalue");
         }
         placeholder.hasBodyDefinition |= block != null;
+        if (block != null) {
+            placeholder.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(
+                    block, parser.ctx.errorUtil);
+        }
         placeholder.prototype = prototype;
         // Preserve existing attributes from forward declarations when the new definition
         // doesn't specify attributes. In Perl, `sub PS : lvalue; sub PS { }` preserves
@@ -2508,9 +2549,11 @@ public class SubroutineParser {
         // inside an eval BLOCK can be mistaken for the enclosing block;
         // Attribute::Method then deparses its own :Method declaration back
         // into the replacement and recursively reapplies the attribute.
-        // Keep ordinary lazy CVs untouched: their runtime warning metadata is
-        // established by the normal compilation path below.
-        if (attributes != null && !attributes.isEmpty()) {
+        // Source edits need exact boundaries before an ordinary lazy CV has
+        // been invoked. String eval also needs a retained source because it
+        // has no file that B::Deparse can read later.
+        if (block != null && ((attributes != null && !attributes.isEmpty())
+                || parser.parsingEvalString || !placeholder.cvOptree.sourceEditGroups().isEmpty())) {
             attachNamedSubDeparseMetadata(placeholder, parser, block);
         }
 
@@ -3151,9 +3194,12 @@ public class SubroutineParser {
         if (parser.ctx.errorUtil == null || parser.ctx.compilerOptions == null) {
             return;
         }
-        String source = parser.ctx.compilerOptions.deparseSourceCode != null
-                ? parser.ctx.compilerOptions.deparseSourceCode
-                : parser.ctx.compilerOptions.code;
+        String source = parser.parsingEvalString ? parser.ctx.errorUtil.getRawSourceText() : null;
+        if (source == null) {
+            source = parser.ctx.compilerOptions.deparseSourceCode != null
+                    ? parser.ctx.compilerOptions.deparseSourceCode
+                    : parser.ctx.compilerOptions.code;
+        }
         if (source == null || source.isEmpty()) {
             return;
         }

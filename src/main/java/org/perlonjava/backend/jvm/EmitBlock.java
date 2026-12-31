@@ -11,7 +11,6 @@ import org.perlonjava.frontend.analysis.RegexUsageDetector;
 import org.perlonjava.frontend.analysis.DoBlockResultAnalysis;
 import org.perlonjava.frontend.analysis.LocalScopeOrder;
 import org.perlonjava.frontend.astnode.*;
-import org.perlonjava.runtime.perlmodule.Warnings;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
 
 import java.util.ArrayList;
@@ -631,20 +630,11 @@ public class EmitBlock {
             collectStateDeclSigilNodes(element, stateDeclSigilNodes);
         }
         if (!stateDeclSigilNodes.isEmpty()) {
-            // Suppress "masks earlier declaration" warning during hoisting AND mark
-            // the original nodes so they won't re-warn when processed later.
-            boolean isWarningEnabled = Warnings.warningManager.isWarningEnabled("redefine");
-            if (isWarningEnabled) {
-                Warnings.warningManager.setWarningState("redefine", false);
-            }
             for (OperatorNode sigilNode : stateDeclSigilNodes) {
                 new OperatorNode("state", sigilNode, sigilNode.tokenIndex)
                         .accept(voidVisitor);
                 // Mark the original sigil node so the real declaration suppresses its warning
                 sigilNode.setAnnotation("hoistedState", true);
-            }
-            if (isWarningEnabled) {
-                Warnings.warningManager.setWarningState("redefine", true);
             }
         }
 
@@ -706,7 +696,7 @@ public class EmitBlock {
         // Setup 'local' environment if needed
         Local.localRecord localRecord = node.getBooleanAnnotation("regexCallbackBody")
                 ? new Local.localRecord(false, -1)
-                : Local.localSetup(emitterVisitor.ctx, node, mv, true);
+                : Local.localSetup(emitterVisitor.ctx, node, mv, false);
 
         int regexStateLocal = -1;
         if (!node.getBooleanAnnotation("blockIsSubroutine")
@@ -726,6 +716,7 @@ public class EmitBlock {
         // Restore 'local' environment if 'redo' was called
         Local.localTeardown(localRecord, mv,
                 emitterVisitor.ctx.javaClassInfo.jvmFrameStateSlot);
+        if (localRecord.trackScope()) Local.pushScopeMarker(emitterVisitor.ctx, mv);
 
         boolean switchContinueTarget = node.getBooleanAnnotation("switchContinueTarget");
         if (node.isLoop || switchContinueTarget) {
@@ -861,12 +852,14 @@ public class EmitBlock {
                         element.accept(emitterVisitor.with(context));
                         mv.visitVarInsn(Opcodes.ASTORE, resultReg);
                     } else if (emitterVisitor.ctx.contextType == RuntimeContextType.RUNTIME
+                            && !emitterVisitor.ctx.javaClassInfo.isMapGrepBlock
                             && (node.getBooleanAnnotation("isFileLevelBlock") || node.getBooleanAnnotation("blockIsSubroutine"))
                             && element instanceof For3Node for3
                             && for3.isSimpleBlock
                             && for3.labelName == null) {
                         // Bare block (no label) as last statement in file-level RUNTIME context
                         // or inside a subroutine. This handles do "file", require, and sub { { 99 } }.
+                        // Map/grep pseudo-subroutines use the operator's callback context.
                         // An lvalue sub must preserve its assignment-target context through
                         // the nested bare block instead of reducing an array result to scalar.
                         int blockContext = emitterVisitor.ctx.javaClassInfo.isLvalueSubroutine

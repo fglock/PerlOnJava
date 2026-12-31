@@ -37,15 +37,17 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class BytecodeCompiler implements Visitor {
     // Round 31: Replace 15-condition OR chain in emit() with a single array lookup.
-    // Covers every opcode that sets usesLocalization. Max opcode value is 554 (LOCAL_SCALAR_DYNAMIC).
+    // Covers every opcode that sets usesLocalization.
     private static final boolean[] IS_LOCAL_OPCODE;
     static {
-        IS_LOCAL_OPCODE = new boolean[600];
+        IS_LOCAL_OPCODE = new boolean[Opcodes.LOCAL_GLOB_REF_INITIALIZED + 1];
         IS_LOCAL_OPCODE[Opcodes.LOCAL_SCALAR]            = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_ARRAY]             = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_HASH]              = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_GLOB]              = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_GLOB_REF]          = true;
+        IS_LOCAL_OPCODE[Opcodes.LOCAL_GLOB_INITIALIZED]  = true;
+        IS_LOCAL_OPCODE[Opcodes.LOCAL_GLOB_REF_INITIALIZED] = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_SCALAR_DYNAMIC]    = true;
         IS_LOCAL_OPCODE[Opcodes.PUSH_LOCAL_VARIABLE]     = true;
         IS_LOCAL_OPCODE[Opcodes.LOCAL_SCALAR_SAVE_LEVEL] = true;
@@ -607,6 +609,7 @@ public class BytecodeCompiler implements Visitor {
     boolean isInsideForeach() { return foreachCompileDepth > 0; }
     // Token index tracking for error reporting
     private final TreeMap<Integer, Integer> pcToTokenIndex = new TreeMap<>();
+    private final Map<Integer, Integer> callOperationTokens = new HashMap<>();
     int currentTokenIndex = -1;  // Track current token for error reporting
     // Perl attributes calls inside boolean short-circuit expressions to the
     // outermost expression's first line.
@@ -654,6 +657,7 @@ public class BytecodeCompiler implements Visitor {
      */
     private int localHashLvalueCompileDepth = 0;
     private int suppressLocalHashFetchForLocal = 0;
+    private boolean compilingListAssignmentTarget;
     private boolean arraySliceLvalueCompile;
     private boolean arraySliceCallArgumentCompile;
 
@@ -1644,13 +1648,11 @@ public class BytecodeCompiler implements Visitor {
         // This mirrors the allowIfAlreadyExists logic in EmitVariable.java
         String normalizedName = NameNormalizer.normalizeVariableName(bareVarName, getCurrentPackage());
         boolean allowIfAlreadyExists = sigil.equals("$") && GlobalVariable.existsGlobalVariable(normalizedName);
-        if (sigil.equals("@") && (GlobalVariable.existsGlobalArray(normalizedName)
-                || GlobalVariable.isDeclaredGlobalArray(normalizedName))) {
+        if (sigil.equals("@") && GlobalVariable.isAccessibleGlobalArrayUnderStrictVars(normalizedName)) {
             allowIfAlreadyExists = true;
         }
         if (sigil.equals("%") && !normalizedName.endsWith("::")
-                && (GlobalVariable.existsGlobalHash(normalizedName)
-                    || GlobalVariable.isDeclaredGlobalHash(normalizedName))) {
+                && GlobalVariable.isAccessibleGlobalHashUnderStrictVars(normalizedName)) {
             allowIfAlreadyExists = true;
         }
 
@@ -1961,6 +1963,8 @@ public class BytecodeCompiler implements Visitor {
                 evalSitePragmaFlags.isEmpty() ? null : evalSitePragmaFlags,
                 warningBitsString
         );
+        code.callOperationTokens = Map.copyOf(callOperationTokens);
+        code.isSubroutineBody = isSubroutineBody;
         Map<Integer, java.util.List<String>> lexicalNames = new LinkedHashMap<>();
         for (Map.Entry<Integer, java.util.LinkedHashSet<String>> entry
                 : myScalarNamesByRegister.entrySet()) {
@@ -2248,6 +2252,8 @@ public class BytecodeCompiler implements Visitor {
         // This matches the JVM compiler's Local.localSetup/localTeardown pattern.
         int localLevelReg = -1;
         boolean needsLocalRestore = false;
+        boolean trackScope = !node.getBooleanAnnotation("regexCallbackBody")
+                && DynamicVariableManager.tracksScopeContexts();
         if (!node.getBooleanAnnotation("blockIsSubroutine")) {
             // Check for scoped package: package Foo { ... }
             boolean hasScopedPackage = !node.elements.isEmpty()
@@ -2269,7 +2275,7 @@ public class BytecodeCompiler implements Visitor {
             }
             // Check for both local operators and defer statements - both need scope cleanup
             boolean hasLocalOrDefer = evalStringHasLocalOrDefer && FindDeclarationVisitor.containsLocalOrDefer(node);
-            if (hasScopedPackage || hasNonScopedPackage || hasLocalOrDefer) {
+            if (trackScope || hasScopedPackage || hasNonScopedPackage || hasLocalOrDefer) {
                 needsLocalRestore = true;
                 localLevelReg = allocateRegister();
                 emit(Opcodes.GET_LOCAL_LEVEL);
@@ -2285,6 +2291,11 @@ public class BytecodeCompiler implements Visitor {
                     emit(pkgIdx);
                 }
             }
+        }
+
+        if (trackScope) {
+            emit(Opcodes.PUSH_SCOPE_MARKER);
+            usesLocalization = true;
         }
 
         pushGotoLabelScope(node);
@@ -3474,10 +3485,12 @@ public class BytecodeCompiler implements Visitor {
             emitReg(keyReg);
         }
 
-        // local @hash{...} needs key-aware proxies so dynamic restore can
-        // re-resolve entries after hash mutation and remove newly-created keys.
+        // Mixed list assignments need key-aware slice entries even when the
+        // keys are absent initially. The value slice would detach those cells.
+        boolean assignmentSlice = compilingListAssignmentTarget
+                && currentCallContext == RuntimeContextType.LVALUE_LIST;
         int rdSlice = allocateRegister();
-        emit(shouldEmitHashSliceForLocal()
+        emit(assignmentSlice || shouldEmitHashSliceForLocal()
                 ? Opcodes.HASH_SLICE_FOR_LOCAL
                 : Opcodes.HASH_SLICE);
         emitReg(rdSlice);
@@ -5033,11 +5046,10 @@ public class BytecodeCompiler implements Visitor {
 
                                 emit(Opcodes.REGISTER_MY_VAR);
                                 emitReg(reg);
-                                // Signature parameters skip EMIT_LEXICAL_ALIAS
-                                // because they bind fresh value cells. Bind all
-                                // sigils here so slurpy array/hash pads acquire
-                                // their ACTIVE_LEXICAL owner after registration.
-                                emitActiveLexicalBinding(reg, varName);
+                                // This path allocated the array or hash above.
+                                // Preserve that declaration's provenance without
+                                // consulting the alias resolver used by single my.
+                                emitActiveLexicalBinding(reg, varName, !"$".equals(sigil));
 
                                 // Runtime attribute dispatch for list variable declarations.
                                 // Attributes are stored on the parent my/state node, propagate to each element.
@@ -7041,7 +7053,8 @@ public class BytecodeCompiler implements Visitor {
                                                     : emissionTimeCallRef != null
                                                             ? emissionTimeCallRef
                                             : GlobalVariable.getGlobalCodeRefForFreshLookup(subName);
-                    boolean compileTimePinned = parseTimeCallRef != null
+                    boolean compileTimePinned = node.getBooleanAnnotation("directConstantCall")
+                            || parseTimeCallRef != null
                             && RuntimeCode.isCodeDefined(parseTimeCallRef)
                             && emissionTimeCallRef != parseTimeCallRef;
                     boolean retainTargetIfDeletedBeforeCallsiteInstall =
@@ -7351,6 +7364,7 @@ public class BytecodeCompiler implements Visitor {
             emit(isStrictRefsEnabled() ? 1 : 0);
             emit(node.getBooleanAnnotation("autovivificationHashSliceUndefinedRead") ? 1 : 0);
         } else if (isStrictRefsEnabled() && (node.getBooleanAnnotation("callArgumentHashDereference")
+                || node.getBooleanAnnotation("keysBooleanHashDereference")
                 || isLvalueSubroutineResultContext()
                 || currentCallContext == RuntimeContextType.LVALUE
                 || currentCallContext == RuntimeContextType.LVALUE_LIST)) {
@@ -7377,7 +7391,11 @@ public class BytecodeCompiler implements Visitor {
     }
 
     void emitActiveLexicalBinding(int register, String variableName) {
-        emit(Opcodes.BIND_ACTIVE_LEXICAL);
+        emitActiveLexicalBinding(register, variableName, false);
+    }
+
+    private void emitActiveLexicalBinding(int register, String variableName, boolean freshAggregate) {
+        emit(freshAggregate ? Opcodes.BIND_FRESH_AGGREGATE_LEXICAL : Opcodes.BIND_ACTIVE_LEXICAL);
         emitReg(register);
         emit(addToStringPool(variableName));
     }
@@ -7795,8 +7813,22 @@ public class BytecodeCompiler implements Visitor {
         emitRaw(opcode);
     }
 
+    void recordCallOperationToken(int operationToken) {
+        if (operationToken >= 0) callOperationTokens.put(bytecodeSize, operationToken);
+    }
+
     void emit(int value) {
         emitRaw(value);
+    }
+
+    void compileListAssignmentTarget(ListNode target) {
+        boolean saved = compilingListAssignmentTarget;
+        compilingListAssignmentTarget = true;
+        try {
+            compileNode(target, -1, RuntimeContextType.LVALUE_LIST);
+        } finally {
+            compilingListAssignmentTarget = saved;
+        }
     }
 
     /** Call around compiling the operand of {@code local} when it may be a hash element lvalue. */
@@ -8093,12 +8125,13 @@ public class BytecodeCompiler implements Visitor {
             packedRegistry.put(closureVarNames.get(i), 3 + i);
         }
 
+        Map<String, String> capturedDeclarations = collectVariableDeclarations(closureVarNames);
         BytecodeCompiler subCompiler = new BytecodeCompiler(
                 this.sourceName,
                 node.getIndex(),
                 this.errorUtil,
                 packedRegistry,
-                collectVariableDeclarations(closureVarNames),
+                capturedDeclarations,
                 collectOurVariablePackages(closureVarNames)
         );
         if (this.gotoLabelsInsideDefer != null && !this.gotoLabelsInsideDefer.isEmpty()) {
@@ -8127,6 +8160,8 @@ public class BytecodeCompiler implements Visitor {
         // Step 3: Compile the subroutine body. Captured variables resolve directly
         // through the packed registers instead of a copied synthetic global cell.
         InterpretedCode subCode = subCompiler.compile(node.block);
+        subCode.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(
+                node.block, errorUtil, capturedDeclarations.keySet());
         subCode.lexicalHints = definitionLexicalHints;
         subCode.futureAsyncAwaitSub = node.getBooleanAnnotation("futureAsyncAwaitSub");
         subCode.futureAsyncAwaitFutureClass =
@@ -8228,12 +8263,13 @@ public class BytecodeCompiler implements Visitor {
             parentRegistry.put(closureVarNames.get(i), 3 + i);
         }
 
+        Map<String, String> capturedDeclarations = collectVariableDeclarations(closureVarNames);
         BytecodeCompiler subCompiler = new BytecodeCompiler(
                 this.sourceName,
                 node.getIndex(),
                 this.errorUtil,
                 parentRegistry,  // Pass parent variable registry for nested closure support
-                collectVariableDeclarations(closureVarNames),
+                capturedDeclarations,
                 collectOurVariablePackages(closureVarNames)
         );
         // The parentRegistry constructor sets isEvalString=true (for eval STRING closures),
@@ -8270,6 +8306,8 @@ public class BytecodeCompiler implements Visitor {
         // Step 4: Compile the subroutine body
         // Sub-compiler will use parentRegistry to resolve captured variables
         InterpretedCode subCode = subCompiler.compile(node.block);
+        subCode.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(
+                node.block, errorUtil, capturedDeclarations.keySet());
         // A compiled anonymous sub has a body just like a named definition.
         // Keep this distinct from unresolved named forward declarations: B::CV
         // uses the flag to decide whether START is available.
@@ -10686,6 +10724,15 @@ public class BytecodeCompiler implements Visitor {
     @Override
     public void visit(ListNode node) {
         // Handle ListNode - represents (expr1, expr2, ...) in Perl
+
+        if (node.getBooleanAnnotation("statementSequence")) {
+            for (int i = 0; i < node.elements.size() - 1; i++) {
+                compileNode(node.elements.get(i), -1, RuntimeContextType.VOID);
+                emit(Opcodes.MORTAL_STATEMENT_FLUSH);
+            }
+            compileNode(node.elements.getLast(), -1, currentCallContext);
+            return;
+        }
 
         // Fast path: empty list
         if (node.elements.isEmpty()) {

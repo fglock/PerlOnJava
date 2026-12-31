@@ -1,5 +1,6 @@
 package org.perlonjava.runtime.perlmodule.storable;
 
+import org.perlonjava.runtime.operators.ReferenceOperators;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.WeakRefRegistry;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalarType;
@@ -66,42 +67,39 @@ public final class Refs {
      * itself.
      */
     public static RuntimeScalar readRef(StorableReader r, StorableContext c) {
-        // Drain any incoming bare-container flag from a previous
-        // sibling opcode: it's not meaningful for our own decision
-        // (which is driven by what our BODY produces) but must not
-        // leak into the dispatch below.
-        c.takeBareContainerFlag();
-        RuntimeScalar refScalar = new RuntimeScalar();
-        c.recordSeen(refScalar);
-        RuntimeScalar referent = r.dispatch(c);
-        boolean bodyWasBare = c.takeBareContainerFlag();
-        installReferent(refScalar, referent, bodyWasBare);
-        // We produced a real ref-level value: do NOT mark bare for
-        // our caller.
-        return refScalar;
+        return readRef(r, c, null, false);
     }
 
-    /**
-     * SX_WEAKREF body: same as {@link #readRef} but the produced
-     * reference is weakened. See {@code retrieve_weakref}
-     * (Storable.xs L5389).
-     */
+    /** SX_WEAKREF body: read a reference and weaken its payload. */
     public static RuntimeScalar readWeakRef(StorableReader r, StorableContext c) {
+        return readRef(r, c, null, true);
+    }
+
+    static RuntimeScalar readRef(StorableReader r, StorableContext c, String classname, boolean weak) {
+        // A bare-container flag from a previous sibling must not influence
+        // the reconstruction of this reference.
         c.takeBareContainerFlag();
-        RuntimeScalar refScalar = new RuntimeScalar();
-        c.recordSeen(refScalar);
+        RuntimeScalar slot = new RuntimeScalar();
+        RuntimeScalar result = classname == null ? slot : slot.createReference();
+        // An SX_OBJECT can reach this slot from within its payload. Register
+        // its final reference shape before recursing.
+        c.recordSeen(result);
         RuntimeScalar referent = r.dispatch(c);
-        boolean bodyWasBare = c.takeBareContainerFlag();
-        installReferent(refScalar, referent, bodyWasBare);
-        try {
-            WeakRefRegistry.weaken(refScalar);
-        } catch (RuntimeException ignored) {
-            // TODO: weaken() may throw if refScalar isn't a recognised
-            // reference type after installReferent. Returning a strong
-            // ref is acceptable per the agent brief; differential tests
-            // should still see equal *values*.
+        installReferent(slot, referent, c.takeBareContainerFlag());
+        if (weak) {
+            try {
+                WeakRefRegistry.weaken(slot);
+            } catch (RuntimeException ignored) {
+                // Keep a strong reference if the decoded type cannot be weakened.
+            }
         }
-        return refScalar;
+        if (classname != null) {
+            ReferenceOperators.bless(result, new RuntimeScalar(classname));
+            // The outer reference is how we represent the bare blessed
+            // scalar slot. A surrounding SX_REF must reuse that reference.
+            c.markBareContainer();
+        }
+        return result;
     }
 
     /**

@@ -27,7 +27,6 @@ import java.util.TreeMap;
  * - InterpretedCode overrides apply() to dispatch to BytecodeInterpreter
  */
 public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
-    private static final int DEPARSE_SOURCE_TEXT_LIMIT = 64 * 1024;
 
     // Bytecode and metadata
     public final int[] bytecode;           // Instruction stream (opcodes + operands as ints)
@@ -121,6 +120,8 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
     public final int sourceLine;           // Source line number
     public final TreeMap<Integer, Integer> pcToTokenIndex;  // Map bytecode PC to tokenIndex for error reporting (TreeMap for floorEntry lookup)
     public final ErrorMessageUtil errorUtil; // For converting token index to line numbers
+    Map<Integer, Integer> callOperationTokens = Map.of();
+    public boolean isSubroutineBody;
 
     // BitSet of register indices that are actual "my" variables (not temporaries).
     // Computed from scope-exit cleanup opcodes in the bytecode.
@@ -311,29 +312,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
     }
 
     private static String sourceTextFromErrorUtil(ErrorMessageUtil errorUtil) {
-        if (errorUtil == null) {
-            return null;
-        }
-        // Fast path: eval strings store the raw source directly to avoid token reconstruction.
-        String raw = errorUtil.getRawSourceText();
-        if (raw != null) {
-            return raw.length() <= DEPARSE_SOURCE_TEXT_LIMIT ? raw : null;
-        }
-        String[] lines = errorUtil.extractSourceLines();
-        if (lines == null || lines.length <= 1) {
-            return null;
-        }
-        StringBuilder source = new StringBuilder();
-        for (int i = 1; i < lines.length; i++) {
-            if (i > 1) {
-                source.append('\n');
-            }
-            source.append(lines[i]);
-            if (source.length() > DEPARSE_SOURCE_TEXT_LIMIT) {
-                return null;
-            }
-        }
-        return source.toString();
+        return errorUtil == null ? null : errorUtil.getDeparseSourceText();
     }
 
     private static boolean shouldKeepRuntimeDeparseSource(String sourceName) {
@@ -461,6 +440,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         else RuntimeCode.pushArgs(args);
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
+        RuntimeCode.pushInheritedOrMethodHasArgs();
         // Like JVM-created sub calls, readline's delayed diagnostic context is
         // scoped to the current Perl call. A helper that reads a file must not
         // decorate a later error after returning to its caller.
@@ -589,6 +569,7 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         else RuntimeCode.pushArgs(args);
         RuntimeCode.pushCallContext(callContext);
         RuntimeCode.pushActiveCode(this);
+        RuntimeCode.pushHasArgs(true);
         RuntimeIO.ReadlineDiagnosticContext callerReadlineContext =
                 RuntimeIO.captureReadlineDiagnosticContext();
         try {
@@ -748,6 +729,9 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         copy.deparseSourceEnd = this.deparseSourceEnd;
         copy.lexicalVariableNames = this.lexicalVariableNames == null
                 ? null : new java.util.LinkedHashSet<>(this.lexicalVariableNames);
+        copy.cvOptree = this.cvOptree;
+        copy.callOperationTokens = this.callOperationTokens;
+        copy.isSubroutineBody = this.isSubroutineBody;
         copy.lexicalAliases = this.lexicalAliases == null
                 ? null : new java.util.HashMap<>(this.lexicalAliases);
         if (capturedVars != null) {

@@ -138,6 +138,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
     // its slots.  NAME/PACKAGE keep reporting the destination's own symbol,
     // while ordinary stringification reports the assigned source GV.
     private String stringificationName;
+    private String savedAggregateLookupName;
     public RuntimeScalar IO;
     // Keep an anonymous source glob alive when its IO slot is assigned into a
     // named glob (for example local *STDIN = $tempfile).  The named glob owns
@@ -150,10 +151,14 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
     private RuntimeScalar localizedOriginalIO;
     // Local scalar slot for anonymous globs (when globName is null)
     RuntimeScalar scalarSlot;
+    private PerlOwnerSlot generatedScalarSlotOwner;
     // Local array slot for anonymous globs (when globName is null)
     RuntimeArray arraySlot;
+    private PerlOwnerSlot generatedArraySlotOwner;
     // Local hash slot for anonymous globs (when globName is null)
     RuntimeHash hashSlot;
+    // Private storage used by arrow hash dereference on a localized GV.
+    private RuntimeHash arrowHashSlot;
     // Local code slot for detached globs (from stash delete)
     public RuntimeScalar codeSlot;
     // True for named glob values copied into scalars.  Perl keeps such GV
@@ -262,6 +267,9 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         copy.stringificationName = this.stringificationName;
         copy.symbolGensym = this.symbolGensym;
         copy.slotSnapshot = true;
+        copy.arrowHashSlot = this.arrowHashSlot;
+        copy.savedAggregateLookupName = this.savedAggregateLookupName;
+        String aggregateName = aggregateLookupName();
         copy.replaceIOScalar(this.IO);  // Share the current IO reference
         if (this.namespaceMove != null) {
             copy.retainDetachedNamespaceComponents(this.namespaceMove);
@@ -288,24 +296,28 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         }
         if (symbolGensym) {
             copy.arraySlot = this.arraySlot;
-        } else if (GlobalVariable.existsGlobalArray(this.globName)) {
-            copy.arraySlot = GlobalVariable.getGlobalArray(this.globName);
+        } else if (GlobalVariable.existsGlobalArray(aggregateName)) {
+            copy.arraySlot = GlobalVariable.getGlobalArray(aggregateName);
         }
         if (this.hashSlot != null) {
             copy.hashSlot = this.hashSlot;
-            if (!GlobalVariable.existsGlobalHash(this.globName)
+            if (!GlobalVariable.existsGlobalHash(aggregateName)
                     && GlobalVariable.peekGlobalIO(this.globName) == this) {
                 copy.hashSlotAliasesNamedGlob = true;
             }
         } else if (symbolGensym) {
             copy.hashSlot = this.hashSlot;
-        } else if (GlobalVariable.existsGlobalHash(this.globName) || isStashGlobName(this.globName)) {
-            copy.hashSlot = GlobalVariable.getGlobalHash(this.globName);
+        } else if (GlobalVariable.existsGlobalHash(aggregateName) || isStashGlobName(aggregateName)) {
+            copy.hashSlot = GlobalVariable.getGlobalHash(aggregateName);
         } else if (GlobalVariable.peekGlobalIO(this.globName) == this) {
             copy.hashSlotAliasesNamedGlob = true;
         }
         copy.retainDetachedComponentOwners();
         return copy;
+    }
+
+    private String aggregateLookupName() {
+        return savedAggregateLookupName == null ? globName : savedAggregateLookupName;
     }
 
     /** True when this glob was copied as a snapshot rather than used as a live handle. */
@@ -339,10 +351,67 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         return glob;
     }
 
+    private void setGeneratedArraySlot(RuntimeArray array) {
+        RuntimeArray previous = arraySlot;
+        if (previous == array) return;
+        arraySlot = array;
+        if (array != null) {
+            if (generatedArraySlotOwner == null) {
+                generatedArraySlotOwner = new PerlOwnerSlot(PerlOwnerSlot.Kind.GLOB_COMPONENT_SLOT);
+            }
+            generatedArraySlotOwner.acquireGlobComponentIdentity(this, array, true);
+        } else if (generatedArraySlotOwner != null) {
+            PerlOwnerSlot owner = generatedArraySlotOwner;
+            generatedArraySlotOwner = null;
+            owner.release();
+        }
+        if (previous != null && !previous.isPerlDestroyed() && !previous.hasCurrentPerlStorageOwner()) {
+            MortalList.pushMark();
+            try {
+                MortalList.scopeExitCleanupArray(previous);
+            } finally {
+                MortalList.popAndFlush();
+            }
+        }
+    }
+
+    private void setGeneratedScalarSlot(RuntimeScalar scalar) {
+        RuntimeScalar previous = scalarSlot;
+        if (previous == scalar && (scalar == null || generatedScalarSlotOwner != null)) return;
+        scalarSlot = scalar;
+        if (scalar != null) {
+            if (generatedScalarSlotOwner == null) {
+                generatedScalarSlotOwner = new PerlOwnerSlot(PerlOwnerSlot.Kind.GLOB_COMPONENT_SLOT);
+            }
+            generatedScalarSlotOwner.acquireGlobComponentIdentity(this, scalar, true);
+            scalar.refreshUntrackedReferenceOwner();
+        } else if (generatedScalarSlotOwner != null) {
+            PerlOwnerSlot owner = generatedScalarSlotOwner;
+            generatedScalarSlotOwner = null;
+            owner.release();
+        }
+        if (previous != null && previous != scalar) {
+            previous.refreshUntrackedReferenceOwner();
+            if (!previous.hasPerlStrongOwnerIdentity() && !MyVarCleanupStack.isRegistered(previous)) {
+                RuntimeScalar.scopeExitCleanup(previous);
+            }
+        }
+    }
+
+    boolean hasGeneratedComponentSlotOwner() {
+        return generatedArraySlotOwner != null || generatedScalarSlotOwner != null;
+    }
+
+    void releaseGeneratedSlots() {
+        if (generatedArraySlotOwner != null) setGeneratedArraySlot(null);
+        if (generatedScalarSlotOwner != null) setGeneratedScalarSlot(null);
+    }
+
     private void retainDetachedComponentOwners() {
         retainDetachedComponentOwner(scalarSlot);
         retainDetachedComponentOwner(arraySlot);
         retainDetachedComponentOwner(hashSlot);
+        retainDetachedComponentOwner(arrowHashSlot);
         retainDetachedComponentOwner(codeSlot);
         if (IO != null && IO != this) retainDetachedComponentOwner(IO);
     }
@@ -366,7 +435,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
     private void retainDetachedComponentOwner(RuntimeBase component) {
         if (component == null) return;
         PerlOwnerSlot ownerSlot = new PerlOwnerSlot(PerlOwnerSlot.Kind.GLOB_COMPONENT_SLOT);
-        ownerSlot.acquireGlobComponentIdentity(this, component);
+        ownerSlot.acquireGlobComponentIdentity(this, component, symbolGensym && component == arraySlot);
         if (detachedComponentOwnerSlots == null) detachedComponentOwnerSlots = new java.util.ArrayList<>();
         detachedComponentOwnerSlots.add(ownerSlot);
     }
@@ -692,7 +761,9 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
             this.hashSlot = hash;
             return value;
         }
-        markGlobAsAssigned();
+        boolean generatedArraySlot = symbolGensym && value.type == ARRAYREFERENCE;
+        boolean generatedScalarAlias = symbolGensym && value.type == REFERENCE;
+        if (!generatedArraySlot && !generatedScalarAlias) markGlobAsAssigned();
 
         switch (value.type) {
             case TIED_SCALAR:
@@ -996,6 +1067,10 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                 // `*foo = \@bar` creates an alias - both names refer to the same array
                 // Also update all glob aliases
                 if (value.value instanceof RuntimeArray arr) {
+                    if (generatedArraySlot) {
+                        setGeneratedArraySlot(arr);
+                        return value;
+                    }
                     GlobalVariable.markPackageGlobalRoot(arr);
                     for (String aliasedName : GlobalVariable.getGlobAliasGroup(this.globName)) {
                         GlobalVariable.globalArrays.put(aliasedName, arr);
@@ -1065,12 +1140,16 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                         && ClassRegistry.isClass(NameNormalizer.getBlessStr(blessId))) {
                     throw new PerlCompilerException("Can't assign reference to OBJECT into a GLOB");
                 }
-                if (value.value instanceof RuntimeScalar) {
+                if (value.value instanceof RuntimeScalar scalar) {
+                    if (symbolGensym) {
+                        setGeneratedScalarSlot(scalar);
+                        return value;
+                    }
                     // Update all glob aliases so that earlier `*A = *B`
                     // (which makes A and B share their SCALAR slot) keeps both
                     // names pointing at the new aliased scalar after `*A = \$x`.
                     for (String aliasedName : GlobalVariable.getGlobAliasGroup(this.globName)) {
-                        GlobalVariable.aliasGlobalScalarSlot(aliasedName, (RuntimeScalar) value.value);
+                        GlobalVariable.aliasGlobalScalarSlot(aliasedName, scalar);
                     }
                     // Perl imports the slot (for strict vars) only when the assignment comes
                     // from another package, e.g. Exporter's `*{"caller::NAME"} = \$x`.
@@ -1644,42 +1723,35 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                         yield currentArgs.createReference();
                     }
                 }
-                // For anonymous globs (null globName), use local arraySlot
-                if (this.globName == null || this.symbolGensym) {
-                    if (this.arraySlot == null) {
-                        this.arraySlot = new RuntimeArray();
-                    }
-                    yield this.arraySlot.createReference();
-                }
-                if (this.slotSnapshot) {
+                // Slot queries do not create storage on anonymous or detached globs.
+                if (this.globName == null || this.symbolGensym || this.slotSnapshot) {
                     yield this.arraySlot != null
                             ? this.arraySlot.createReference()
                             : new RuntimeScalar();
                 }
                 // Only return reference if array exists (has elements or was explicitly created)
-                if (GlobalVariable.existsGlobalArray(this.globName)) {
-                    yield GlobalVariable.getGlobalArray(this.globName).createReference();
+                String aggregateName = aggregateLookupName();
+                if (GlobalVariable.existsGlobalArray(aggregateName)) {
+                    yield GlobalVariable.getGlobalArray(aggregateName).createReference();
                 }
                 yield new RuntimeScalar(); // Return undef if array doesn't exist
             }
             case "HASH" -> {
-                // For *glob{HASH} (glob slot access), always use the global hash.
-                // The local hashSlot is only for *glob->{key} (arrow hash deref via getGlobHash()).
+                // The private arrow-dereference hash is not this GV's HASH slot.
                 if (this.globName == null || this.symbolGensym) {
-                    // Anonymous globs use local hashSlot since they have no global name
-                    if (this.hashSlot == null) {
-                        this.hashSlot = new RuntimeHash();
-                    }
-                    yield this.hashSlot.createReference();
+                    yield this.hashSlot != null
+                            ? this.hashSlot.createReference()
+                            : new RuntimeScalar();
                 }
+                String aggregateName = aggregateLookupName();
                 if (this.slotSnapshot) {
                     if (this.hashSlotAliasesNamedGlob
-                            && !GlobalVariable.existsGlobalHash(this.globName)) {
+                            && !GlobalVariable.existsGlobalHash(aggregateName)) {
                         yield new RuntimeScalar();
                     }
                     if (this.hashSlot == null && this.hashSlotAliasesNamedGlob
-                            && GlobalVariable.existsGlobalHash(this.globName)) {
-                        this.hashSlot = GlobalVariable.getGlobalHash(this.globName);
+                            && GlobalVariable.existsGlobalHash(aggregateName)) {
+                        this.hashSlot = GlobalVariable.getGlobalHash(aggregateName);
                     }
                     yield this.hashSlot != null
                             ? this.hashSlot.createReference()
@@ -1693,12 +1765,15 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                     yield GlobalVariable.getGlobalHash(this.globName).createReference();
                 }
                 // Only return reference if hash exists (has elements or was explicitly created)
-                if (GlobalVariable.existsGlobalHash(this.globName)) {
-                    yield GlobalVariable.getGlobalHash(this.globName).createReference();
+                if (GlobalVariable.existsGlobalHash(aggregateName)) {
+                    yield GlobalVariable.getGlobalHash(aggregateName).createReference();
                 }
                 yield new RuntimeScalar(); // Return undef if hash doesn't exist
             }
-            case "FORMAT" -> GlobalVariable.getGlobalFormatRef(this.globName);
+            case "FORMAT" -> {
+                RuntimeFormat format = GlobalVariable.globalFormatRefs.get(this.globName);
+                yield format != null && format.isFormatDefined() ? format : new RuntimeScalar();
+            }
             case "GLOB" -> {
                 // *glob{GLOB} returns a reference to the glob itself (\*glob)
                 // LOAD_GLOB may have supplied a detached snapshot for IO
@@ -1731,15 +1806,16 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
 
     /**
      * Get the hash slot for this glob.
-     * Prefers the local hashSlot if it has been set (for detached copies and anonymous globs).
-     * For named globs without a local hashSlot, retrieves from GlobalVariable.
+     * Uses private arrow storage on localized globs, then checks detached
+     * slots and the named hash table.
      */
     public RuntimeHash getGlobHash() {
+        if (this.arrowHashSlot != null) return this.arrowHashSlot;
         if (this.slotSnapshot || this.symbolGensym) {
             if (this.hashSlot == null) {
                 this.hashSlot = !this.symbolGensym
                         && this.hashSlotAliasesNamedGlob && this.globName != null
-                        ? GlobalVariable.getGlobalHash(this.globName)
+                        ? GlobalVariable.getGlobalHash(aggregateLookupName())
                         : new RuntimeHash();
             }
             return this.hashSlot;
@@ -1764,7 +1840,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
                     : this.globName;
             return GlobalVariable.getGlobalHash(stashKey);
         }
-        return GlobalVariable.getGlobalHash(this.globName);
+        return GlobalVariable.getGlobalHash(aggregateLookupName());
     }
 
     /**
@@ -1779,7 +1855,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
             }
             return this.arraySlot;
         }
-        return GlobalVariable.getGlobalArray(this.globName);
+        return GlobalVariable.getGlobalArray(aggregateLookupName());
     }
 
     public RuntimeGlob setIO(RuntimeScalar io) {
@@ -2146,6 +2222,7 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
      * @return The current RuntimeGlob instance after undefining its elements.
      */
     public RuntimeGlob undefine() {
+        releaseGeneratedSlots();
         if (namespaceMove != null) {
             releaseDetachedComponentsIfUnowned();
             return this;
@@ -2298,11 +2375,35 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
 
     @Override
     public void dynamicSaveState() {
+        dynamicSaveState(null);
+    }
+
+    private static boolean initializesSingleSlot(RuntimeScalar initializer) {
+        if (initializer == null) return false;
+        return switch (initializer.type) {
+            case ARRAYREFERENCE, HASHREFERENCE, CODE, FORMAT -> true;
+            case GLOBREFERENCE -> initializer.value instanceof RuntimeIO;
+            case REFERENCE -> !(initializer.value instanceof RuntimeScalar scalar && scalar.type == GLOB);
+            default -> false;
+        };
+    }
+
+    void dynamicSaveState(RuntimeScalar initializer) {
+        boolean preserveAggregateSiblings = initializesSingleSlot(initializer);
         // A whole-glob alias names the GV identity current at assignment
         // time. Preserve aliases that target this canonical name before the
         // localized binding is replaced with a temporary glob.
-        String preservedGlobIdentity =
-                GlobalVariable.detachAliasedGlobForLocalization(this.globName);
+        String preservedGlobIdentity = preserveAggregateSiblings
+                ? null : GlobalVariable.detachAliasedGlobForLocalization(this.globName);
+        String savedGlobAliasTarget = preservedGlobIdentity != null
+                ? preservedGlobIdentity : GlobalVariable.globAliases.get(this.globName);
+        if (!preserveAggregateSiblings) GlobalVariable.restoreGlobAlias(this.globName, null);
+
+        // Whole-glob aliases can still name this displaced GV while the
+        // original stash name points to the fresh localized GV.
+        String previousAggregateLookupName = savedAggregateLookupName;
+        if (preservedGlobIdentity != null) savedAggregateLookupName = preservedGlobIdentity;
+
         // Capture pre-existence so we can faithfully restore an absent slot
         // (rather than leaving an empty placeholder behind that would make
         // `defined *glob{ARRAY|HASH}` lie after `local(*glob) = $val`).
@@ -2311,6 +2412,13 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         RuntimeArray savedArray = GlobalVariable.globalArrays.get(this.globName);
         RuntimeHash savedHash = GlobalVariable.globalHashes.get(this.globName);
         RuntimeScalar savedCode = GlobalVariable.globalCodeRefs.get(this.globName);
+        RuntimeFormat savedFormat = GlobalVariable.globalFormatRefs.get(this.globName);
+        PerlOwnerSlot savedFormatOwner = null;
+        if (savedFormat != null) {
+            // The saved GV still owns its format until this scope restores it.
+            savedFormatOwner = new PerlOwnerSlot(PerlOwnerSlot.Kind.PACKAGE_FORMAT_SLOT);
+            savedFormatOwner.acquirePackageFormatIdentity(savedFormat);
+        }
         RuntimeScalar savedPseudoConstant =
                 GlobalVariable.getGlobalPseudoConstant(this.globName);
         RuntimeScalar savedCompactStashValue =
@@ -2321,12 +2429,6 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         for (String alias : codeAliasGroup) {
             savedAliasedCodes.put(alias, GlobalVariable.globalCodeRefs.get(alias));
         }
-        // `local *name = *other` installs a temporary whole-glob alias. Keep
-        // the direct relation so a subsequent named declaration does not keep
-        // resolving through `other` after this scope has unwound.
-        String savedGlobAliasTarget = preservedGlobIdentity != null
-                ? preservedGlobIdentity
-                : GlobalVariable.globAliases.get(this.globName);
         // Save the current IO object reference (not its state) so we can restore it later.
         // This allows captured glob references to keep the "local" IO even after restore.
         RuntimeScalar savedIO = this.IO;
@@ -2348,46 +2450,18 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         globSlotStack().push(new GlobSlotSnapshot(this.globName,
                 savedScalar, savedArray, savedHash,
                 savedCode, savedAliasedCodes, savedGlobAliasTarget, savedIO, savedSelectedHandle, savedIOVisible,
-                savedIOGlobName, savedPseudoConstant, savedCompactStashValue,
-                RuntimeCode.argsStackDepth()));
+                savedIOGlobName, savedPseudoConstant, savedCompactStashValue, savedFormatOwner,
+                preserveAggregateSiblings, previousAggregateLookupName, RuntimeCode.argsStackDepth()));
 
-        // Replace global table entries with NEW empty objects instead of mutating the
-        // existing ones in-place. This is critical because the existing objects may be
-        // aliased (e.g., via *glob = $blessed_ref), and calling dynamicSaveState() on
-        // them would clear/corrupt the original blessed reference's data.
-        //
-        // Only pre-populate slots that already existed before the local scope.
-        // Otherwise we would make `defined *glob{ARRAY|HASH}` return true even
-        // when neither the saved state nor any code in the local scope ever
-        // assigned to the slot. Lazy slot creation handles writes within the
-        // local scope: getGlobalArray()/getGlobalHash() will materialise a
-        // fresh empty container on first access, which is then visible only
-        // for the duration of the scope (dynamicRestoreState removes it).
-        // The scalar slot is conceptually always present in Perl (a glob's
-        // GvSV is "there" with value undef even when never written), so
-        // unconditionally install a fresh RuntimeScalar for the local scope.
-        // Otherwise `local *X; $X = 5` would mutate the canonical $X and the
-        // change would survive the scope exit.
+        // A bare local glob has no aggregate slots until first use. A
+        // reference initializer assigns a single slot of the existing GP, so
+        // its unaffected aggregate siblings keep their original identities.
         GlobalVariable.scalarSlots().put(this.globName, GlobalVariable.markPackageGlobalRoot(new RuntimeScalar()));
-        if (savedArray != null) {
-            RuntimeArray localizedArray = GlobalVariable.markPackageGlobalRoot(new RuntimeArray());
-            // A prior `*Fooo::ISA = *Baro::ISA` makes both names address the
-            // same ARRAY slot.  Localizing either glob must replace that slot
-            // for every member of the group; otherwise method lookup through
-            // Baro observes the pre-localized @ISA while Fooo sees the local
-            // value.  This is especially visible with `local *Fooo::ISA =
-            // ["L"]`.
-            for (String aliasedName : GlobalVariable.getGlobAliasGroup(this.globName)) {
-                GlobalVariable.globalArrays.put(aliasedName, localizedArray);
-            }
-            // A method lookup through another name in the alias group may
-            // already be cached.  The new localized @ISA must take effect
-            // immediately, not only after the local scope restores.
-            InheritanceResolver.invalidateCache();
+        if (!preserveAggregateSiblings) {
+            GlobalVariable.globalArrays.remove(this.globName);
+            GlobalVariable.globalHashes.remove(this.globName);
         }
-        if (savedHash != null) {
-            GlobalVariable.globalHashes.put(this.globName, GlobalVariable.markPackageGlobalRoot(new RuntimeHash()));
-        }
+        if (savedArray != null) InheritanceResolver.invalidateCache();
         RuntimeScalar newCode = new RuntimeScalar();
         GlobalVariable.markPackageGlobalRoot(newCode);
         // The saved GP owns its CV before the last visible name is replaced.
@@ -2408,7 +2482,9 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         for (String alias : codeAliasGroup) {
             GlobalVariable.replacePinnedCodeRef(alias, newCode);
         }
-        GlobalVariable.getGlobalFormatRef(this.globName).dynamicSaveState();
+        // A FORMAT definition belongs to this GV. A localized GV starts
+        // without it, while aliases and references can still use the old one.
+        GlobalVariable.globalFormatRefs.remove(this.globName);
 
         // Create a NEW RuntimeGlob for the local scope and install it in globalIORefs.
         // This matches Perl 5 behavior where `local *FH` replaces the stash entry with a fresh GV.
@@ -2416,10 +2492,9 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         // new glob, which remains valid after the local scope ends and this old glob is restored.
         RuntimeGlob newGlob = new RuntimeGlob(this.globName);
         newGlob.setLocalizedOriginalIO(this.IO);
-        // Give the new glob its own hash/array/scalar slots so that orphaned globs
-        // (captured via \do { local *FH }) have independent per-instance storage.
-        // This is needed by IO::Scalar which stores state via *$self->{Key}.
-        newGlob.hashSlot = new RuntimeHash();
+        // IO::Scalar stores state through *$self->{Key} on an escaped
+        // localized filehandle. Keep that state separate from %FH.
+        newGlob.arrowHashSlot = new RuntimeHash();
 
         // If the old glob's IO was the selected handle, initialize the new glob
         // with a stub RuntimeIO and point selectedHandle to it. This way, when
@@ -2529,20 +2604,17 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         } else {
             GlobalVariable.scalarSlots().remove(snap.globName);
         }
-        if (snap.hash != null) {
-            GlobalVariable.markPackageGlobalRoot(snap.hash);
-            GlobalVariable.globalHashes.put(snap.globName, snap.hash);
-        } else {
-            GlobalVariable.globalHashes.remove(snap.globName);
+        List<String> aggregateNames = snap.preserveAggregateSiblings
+                ? GlobalVariable.getGlobAliasGroup(snap.globName) : List.of(snap.globName);
+        if (snap.hash != null) GlobalVariable.markPackageGlobalRoot(snap.hash);
+        if (snap.array != null) GlobalVariable.markPackageGlobalRoot(snap.array);
+        for (String name : aggregateNames) {
+            if (snap.hash == null) GlobalVariable.globalHashes.remove(name);
+            else GlobalVariable.globalHashes.put(name, snap.hash);
+            if (snap.array == null) GlobalVariable.globalArrays.remove(name);
+            else GlobalVariable.globalArrays.put(name, snap.array);
         }
-        if (snap.array != null) {
-            GlobalVariable.markPackageGlobalRoot(snap.array);
-            for (String aliasedName : GlobalVariable.getGlobAliasGroup(snap.globName)) {
-                GlobalVariable.globalArrays.put(aliasedName, snap.array);
-            }
-        } else {
-            GlobalVariable.globalArrays.remove(snap.globName);
-        }
+        savedAggregateLookupName = snap.previousAggregateLookupName;
 
         // Retire the local CODE slot's own counted edge before restoring the
         // saved stash entry. The scalar owner token identifies which count this
@@ -2604,10 +2676,10 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
         GlobalVariable.exitLocalizedCodeRef(snap.globName, snap.code);
         InheritanceResolver.invalidateCache();
 
-        GlobalVariable.getGlobalFormatRef(snap.globName).dynamicRestoreState();
-        if (this instanceof RuntimeStashEntry
-                && snap.scalar == null && snap.array == null && snap.hash == null && snap.code == null
-                && !snap.ioWasVisible) {
+        if (snap.formatOwner != null) {
+            GlobalVariable.globalFormatRefs.put(snap.globName, (RuntimeFormat) snap.formatOwner.referent());
+            snap.formatOwner.release();
+        } else {
             GlobalVariable.globalFormatRefs.remove(snap.globName);
         }
         // Restoring the other glob slots may mark the stash entry visible as a
@@ -2632,6 +2704,9 @@ public class RuntimeGlob extends RuntimeScalar implements RuntimeScalarReference
             String savedIOGlobName,
             RuntimeScalar pseudoConstant,
             RuntimeScalar compactStashValue,
+            PerlOwnerSlot formatOwner,
+            boolean preserveAggregateSiblings,
+            String previousAggregateLookupName,
             int argsStackDepth) {
     }
 

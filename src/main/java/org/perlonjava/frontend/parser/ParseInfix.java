@@ -4,6 +4,7 @@ import org.perlonjava.app.cli.CompilerOptions;
 
 import org.perlonjava.frontend.analysis.ConstantFoldingVisitor;
 import org.perlonjava.frontend.analysis.RegexLiteralAnalyzer;
+import org.perlonjava.frontend.analysis.CvOptree;
 import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.frontend.lexer.LexerToken;
 import org.perlonjava.frontend.lexer.LexerTokenType;
@@ -342,6 +343,9 @@ public class ParseInfix {
             }
 
             BinaryOperatorNode node = new BinaryOperatorNode(operator, left, right, parser.tokenIndex);
+            if (operator.equals("=")) {
+                DeparseSource.noteAssignment(parser, node, operatorIndex);
+            }
 
             // Annotate integer-sensitive operators with the parse-time `use integer`
             // state. Lazy sub compilation and interpreter fallback may emit code long
@@ -429,7 +433,10 @@ public class ParseInfix {
                             return new OperatorNode(op.operator, arrowCall, op.getIndex());
                         }
                         left = coderefArrowLeft(left);
-                        return new BinaryOperatorNode(token.text, left, right, parser.tokenIndex);
+                        BinaryOperatorNode call = new BinaryOperatorNode(token.text,
+                                left, right, parser.tokenIndex);
+                        recordDeparseScalarCall(parser, call, operatorIndex);
+                        return call;
                     case "**":
                         // Postfix GLOB dereference: $ref->**
                         // Equivalent to prefix glob deref `*$ref`.
@@ -652,8 +659,10 @@ public class ParseInfix {
                 return new BinaryOperatorNode(token.text, left, right, parser.tokenIndex);
             case "{":
                 // Handle hash subscripts
-                right = new HashLiteralNode(parseHashSubscript(parser), parser.tokenIndex);
+                List<Node> hashKeys = parseHashSubscript(parser);
+                right = new HashLiteralNode(hashKeys, parser.tokenIndex);
                 validateTypedFields(parser, left, (HashLiteralNode) right, parser.tokenIndex);
+                warnSingleElementSlice(parser, left, hashKeys, operatorIndex, '{', '}');
                 // Check if left is $$var and transform to $var->{...}
                 if (left instanceof OperatorNode leftOp && leftOp.operator.equals("$")
                         && leftOp.operand instanceof OperatorNode innerOp && innerOp.operator.equals("$")) {
@@ -663,7 +672,9 @@ public class ParseInfix {
                 return new BinaryOperatorNode(token.text, left, right, parser.tokenIndex);
             case "[":
                 // Handle array subscripts
-                right = new ArrayLiteralNode(parseArraySubscript(parser), parser.tokenIndex);
+                List<Node> arrayIndices = parseArraySubscript(parser);
+                right = new ArrayLiteralNode(arrayIndices, parser.tokenIndex);
+                warnSingleElementSlice(parser, left, arrayIndices, operatorIndex, '[', ']');
                 // Check if left is $$var and transform to $var->[...]
                 if (left instanceof OperatorNode leftOp && leftOp.operator.equals("$")
                         && leftOp.operand instanceof OperatorNode innerOp && innerOp.operator.equals("$")) {
@@ -1142,6 +1153,79 @@ public class ParseInfix {
                 + parser.ctx.errorUtil.getFileName() + " aborted due to compilation errors.\n");
     }
 
+    private static void warnSingleElementSlice(Parser parser, Node left, List<Node> indices,
+            int opener, char open, char close) {
+        if (!(left instanceof OperatorNode variable) || !variable.operator.equals("@")
+                || !(variable.operand instanceof IdentifierNode identifier) || indices.size() != 1
+                || !isSimpleSliceSubscript(parser, opener, close)
+                || isWholeAssignmentTarget(parser)) {
+            return;
+        }
+
+        Node index = ConstantFoldingVisitor.foldConstants(indices.getFirst());
+        String display;
+        if (index instanceof NumberNode) {
+            display = ConstantFoldingVisitor.getConstantValue(index).toString();
+        } else if (index instanceof StringNode key) {
+            display = "\"" + key.value.replace("\"", "\\\"").replace("\t", "\\t") + "\"";
+        } else if (index instanceof OperatorNode scalar && (scalar.operator.equals("$")
+                || scalar.operator.equals("$#")) && scalar.operand instanceof IdentifierNode) {
+            display = "...";
+        } else {
+            // A single syntax node can still produce several subscripts.
+            return;
+        }
+
+        String name = identifier.name.startsWith("main::")
+                ? identifier.name.substring("main::".length()) : identifier.name;
+        String suffix = name + open + display + close;
+        String location = parser.ctx.errorUtil == null
+                ? "" : parser.ctx.errorUtil.warningLocation(opener);
+        WarnDie.warnWithCategoryFromCode(new RuntimeScalar(
+                "Scalar value @" + suffix + " better written as $" + suffix),
+                new RuntimeScalar(location), "syntax", parser.ctx.symbolTable.getWarningBitsString());
+    }
+
+    private static boolean isSimpleSliceSubscript(Parser parser, int opener, char close) {
+        // Perl treats explicit list syntax, punctuation and multiline
+        // subscripts as intentional slices, even when they have one value.
+        int start = opener + 1;
+        while (start < parser.tokenIndex && parser.tokens.get(start).type == LexerTokenType.WHITESPACE) {
+            start++;
+        }
+        if (start == parser.tokenIndex || parser.tokens.get(start).text.equals("qw")) return false;
+        for (int i = start; i < parser.tokenIndex; i++) {
+            String text = parser.tokens.get(i).text;
+            if (text.length() == 1 && text.charAt(0) == close) return true;
+            if (!text.codePoints().allMatch(cp -> Character.isUnicodeIdentifierPart(cp)
+                    || " \t$#+-'\"".indexOf(cp) >= 0)) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isWholeAssignmentTarget(Parser parser) {
+        for (int i = parser.tokenIndex; i < parser.tokens.size(); i++) {
+            LexerToken token = parser.tokens.get(i);
+            if (token.type == LexerTokenType.WHITESPACE || token.type == LexerTokenType.NEWLINE
+                    || token.text.equals(")")) {
+                continue;
+            }
+            if (token.text.equals(",") && i + 1 < parser.tokens.size()) {
+                int next = i + 1;
+                while (next < parser.tokens.size() && parser.tokens.get(next).type == LexerTokenType.WHITESPACE) {
+                    next++;
+                }
+                if (next < parser.tokens.size() && parser.tokens.get(next).text.equals(")")) {
+                    continue;
+                }
+            }
+            return token.text.equals("=");
+        }
+        return false;
+    }
+
     private static List<Node> parseArraySubscript(Parser parser) {
         int currentIndex = parser.tokenIndex;
 
@@ -1433,6 +1517,24 @@ public class ParseInfix {
                 }
             }
         }
+    }
+
+    private static void recordDeparseScalarCall(Parser parser, BinaryOperatorNode call, int arrowToken) {
+        if (parser.baseLineNumber > 0
+                || !(call.left instanceof OperatorNode scalar) || !scalar.operator.equals("$")
+                || !(scalar.operand instanceof IdentifierNode name)) return;
+
+        int nameToken = arrowToken - 1;
+        while (nameToken >= 0 && parser.tokens.get(nameToken).type == LexerTokenType.WHITESPACE) {
+            nameToken--;
+        }
+        int sigilToken = nameToken - 1;
+        if (sigilToken < 0 || !parser.tokens.get(sigilToken).text.equals("$")
+                || !parser.tokens.get(nameToken).text.equals(name.name)) return;
+
+        // Leave the identifier itself available for B::Deparse padname overrides.
+        CvOptree.attachSourceEdits(call, new CvOptree.TokenEdit(sigilToken, "$", "&$"),
+                new CvOptree.TokenEdit(arrowToken, "->", ""));
     }
 
     private static Node coderefArrowLeft(Node left) {

@@ -18,6 +18,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.*;
 import java.nio.ByteBuffer;
+import java.util.concurrent.TimeUnit;
 import java.nio.ByteOrder;
 import java.net.StandardProtocolFamily;
 import java.nio.channels.DatagramChannel;
@@ -226,6 +227,13 @@ public class IOOperator {
         return new RuntimeScalar(argument);
     }
 
+    /** Milliseconds left before the deadline, rounded up; Long.MAX_VALUE when unbounded. */
+    private static long remainingMillis(long startNanos, long timeoutNanos) {
+        if (timeoutNanos < 0) return Long.MAX_VALUE;
+        long leftNanos = timeoutNanos - (System.nanoTime() - startNanos);
+        return leftNanos <= 0 ? 0 : (leftNanos + 999_999L) / 1_000_000L;
+    }
+
     private static RuntimeScalar selectWithNIO(RuntimeScalar rbits, RuntimeScalar wbits,
                                                 RuntimeScalar ebits, RuntimeScalar timeout) throws IOException {
         byte[] rdata = rbits.getDefinedBoolean() ? getVecBytes(rbits) : new byte[0];
@@ -291,7 +299,8 @@ public class IOOperator {
                         madeNonBlocking.add(ch);
                     }
 
-                    boolean readReadyNow = wantRead && socketIO.hasPendingDatagramError();
+                    boolean readReadyNow = wantRead
+                            && (socketIO.hasPendingDatagramError() || socketIO.hasBufferedTlsRead());
                     if (readReadyNow) {
                         immediateReadReadyFds.add(fd);
                         nonSocketReady++;
@@ -345,19 +354,24 @@ public class IOOperator {
             // Perform the select with polling for non-NIO handles
             double timeoutSec = timeout.getDefinedBoolean() ? timeout.getDouble() : -1;
 
-            if (nonSocketReady > 0 && channelToFd.isEmpty()) {
-                // Some non-socket handles already ready, no NIO channels — return immediately
+            if (nonSocketReady > 0) {
+                if (!channelToFd.isEmpty()) {
+                    selector.selectNow();
+                }
             } else if (!channelToFd.isEmpty() || !pollableFds.isEmpty() || !pollableSslFds.isEmpty()) {
                 // Poll loop: check both NIO selector and pollable fds
-                long deadlineMs = (timeoutSec < 0) ? Long.MAX_VALUE
-                        : System.currentTimeMillis() + (long) (timeoutSec * 1000);
+                // The deadline is kept in nanoseconds and rounded up so a wait
+                // never returns before the requested timeout.
+                long startNanos = System.nanoTime();
+                long timeoutNanos = timeoutSec < 0 ? -1
+                        : (long) Math.min(Math.ceil(timeoutSec * 1_000_000_000.0), Long.MAX_VALUE / 4);
                 long pollIntervalMs = 10; // 10ms poll interval for pipes
 
                 while (true) {
                     // Check NIO selector
                     if (!channelToFd.isEmpty()) {
                         long remainMs = Math.min(pollIntervalMs,
-                                Math.max(0, deadlineMs - System.currentTimeMillis()));
+                                remainingMillis(startNanos, timeoutNanos));
                         if (timeoutSec < 0 && pollableFds.isEmpty()) {
                             selector.select(pollIntervalMs); // block with poll interval
                         } else {
@@ -396,13 +410,13 @@ public class IOOperator {
                     if (nonSocketReady > 0) break;
 
                     // Check timeout
-                    if (timeoutSec >= 0 && System.currentTimeMillis() >= deadlineMs) break;
+                    if (timeoutSec >= 0 && System.nanoTime() - startNanos >= timeoutNanos) break;
 
                     // Sleep before next poll if no NIO channels to select on
                     if (channelToFd.isEmpty()) {
                         try {
                             long sleepMs = Math.min(pollIntervalMs,
-                                    Math.max(1, deadlineMs - System.currentTimeMillis()));
+                                    Math.max(1, remainingMillis(startNanos, timeoutNanos)));
                             Thread.sleep(sleepMs);
                         } catch (InterruptedException e) {
                             // Java uses the thread interrupt to wake blocking I/O
@@ -422,7 +436,7 @@ public class IOOperator {
             } else if (timeoutSec > 0) {
                 // Nothing to monitor — just sleep for timeout
                 try {
-                    Thread.sleep((long) (timeoutSec * 1000));
+                    TimeUnit.NANOSECONDS.sleep((long) Math.ceil(timeoutSec * 1_000_000_000.0));
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
@@ -1083,10 +1097,9 @@ public class IOOperator {
         }
 
         // Check if the filehandle already contains a GLOB
-        RuntimeGlob targetGlob = null;
-        if ((fileHandle.type == RuntimeScalarType.GLOB || fileHandle.type == RuntimeScalarType.GLOBREFERENCE) && fileHandle.value instanceof RuntimeGlob glob) {
-            targetGlob = glob;
-        } else if ((fileHandle.type == RuntimeScalarType.STRING || fileHandle.type == RuntimeScalarType.BYTE_STRING) && fileHandle.value instanceof String name) {
+        RuntimeGlob targetGlob = directFileHandleGlob(fileHandle);
+        if (targetGlob == null && (fileHandle.type == RuntimeScalarType.STRING
+                || fileHandle.type == RuntimeScalarType.BYTE_STRING) && fileHandle.value instanceof String name) {
             // Symbolic filehandle: open($fh, ...) where $fh contains "TST" should open main::TST
             // so later bareword usage like <TST> resolves to the correct global handle.
             if (!name.isEmpty() && name.matches("^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$")) {
@@ -1105,7 +1118,7 @@ public class IOOperator {
                     fileHandle.set(newGlob);
                 }
             }
-        } else {
+        } else if (targetGlob == null) {
             // *FH{IO} exposes the IO slot itself rather than the typeglob.
             // Reopening that slot must replace the owning named glob's IO,
             // not turn the temporary scalar into an anonymous filehandle.
@@ -1173,6 +1186,20 @@ public class IOOperator {
         long pid = fh.getPid();
         if (pid > 0) return new RuntimeScalar(pid);
         return scalarTrue;
+    }
+
+    private static RuntimeGlob directFileHandleGlob(RuntimeScalar handle) {
+        if ((handle.type == RuntimeScalarType.GLOB || handle.type == RuntimeScalarType.GLOBREFERENCE)
+                && handle.value instanceof RuntimeGlob glob) {
+            return glob;
+        }
+        // A reference to a localized typeglob keeps its identity and blessing
+        // when an open operation replaces the IO slot.
+        if (handle.type == RuntimeScalarType.REFERENCE && handle.value instanceof RuntimeScalar referent
+                && referent.type == RuntimeScalarType.GLOB && referent.value instanceof RuntimeGlob glob) {
+            return glob;
+        }
+        return null;
     }
 
     private static String aggregateHandleName(RuntimeScalar fileHandle) {
@@ -2097,13 +2124,9 @@ public class IOOperator {
             return scalarUndef;
         }
 
-        // Set IO slot on the glob, following the same pattern as open() and socket()
-        RuntimeGlob targetGlob = null;
-        if ((fileHandle.type == RuntimeScalarType.GLOB || fileHandle.type == RuntimeScalarType.GLOBREFERENCE)
-                && fileHandle.value instanceof RuntimeGlob glob) {
-            targetGlob = glob;
-        } else if ((fileHandle.type == RuntimeScalarType.STRING || fileHandle.type == RuntimeScalarType.BYTE_STRING)
-                && fileHandle.value instanceof String name) {
+        RuntimeGlob targetGlob = directFileHandleGlob(fileHandle);
+        if (targetGlob == null && (fileHandle.type == RuntimeScalarType.STRING
+                || fileHandle.type == RuntimeScalarType.BYTE_STRING) && fileHandle.value instanceof String name) {
             if (!name.isEmpty() && name.matches("^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$")) {
                 String fullName = name.contains("::") ? name : ("main::" + name);
                 targetGlob = GlobalVariable.getGlobalIO(fullName);

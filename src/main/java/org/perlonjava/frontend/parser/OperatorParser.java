@@ -1213,7 +1213,11 @@ public class OperatorParser {
                 parser.tokenIndex = argumentStart;
             }
         }
+        boolean implicitArray = (text.equals("shift") || text.equals("pop"))
+                && !TokenUtils.peek(parser).text.equals("(");
         operand = ListParser.parseZeroOrOneList(parser, 0, text);
+        implicitArray = implicitArray && ((ListNode) operand).elements.isEmpty()
+                && parser.ctx.symbolTable.isInSubroutineBody();
         if (text.equals("chdir") && operand instanceof ListNode list
                 && list.elements.size() == 1
                 && list.elements.getFirst() instanceof IdentifierNode identifier) {
@@ -1286,7 +1290,11 @@ public class OperatorParser {
                 parser.deferErrorAtToken(argumentIndex, message);
             }
         }
-        return new OperatorNode(text, operand, parser.tokenIndex);
+        OperatorNode result = new OperatorNode(text, operand, parser.tokenIndex);
+        if (implicitArray) {
+            DeparseSource.noteImplicitArrayBuiltin(parser, result, argumentIndex);
+        }
+        return result;
     }
 
     public static OperatorNode parseSelect(Parser parser, LexerToken token, int currentIndex) {
@@ -1910,7 +1918,11 @@ public class OperatorParser {
             }
         }
 
-        return new BinaryOperatorNode(token.text, separator, operand, currentIndex);
+        BinaryOperatorNode result = new BinaryOperatorNode(token.text, separator, operand, currentIndex);
+        if (token.text.equals("join")) {
+            DeparseSource.noteJoin(parser, result, sourceIndex, firstArgIndex, parser.tokenIndex);
+        }
+        return result;
     }
 
     private static boolean isArrayOperationTarget(Node operand) {
@@ -2240,11 +2252,34 @@ public class OperatorParser {
             }
         }
 
+        qualifyLocalOurTargets(localTarget, parser.ctx.symbolTable.getCurrentPackage());
+
         OperatorNode localNode = new OperatorNode(token.text, operand, currentIndex);
         if (isDeclaredReference) {
             localNode.setAnnotation("isDeclaredReference", true);
         }
         return localNode;
+    }
+
+    private static void qualifyLocalOurTargets(Node target, String currentPackage) {
+        if (target instanceof ListNode list) {
+            for (Node element : list.elements) {
+                qualifyLocalOurTargets(element, currentPackage);
+            }
+        } else if (target instanceof OperatorNode variable) {
+            if (variable.getBooleanAnnotation("isDeclaredReference")
+                    && variable.operator.equals("\\")) {
+                qualifyLocalOurTargets(variable.operand, currentPackage);
+            } else if (variable.operand instanceof IdentifierNode identifier
+                    && variable.getAnnotation("ourPackage") instanceof String ourPackage
+                    && !ourPackage.equals(currentPackage)) {
+                // local saves the package slot bound by the lexical our declaration.
+                String qualifiedName = NameNormalizer.normalizeVariableName(identifier.name, ourPackage);
+                if (!qualifiedName.equals(NameNormalizer.normalizeVariableName(identifier.name, currentPackage))) {
+                    variable.operand = new IdentifierNode(qualifiedName, identifier.getIndex());
+                }
+            }
+        }
     }
 
     static OperatorNode parseReverse(Parser parser, LexerToken token, int currentIndex) {

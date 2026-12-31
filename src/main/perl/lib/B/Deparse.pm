@@ -22,6 +22,21 @@ sub new {
     while (@_) {
         my $opt = shift;
         $opts{$opt} = (@_ && $opt !~ /^-/) ? shift : 1;
+        if ($opt =~ /\A-s(.*)\z/) {
+            my $style = $1;
+            while (length $style) {
+                next if $style =~ s/\A[CT]//;
+                if ($style =~ s/\Ai(\d+)//) {
+                    $opts{indent_size} = $1;
+                    next;
+                }
+                if ($style =~ s/\Av([^.]*)(?:\.|\z)//) {
+                    $opts{discarded_constant} = $1;
+                    next;
+                }
+                last;
+            }
+        }
     }
     bless \%opts, $class;
 }
@@ -29,7 +44,10 @@ sub new {
 sub coderef2text {
     my ($self, $coderef) = @_;
     
-    return '{ "DUMMY" }' unless ref($coderef) eq 'CODE';
+    if (ref($coderef) ne 'CODE') {
+        require Scalar::Util;
+        return '{ "DUMMY" }' unless (Scalar::Util::reftype($coderef) // '') eq 'CODE';
+    }
     
     # If Sub::Defer is loaded, check if this is a deferred sub and undefer it first
     if (defined &Sub::Defer::undefer_sub) {
@@ -62,20 +80,45 @@ sub coderef2text {
     # still retains an exact source span for them.
     my ($runtime_source, $runtime_flags, $runtime_offset, $runtime_end)
         = _runtime_deparse_info($coderef);
+    if (defined $runtime_source && defined $runtime_offset && defined $runtime_end
+            && $runtime_offset >= 0 && $runtime_end > $runtime_offset) {
+        my @edits;
+        for my $group (Internals::jperl_cv_source_edits($coderef)) {
+            # Source filters can change source coordinates. Apply paired
+            # edits only when every original fragment still matches.
+            next if grep {
+                my ($offset, $original) = @$_;
+                $offset < $runtime_offset || $offset + length($original) > $runtime_end
+                    || substr($runtime_source, $offset, length($original)) ne $original
+            } @$group;
+            for my $edit (@$group) {
+                if ($edit->[3]) {
+                    push @edits, [@$edit[0, 1], $self->{discarded_constant} // "'???'"];
+                } else {
+                    push @edits, $edit;
+                }
+            }
+        }
+        push @edits, $self->_capture_edits(
+            $coderef, $runtime_source, $runtime_offset, $runtime_end)
+            if $self->can('padname') != \&padname;
+        ($runtime_source, $runtime_end) = _apply_source_edits(
+            $runtime_source, $runtime_offset, $runtime_end, \@edits);
+    }
     my $runtime_format_flags = $self->{ambient_pragmas} ? 0 : $runtime_flags;
     my $runtime_span = _extract_runtime_source_span(
         $runtime_source, $runtime_flags, $runtime_offset, $runtime_end,
-        $runtime_format_flags);
+        $runtime_format_flags, $self->{indent_size});
     return $runtime_span if defined $runtime_span;
     if (defined $runtime_source && length $runtime_source) {
         my ($runtime_file, $runtime_line) =
             eval { Internals::jperl_cv_start_info($coderef) };
         my $block = _extract_source_visible_block(
-            $runtime_source, $runtime_line || 0, $runtime_flags, $runtime_offset);
+            $runtime_source, $runtime_line || 0, $runtime_flags, $runtime_offset, $self->{indent_size});
         return $block if defined $block;
     }
 
-    my $source = _source_visible_anon_sub($coderef, $runtime_format_flags);
+    my $source = _source_visible_anon_sub($coderef, $runtime_format_flags, $self->{indent_size});
     return $source if defined $source;
     
     # Fallback: return a placeholder
@@ -83,8 +126,57 @@ sub coderef2text {
     return '{ "DUMMY" }';
 }
 
+sub padname_sv {
+    my ($self, $index) = @_;
+    return $self->{curcv}->PADLIST->ARRAYelt(0)->ARRAYelt($index);
+}
+
+sub padname {
+    my ($self, $index) = @_;
+    return $self->padname_sv($index)->PVX;
+}
+
+sub _capture_edits {
+    my ($self, $coderef, $source, $start, $end) = @_;
+    my @occurrences = Internals::jperl_cv_capture_sources($coderef);
+    return unless @occurrences;
+    require B;
+    require PadWalker;
+    local $self->{curcv} = B::svref_2object($coderef);
+    my (undef, $captures) = PadWalker::closed_over($coderef);
+    my $names = $self->{curcv}->PADLIST->ARRAYelt(0);
+    my %index = map { $names->ARRAYelt($_)->PVX => $_ } keys %$captures;
+    my @edits;
+    my %visited;
+    for my $occurrence (sort { $b->[1] <=> $a->[1] } @occurrences) {
+        my ($lexical, $offset) = @$occurrence;
+        next if $visited{$offset}++ || !exists $index{$lexical} || $offset < $start || $offset >= $end;
+        my $name = substr($lexical, 1);
+        next unless substr($source, $offset, length($name)) eq $name;
+        my $renamed = $self->padname($index{$lexical});
+        next unless defined $renamed && substr($renamed, 0, 1) eq substr($lexical, 0, 1);
+        push @edits, [$offset, $name, substr($renamed, 1)];
+    }
+    return @edits;
+}
+
+sub _apply_source_edits {
+    my ($source, $start, $end, $edits) = @_;
+    my $next = $end;
+    for my $edit (sort { $b->[0] <=> $a->[0] } @$edits) {
+        my ($offset, $original, $replacement) = @$edit;
+        my $length = length($original);
+        next if $offset < $start || $offset + $length > $next;
+        next unless substr($source, $offset, $length) eq $original;
+        substr($source, $offset, $length, $replacement);
+        $end += length($replacement) - $length;
+        $next = $offset;
+    }
+    return ($source, $end);
+}
+
 sub _extract_runtime_source_span {
-    my ($source, $flags, $offset, $end, $format_flags) = @_;
+    my ($source, $flags, $offset, $end, $format_flags, $indent_size) = @_;
     return unless defined $source && length $source;
     return unless defined $offset && $offset >= 0;
     return if $offset >= length($source);
@@ -124,11 +216,11 @@ sub _extract_runtime_source_span {
     # Reuse the normal source-block formatter. The synthetic `sub` prefix
     # makes its existing AST/source-block detection select this exact span.
     $format_flags = $flags unless defined $format_flags;
-    return _extract_source_visible_block("sub $span", 1, $format_flags, 4);
+    return _extract_source_visible_block("sub $span", 1, $format_flags, 4, $indent_size);
 }
 
 sub _source_visible_anon_sub {
-    my ($coderef, $format_flags) = @_;
+    my ($coderef, $format_flags, $indent_size) = @_;
 
     require B;
     my $cv = eval { B::svref_2object($coderef) } or return;
@@ -141,9 +233,9 @@ sub _source_visible_anon_sub {
     if (defined $runtime_source && length $runtime_source) {
         my $span = _extract_runtime_source_span(
             $runtime_source, $flags, $source_offset, $source_end,
-            $format_flags);
+            $format_flags, $indent_size);
         return $span if defined $span;
-        my $block = _extract_source_visible_block($runtime_source, $line, $flags, $source_offset);
+        my $block = _extract_source_visible_block($runtime_source, $line, $flags, $source_offset, $indent_size);
         return $block if defined $block;
     }
 
@@ -155,7 +247,7 @@ sub _source_visible_anon_sub {
 
     my $source = join '', @lines;
     $format_flags = $flags unless defined $format_flags;
-    return _extract_source_visible_block($source, $line, $format_flags, $source_offset);
+    return _extract_source_visible_block($source, $line, $format_flags, $source_offset, $indent_size);
 }
 
 sub _runtime_deparse_info {
@@ -168,7 +260,7 @@ sub _runtime_deparse_info {
 }
 
 sub _extract_source_visible_block {
-    my ($source, $target_line, $flags, $source_offset) = @_;
+    my ($source, $target_line, $flags, $source_offset, $indent_size) = @_;
 
     my @stack;
     my @candidates;
@@ -217,6 +309,7 @@ sub _extract_source_visible_block {
     if ($body =~ /\n/) {
         $body =~ s/\A[ \t]*\n//;
         $body =~ s/\n[ \t]*\z//;
+        $body =~ s/[ \t]+\z//;
     } else {
         $body =~ s/\A\s+//;
         $body =~ s/\s+\z//;
@@ -225,16 +318,17 @@ sub _extract_source_visible_block {
         && do { my $probe = $body; $probe =~ s/\A[ \t]+//; $probe =~ /\A\{\s*use\s+(?:strict|warnings)\b/s };
     $body .= ';' if length($body) && $body !~ /[;}]\z/;
     $body = _fold_simple_integer_expression($body);
+    my $indent = ' ' x ($indent_size // 4);
     if ($flags) {
         my @lines;
         push @lines, 'use warnings;' if $flags & 2;
         push @lines, 'use strict;' if $flags & 1;
         push @lines, _normalise_source_body($body);
-        return "{\n" . join('', map { "    $_\n" } @lines) . "}";
+        return "{\n" . join('', map { "$indent$_\n" } @lines) . "}";
     }
-    if ($body =~ /\n/) {
+    if (defined $indent_size || $body =~ /\n/) {
         my @lines = _normalise_source_body($body);
-        return "{\n" . join('', map { "    $_\n" } @lines) . "}";
+        return "{\n" . join('', map { "$indent$_\n" } @lines) . "}";
     }
     return "{ $body }";
 }
@@ -280,6 +374,49 @@ sub _looks_like_code_block_open {
     return 1 if $prefix =~ /\bsub\s*(?:\([^)]*\)\s*)?\z/;
     return 1 if $prefix =~ /(?:^|[^\w:\$\@\%])(?:[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\z/;
     return 0;
+}
+
+sub deparse_format {
+    my ($self, $format) = @_;
+    my @lines;
+    my $warnings = '';
+    my $strict = 0;
+    for my $line (Internals::jperl_b_format_lines($format->object_2svref)) {
+        my ($is_argument, $source, $flags) = @$line;
+        if ($is_argument) {
+            my @pragmas;
+            my $next_warnings = $flags & 2 ? 'use' : $flags & 4 ? 'no' : '';
+            my $next_strict = !!($flags & 1);
+            push @pragmas, ($next_warnings || 'no') . ' warnings;'
+                if $next_warnings ne $warnings;
+            push @pragmas, ($next_strict ? 'use' : 'no') . ' strict;'
+                if $next_strict != $strict;
+            ($warnings, $strict) = ($next_warnings, $next_strict);
+            $source =~ s/;[ \t]*\z//;
+            if (@pragmas) {
+                $source = join("\n", @pragmas, "; $source");
+            }
+        }
+        push @lines, "\f$source";
+    }
+    return join "\n", @lines, "\f.";
+}
+
+sub indent {
+    my ($self, $source) = @_;
+    $source =~ s/\n\x0b;//g;
+    my $depth = 0;
+    my @lines;
+    for my $line (split /\n/, $source) {
+        $depth++ if $line =~ s/\A\t//;
+        $depth-- if $line =~ s/\A\x08//;
+        my $literal = $line =~ s/\A\f//;
+        $line =~ s/\f/\n/;
+        $line =~ s/\x0b;?//g;
+        $line = (' ' x ($depth * $self->indent_size)) . $line if !$literal && $depth > 0;
+        push @lines, $line;
+    }
+    return join "\n", @lines;
 }
 
 # Additional methods that might be called

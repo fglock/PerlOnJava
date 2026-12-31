@@ -38,7 +38,7 @@ public class ParserTables {
             "oct", "open",
             "rand", "readline", "readpipe", "rename", "require",
             "send", "syswrite",
-            "sleep", "sqrt",
+            "sleep", "sqrt", "srand",
             "stat", "system",
             "time", "gmtime",
             "uc", "unlink",

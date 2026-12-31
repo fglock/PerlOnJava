@@ -28,14 +28,14 @@ public class CompileBinaryOperatorHelper {
         emitSplitDebug(node, bytecodeCompiler);
         return compileBinaryOperatorSwitch(bytecodeCompiler, node.operator, rs1, rs2, tokenIndex, false,
                 integerOverride(node), node.operator.equals("blessClassInstance"),
-                node.getBooleanAnnotation("implicitArgvReadline"));
+                node.getBooleanAnnotation("implicitArgvReadline"), node.getIndex());
     }
 
     public static int compileBinaryOperatorSwitch(BytecodeCompiler bytecodeCompiler, BinaryOperatorNode node, int rs1, int rs2, int tokenIndex, boolean shareCallerArgs) {
         emitSplitDebug(node, bytecodeCompiler);
         return compileBinaryOperatorSwitch(bytecodeCompiler, node.operator, rs1, rs2, tokenIndex, shareCallerArgs,
                 integerOverride(node), node.operator.equals("blessClassInstance"),
-                node.getBooleanAnnotation("implicitArgvReadline"));
+                node.getBooleanAnnotation("implicitArgvReadline"), node.getIndex());
     }
 
     private static void emitSplitDebug(BinaryOperatorNode node, BytecodeCompiler compiler) {
@@ -107,10 +107,10 @@ public class CompileBinaryOperatorHelper {
 
     private static int compileBinaryOperatorSwitch(BytecodeCompiler bytecodeCompiler, String operator, int rs1, int rs2, int tokenIndex, boolean shareCallerArgs, Boolean useIntegerOverride, boolean classConstructionBless) {
         return compileBinaryOperatorSwitch(bytecodeCompiler, operator, rs1, rs2, tokenIndex,
-                shareCallerArgs, useIntegerOverride, classConstructionBless, false);
+                shareCallerArgs, useIntegerOverride, classConstructionBless, false, -1);
     }
 
-    private static int compileBinaryOperatorSwitch(BytecodeCompiler bytecodeCompiler, String operator, int rs1, int rs2, int tokenIndex, boolean shareCallerArgs, Boolean useIntegerOverride, boolean classConstructionBless, boolean implicitArgvReadline) {
+    private static int compileBinaryOperatorSwitch(BytecodeCompiler bytecodeCompiler, String operator, int rs1, int rs2, int tokenIndex, boolean shareCallerArgs, Boolean useIntegerOverride, boolean classConstructionBless, boolean implicitArgvReadline, int operationToken) {
         // Allocate result register
         int rd = bytecodeCompiler.allocateOutputRegister();
 
@@ -329,6 +329,7 @@ public class CompileBinaryOperatorHelper {
                 // Use CALL_SUB_SHARE_ARGS for &func (no parens) to share caller's @_
                 // emitWithToken records tokenIndex in pcToTokenIndex so caller() sees the
                 // call-site line (tokenIndex was set to node.left.getIndex() by the caller).
+                bytecodeCompiler.recordCallOperationToken(operationToken);
                 bytecodeCompiler.emitWithToken(
                         shareCallerArgs ? Opcodes.CALL_SUB_SHARE_ARGS : Opcodes.CALL_SUB,
                         tokenIndex);

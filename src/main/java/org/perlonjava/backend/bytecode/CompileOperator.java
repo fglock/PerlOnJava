@@ -660,12 +660,16 @@ public class CompileOperator {
                 bc.throwCompilerException("keys requires a hash argument");
                 return;
             }
+            if (operand.operand instanceof OperatorNode dereference && "%".equals(dereference.operator)) {
+                dereference.setAnnotation("keysBooleanHashDereference", true);
+            }
             bc.compileNode(operand.operand, -1, RuntimeContextType.LIST);
             int hashReg = bc.lastResultReg;
             int scalarReg = bc.allocateOutputRegister();
-            bc.emit(Opcodes.ARRAY_SIZE);
+            bc.emit(Opcodes.HASH_KEYS_SCALAR);
             bc.emitReg(scalarReg);
             bc.emitReg(hashReg);
+            bc.emit(1);
             int rd = bc.allocateOutputRegister();
             bc.emit(opcode);
             bc.emitReg(rd);
@@ -1986,7 +1990,10 @@ public class CompileOperator {
             // A scalar keys result is the hash count. Calling the context-aware
             // runtime path avoids materializing (and then counting) a key list,
             // which is especially important for repeatedly queried empty hashes.
-            bc.emit(Opcodes.HASH_KEYS_SCALAR); bc.emitReg(rd); bc.emitReg(hashReg);
+            bc.emit(Opcodes.HASH_KEYS_SCALAR);
+            bc.emitReg(rd);
+            bc.emitReg(hashReg);
+            bc.emit(0);
             bc.lastResultReg = rd;
             return;
         }
@@ -2151,7 +2158,7 @@ public class CompileOperator {
             bc.emitReg(messageReg);
             bc.emitReg(locationReg);
         }
-        lengthOperand.accept(bc);
+        bc.compileNode(lengthOperand, -1, RuntimeContextType.SCALAR);
         int stringReg = bc.lastResultReg;
         int rd = bc.allocateOutputRegister(); bc.emit(bc.isBytesEnabled() ? Opcodes.LENGTH_BYTES : Opcodes.LENGTH_OP); bc.emitReg(rd); bc.emitReg(stringReg);
         bc.lastResultReg = rd;

@@ -4,6 +4,7 @@ import org.perlonjava.app.cli.CompilerOptions;
 
 import org.perlonjava.backend.jvm.EmitterContext;
 import org.perlonjava.frontend.astnode.*;
+import org.perlonjava.frontend.analysis.CvOptree;
 import org.perlonjava.frontend.analysis.RegexLiteralAnalyzer;
 import org.perlonjava.frontend.lexer.Lexer;
 import org.perlonjava.frontend.lexer.LexerToken;
@@ -188,6 +189,11 @@ public class StringParser {
         return parseRawStringWithDelimiter(ctx, tokens, index, redo, parser, isRegex, null);
     }
 
+    /** Reads an ordinary ASCII quote without a compiler or interpolation context. */
+    static ParsedString scanRawLiteral(List<LexerToken> tokens, int index) {
+        return parseRawStringWithDelimiter(null, tokens, index, false, null, false, null);
+    }
+
     private static ParsedString parseRawStringWithDelimiter(EmitterContext ctx, List<LexerToken> tokens,
             int index, boolean redo, Parser parser, boolean isRegex, String replacementDiagnostic) {
         int tokPos = index;  // Current position in the tokens list
@@ -208,6 +214,7 @@ public class StringParser {
         StringBuilder pendingBuffer = new StringBuilder();  // Buffer for content pending heredoc check
 
         while (state != END_TOKEN) {
+            if (parser != null && tokens == parser.tokens) SourceByteUtf8.validateToken(parser, tokPos);
             LexerToken currentToken = tokens.get(tokPos);
             if (state != END_TOKEN && currentToken.type == LexerTokenType.CONFLICT_MARKER) {
                 // The parser has established that this token belongs to a
@@ -234,6 +241,7 @@ public class StringParser {
                 if (replacementDiagnostic != null && !buffers.isEmpty()) {
                     errorMsg = replacementDiagnostic;
                 }
+                if (ctx == null) throw new PerlCompilerException(errorMsg);
                 throw PerlCompilerException.withSourceLocation(index, errorMsg, ctx.errorUtil);
             }
 
@@ -259,7 +267,7 @@ public class StringParser {
 
             // Process heredocs at newlines during string parsing
             if (currentToken.type == LexerTokenType.NEWLINE) {
-                if (CompilerOptions.DEBUG_ENABLED) ctx.logDebug("parseRawStringWithDelimiter: Found NEWLINE at tokPos=" + tokPos +
+                if (ctx != null && CompilerOptions.DEBUG_ENABLED) ctx.logDebug("parseRawStringWithDelimiter: Found NEWLINE at tokPos=" + tokPos +
                         ", parser=" + (parser != null) +
                         ", heredocCount=" + (parser != null ? parser.getHeredocNodes().size() : 0));
 
@@ -389,18 +397,25 @@ public class StringParser {
         // Final flush of any pending content
         buffer.append(pendingBuffer);
 
-        boolean unicodeEvalByteSource = ctx.compilerOptions.isByteStringSource
+        boolean unicodeEvalByteSource = ctx != null && ctx.compilerOptions.isByteStringSource
+                && !ctx.compilerOptions.sourceHasMalformedUtf8Bytes
                 && ctx.symbolTable.isFeatureCategoryEnabled("unicode_eval");
-        if ((ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8)
+        if (ctx == null) {
+            buffers.add(buffer.toString());
+        } else if ((ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8)
                 || ctx.compilerOptions.isUnicodeSource)
                 && !unicodeEvalByteSource) {
             // A byte-backed eval can activate `use utf8` inside its own source.
             // Decode only after the parser has applied that lexical pragma;
             // whole-source substring detection would misclassify comments and
             // quoted text containing the words "use utf8".
-            buffers.add(ctx.compilerOptions.isByteStringSource
-                    ? decodeUtf8ByteSource(buffer.toString())
-                    : buffer.toString());
+            String contents = buffer.toString();
+            if (parser != null && parser.sourceTokensAreOctets && tokens == parser.tokens) {
+                contents = SourceByteUtf8.decodeValidated(contents);
+            } else if (ctx.compilerOptions.isByteStringSource && !ctx.compilerOptions.sourceHasMalformedUtf8Bytes) {
+                contents = decodeUtf8ByteSource(contents);
+            }
+            buffers.add(contents);
 
             // System.out.println("buffers utf8: " + buffer.toString().length() + " " + buffer.toString());
         } else if (ctx.compilerOptions.isEvalbytes) {
@@ -1433,6 +1448,7 @@ public class StringParser {
                 Node value = StringSingleQuoted.parseSingleQuotedString(
                         rawStr, parser.ctx.compilerOptions.isByteStringSource);
                 if (value instanceof StringNode stringNode) {
+                    if (operator.equals("'")) DeparseSource.noteStringSpan(parser, stringNode, rawStr);
                     return ConstantOverloadParser.wrapStringConstant(parser, stringNode,
                             rawStr.buffers.getFirst(), rawStr.index, "q", "q",
                             parser.ctx.symbolTable.isStrictOptionEnabled(org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8)
@@ -1468,6 +1484,11 @@ public class StringParser {
                 Node value = StringDoubleQuoted.parseDoubleQuotedString(parser.ctx, rawStr,
                         true, true, false, parser.getHeredocNodes(), parser);
                 if (value instanceof StringNode stringNode) {
+                    if (operator.equals("\"") && parser.baseLineNumber <= 0) {
+                        DeparseSource.noteStringSpan(parser, stringNode, rawStr);
+                        recordDeparseStringLiteral(stringNode, rawStr);
+                    }
+                    DeparseSource.noteEscapedDoubleQuotedLiteral(parser, stringNode, rawStr, operator);
                     return ConstantOverloadParser.wrapStringConstant(parser, stringNode,
                             rawStr.buffers.getFirst(), rawStr.index, "qq", "q",
                             parser.ctx.symbolTable.isStrictOptionEnabled(org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8)
@@ -1830,6 +1851,20 @@ public class StringParser {
             if (toWrite.charAt(i) > 255) {
                 throw new PerlCompilerException("Wide character in " + message);
             }
+        }
+    }
+
+    private static void recordDeparseStringLiteral(StringNode literal, ParsedString parsed) {
+        String value = literal.value;
+        if (value.chars().anyMatch(ch -> ch < ' ' || ch > '~' || ch == '\\')) return;
+        String raw = parsed.buffers.getFirst();
+        if (raw.indexOf('\n') >= 0 || raw.indexOf('\r') >= 0) return;
+        if (value.indexOf('\'') < 0) {
+            CvOptree.attachSourceEdits(literal, new CvOptree.TokenEdit(
+                    parsed.index, "\"" + raw + "\"", "'" + value + "'"));
+        } else if (value.indexOf('[') < 0 && value.indexOf(']') < 0) {
+            CvOptree.attachSourceEdits(literal, new CvOptree.TokenEdit(
+                    parsed.index, "\"" + raw + "\"", "q[" + value + "]"));
         }
     }
 

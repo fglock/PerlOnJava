@@ -6,6 +6,7 @@ import org.perlonjava.runtime.debugger.DebugState;
 import org.perlonjava.runtime.runtimetypes.*;
 
 import java.io.BufferedReader;
+import java.io.Console;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -70,8 +71,9 @@ public class ArgumentParser {
 
         // If no code was provided and no filename, try reading from stdin
         if (parsedArgs.code == null) {
-            // Check if we're reading from a pipe/redirection vs interactive terminal
-            boolean isInteractive = System.console() != null;
+            // A console provider can be available even when stdin is piped.
+            Console console = System.console();
+            boolean isInteractive = console != null && console.isTerminal();
             
             // If interactive and we have -M modules, just run them without waiting for stdin
             // This matches Perl behavior: perl -MModule=args runs the module and exits
@@ -1890,11 +1892,21 @@ public class ArgumentParser {
                 if (rawArgs) {
                     return useOrNo + " " + moduleName + " " + args + ";";
                 }
-                // Split the arguments by comma and wrap each in quotes
+                if (args.isEmpty()) {
+                    return useOrNo + " " + moduleName + " ();";
+                }
+                // Split the arguments by comma and wrap each in double quotes,
+                // escaping backslashes, quotes, and sigils so Windows paths
+                // and literal values are not interpolated.
                 String[] splitArgs = args.split(",");
                 StringBuilder formattedArgs = new StringBuilder();
                 for (int i = 0; i < splitArgs.length; i++) {
-                    formattedArgs.append("\"").append(splitArgs[i].trim()).append("\"");
+                    String escaped = splitArgs[i].trim()
+                            .replace("\\", "\\\\")
+                            .replace("\"", "\\\"")
+                            .replace("$", "\\$")
+                            .replace("@", "\\@");
+                    formattedArgs.append("\"").append(escaped).append("\"");
                     if (i < splitArgs.length - 1) {
                         formattedArgs.append(", ");
                     }

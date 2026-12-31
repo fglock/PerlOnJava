@@ -6,6 +6,51 @@ priorities and future plans.
 
 ## Work in progress
 
+- Make `POSIX::strptime` `%z` parsing timezone-independent on macOS.
+- Report arithmetic results on strings without string flags in `B` and preserve
+  `autovivification` pragma hints inside subroutines.
+- Prevent `Time::HiRes::sleep` and four-argument `select` from returning before
+  a fractional-millisecond deadline (#2506).
+- Update `dev/regex/tools/verify-joni-distribution.pl` for Gradle 9.9.4's
+  Windows launcher (`#2600`).
+- Preserve escaped temporary `@_` cells, mortal return owners across non-local
+  `map`/`grep` returns, `caller()[4]` alignment across interpreted fallback and
+  virtual `eval` frames, and `*_{ARRAY}` state across sequential script runs.
+- Fix `caller()[4]` (`hasargs`) for anonymous `__DIE__` handlers invoked from
+  `eval STRING` and keep cached `RuntimeScalarReadOnly` constants intact across
+  script resets.
+- Fix premature invocant destruction when taking `\@_` inside a method called
+  with zero explicit arguments.
+- Fix Windows subprocess resolution for `jperl` and `./jperl` so `PATHEXT`
+  binaries (`jperl.bat`) and direct Java argv dispatch are preferred over the
+  extensionless Unix shell script, unquote wrapped `$^X` paths, escape `-M`
+  arguments, and capture `GetLastError` atomically on Windows pipe polling.
+- Fix malformed UTF-8 source diagnostics under `use utf8` and recognize
+  multi-token numeric literal keys such as `0x01` in hash-reference literals.
+- Support full 64-bit date and epoch ranges in `DateTime` XS (`DateTime` 1.70
+  range diagnostics) and `gmtime`, with O(1) leap-second normalization,
+  `TIME_UPPER_BOUND` overflow checks, and `no warnings 'overflow'` support.
+- Clear `sort`'s temporary alias array after copying results so repeated sorts
+  do not accumulate `containerOwners` entries.
+- Anchor `required-file-eval` synthetic `caller()` frames at their `require`
+  call site for anonymous subroutines and respect active `MortalList` scope
+  marks during `MortalList.flush()`.
+- Add bundled DB_File, UUID, Math::Random, Math::Random::MT, and
+  List::MoreUtils::XS compatibility providers.
+- Improve B introspection and deparsing, Scope::Upper cleanup, Mouse
+  constructors, and XML::SAX module discovery.
+- Preserve Perl argument ownership, lexical scope, glob and format slots,
+  warning scopes, source encoding, and caller context in additional cases.
+- Improve IO::Socket::SSL certificate handling, nonblocking handshakes, SNI,
+  ALPN, and protocol options.
+- Reduce singleton foreach overhead and distinguish CPAN startup timeouts from
+  test execution timeouts.
+- Index compiled call-site registrations to avoid repeated scans during teardown.
+- Preserve lexical autobox imports, caller frames, piped input, process warnings,
+  and Safe checksum data in additional cases.
+- Show classifications for repeated CPAN failures and recognize path-qualified
+  Build failures and Perl-version prerequisite rejections in CPAN logs.
+- Preserve blessed localized filehandles when opening tied stderr relays.
 - Parse generated else boundaries and postfix array references in push and unshift correctly.
 - Preserve null B::CV::START metadata for abstract forward declarations.
 - Materialize returned array last-index values in scalar context.

@@ -4,6 +4,7 @@ import org.perlonjava.app.cli.CompilerOptions;
 
 import org.perlonjava.frontend.astnode.AbstractNode;
 import org.perlonjava.frontend.astnode.BlockNode;
+import org.perlonjava.frontend.astnode.CompilerFlagNode;
 import org.perlonjava.frontend.astnode.LabelNode;
 import org.perlonjava.frontend.astnode.ListNode;
 import org.perlonjava.frontend.astnode.Node;
@@ -131,6 +132,8 @@ public class ParseBlock {
         // The first statement of a block is never affected: the opening brace
         // resets copline.
         boolean swallowedLookahead = false;
+        int previousStatementStart = -1;
+        ListNode previousCommaStatement = null;
 
         // Get the current token without consuming it
         LexerToken token = peek(parser);
@@ -226,7 +229,20 @@ public class ParseBlock {
                 if (label != null && statement instanceof AbstractNode statementNode) {
                     statementNode.setAnnotation("precedingLabel", label);
                 }
+                if (statement instanceof AbstractNode statementNode) {
+                    DeparseSource.noteStatementBoundary(parser, statementNode,
+                            previousStatementStart, statementStartIndex);
+                    if (!(statementNode instanceof CompilerFlagNode)
+                            && !statementNode.getBooleanAnnotation("compileTimeOnly")
+                            && !statementNode.getBooleanAnnotation("noReturnValue")) {
+                        if (previousCommaStatement != null) {
+                            DeparseSource.noteDiscardedCommaConstants(parser, previousCommaStatement);
+                        }
+                        previousCommaStatement = statementNode instanceof ListNode list ? list : null;
+                    }
+                }
                 statements.add(statement);
+                previousStatementStart = statementStartIndex;
             } else {
                 // This should never happen - log and skip
                 if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("WARNING: parseStatement returned null at token: " + token.text);

@@ -42,9 +42,22 @@ public class POSIXstrptime extends PerlModuleBase {
                     new RuntimeScalar("\n")).getList();
         }
 
-        String input = args.size() > 0 ? args.get(0).toString() : "";
-        String format = args.size() > 1 ? args.get(1).toString() : "";
+        if (args.size() != 2) {
+            return WarnDie.die(
+                    new RuntimeScalar("Usage: POSIX::strptime::strptime(input, format)"),
+                    new RuntimeScalar("")).getList();
+        }
+
+        String input = args.get(0).toString();
+        String format = args.get(1).toString();
         try (Arena arena = Arena.ofConfined()) {
+            if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
+                // BSD libc strptime converts %z into local time; glibc only records
+                // tm_gmtoff. Consume the zone here so the fields are zone independent.
+                String[] stripped = stripZoneOffsets(arena, input, format);
+                input = stripped[0];
+                format = stripped[1];
+            }
             MemorySegment tm = arena.allocate(TM_SIZE, 8);
             for (int i = 0; i < TM_FIELD_OFFSETS.length; i++) {
                 tm.set(ValueLayout.JAVA_INT, TM_FIELD_OFFSETS[i], i == 6 || i == 7 ? 0 : UNSET);
@@ -63,6 +76,34 @@ public class POSIXstrptime extends PerlModuleBase {
             return WarnDie.die(
                     new RuntimeScalar("POSIX::strptime failed: " + e.getMessage()),
                     new RuntimeScalar("\n")).getList();
+        }
+    }
+
+    private static final java.util.regex.Pattern ZONE =
+            java.util.regex.Pattern.compile("^\\s*(?:[+-]\\d{2}(?::?\\d{2})?|Z)");
+
+    /** Remove each %z directive from the format and its matching text from the input. */
+    private static String[] stripZoneOffsets(Arena arena, String input, String format) throws Throwable {
+        while (true) {
+            int idx = -1;
+            for (int i = 0; i + 1 < format.length(); i++) {
+                if (format.charAt(i) != '%') continue;
+                if (format.charAt(i + 1) == 'z') { idx = i; break; }
+                i++;
+            }
+            if (idx < 0) return new String[] {input, format};
+            MemorySegment tm = arena.allocate(TM_SIZE, 8);
+            MemorySegment in = arena.allocateFrom(input);
+            MemorySegment end = (MemorySegment) strptimeHandle().invokeExact(
+                    in, arena.allocateFrom(format.substring(0, idx)), tm);
+            if (end.equals(MemorySegment.NULL)) return new String[] {input, format};
+            int consumedBytes = (int) (end.address() - in.address());
+            byte[] bytes = input.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            int consumed = new String(bytes, 0, consumedBytes, java.nio.charset.StandardCharsets.UTF_8).length();
+            java.util.regex.Matcher m = ZONE.matcher(input.substring(consumed));
+            if (!m.find()) return new String[] {input, format};
+            input = input.substring(0, consumed) + input.substring(consumed + m.end());
+            format = format.substring(0, idx) + format.substring(idx + 2);
         }
     }
 

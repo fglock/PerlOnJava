@@ -163,8 +163,8 @@ public class WeakRefRegistry {
                     base, release, "WeakRefRegistry.weaken");
         } else if (base.isRefCountUntracked()
                 && base instanceof RuntimeScalarReadOnly
-                && RuntimeCode.isInstalledPadConstant(base)) {
-            // A live CV optree owns this constant through an explicit owner slot.
+                && !(base instanceof ReadOnlyAlias)) {
+            // Immutable Perl constants (cached literals and pad constants) are never destroyed.
         } else if (base.isRefCountUntracked() && !(base instanceof RuntimeCode)) {
             // Untracked non-CODE object: transition to weak-tracked state so that
             // undefine() and scopeExitCleanup() can clear weak refs
@@ -320,6 +320,12 @@ public class WeakRefRegistry {
             code.releasePadConstantsForUntrackedOwnerSlot();
             code.finishActiveCodeOwnerRelease();
         }
+        if (referent instanceof RuntimeGlob glob && glob.hasGeneratedComponentSlotOwner()
+                && !glob.isRefCountTracked() && !glob.isPerlDestroyed()
+                && PerlRuntime.currentOrNull() != null && !glob.hasCurrentPerlStorageOwner()) {
+            DestroyDispatch.callDestroy(glob);
+            return;
+        }
         boolean zeroCountOwnerSlotsExhausted = referent != null
                 && referent.isRefCountTracked()
                 && referent.refCount == 0
@@ -348,12 +354,14 @@ public class WeakRefRegistry {
                 || referent.hasOwnerSlots()
                 || PerlRuntime.currentOrNull() == null
                 || !hasWeakRefsTo(referent)
+                || (referent instanceof RuntimeScalar scalar && scalar.referencedByScalarReference
+                    && scalar.liveAggregateStorageOwnerCount() > 0)
                 || referent.localBindingExists
                 || referent.hasClosureCaptureOwner()
                 || referent.hasPendingReturnOwner()
                 || referent.countedOwnerSlotCount() != 0
                 || (referent instanceof RuntimeScalarReadOnly
-                    && RuntimeCode.isInstalledPadConstant(referent))) return;
+                    && !(referent instanceof ReadOnlyAlias))) return;
 
         if (referent.blessId != 0
                 || referent instanceof RuntimeArray
@@ -361,6 +369,14 @@ public class WeakRefRegistry {
             DestroyDispatch.callDestroy(referent);
         } else {
             clearWeakRefsTo(referent);
+        }
+    }
+
+    /** Recheck a weakly observed scalar cell after its aggregate slot retires. */
+    static void onAggregateCellStorageReleased(RuntimeScalar cell) {
+        if (cell.referencedByScalarReference && !cell.isRefCountTracked()
+                && PerlRuntime.currentOrNull() != null && hasWeakRefsTo(cell)) {
+            onStrongOwnerSlotReleased(cell);
         }
     }
 
@@ -400,7 +416,12 @@ public class WeakRefRegistry {
                 || referent.hasOwnerSlots() || referent.localBindingExists
                 || referent.hasClosureCaptureOwner() || referent.hasPendingReturnOwner()
                 || referent.countedOwnerSlotCount() != 0
-                || (referent instanceof RuntimeCode code && RuntimeCode.isActiveCode(code))) {
+                || (referent instanceof RuntimeCode code && RuntimeCode.isActiveCode(code))
+                // A scalar cell still stored in a live aggregate is owned by
+                // that storage slot, not by the reference that just left scope.
+                || (referent instanceof RuntimeScalar cell
+                    && (cell.hasPersistentArgumentStorageCell()
+                        || cell.hasCurrentAggregateStorageSlot()))) {
             return;
         }
         DestroyDispatch.callDestroy(referent);

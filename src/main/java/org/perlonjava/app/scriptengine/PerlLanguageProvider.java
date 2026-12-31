@@ -310,7 +310,7 @@ public class PerlLanguageProvider {
         // Create the AST
         // Create an instance of ErrorMessageUtil with the file name and token list
         ctx.errorUtil = new ErrorMessageUtil(ctx.compilerOptions.fileName, tokens);
-        Parser parser = new Parser(ctx, tokens); // Parse the tokens
+        Parser parser = new Parser(ctx, tokens, compilerOptions.sourceHasMalformedUtf8Bytes); // Parse the tokens
         parser.isTopLevelScript = isTopLevelScript;
 
         // Create placeholder DATA filehandle early so it's available during BEGIN block execution
@@ -338,7 +338,7 @@ public class PerlLanguageProvider {
         SpecialBlockParser.pushCompileTimeMutationScope(ctx.symbolTable);
         try {
             try {
-                ast = parser.parse(); // Generate the abstract syntax tree (AST)
+                ast = parseFile(parser, isTopLevelScript);
             } catch (PerlExitException exit) {
                 if (isTopLevelScript) {
                     finishCompileTimeExit(ctx);
@@ -374,6 +374,9 @@ public class PerlLanguageProvider {
             }
             SpecialBlockParser.popCompileTimeMutationScope();
         }
+
+        // Lazy named subroutines can now reuse the parser's completed source.
+        ctx.errorUtil.markDeparseTokensStable();
 
         // BEGIN blocks can enable the Perl debugger by setting $^P.  This is
         // observable by the remainder of the same compilation unit, so enable
@@ -502,6 +505,23 @@ public class PerlLanguageProvider {
                 compilationLock.close();
             }
         }
+        }
+    }
+
+    private static Node parseFile(Parser parser, boolean isTopLevelScript) {
+        if (!isTopLevelScript) {
+            return parser.parse();
+        }
+
+        // Files loaded by use execute during the main compilation, so an INIT
+        // declared by their eval is still eligible for the program-start queue.
+        RuntimeScalar phase = GlobalVariable.getGlobalVariable(GlobalContext.GLOBAL_PHASE);
+        String previousPhase = phase.toString();
+        phase.set("START");
+        try {
+            return parser.parse();
+        } finally {
+            phase.set(previousPhase);
         }
     }
 
@@ -719,6 +739,7 @@ public class PerlLanguageProvider {
     private static RuntimeList executeCodeImpl(RuntimeCode runtimeCode, Node ast, EmitterContext ctx, boolean isMainProgram, int callerContext) throws Exception {
         if (isMainProgram) {
             PerlRuntime.current().executionState().fatalDiagnosticWritten = false;
+            RuntimeCode.setMainCode(runtimeCode, ast, ctx.errorUtil);
         }
         try {
             runUnitcheckBlocks(ctx.unitcheckBlocks);
@@ -907,7 +928,7 @@ public class PerlLanguageProvider {
                 // Perl sets $? to 255 before running END blocks after an
                 // uncaught die. Libraries such as CGI::Cache inspect this
                 // status there to avoid caching output from a failed script.
-                if (t instanceof PerlDieException) {
+                if (t instanceof PerlDieException || t instanceof PerlCompilerException) {
                     ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
                     int bang = GlobalVariable.getGlobalVariable("main::!").getInt();
                     int queryExit = GlobalVariable.getGlobalVariable("main::?").getInt() >> 8;
@@ -1210,7 +1231,7 @@ public class PerlLanguageProvider {
 
         // Parse
         ctx.errorUtil = new ErrorMessageUtil(ctx.compilerOptions.fileName, tokens);
-        Parser parser = new Parser(ctx, tokens);
+        Parser parser = new Parser(ctx, tokens, compilerOptions.sourceHasMalformedUtf8Bytes);
         parser.isTopLevelScript = false;  // Not top-level for compiled script
         Node ast = parser.parse();
 

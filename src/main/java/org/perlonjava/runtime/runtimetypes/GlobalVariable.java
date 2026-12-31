@@ -203,15 +203,11 @@ public class GlobalVariable {
 
     static void registerCompiledDirectCallSite(String key, CompiledDirectCallSite site) {
         if (key == null || site == null) return;
-        Set<String> keys = compiledDirectCallSiteKeys(key);
-        site.registeredKeys = keys;
-        for (String related : keys) {
-            globalState().registerCompiledDirectCallSite(related, site);
-        }
+        globalState().registerCompiledDirectCallSite(key, resolveAliasedFqn(key), site);
     }
 
-    static void unregisterCompiledDirectCallSite(String key, CompiledDirectCallSite site) {
-        if (site != null) globalState().unregisterCompiledDirectCallSite(site, site.registeredKeys);
+    static void unregisterCompiledDirectCallSite(CompiledDirectCallSite site) {
+        globalState().unregisterCompiledDirectCallSite(site);
     }
 
     static RuntimeScalar resolveRegisteredCompiledDirectCallSite(String key, int siteIndex) {
@@ -855,11 +851,13 @@ public class GlobalVariable {
                     ? state.packageIoGlobOwnerSlots() : null;
         }
 
-        private void updatePackageIoGlobOwner(
-                GlobalRuntimeState state, String key, T value) {
-            RuntimeGlob nextGlob = value instanceof RuntimeGlob glob ? glob : null;
-            if (packageIoGlobOwnerSlots(state) == null) return;
-            updatePackageIoGlobOwnerForState(state, key, nextGlob);
+        private void updateNamedStashSlotOwner(GlobalRuntimeState state, String key, T value) {
+            if (packageIoGlobOwnerSlots(state) != null) {
+                updatePackageIoGlobOwnerForState(state, key,
+                        value instanceof RuntimeGlob glob ? glob : null);
+            } else {
+                state.updatePackageFormatOwner(key, value instanceof RuntimeFormat format ? format : null);
+            }
         }
 
         private static void updatePackageIoGlobOwnerForState(
@@ -898,7 +896,7 @@ public class GlobalVariable {
             Map<String, T> entries = table.apply(state);
             boolean newKey = !entries.containsKey(key);
             T previous = entries.put(key, value);
-            updatePackageIoGlobOwner(state, key, value);
+            updateNamedStashSlotOwner(state, key, value);
             if (newKey) {
                 invalidateStashEnumerationCache();
             }
@@ -911,7 +909,7 @@ public class GlobalVariable {
             Map<String, T> entries = table.apply(state);
             T previous = entries.putIfAbsent(key, value);
             if (previous == null) {
-                updatePackageIoGlobOwner(state, key, value);
+                updateNamedStashSlotOwner(state, key, value);
                 invalidateStashEnumerationCache();
             }
             return previous;
@@ -923,7 +921,7 @@ public class GlobalVariable {
             T previous = table.apply(state).remove(key);
             if (previous != null) {
                 if (key instanceof String name) {
-                    updatePackageIoGlobOwner(state, name, null);
+                    updateNamedStashSlotOwner(state, name, null);
                 }
                 invalidateStashEnumerationCache();
             }
@@ -939,6 +937,8 @@ public class GlobalVariable {
             table.apply(state).clear();
             if (packageIoGlobOwnerSlots(state) != null) {
                 state.releasePackageIoGlobOwnerSlots();
+            } else {
+                state.releasePackageFormatOwnerSlots();
             }
         }
 
@@ -976,7 +976,7 @@ public class GlobalVariable {
                             if (!canRemove) throw new IllegalStateException("next() has not been called");
                             String key = current.getKey();
                             iterator.remove();
-                            updatePackageIoGlobOwner(ownerState, key, null);
+                            updateNamedStashSlotOwner(ownerState, key, null);
                             canRemove = false;
                             invalidateStashEnumerationCache();
                         }
@@ -1188,6 +1188,30 @@ public class GlobalVariable {
         return globalState().declaredGlobalHashes().contains(key);
     }
 
+    /** Make a parsed package array slot visible without importing its name. */
+    public static void materializeImplicitArray(String key) {
+        if (existsGlobalArray(key)) return;
+        getGlobalArray(key);
+        globalState().implicitArraySlots().add(key);
+    }
+
+    /** Make a parsed package hash slot visible without importing its name. */
+    public static void materializeImplicitHash(String key) {
+        if (existsGlobalHash(key)) return;
+        getGlobalHash(key);
+        globalState().implicitHashSlots().add(key);
+    }
+
+    public static boolean isAccessibleGlobalArrayUnderStrictVars(String key) {
+        return isDeclaredGlobalArray(key)
+                || (existsGlobalArray(key) && !globalState().implicitArraySlots().contains(key));
+    }
+
+    public static boolean isAccessibleGlobalHashUnderStrictVars(String key) {
+        return isDeclaredGlobalHash(key)
+                || (existsGlobalHash(key) && !globalState().implicitHashSlots().contains(key));
+    }
+
     /**
      * Resets all global variables, arrays, hashes, code references, and IO references.
      * Also destroys and recreates the global class loader to allow GC of old classes.
@@ -1205,6 +1229,7 @@ public class GlobalVariable {
         PerlRuntime runtime = PerlRuntime.currentOrNull();
         if (runtime != null) {
             runtime.resetStandardIOGlobVisibility();
+            runtime.executionState().explicitlyUndefinedGlobArraySlots.clear();
         }
         globalFormatRefs.clear();
         globalState().clearIoAndFormatValues();
@@ -3236,6 +3261,11 @@ public class GlobalVariable {
 
     public static RuntimeScalar getLocalizedCodeRefForDirectCall(String key, RuntimeScalar fallback) {
         if (!codeRefLocalizationUsed) return fallback;
+        if (fallback != null && fallback.compiledDirectCallCompileTimePinned()
+                && fallback.value instanceof RuntimeCode code
+                && (code.isConstantCv || code.constantValue != null)) {
+            return fallback;
+        }
         if ((key == null || key.isEmpty()) && fallback != null) {
             ArrayList<String> bindings = displacedLocalizedCodeRefs().get(fallback);
             if (bindings != null && !bindings.isEmpty()) key = bindings.getLast();
@@ -3843,18 +3873,6 @@ public class GlobalVariable {
     public static void setGlobalFormatRef(String key, RuntimeFormat format) {
         globalFormatRefs.put(key, format);
         markStashEntryVisible(key);
-    }
-
-    /** Emit Perl's {@code redefine} warning before replacing a defined format. */
-    public static void warnIfFormatRedefined(String key) {
-        RuntimeFormat existing = globalFormatRefs.get(key);
-        if (existing == null || !existing.isFormatDefined()) {
-            return;
-        }
-        String displayName = key.startsWith("main::") ? key.substring("main::".length()) : key;
-        org.perlonjava.runtime.operators.WarnDie.warnWithCategory(
-                new RuntimeScalar("Format " + displayName + " redefined"),
-                new RuntimeScalar(), "redefine");
     }
 
     /**

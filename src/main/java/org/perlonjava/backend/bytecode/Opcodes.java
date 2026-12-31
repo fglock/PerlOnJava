@@ -2724,7 +2724,7 @@ public class Opcodes {
     /** Return the mutable {@code $#array} cell. Format: ARRAY_LAST_INDEX_LVALUE rd arrayReg. */
     public static final short ARRAY_LAST_INDEX_LVALUE = 518;
 
-    /** Scalar-context {@code keys}: rd = scalar keys(hashReg). Format: rd hashReg. */
+    /** Scalar or boolean {@code keys}. Format: rd hashReg booleanContext. */
     public static final short HASH_KEYS_SCALAR = 575;
 
     /** Scalar lvalue represented by {@code keys %hash}. Format: rd containerReg. */
@@ -2873,6 +2873,15 @@ public class Opcodes {
     public static final short INTEGER_SUBTRACT_WARN = 674;
     /** use integer multiplication with uninitialized-value warnings. Format: rd rs1 rs2. */
     public static final short INTEGER_MULTIPLY_WARN = 675;
+
+    /** Enter a tracked Scope::Upper scope after saving its local level. */
+    public static final short PUSH_SCOPE_MARKER = 677;
+    /** Localize a named glob before assigning its initializer. Format: rd nameIdx initializerReg. */
+    public static final short LOCAL_GLOB_INITIALIZED = 678;
+    /** Localize a glob lvalue before assigning its initializer. Format: rd globReg initializerReg. */
+    public static final short LOCAL_GLOB_REF_INITIALIZED = 679;
+    /** Bind freshly allocated aggregate storage to its declaration. Format: reg nameIdx. */
+    public static final short BIND_FRESH_AGGREGATE_LEXICAL = 680;
 
     private Opcodes() {
     } // Utility class - no instantiation

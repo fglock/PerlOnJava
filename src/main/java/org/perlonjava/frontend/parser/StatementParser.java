@@ -1678,6 +1678,7 @@ public class StatementParser {
                             // `use Module` executes at compile time, but under
                             // -d it is still an ordinary Perl subroutine entry
                             // and must be visible to DB::sub.
+                            boolean autoboxAppliedByImport;
                             SpecialBlockParser.pushCompileTimePragmaMutationScope(
                                     parser.ctx.symbolTable);
                             try {
@@ -1700,7 +1701,8 @@ public class StatementParser {
                                     }
                                 }
                             } finally {
-                                SpecialBlockParser.popCompileTimePragmaMutationScope();
+                                autoboxAppliedByImport =
+                                        SpecialBlockParser.popCompileTimePragmaMutationScope();
                             }
 
                             // overloading.pm stores HINT_NO_AMAGIC in $^H. Its
@@ -1742,7 +1744,7 @@ public class StatementParser {
                             }
 
                             ParserExtensionRegistry.applyModulePragma(
-                                    parser, packageName, !isNoDeclaration, args);
+                                    parser, packageName, !isNoDeclaration, args, autoboxAppliedByImport);
                         }
                     }
                 }
@@ -2019,6 +2021,7 @@ public class StatementParser {
      *
      * @param parser      The Parser instance
      * @param packageNode The OperatorNode representing the class declaration
+     * @param className   The name of the declared class
      */
     private static void parseClassAttributes(Parser parser, OperatorNode packageNode, String className) {
         LexerToken token = TokenUtils.peek(parser);
@@ -2056,12 +2059,8 @@ public class StatementParser {
                 // Store parent class in annotations
                 packageNode.setAnnotation("parentClass", parentClass);
 
-                // A class declared as a nested package loads its enclosing
-                // class before validating :isa.  Perl does this while loading
-                // `A/B.pm` for `class A::B :isa(A)`, so A need not have been
-                // explicitly used by the child module.
-                if (!ClassRegistry.isClass(parentClass)
-                        && className.startsWith(parentClass + "::")) {
+                // Perl loads an unresolved parent before checking that it is a class.
+                if (!ClassRegistry.isClass(parentClass)) {
                     ModuleOperators.require(new RuntimeScalar(
                             NameNormalizer.moduleToFilename(parentClass)));
                 }

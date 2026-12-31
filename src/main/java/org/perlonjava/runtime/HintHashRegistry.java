@@ -197,6 +197,16 @@ public class HintHashRegistry {
         return id;
     }
 
+    /**
+     * Snapshots the current %^H when it carries the autovivification pragma,
+     * else returns 0. A subroutine body starts with an empty runtime call-site
+     * hint, so the pragma's lexical scope must be re-established at its entry.
+     */
+    public static int snapshotAutovivificationHintHash() {
+        RuntimeHash hintHash = GlobalVariable.getGlobalHash(GlobalContext.encodeSpecialVar("H"));
+        return hintHash.elements.containsKey("autovivification") ? snapshotCurrentHintHash() : 0;
+    }
+
     // ---- Per-call-site tracking (runtime) ----
 
     /**

@@ -320,9 +320,9 @@ public class CompareOperators {
                 return getScalarBoolean(result.getInt() < 0);
             }
 
-            // Try nomethod fallback (may throw if fallback=0)
             result = OverloadContext.tryTwoArgumentNomethod(arg1, arg2, blessId, blessId2, "<");
             if (result != null) return result;
+            throwIfFallbackDenied(arg1, blessId, arg2, blessId2, "<");
         }
 
         // Convert strings to numbers if necessary
@@ -365,9 +365,9 @@ public class CompareOperators {
                 return getScalarBoolean(result.getInt() <= 0);
             }
 
-            // Try nomethod fallback (may throw if fallback=0)
             result = OverloadContext.tryTwoArgumentNomethod(arg1, arg2, blessId, blessId2, "<=");
             if (result != null) return result;
+            throwIfFallbackDenied(arg1, blessId, arg2, blessId2, "<=");
         }
 
         // Convert strings to numbers if necessary
@@ -410,9 +410,9 @@ public class CompareOperators {
                 return getScalarBoolean(result.getInt() > 0);
             }
 
-            // Try nomethod fallback (may throw if fallback=0)
             result = OverloadContext.tryTwoArgumentNomethod(arg1, arg2, blessId, blessId2, ">");
             if (result != null) return result;
+            throwIfFallbackDenied(arg1, blessId, arg2, blessId2, ">");
         }
 
         // Convert strings to numbers if necessary
@@ -455,9 +455,9 @@ public class CompareOperators {
                 return getScalarBoolean(result.getInt() >= 0);
             }
 
-            // Try nomethod fallback (may throw if fallback=0)
             result = OverloadContext.tryTwoArgumentNomethod(arg1, arg2, blessId, blessId2, ">=");
             if (result != null) return result;
+            throwIfFallbackDenied(arg1, blessId, arg2, blessId2, ">=");
         }
 
         // Convert strings to numbers if necessary

@@ -115,6 +115,7 @@ public final class PerlRuntime implements AutoCloseable {
     public RuntimeArray libOriginalInc;
     public boolean storableLastOpInNetorder;
     public final Set<String> xsShimLoadingInProgress = new HashSet<>();
+    public final Set<String> runtimeOverridesInProgress = ConcurrentHashMap.newKeySet();
     private final Map<Long, WeakReference<RuntimeBase>> referenceAddresses = new ConcurrentHashMap<>();
     private final Set<RootSnapshot> retainedRootSnapshots = Collections.synchronizedSet(
             Collections.newSetFromMap(new IdentityHashMap<>()));
@@ -917,6 +918,7 @@ public final class PerlRuntime implements AutoCloseable {
         netSslErrorQueue.clear();
         netSslState = new NetSSLeay.State();
         xsShimLoadingInProgress.clear();
+        runtimeOverridesInProgress.clear();
         referenceAddresses.clear();
         stateVariableInitialized.clear();
         pendingForkOpen = null;

@@ -5,10 +5,21 @@ use warnings;
 
 our $VERSION = '3.0.2';
 
-# Native-type method calls are rewritten by the parser provider. The original
-# distribution installs its equivalent compiler and scope hooks from XS.
-sub import { }
-sub unimport { }
+use XSLoader ();
+XSLoader::load('autobox');
+
+# Use the same lexical bindings for direct and delegated compile-time imports.
+sub import {
+    shift;
+    _apply_parser_bindings(1, @_);
+    return;
+}
+
+sub unimport {
+    shift;
+    _apply_parser_bindings(0, @_);
+    return;
+}
 
 sub autobox::universal::type {
     my ($value) = @_;

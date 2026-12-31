@@ -30,7 +30,6 @@ import java.util.Set;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static org.perlonjava.runtime.runtimetypes.ExceptionFormatter.findInnermostCause;
 import static org.perlonjava.runtime.runtimetypes.GlobalVariable.getGlobalHash;
@@ -73,8 +72,8 @@ import static org.perlonjava.runtime.runtimetypes.RuntimeScalarCache.*;
 public class ModuleOperators {
     private static final Set<String> RUNTIME_OVERRIDE_MODULES = Set.of(
             "HTTP/Entity/Parser/MultiPart.pm",
-            "ExtUtils/CBuilder/Base.pm");
-    private static final Set<String> APPLIED_RUNTIME_OVERRIDES = ConcurrentHashMap.newKeySet();
+            "ExtUtils/CBuilder/Base.pm",
+            "Mouse/PurePerl.pm");
 
     /**
      * Applies a bundled PerlOnJava runtime overlay after its upstream module
@@ -93,13 +92,14 @@ public class ModuleOperators {
         if (!RUNTIME_OVERRIDE_MODULES.contains(modulePath)) {
             return;
         }
-        if (APPLIED_RUNTIME_OVERRIDES.contains(modulePath)) {
+        Set<String> activeOverrides = PerlRuntime.current().runtimeOverridesInProgress;
+        if (!activeOverrides.add(modulePath)) {
             return;
         }
 
         String overridePath = "/lib/PerlOnJava/RuntimeOverrides/" + modulePath;
         try (InputStream overrideStream = ModuleOperators.class.getResourceAsStream(overridePath)) {
-            if (overrideStream == null || !APPLIED_RUNTIME_OVERRIDES.add(modulePath)) {
+            if (overrideStream == null) {
                 return;
             }
             String overrideCode = new String(
@@ -107,9 +107,10 @@ public class ModuleOperators {
             EvalStringHandler.evalString(overrideCode, new RuntimeBase[0],
                     GlobalContext.JAR_PERLLIB + "/PerlOnJava/RuntimeOverrides/" + modulePath, 1);
         } catch (IOException e) {
-            APPLIED_RUNTIME_OVERRIDES.remove(modulePath);
             throw new IllegalStateException(
                     "Unable to load bundled runtime override for " + modulePath, e);
+        } finally {
+            activeOverrides.remove(modulePath);
         }
     }
 
@@ -1157,15 +1158,14 @@ public class ModuleOperators {
             }
         }
 
-        if (isRequire) {
-            applyRuntimeOverride(fileName);
-        }
-
         RuntimeScalar scalarResult = result.scalar();
-
-        // For require, remove from %INC if result is false (but not if undef or error)
-        if (isRequire && setINC && scalarResult.defined().getBoolean() && !scalarResult.getBoolean()) {
-            getGlobalHash("main::INC").elements.remove(fileName);
+        if (isRequire && setINC && scalarResult.defined().getBoolean()) {
+            if (scalarResult.getBoolean()) {
+                applyRuntimeOverride(fileName);
+            } else {
+                // A false module result permits require to try again.
+                getGlobalHash("main::INC").elements.remove(fileName);
+            }
         }
 
         // Return appropriate result based on context

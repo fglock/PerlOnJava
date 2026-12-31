@@ -7,6 +7,7 @@ import org.perlonjava.frontend.astnode.BlockNode;
 import org.perlonjava.frontend.astnode.For3Node;
 import org.perlonjava.frontend.astnode.Node;
 import org.perlonjava.frontend.astnode.OperatorNode;
+import org.perlonjava.runtime.runtimetypes.DynamicVariableManager;
 
 public class Local {
 
@@ -23,7 +24,18 @@ public class Local {
     }
 
     static int localSetup(EmitterContext ctx, Node ast, MethodVisitor mv) {
-        return saveLocalLevel(ctx, mv);
+        int level = saveLocalLevel(ctx, mv);
+        if (DynamicVariableManager.tracksScopeContexts()) pushScopeMarker(ctx, mv);
+        return level;
+    }
+
+    static void pushScopeMarker(EmitterContext ctx, MethodVisitor mv) {
+        mv.visitVarInsn(Opcodes.ALOAD, ctx.javaClassInfo.jvmFrameStateSlot);
+        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/DynamicVariableManager",
+                "pushScopeMarker",
+                "(Lorg/perlonjava/runtime/runtimetypes/ExecutionRuntimeState;)V",
+                false);
     }
 
     static void localTeardown(int dynamicIndex, MethodVisitor mv, int stateSlot) {
@@ -36,16 +48,21 @@ public class Local {
                 false);
     }
 
-    static localRecord localSetup(EmitterContext ctx, Node ast, MethodVisitor mv, boolean blockLevel) {
+    static localRecord localSetup(EmitterContext ctx, Node ast, MethodVisitor mv, boolean enterScope) {
         // Check for local operators, defer statements, and package declarations - all
         // register dynamically scoped state that must be restored when this scope exits.
-        boolean needsCleanup = FindDeclarationVisitor.containsLocalOrDefer(ast)
+        boolean trackScope = ast instanceof BlockNode block
+                && !block.getBooleanAnnotation("blockIsSubroutine")
+                && !block.getBooleanAnnotation("isFileLevelBlock")
+                && DynamicVariableManager.tracksScopeContexts();
+        boolean needsCleanup = trackScope || FindDeclarationVisitor.containsLocalOrDefer(ast)
                 || containsPackageDeclarationInScope(ast);
         int dynamicIndex = -1;
         if (needsCleanup) {
             dynamicIndex = saveLocalLevel(ctx, mv);
         }
-        return new localRecord(needsCleanup, dynamicIndex);
+        if (trackScope && enterScope) pushScopeMarker(ctx, mv);
+        return new localRecord(needsCleanup, dynamicIndex, trackScope);
     }
 
     private static boolean containsPackageDeclarationInScope(Node ast) {
@@ -76,6 +93,9 @@ public class Local {
         }
     }
 
-    record localRecord(boolean needsCleanup, int dynamicIndex) {
+    record localRecord(boolean needsCleanup, int dynamicIndex, boolean trackScope) {
+        localRecord(boolean needsCleanup, int dynamicIndex) {
+            this(needsCleanup, dynamicIndex, false);
+        }
     }
 }

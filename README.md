@@ -55,6 +55,7 @@ make
 | [Docker](docs/getting-started/docker.md) | [Java Integration](docs/guides/java-integration.md) | [Architecture](docs/reference/architecture.md) |
 | [One-liners](docs/getting-started/oneliners.md) | [Using CPAN Modules](docs/guides/using-cpan-modules.md) | [Bundled Modules](docs/reference/bundled-modules.md) |
 | | [Module Porting](docs/guides/module-porting.md) | [Threads](docs/reference/threads.md) |
+| | [Application Deployment](docs/guides/deployment.md) | |
 | | | [XS Compatibility](docs/reference/xs-compatibility.md) |
 | | | [Memory Management](docs/reference/memory-management.md) |
 | | | [Testing](docs/reference/testing.md) |

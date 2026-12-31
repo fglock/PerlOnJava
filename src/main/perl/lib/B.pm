@@ -20,13 +20,17 @@ our $VERSION = '1.88';
 
 # Export functionality
 use Exporter 'import';
-our @EXPORT_OK = qw(svref_2object class perlstring CVf_ANON CVf_CONST SVf_IOK SVf_NOK SVf_POK SVf_IVisUV SVp_IOK SVp_NOK SVp_POK);
+our @EXPORT_OK = qw(svref_2object class perlstring safename walksymtable ppname OPf_KIDS
+    main_cv main_root main_start CVf_ANON CVf_CONST SVf_IOK SVf_NOK SVf_POK
+    SVf_IVisUV SVp_IOK SVp_NOK SVp_POK);
 our %EXPORT_TAGS = (
     all => \@EXPORT_OK,
 );
 
 # Flag indicating this is a stub implementation with limited introspection
 our $INCOMPLETE = 1;
+
+use constant OPf_KIDS => 4;
 
 # SV flags - using standard Perl 5 values
 use constant {
@@ -119,6 +123,11 @@ package B::PVIV {
 
 package B::CV {
     our @ISA = ('B::SV');
+    use overload '${}' => sub {
+        require Scalar::Util;
+        my $identity = Scalar::Util::refaddr($_[0]->{ref}) // 0;
+        return \$identity;
+    }, fallback => 1;
 
     # Introspect code reference to extract package and sub name
     sub _introspect {
@@ -193,6 +202,7 @@ package B::CV {
             # package name is no longer a valid CvSTASH.  Forward-reference
             # metadata must not restore that detached package name.
             if (defined $forward_pkg && length $forward_pkg && !$self->{_pkg_anonymous}) {
+                $self->{_gv_package} = $self->{_pkg_name};
                 $self->{_pkg_name} = $forward_pkg;
             }
         }
@@ -201,7 +211,7 @@ package B::CV {
     sub GV {
         my $self = shift;
         $self->_introspect;
-        return B::GV->new($self->{_sub_name}, $self->{_pkg_name}, $self->{ref});
+        return B::GV->new($self->{_sub_name}, $self->{_gv_package} // $self->{_pkg_name}, $self->{ref});
     }
     
     sub STASH {
@@ -240,7 +250,8 @@ package B::CV {
                 return B::NULL->new()
                     if defined($forward_pkg) && length($forward_pkg);
                 $self->_introspect;
-                my $start = B::COP->new($file, $line, $self->{_pkg_name});
+                my $identity = Internals::jperl_cv_start_identity($ref);
+                my $start = B::COP->new($file, $line, $self->{_pkg_name}, $identity);
                 my @end_loc = Internals->can('jperl_cv_end_location')
                     ? Internals::jperl_cv_end_location($ref) : ();
                 if (@end_loc >= 2 && $end_loc[1] > $line) {
@@ -254,8 +265,53 @@ package B::CV {
     }
     
     sub ROOT {
-        # PerlOnJava: all subs have bodies, return a real B::OP (not B::NULL)
+        my ($self) = @_;
+        my $tree = $self->_optree;
+        return B::OP->_at($tree, 1) if $tree;
+        my $code = $self->{ref};
+        return B::NULL->new() unless defined($code) && defined(&$code);
         return B::OP->new();
+    }
+
+    sub _optree {
+        my ($self) = @_;
+        return $self->{optree} if $self->{optree};
+        return unless defined $self->{ref};
+        my $rows = Internals::jperl_cv_optree($self->{ref}) or return;
+        require PadWalker;
+        my @names = PadWalker::_ordered_pad_names(PadWalker::peek_sub($self->{ref}));
+        my %slots = map { $names[$_] => $_ } 1 .. $#names;
+        $self->_introspect;
+        for my $index (1 .. $#$rows) {
+            my $row = $rows->[$index];
+            my ($name, $lexical) = @$row;
+            if ($name eq 'variable') {
+                my $sigil = substr($lexical, 0, 1);
+                my $slot = $slots{$lexical};
+                $row->[0] = defined($slot)
+                    ? $sigil eq '$' ? 'padsv' : $sigil eq '@' ? 'padav' : 'padhv'
+                    : $sigil eq '$' ? 'gvsv' : $sigil eq '@' ? 'rv2av' : 'rv2hv';
+                $row->[1] = $slot // 0;
+            }
+            for (my $child = $row->[3]; $child; $child = $rows->[$child][4]) {
+                $rows->[$child][9] = $index;
+            }
+        }
+        return $self->{optree} = [$rows, $self->{_pkg_name}];
+    }
+
+    sub PADLIST {
+        my ($self) = @_;
+        return B::NULL->new() unless defined($self->{ref}) && ref($self->START) ne 'B::NULL';
+        require PadWalker;
+        my $pad = PadWalker::peek_sub($self->{ref});
+        my @names = PadWalker::_ordered_pad_names($pad);
+        my @cells = (B::SPECIAL->new(0), map { B::svref_2object($pad->{$_}) } @names[1 .. $#names]);
+        for my $template (Internals::jperl_cv_anonymous_pad($self->{ref})) {
+            push @names, '&';
+            push @cells, B::CV->new($template);
+        }
+        return B::PADLIST->new(B::PADNAMELIST->new(\@names), B::AV->_from_pad(\@cells));
     }
 
     sub const_sv {
@@ -307,6 +363,8 @@ package B::GV {
         return $self->{name};
     }
     
+    sub SAFENAME { B::safename($_[0]->NAME) }
+
     sub STASH {
         my $self = shift;
         return B::STASH->new($self->{package});
@@ -359,6 +417,12 @@ package B::GV {
             $glob = \*{"${pkg}::${name}"};
         }
         return B::IO->new($glob, $name, $pkg);
+    }
+
+    sub FORM {
+        my $self = shift;
+        my $format = Internals::jperl_b_format_at($self->{package} . '::' . $self->{name});
+        return defined $format ? B::FM->new($format) : B::SPECIAL->new(0);
     }
 
     # GvFLAGS returns the GV flag bits. PerlOnJava does not track real GV
@@ -414,6 +478,19 @@ package B::GV {
     }
 }
 
+package B::FM {
+    our @ISA = ('B::CV');
+
+    sub new { B::SV::new(@_) }
+
+    sub GV {
+        my $name = Internals::jperl_b_format_name($_[0]->{ref});
+        return B::SPECIAL->new(0) unless defined $name;
+        my ($package, $leaf) = $name =~ /\A(.*)::([^:]*)\z/;
+        return B::GV->new($leaf // $name, $package // 'main');
+    }
+}
+
 package B::IO {
     sub new {
         my ($class, $glob, $name, $pkg) = @_;
@@ -444,6 +521,56 @@ package B::AV {
         return bless { ref => $ref }, $class;
     }
 
+    sub _from_pad {
+        my ($class, $cells) = @_;
+        return bless { cells => $cells }, $class;
+    }
+
+    sub MAX {
+        my ($self) = @_;
+        return $self->{cells} ? $#{ $self->{cells} } : $#{ $self->{ref} };
+    }
+
+    sub ARRAYelt {
+        my ($self, $index) = @_;
+        return B::SPECIAL->new(0) if $index < 0 || $index > $self->MAX;
+        return $self->{cells} ? $self->{cells}[$index]
+            : B::svref_2object(\$self->{ref}[$index]);
+    }
+
+    sub ARRAY {
+        my ($self) = @_;
+        my @cells = map { $self->ARRAYelt($_) } 0 .. $self->MAX;
+        return wantarray ? @cells : $cells[-1];
+    }
+}
+
+package B::PADLIST {
+    sub new { bless [$_[1], $_[2]], $_[0] }
+    sub MAX { 1 }
+    sub ARRAYelt { $_[0][$_[1]] // B::SPECIAL->new(0) }
+    sub ARRAY { return wantarray ? @{ $_[0] } : $_[0][1] }
+}
+
+package B::PADNAMELIST {
+    sub new { bless $_[1], $_[0] }
+    sub MAX { $#{ $_[0] } }
+    sub ARRAYelt {
+        my ($self, $index) = @_;
+        return B::SPECIAL->new(0) if $index < 0 || $index > $self->MAX;
+        return B::PADNAME->new($self->[$index]);
+    }
+    sub ARRAY {
+        my ($self) = @_;
+        my @names = map { B::PADNAME->new($_) } @$self;
+        return wantarray ? @names : $names[-1];
+    }
+}
+
+package B::PADNAME {
+    sub new { bless [$_[1]], $_[0] }
+    sub PV { $_[0][0] }
+    sub PVX { $_[0][0] }
 }
 
 package B::STASH {
@@ -459,9 +586,38 @@ package B::STASH {
 }
 
 package B::OP {
+    use overload '${}' => sub { \$_[0]->{identity} }, fallback => 1;
+
     sub new {
         my $class = shift;
-        return bless { line => 1, next => undef }, $class;
+        return bless { line => 1, next => undef, identity => B::_next_op_identity() }, $class;
+    }
+
+    sub _at {
+        my ($class, $tree, $index) = @_;
+        return B::NULL->new() unless $tree && $index;
+        my $row = $tree->[0][$index];
+        $class = $row->[0] eq 'nextstate' ? 'B::COP'
+            : $row->[0] =~ /\A(?:cond_expr|and|or|dor)\z/ ? 'B::LOGOP'
+            : $row->[3] ? 'B::UNOP' : 'B::OP';
+        return bless { tree => $tree, row => $row, identity => $row->[8],
+            file => $row->[6], line => $row->[7], stash => $tree->[1] }, $class;
+    }
+
+    sub name { $_[0]->{row} ? $_[0]->{row}[0] : 'null' }
+    sub targ { $_[0]->{row} ? ($_[0]->{row}[1] // 0) : 0 }
+    sub flags { $_[0]->{row} && $_[0]->{row}[3] ? B::OPf_KIDS() : 0 }
+    sub private { $_[0]->{row} ? $_[0]->{row}[2] : 0 }
+    sub type {
+        require B::OpNames;
+        return $B::OpNames::TYPES{$_[0]->name};
+    }
+    sub sibling { $_[0]->_link(4) }
+    sub parent { $_[0]->_link(9) }
+    sub _link {
+        my ($self, $column) = @_;
+        return B::NULL->new() unless $self->{row};
+        return B::OP->_at($self->{tree}, $self->{row}[$column]);
     }
     
     sub line {
@@ -471,7 +627,7 @@ package B::OP {
     
     sub next {
         my $self = shift;
-        return $self->{next} || B::NULL->new();
+        return $self->{row} ? $self->_link(5) : ($self->{next} || B::NULL->new());
     }
 
     sub set_next {
@@ -481,10 +637,21 @@ package B::OP {
     }
 }
 
+package B::UNOP {
+    our @ISA = ('B::OP');
+    sub first { $_[0]->_link(3) }
+}
+
+package B::LOGOP {
+    our @ISA = ('B::UNOP');
+    sub other { $_[0]->_link(10) }
+}
+
 package B::NULL {
     sub new {
         my $class = shift;
-        return bless {}, $class;
+        my $null = 0;
+        return bless \$null, $class;
     }
 
     sub next {
@@ -500,23 +667,19 @@ package B::COP {
     our @ISA = ('B::OP');
 
     sub new {
-        my ($class, $file, $line, $stash) = @_;
+        my ($class, $file, $line, $stash, $identity) = @_;
         return bless {
             file => $file // "-e",
             line => $line // 0,
             stash => $stash // 'main',
             next => undef,
+            identity => $identity // B::_next_op_identity(),
         }, $class;
     }
 
     sub file {
         my $self = shift;
         return $self->{file};
-    }
-
-    sub line {
-        my $self = shift;
-        return $self->{line};
     }
 
     sub stashpv {
@@ -526,11 +689,55 @@ package B::COP {
 
     sub next {
         my $self = shift;
-        return $self->{next} || B::NULL->new();
+        return $self->SUPER::next();
     }
 }
 
 package B;
+
+my $op_identity = 0;
+sub _next_op_identity { --$op_identity }
+
+sub ppname {
+    my $number = int($_[0]);
+    require B::OpNames;
+    return if $number < 0 || $number > $#B::OpNames::NAMES;
+    return 'pp_' . $B::OpNames::NAMES[$number];
+}
+
+sub main_cv {
+    my $code = Internals::jperl_main_cv();
+    return defined($code) ? B::CV->new($code) : B::NULL->new();
+}
+
+sub main_root {
+    my $cv = main_cv();
+    return $cv->isa('B::CV') ? $cv->ROOT : B::NULL->new();
+}
+
+sub main_start {
+    my $cv = main_cv();
+    return B::NULL->new() unless $cv->isa('B::CV');
+    my $tree = $cv->_optree;
+    return $tree ? B::OP->_at($tree, abs($tree->[0][0])) : B::NULL->new();
+}
+
+sub walksymtable {
+    my ($stash, $method, $recurse, $prefix) = @_;
+    $prefix = '' unless defined $prefix;
+    no strict 'refs';
+    for my $symbol (sort keys %$stash) {
+        my $qualified = 'main::' . $prefix . $symbol;
+        if ($symbol =~ /::\z/) {
+            my $package = $prefix . $symbol;
+            next if svref_2object(\*{$package})->NAME eq 'main::' || $package eq '<none>::';
+            walksymtable(\%{$qualified}, $method, $recurse, $package) if $recurse->($package);
+        }
+        else {
+            svref_2object(\*{$qualified})->$method();
+        }
+    }
+}
 
 # Utility: extract B:: class name from a B object
 sub class {
@@ -565,10 +772,13 @@ sub svref_2object {
         return B::CV->new($_[0]);
     }
 
+    if ($rtype eq 'FORMAT') {
+        return B::FM->new($_[0]);
+    }
+
     if ($rtype eq 'GLOB') {
-        my $name = *{$_[0]}{NAME} // '';
-        my $pkg  = *{$_[0]}{PACKAGE} // 'main';
-        my $gv = B::GV->new($name, $pkg);
+        my ($name, $pkg) = Internals::jperl_b_gv_metadata($_[0]);
+        my $gv = B::GV->new($name // '', $pkg // 'main');
         Internals::jperl_b_object_store_reference($gv, $_[0]);
         return $gv;
     }
@@ -614,6 +824,13 @@ sub perlstring {
     $str =~ s/([\x{100}-\x{10ffff}])/sprintf("\\x{%x}", ord($1))/ge;
     
     return qq{"$str"};
+}
+
+sub safename {
+    my ($name) = @_;
+    $name =~ s/^\c?/^?/
+        or $name =~ s/^([\cA-\cZ\c\\c[\c]\c_\c^])/"^" . chr(utf8::unicode_to_native(64 ^ ord($1)))/e;
+    return $name;
 }
 
 # Return the quoted string value used by B for regexps and other scalars.

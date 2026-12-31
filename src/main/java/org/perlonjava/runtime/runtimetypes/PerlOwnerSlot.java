@@ -58,6 +58,8 @@ public final class PerlOwnerSlot {
         PACKAGE_AGGREGATE_SLOT,
         /** Named IO stash entry owning one typeglob. */
         PACKAGE_GLOB_SLOT,
+        /** Named or temporarily displaced FORMAT slot owning its compiled format. */
+        PACKAGE_FORMAT_SLOT,
         /** Detached typeglob slot retaining one scalar, aggregate, or CODE cell. */
         GLOB_COMPONENT_SLOT,
         /** RuntimeStash field retaining a deferred namespace move. */
@@ -703,8 +705,23 @@ public final class PerlOwnerSlot {
         transferWithoutRuntimeRoot(target, true);
     }
 
+    /** Record one FORMAT slot as an identity-owned format object. */
+    synchronized void acquirePackageFormatIdentity(RuntimeFormat target) {
+        if (kind != Kind.PACKAGE_FORMAT_SLOT) {
+            throw new IllegalStateException("format acquisition requires a format-slot identity");
+        }
+        Objects.requireNonNull(target, "target");
+        transferWithoutRuntimeRoot(target, true);
+    }
+
     /** Record one detached typeglob's strong edge to a component slot. */
-    synchronized void acquireGlobComponentIdentity(RuntimeGlob owner, RuntimeBase target) {
+    void acquireGlobComponentIdentity(RuntimeGlob owner, RuntimeBase target) {
+        acquireGlobComponentIdentity(owner, target, false);
+    }
+
+    /** Record a component that is the active storage owner of an aggregate. */
+    synchronized void acquireGlobComponentIdentity(
+            RuntimeGlob owner, RuntimeBase target, boolean ownsAggregateStorage) {
         if (kind != Kind.GLOB_COMPONENT_SLOT) {
             throw new IllegalStateException("glob component acquisition requires a glob-component slot");
         }
@@ -714,7 +731,7 @@ public final class PerlOwnerSlot {
             throw new IllegalStateException("glob component slot has pending legacy releases");
         }
         globComponentOwner = new WeakReference<>(owner);
-        transferWithoutRuntimeRoot(target, false);
+        transferWithoutRuntimeRoot(target, ownsAggregateStorage);
     }
 
     synchronized RuntimeGlob globComponentOwner() {

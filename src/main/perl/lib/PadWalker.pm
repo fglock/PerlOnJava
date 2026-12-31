@@ -11,8 +11,27 @@ our %EXPORT_TAGS = (all => \@EXPORT_OK);
 # PerlOnJava records captured lexical containers on both compiled and
 # interpreted closures, so the runtime can expose the live references that
 # PadWalker callers expect.
-sub closed_over { Internals::jperl_closed_over(@_) }
 sub peek_sub    { Internals::jperl_peek_sub(@_) }
+
+sub _ordered_pad_names {
+    my ($pad) = @_;
+    # Slot zero is reserved for the argument array. Both PadWalker and B use
+    # the same slot order so numeric capture keys can address the CV pad.
+    return (undef, sort keys %$pad);
+}
+
+sub closed_over {
+    my $captured = Internals::jperl_closed_over(@_);
+    return $captured unless wantarray;
+
+    my @names = _ordered_pad_names(peek_sub(@_));
+    my %indexed;
+    for my $index (1 .. $#names) {
+        my $name = $names[$index];
+        $indexed{$index} = $captured->{$name} if exists $captured->{$name};
+    }
+    return ($captured, \%indexed);
+}
 
 sub _unsupported {
     die "PadWalker::$_[0] is not implemented on PerlOnJava\n";

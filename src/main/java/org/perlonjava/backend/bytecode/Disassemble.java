@@ -274,9 +274,11 @@ public class Disassemble {
                                 .append(" ").append(interpretedCode.stringPool[aliasNameIdx]).append("\n");
                         break;
                     case Opcodes.BIND_ACTIVE_LEXICAL:
+                    case Opcodes.BIND_FRESH_AGGREGATE_LEXICAL:
                         rd = interpretedCode.bytecode[pc++];
                         int bindingNameIdx = interpretedCode.bytecode[pc++];
-                        sb.append("BIND_ACTIVE_LEXICAL r").append(rd)
+                        sb.append(opcode == Opcodes.BIND_FRESH_AGGREGATE_LEXICAL
+                                ? "BIND_FRESH_AGGREGATE_LEXICAL r" : "BIND_ACTIVE_LEXICAL r").append(rd)
                                 .append(" ").append(interpretedCode.stringPool[bindingNameIdx]).append("\n");
                         break;
                     case Opcodes.ALIAS_LVALUE_REFERENCE:
@@ -1330,7 +1332,9 @@ public class Disassemble {
                     case Opcodes.HASH_KEYS_SCALAR:
                         rd = interpretedCode.bytecode[pc++];
                         int hashKeysScalarReg = interpretedCode.bytecode[pc++];
-                        sb.append("HASH_KEYS_SCALAR r").append(rd).append(" = scalar keys(r")
+                        boolean booleanKeys = interpretedCode.bytecode[pc++] != 0;
+                        sb.append("HASH_KEYS_SCALAR r").append(rd)
+                                .append(booleanKeys ? " = boolean keys(r" : " = scalar keys(r")
                                 .append(hashKeysScalarReg).append(")\n");
                         break;
                     case Opcodes.HASH_VALUES:
@@ -2207,6 +2211,24 @@ public class Disassemble {
                     case Opcodes.LOCAL_GLOB:
                         sb.append("LOCAL_GLOB r").append(interpretedCode.bytecode[pc++]).append(" = pushLocalVariable(glob '").append(interpretedCode.stringPool[interpretedCode.bytecode[pc++]]).append("')\n");
                         break;
+                    case Opcodes.LOCAL_GLOB_INITIALIZED: {
+                        int localizedGlobRegister = interpretedCode.bytecode[pc++];
+                        String name = interpretedCode.stringPool[interpretedCode.bytecode[pc++]];
+                        int initializer = interpretedCode.bytecode[pc++];
+                        sb.append("LOCAL_GLOB_INITIALIZED r").append(localizedGlobRegister)
+                                .append(" glob '").append(name).append("' initializer r")
+                                .append(initializer).append("\n");
+                        break;
+                    }
+                    case Opcodes.LOCAL_GLOB_REF_INITIALIZED: {
+                        int localizedGlobRegister = interpretedCode.bytecode[pc++];
+                        int glob = interpretedCode.bytecode[pc++];
+                        int initializer = interpretedCode.bytecode[pc++];
+                        sb.append("LOCAL_GLOB_REF_INITIALIZED r").append(localizedGlobRegister)
+                                .append(" glob r").append(glob).append(" initializer r")
+                                .append(initializer).append("\n");
+                        break;
+                    }
                     case Opcodes.LOCAL_GLOB_DYNAMIC: {
                         int lgdRd = interpretedCode.bytecode[pc++];
                         int lgdNameReg = interpretedCode.bytecode[pc++];
@@ -2228,6 +2250,9 @@ public class Disassemble {
                     }
                     case Opcodes.GET_LOCAL_LEVEL:
                         sb.append("GET_LOCAL_LEVEL r").append(interpretedCode.bytecode[pc++]).append("\n");
+                        break;
+                    case Opcodes.PUSH_SCOPE_MARKER:
+                        sb.append("PUSH_SCOPE_MARKER\n");
                         break;
                     case Opcodes.SET_PACKAGE:
                         sb.append("SET_PACKAGE '").append(interpretedCode.stringPool[interpretedCode.bytecode[pc++]]).append("'\n");

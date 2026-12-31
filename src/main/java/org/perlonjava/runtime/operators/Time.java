@@ -129,31 +129,92 @@ public class Time {
      * @return a RuntimeList containing formatted UTC time components.
      */
     public static RuntimeList gmtime(RuntimeList args, int ctx) {
-        ZonedDateTime date;
         if (args.isEmpty()) {
-            date = ZonedDateTime.now(ZoneOffset.UTC);
-        } else {
-            RuntimeScalar value = args.getFirst().scalar();
-            double dval = value.getDouble();
-            if (Double.isNaN(dval) || Double.isInfinite(dval)) {
-                return returnUndefOrEmptyList(ctx);
-            }
-            BigInteger exact = value.getSignedBigint();
-            if (exact.compareTo(BigInteger.valueOf(Long.MIN_VALUE)) < 0
-                    || exact.compareTo(BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
-                emitTimeOverflowWarnings("gmtime", value.toString());
-                return returnUndefOrEmptyList(ctx);
-            }
-            long arg = exact.longValue();
-            try {
-                date = Instant.ofEpochSecond(arg).atZone(ZoneId.of("UTC"));
-            } catch (DateTimeException e) {
-                emitTimeOverflowWarnings("gmtime", arg);
-                return returnUndefOrEmptyList(ctx);
-            }
+            return getTimeComponents(ctx, ZonedDateTime.now(ZoneOffset.UTC));
         }
-        return getTimeComponents(ctx, date);
+        RuntimeScalar value = args.getFirst().scalar();
+        double dval = value.getDouble();
+        if (Double.isNaN(dval) || Double.isInfinite(dval)) {
+            return returnUndefOrEmptyList(ctx);
+        }
+        BigInteger exact = value.getSignedBigint();
+        if (exact.compareTo(BigInteger.valueOf(Long.MIN_VALUE)) < 0
+                || exact.compareTo(BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
+            emitTimeOverflowWarnings("gmtime", value.toString());
+            return returnUndefOrEmptyList(ctx);
+        }
+        long arg = exact.longValue();
+        // Match Perl 5's TIME_UPPER_BOUND (2147483647-12-29 12:00:00 UTC).
+        if (arg > 67_767_976_233_316_800L) {
+            emitTimeOverflowWarnings("gmtime", arg);
+            return returnUndefOrEmptyList(ctx);
+        }
+
+        long epochDay = Math.floorDiv(arg, 86400L);
+        int secOfDay = (int) Math.floorMod(arg, 86400L);
+        int hour = secOfDay / 3600;
+        int minute = (secOfDay % 3600) / 60;
+        int second = secOfDay % 60;
+
+        // Proleptic Gregorian Rata Die (0001-01-01 = 1; 1970-01-01 = 719163).
+        long rd = epochDay + 719163L;
+        long yadj = rd / 146097L;
+        long d = rd % 146097L;
+        if (d < 0) {
+            yadj--;
+            d += 146097L;
+        }
+        d += 306L;
+        long c = ((d * 4) - 1) / 146097L;
+        d -= c * 146097L / 4;
+        long y = ((d * 4) - 1) / 1461L;
+        d -= y * 1461L / 4;
+        long m = ((d * 12) + 1093) / 367L;
+        d -= ((m * 367) - 1094) / 12;
+        y += (c * 100) + (yadj * 400);
+        if (m > 12) {
+            y++;
+            m -= 12;
+        }
+
+        long tmYear = y - 1900L;
+        if (tmYear < Integer.MIN_VALUE || tmYear > Integer.MAX_VALUE) {
+            emitTimeOverflowWarnings("gmtime", arg);
+            return returnUndefOrEmptyList(ctx);
+        }
+
+        int month = (int) m;
+        int day = (int) d;
+        // Rata Die 1 (0001-01-01) was Monday (1). rd % 7 gives 0=Sun..6=Sat.
+        int wday = (int) Math.floorMod(rd, 7L);
+        boolean leap = (y % 4 == 0) && ((y % 100 != 0) || (y % 400 == 0));
+        int[] prevMonthDays = leap ? GM_PREV_MONTH_DOLY : GM_PREV_MONTH_DOY;
+        int yday = prevMonthDays[month - 1] + day - 1;
+
+        RuntimeList res = new RuntimeList();
+        if (ctx == RuntimeContextType.SCALAR) {
+            String dowStr = GM_DOW_SHORT[wday];
+            String monStr = GM_MON_SHORT[month - 1];
+            String dayStr = day < 10 ? " " + day : String.valueOf(day);
+            res.add(String.format("%s %s %s %02d:%02d:%02d %d", dowStr, monStr, dayStr, hour, minute, second, y));
+            return res;
+        }
+        res.add(second);
+        res.add(minute);
+        res.add(hour);
+        res.add(day);
+        res.add(month - 1);
+        res.add((int) tmYear);
+        res.add(wday);
+        res.add(yday);
+        res.add(0);
+        return res;
     }
+
+    private static final String[] GM_DOW_SHORT = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    private static final String[] GM_MON_SHORT = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    private static final int[] GM_PREV_MONTH_DOY = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
+    private static final int[] GM_PREV_MONTH_DOLY = {0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335};
 
     public static ZoneId localZoneId() {
         RuntimeScalar tzScalar = getGlobalHash("main::ENV").elements.get("TZ");
@@ -264,13 +325,15 @@ public class Time {
     private static void emitTimeOverflowWarnings(String funcName, String arg) {
         boolean positive = !arg.startsWith("-");
         String direction = positive ? "too large" : "too small";
-        WarnDie.warn(
+        WarnDie.warnWithCategory(
                 new RuntimeScalar(funcName + "(" + arg + ") " + direction),
-                new RuntimeScalar("\n")
+                RuntimeScalarCache.scalarEmptyString,
+                "overflow"
         );
-        WarnDie.warn(
+        WarnDie.warnWithCategory(
                 new RuntimeScalar(funcName + "(" + arg + ") failed"),
-                new RuntimeScalar("\n")
+                RuntimeScalarCache.scalarEmptyString,
+                "overflow"
         );
     }
 
@@ -311,6 +374,22 @@ public class Time {
         return sleepInternal(runtimeScalar, true);
     }
 
+    public static RuntimeScalar sleepNanoseconds(long delay) {
+        RuntimeIO.flushAllHandles();
+        if (delay == 0) {
+            return getScalarInt(0);
+        }
+        long startTime = System.nanoTime();
+        try {
+            TimeUnit.NANOSECONDS.sleep(delay);
+        } catch (InterruptedException e) {
+            long elapsed = System.nanoTime() - startTime;
+            handleInterruptedSleep();
+            return new RuntimeScalar(elapsed);
+        }
+        return new RuntimeScalar(System.nanoTime() - startTime);
+    }
+
     private static RuntimeScalar sleepInternal(RuntimeScalar runtimeScalar, boolean preciseReturn) {
         RuntimeIO.flushAllHandles();
 
@@ -326,22 +405,26 @@ public class Time {
             return getScalarInt(0);
         }
 
+        // Round the delay up to a whole nanosecond so a fractional-millisecond
+        // request such as 0.0105 never returns before its deadline.
+        long delayNanos = (long) Math.ceil(runtimeScalar.getDouble() * 1_000_000_000.0);
         long startTime = System.nanoTime();
         try {
-            TimeUnit.MILLISECONDS.sleep(s);
+            TimeUnit.NANOSECONDS.sleep(delayNanos);
         } catch (InterruptedException e) {
-            // Sleep was interrupted (likely by alarm())
-            // Process any pending signals through the signal queue
-            PerlSignalQueue.checkPendingSignals();
-            // A queued signal handler may itself change $!. Perl reports the
-            // interrupted sleep errno after dispatching that handler.
-            getGlobalVariable("main::!").set(ErrnoVariable.EAGAIN());
-            // If the signal handler threw an exception (die), it will propagate from checkPendingSignals()
+            handleInterruptedSleep();
         }
         long endTime = System.nanoTime();
         long actualSleepTime = endTime - startTime;
         double sleptSeconds = actualSleepTime / 1_000_000_000.0;
         return new RuntimeScalar(preciseReturn ? sleptSeconds : Math.floor(sleptSeconds));
+    }
+
+    private static void handleInterruptedSleep() {
+        // A queued signal handler may itself change $!. Report the interrupted
+        // sleep errno after dispatching that handler.
+        PerlSignalQueue.checkPendingSignals();
+        getGlobalVariable("main::!").set(ErrnoVariable.EAGAIN());
     }
 
     /**

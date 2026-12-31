@@ -21,10 +21,12 @@ use Exporter 'import';
 
 our $VERSION = '1.9764';
 our @EXPORT_OK = qw(usleep nanosleep ualarm gettimeofday tv_interval time sleep alarm
-                    stat clock_gettime CLOCK_REALTIME CLOCK_MONOTONIC);
+                    stat clock_gettime d_nanosleep CLOCK_REALTIME CLOCK_MONOTONIC);
 
 require XSLoader;
 XSLoader::load('Time::HiRes');
+
+sub d_nanosleep () { 1 }
 
 # POSIX clock identifiers used on Linux and Darwin.
 sub CLOCK_REALTIME () { 0 }

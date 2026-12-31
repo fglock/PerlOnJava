@@ -25,6 +25,7 @@ public final class RuntimeCodeRuntimeState {
     final Map<Class<?>, RuntimeCode.EvalClassMeta> evalClassMetaCache = lruMap(EVAL_CACHE_SIZE);
     final Map<Class<?>, MethodHandle> methodHandleCache = lruMap(METHOD_HANDLE_CACHE_SIZE);
     final HashMap<String, Class<?>> anonymousSubs = new HashMap<>();
+    RuntimeCode mainCode;
     final HashMap<String, String> deparseSourceTextsByClassName = new HashMap<>();
     final HashMap<String, Object> interpretedSubs = new HashMap<>();
     final HashMap<String, EmitterContext> evalContexts = new HashMap<>();
@@ -59,6 +60,8 @@ public final class RuntimeCodeRuntimeState {
     boolean disassemble = System.getenv("JPERL_DISASSEMBLE") != null;
     boolean useInterpreter = System.getenv("JPERL_INTERPRETER") != null;
     boolean lexicalAliasSupportEnabled;
+    /** Whether string evals need operation metadata for runtime inspection. */
+    boolean inspectStringEvalOptrees;
 
     private static <K, V> Map<K, V> lruMap(int maximumSize) {
         return new LinkedHashMap<K, V>(maximumSize, 0.75f, true) {
@@ -106,6 +109,7 @@ public final class RuntimeCodeRuntimeState {
         // live lexical registration after the snapshot; leaving this false in
         // the child silently replaced those captures with undef.
         child.lexicalAliasSupportEnabled = lexicalAliasSupportEnabled;
+        child.inspectStringEvalOptrees = inspectStringEvalOptrees;
     }
 
     RuntimeCode cachedInlineMethod(int callsiteId, int blessId, int methodHash) {
@@ -186,6 +190,7 @@ public final class RuntimeCodeRuntimeState {
         evalClassMetaCache.clear();
         methodHandleCache.clear();
         anonymousSubs.clear();
+        mainCode = null;
         deparseSourceTextsByClassName.clear();
         interpretedSubs.clear();
         evalContexts.clear();
