@@ -4886,7 +4886,11 @@ public class CompileAssignment {
     private static int compileFixedListAssignmentRhs(
             BytecodeCompiler bc, Node rhs, int width) {
         int previousLimit = bc.getSplitAssignmentLimit();
-        if (width > 0 && rhs instanceof BinaryOperatorNode split
+        Node unwrappedRhs = rhs;
+        while (unwrappedRhs instanceof ListNode list && list.elements.size() == 1) {
+            unwrappedRhs = list.elements.getFirst();
+        }
+        if (width > 0 && unwrappedRhs instanceof BinaryOperatorNode split
                 && split.operator.equals("split")) {
             bc.setSplitAssignmentLimit(width);
         }

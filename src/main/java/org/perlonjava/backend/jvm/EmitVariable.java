@@ -1937,6 +1937,10 @@ public class EmitVariable {
                 }
 
                 // make sure the right node is a ListNode
+                Node unwrappedRight = right;
+                while (unwrappedRight instanceof ListNode list && list.elements.size() == 1) {
+                    unwrappedRight = list.elements.getFirst();
+                }
                 if (!(right instanceof ListNode)) {
                     List<Node> elements = new ArrayList<>();
                     elements.add(right);
@@ -1944,7 +1948,10 @@ public class EmitVariable {
                 }
                 int previousSplitLimit = ctx.splitAssignmentLimit;
                 int targetCount = fixedScalarListTargetCount(node.left);
-                if (targetCount > 0) ctx.splitAssignmentLimit = targetCount;
+                if (targetCount > 0 && unwrappedRight instanceof BinaryOperatorNode splitNode
+                        && splitNode.operator.equals("split")) {
+                    ctx.splitAssignmentLimit = targetCount;
+                }
                 try {
                     right.accept(emitterVisitor.with(RuntimeContextType.LIST));   // emit the value
                 } finally {
