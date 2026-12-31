@@ -42,6 +42,7 @@ Technical reference documentation:
 Project information:
 
 - **[Why PerlOnJava?](about/why-perlonjava.md)** - Project goals and use cases
+- **[Technical FAQ](faq/README.md)** - Architecture trade-offs, compatibility boundaries, and benchmarks
 - **[Project Status and Roadmap](about/roadmap.md#current-project-status)** - Current development phase, priorities, and future plans
 - **[Changelog](about/changelog.md)** - Release history
 - **[Support](about/support.md)** - Get help and contribute
