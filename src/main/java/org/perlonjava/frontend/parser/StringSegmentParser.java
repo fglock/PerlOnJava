@@ -476,11 +476,14 @@ public abstract class StringSegmentParser {
             //   In string: "${var}[0]" = scalar $var + literal "[0]"
             //   vs:        $var[0]     = array element $var[0]
             // Only deref expressions like ${$ref}[0] should parse subscripts after braces.
-            boolean isSimpleBracedVariable = !isArray
-                    && operand instanceof OperatorNode opNode
-                    && "$".equals(opNode.operator)
-                    && opNode.operand instanceof IdentifierNode;
-            if (!isSimpleBracedVariable) {
+            // Only scalar/array deref expressions like ${$ref}[0], ${$a[0]}[1], or
+            // @{$a[0]}[1] should consume trailing [...] or {...} subscripts after }.
+            // Simple braced variables (${var}) and braced element accesses (${foo[1]},
+            // ${foo{a}}) terminate at the closing brace.
+            boolean shouldParseTrailingSubscript = operand instanceof OperatorNode opNode
+                    && sigil.equals(opNode.operator)
+                    && !(opNode.operand instanceof IdentifierNode);
+            if (shouldParseTrailingSubscript) {
                 try {
                     operand = parseArrayHashAccess(parser, operand, isRegex);
                 } catch (Exception e) {
