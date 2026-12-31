@@ -9,6 +9,33 @@ use vars qw(@CONFIG);
 
 our $VERSION = '7.4';
 
+my $NEXT_ID = 0;
+my %STATE;
+
+sub _new_vec {
+    my ($class, $bits, $value, $set_bits) = @_;
+    $class = ref($class) || $class;
+    my $id = ++$NEXT_ID;
+    $STATE{$id} = {
+        bits     => 0 + $bits,
+        value    => $value // Math::BigInt->new(0),
+        set_bits => $set_bits // {},
+    };
+    return bless \$id, $class;
+}
+
+sub _state {
+    my ($self) = @_;
+    die "Bit::Vector: not a Bit::Vector object\n"
+        unless ref($self) && defined($$self) && exists $STATE{$$self};
+    return $STATE{$$self};
+}
+
+sub DESTROY {
+    my ($self) = @_;
+    delete $STATE{$$self} if ref($self) && defined($$self);
+}
+
 sub Version   { '7.4' }
 sub Word_Bits { 64 }
 sub Long_Bits { 64 }
@@ -20,15 +47,46 @@ sub Create {
     _check_size($bits);
     $count = 1 unless defined $count;
 
-    my @vectors = map {
-        bless {
-            bits     => 0 + $bits,
-            value    => Math::BigInt->new(0),
-            set_bits => {},
-        }, $class
-    } 1 .. $count;
+    my @vectors = map { _new_vec($class, $bits) } 1 .. $count;
 
     return wantarray ? @vectors : $vectors[-1];
+}
+
+sub Shadow {
+    my ($self) = @_;
+    my $s = _state($self);
+    return _new_vec($self, $s->{bits});
+}
+
+sub Clone {
+    my ($self) = @_;
+    my $s = _state($self);
+    return _new_vec($self, $s->{bits}, $s->{value}->copy, { %{ $s->{set_bits} } });
+}
+
+sub Copy {
+    my ($self, $other) = @_;
+    my $s1 = _state($self);
+    my $s2 = _state($other);
+    die "Bit::Vector::Copy(): set size mismatch\n" unless $s1->{bits} == $s2->{bits};
+    $s1->{value} = $s2->{value}->copy;
+    $s1->{set_bits} = { %{ $s2->{set_bits} } };
+    return;
+}
+
+sub Resize {
+    my ($self, $bits) = @_;
+    _check_size($bits);
+    my $s = _state($self);
+    $bits = 0 + $bits;
+    if ($bits < $s->{bits}) {
+        for my $k (keys %{ $s->{set_bits} }) {
+            delete $s->{set_bits}{$k} if $k >= $bits;
+        }
+    }
+    $s->{bits} = $bits;
+    _sync_value_from_bits($self);
+    return;
 }
 
 sub new_Dec {
@@ -38,32 +96,64 @@ sub new_Dec {
     return $self;
 }
 
-sub Size { $_[0]->{bits} }
+sub new_Bin {
+    my ($class, $bits, $string) = @_;
+    my $self = $class->Create($bits);
+    $self->from_Bin($string);
+    return $self;
+}
+
+sub Size { _state($_[0])->{bits} }
 
 sub from_Dec {
     my ($self, $value) = @_;
+    my $s = _state($self);
     die "Bit::Vector::from_Dec(): not a decimal number\n"
         unless defined($value) && "$value" =~ /\A[+-]?\d+\z/;
 
-    my $modulus = Math::BigInt->new(2)->bpow($self->{bits});
+    my $modulus = Math::BigInt->new(2)->bpow($s->{bits});
     my $number = Math::BigInt->new("$value")->bmod($modulus);
     $number->badd($modulus) if $number->is_neg;
-    $self->{value} = $number;
+    $s->{value} = $number;
     _set_bits_from_value($self);
     return $self;
 }
 
 sub to_Dec {
     my ($self) = @_;
-    return '0' unless $self->{bits};
+    my $s = _state($self);
+    return '0' unless $s->{bits};
 
     _sync_value_from_bits($self);
-    my $number = $self->{value}->copy;
-    my $sign = Math::BigInt->new(2)->bpow($self->{bits} - 1);
+    my $number = $s->{value}->copy;
+    my $sign = Math::BigInt->new(2)->bpow($s->{bits} - 1);
     if ($number->bcmp($sign) >= 0) {
         $number->bsub($sign->copy->bmul(2));
     }
     return "$number";
+}
+
+sub from_Bin {
+    my ($self, $string) = @_;
+    my $s = _state($self);
+    die "Bit::Vector::from_Bin(): input string syntax error\n"
+        unless defined($string) && "$string" =~ /\A[01]*\z/;
+
+    $s->{set_bits} = {};
+    my $len = length("$string");
+    my $n = $len < $s->{bits} ? $len : $s->{bits};
+    for my $i (0 .. $n - 1) {
+        $s->{set_bits}{$i} = 1 if substr("$string", $len - 1 - $i, 1) eq '1';
+    }
+    _sync_value_from_bits($self);
+    return;
+}
+
+sub to_Bin {
+    my ($self) = @_;
+    my $s = _state($self);
+    return '' unless $s->{bits};
+    return join '', map { $s->{set_bits}{$_} ? '1' : '0' } reverse 0 .. $s->{bits} - 1;
 }
 
 sub Concat {
@@ -74,32 +164,35 @@ sub Concat {
 sub Concat_List {
     my ($self, @others) = @_;
     my $class = ref($self) || $self;
-    my $bits = $self->{bits};
+    my $s = _state($self);
+    my $bits = $s->{bits};
     _sync_value_from_bits($self);
-    my $value = $self->{value}->copy;
-    my %set_bits = %{ $self->{set_bits} };
+    my $value = $s->{value}->copy;
+    my %set_bits = %{ $s->{set_bits} };
 
     for my $other (@others) {
         die "Bit::Vector::Concat_List(): not a Bit::Vector object\n"
             unless ref($other) && $other->isa('Bit::Vector');
+        my $os = _state($other);
         _sync_value_from_bits($other);
-        $value->blsft($other->{bits})->badd($other->{value});
-        %set_bits = map { $_ + $other->{bits} => 1 } keys %set_bits;
-        $set_bits{$_} = 1 for keys %{ $other->{set_bits} };
-        $bits += $other->{bits};
+        $value->blsft($os->{bits})->badd($os->{value});
+        %set_bits = map { $_ + $os->{bits} => 1 } keys %set_bits;
+        $set_bits{$_} = 1 for keys %{ $os->{set_bits} };
+        $bits += $os->{bits};
     }
 
-    return bless { bits => $bits, value => $value, set_bits => \%set_bits }, $class;
+    return _new_vec($class, $bits, $value, \%set_bits);
 }
 
 sub Chunk_Store {
     my ($self, $chunk_bits, $offset, $value) = @_;
+    my $s = _state($self);
     _check_size($chunk_bits);
     die "Bit::Vector::Chunk_Store(): chunk size out of range\n"
         unless $chunk_bits > 0 && $chunk_bits <= Long_Bits();
     die "Bit::Vector::Chunk_Store(): offset out of range\n"
         unless defined($offset) && "$offset" =~ /\A\d+\z/
-            && $offset < $self->{bits};
+            && $offset < $s->{bits};
     die "Bit::Vector::Chunk_Store(): not an integer\n"
         unless defined($value) && "$value" =~ /\A[+-]?\d+\z/;
 
@@ -134,13 +227,13 @@ sub Chunk_Store {
         }
     }
     my $stored_bits = $chunk_bits;
-    $stored_bits = $self->{bits} - $offset if $offset + $stored_bits > $self->{bits};
+    $stored_bits = $s->{bits} - $offset if $offset + $stored_bits > $s->{bits};
 
     for my $index (0 .. $stored_bits - 1) {
         my $target = $offset + $index;
         !$bits[$index]
-            ? delete $self->{set_bits}{$target}
-            : ($self->{set_bits}{$target} = 1);
+            ? delete $s->{set_bits}{$target}
+            : ($s->{set_bits}{$target} = 1);
     }
     _sync_value_from_bits($self);
     return;
@@ -148,12 +241,13 @@ sub Chunk_Store {
 
 sub Chunk_Read {
     my ($self, $chunk_bits, $offset) = @_;
+    my $s = _state($self);
     _check_size($chunk_bits);
     die "Bit::Vector::Chunk_Read(): offset out of range\n"
         unless defined($offset) && $offset =~ /\A\d+\z/
-            && $offset + $chunk_bits <= $self->{bits};
+            && $offset + $chunk_bits <= $s->{bits};
 
-    my @chunk = map { $self->{set_bits}{$_} ? 1 : 0 }
+    my @chunk = map { $s->{set_bits}{$_} ? 1 : 0 }
         $offset .. $offset + $chunk_bits - 1;
     if ($chunk_bits == 64 && $chunk[-1]) {
         my $found_one = 0;
@@ -180,32 +274,44 @@ sub Chunk_Read {
         }
     }
     my $result = join '', reverse @digits;
-    return "-$result" if $chunk_bits == 64 && $self->{set_bits}{$offset + 63};
+    return "-$result" if $chunk_bits == 64 && $s->{set_bits}{$offset + 63};
     return $result;
 }
 
 sub Bit_Off {
     my ($self, $index) = @_;
     $index = _check_index('Bit_Off', $self, $index);
-    delete $self->{set_bits}{$index};
+    delete _state($self)->{set_bits}{$index};
     return;
 }
 
 sub Bit_On {
     my ($self, $index) = @_;
     $index = _check_index('Bit_On', $self, $index);
-    $self->{set_bits}{$index} = 1;
+    _state($self)->{set_bits}{$index} = 1;
     return;
 }
 
 sub Empty {
-    $_[0]->{set_bits} = {};
+    _state($_[0])->{set_bits} = {};
     return;
 }
 
 sub Fill {
     my ($self) = @_;
-    $self->{set_bits} = { map { $_ => 1 } 0 .. $self->{bits} - 1 };
+    my $s = _state($self);
+    $s->{set_bits} = { map { $_ => 1 } 0 .. $s->{bits} - 1 };
+    return;
+}
+
+sub Interval_Empty {
+    my ($self, $lower, $upper) = @_;
+    $lower = _check_index('Interval_Empty', $self, $lower);
+    $upper = _check_index('Interval_Empty', $self, $upper);
+    die "Bit::Vector::Interval_Empty(): minimum > maximum index\n"
+        if $lower > $upper;
+    my $s = _state($self);
+    delete $s->{set_bits}{$_} for $lower .. $upper;
     return;
 }
 
@@ -215,52 +321,109 @@ sub Interval_Fill {
     $upper = _check_index('Interval_Fill', $self, $upper);
     die "Bit::Vector::Interval_Fill(): minimum greater than maximum\n"
         if $lower > $upper;
-    $self->{set_bits}{$_} = 1 for $lower .. $upper;
+    my $s = _state($self);
+    $s->{set_bits}{$_} = 1 for $lower .. $upper;
     return;
 }
 
 sub AndNot {
     my ($self, $left, $right) = @_;
-    $self->{set_bits} = {
-        map { $_ => 1 } grep { !$right->{set_bits}{$_} } keys %{ $left->{set_bits} }
+    my $s  = _state($self);
+    my $sl = _state($left);
+    my $sr = _state($right);
+    $s->{set_bits} = {
+        map { $_ => 1 } grep { !$sr->{set_bits}{$_} } keys %{ $sl->{set_bits} }
     };
     return;
 }
 
 sub And {
     my ($self, $left, $right) = @_;
-    $self->{set_bits} = {
-        map { $_ => 1 } grep { $right->{set_bits}{$_} } keys %{ $left->{set_bits} }
+    my $s  = _state($self);
+    my $sl = _state($left);
+    my $sr = _state($right);
+    $s->{set_bits} = {
+        map { $_ => 1 } grep { $sr->{set_bits}{$_} } keys %{ $sl->{set_bits} }
     };
     return;
 }
 
-sub Norm { scalar keys %{ $_[0]->{set_bits} } }
+sub Or {
+    my ($self, $left, $right) = @_;
+    my $s  = _state($self);
+    my $sl = _state($left);
+    my $sr = _state($right);
+    die "Bit::Vector::Or(): set size mismatch\n"
+        unless $s->{bits} == $sl->{bits} && $s->{bits} == $sr->{bits};
+    $s->{set_bits} = {
+        %{ $sl->{set_bits} },
+        %{ $sr->{set_bits} },
+    };
+    return;
+}
+
+sub Xor {
+    my ($self, $left, $right) = @_;
+    my $s  = _state($self);
+    my $sl = _state($left);
+    my $sr = _state($right);
+    die "Bit::Vector::Xor(): set size mismatch\n"
+        unless $s->{bits} == $sl->{bits} && $s->{bits} == $sr->{bits};
+    my %res;
+    for my $k (keys %{ $sl->{set_bits} }) {
+        $res{$k} = 1 unless $sr->{set_bits}{$k};
+    }
+    for my $k (keys %{ $sr->{set_bits} }) {
+        $res{$k} = 1 unless $sl->{set_bits}{$k};
+    }
+    $s->{set_bits} = \%res;
+    return;
+}
+
+sub equal {
+    my ($self, $other) = @_;
+    my $s1 = _state($self);
+    my $s2 = _state($other);
+    die "Bit::Vector::equal(): bit vector size mismatch\n"
+        unless $s1->{bits} == $s2->{bits};
+    my @k1 = keys %{ $s1->{set_bits} };
+    my @k2 = keys %{ $s2->{set_bits} };
+    return 0 unless @k1 == @k2;
+    for my $k (@k1) {
+        return 0 unless $s2->{set_bits}{$k};
+    }
+    return 1;
+}
+
+sub Norm { scalar keys %{ _state($_[0])->{set_bits} } }
 
 sub Interval_Scan_dec {
     my ($self, $index) = @_;
     $index = _check_index('Interval_Scan_dec', $self, $index);
-    return unless $self->{set_bits}{$index};
+    my $s = _state($self);
+    return unless $s->{set_bits}{$index};
     my $min = $index;
-    --$min while $min > 0 && $self->{set_bits}{ $min - 1 };
+    --$min while $min > 0 && $s->{set_bits}{ $min - 1 };
     return ($min, $index);
 }
 
 sub Interval_Scan_inc {
     my ($self, $index) = @_;
     $index = _check_index('Interval_Scan_inc', $self, $index);
-    return unless $self->{set_bits}{$index};
+    my $s = _state($self);
+    return unless $s->{set_bits}{$index};
     my $max = $index;
-    ++$max while $max + 1 < $self->{bits} && $self->{set_bits}{ $max + 1 };
+    ++$max while $max + 1 < $s->{bits} && $s->{set_bits}{ $max + 1 };
     return ($index, $max);
 }
 
 sub bit_flip {
     my ($self, $index) = @_;
     $index = _check_index('bit_flip', $self, $index);
-    $self->{set_bits}{$index}
-        ? delete $self->{set_bits}{$index}
-        : ($self->{set_bits}{$index} = 1);
+    my $s = _state($self);
+    $s->{set_bits}{$index}
+        ? delete $s->{set_bits}{$index}
+        : ($s->{set_bits}{$index} = 1);
     return $self->bit_test($index);
 }
 
@@ -269,7 +432,7 @@ sub flip { shift->bit_flip(@_) }
 sub bit_test {
     my ($self, $index) = @_;
     $index = _check_index('bit_test', $self, $index);
-    return $self->{set_bits}{$index} ? 1 : 0;
+    return _state($self)->{set_bits}{$index} ? 1 : 0;
 }
 
 sub contains { shift->bit_test(@_) }
@@ -289,43 +452,46 @@ sub LSB {
 
 sub MSB {
     my $self = shift;
-    $self->Bit_Copy($self->{bits} - 1, @_);
+    $self->Bit_Copy(_state($self)->{bits} - 1, @_);
 }
 
 sub lsb { shift->bit_test(0) }
 sub msb {
     my $self = shift;
-    $self->bit_test($self->{bits} - 1);
+    $self->bit_test(_state($self)->{bits} - 1);
 }
 
 sub _check_index {
     my ($method, $self, $index) = @_;
+    my $s = _state($self);
     $index = 0 + $index;
     die "Bit::Vector::$method(): index out of range\n"
-        unless $index >= 0 && $index < $self->{bits};
+        unless $index >= 0 && $index < $s->{bits};
     return int $index;
 }
 
 sub _set_bits_from_value {
     my ($self) = @_;
-    my $binary = $self->{value}->as_bin;
+    my $s = _state($self);
+    my $binary = $s->{value}->as_bin;
     $binary =~ s/^0b//;
     my %set_bits;
     for my $index (0 .. length($binary) - 1) {
         $set_bits{$index} = 1 if substr($binary, -1 - $index, 1) eq '1';
     }
-    $self->{set_bits} = \%set_bits;
+    $s->{set_bits} = \%set_bits;
 }
 
 sub _sync_value_from_bits {
     my ($self) = @_;
+    my $s = _state($self);
     my @digits = (0);
     my $highest = -1;
-    for my $index (keys %{ $self->{set_bits} }) {
+    for my $index (keys %{ $s->{set_bits} }) {
         $highest = $index if $index > $highest;
     }
     for my $index (reverse 0 .. $highest) {
-        my $carry = $self->{set_bits}{$index} ? 1 : 0;
+        my $carry = $s->{set_bits}{$index} ? 1 : 0;
         for my $digit (0 .. $#digits) {
             my $value = $digits[$digit] * 2 + $carry;
             $digits[$digit] = $value % 10;
@@ -336,7 +502,7 @@ sub _sync_value_from_bits {
             $carry = int($carry / 10);
         }
     }
-    $self->{value} = Math::BigInt->new(join '', reverse @digits);
+    $s->{value} = Math::BigInt->new(join '', reverse @digits);
 }
 
 sub _check_size {
