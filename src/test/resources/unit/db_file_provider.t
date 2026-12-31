@@ -31,8 +31,7 @@ is($output, $binary_value, 'direct get writes through to caller variable');
 is($db->put($binary_key, 'new', R_NOOVERWRITE), 1, 'conditional put preserves existing value');
 is($db->sync, 0, 'sync succeeds');
 if ($INC{'DB_File.pm'} =~ /^jar-resource:/) {
-    is($db->fd, -1, 'Java file descriptor is explicitly unsupported');
-    is(0 + $!, EOPNOTSUPP, 'unsupported file descriptor reports EOPNOTSUPP');
+    ok(defined $db->fd && $db->fd >= 0, 'Java file descriptor is supported');
 }
 undef $db;
 untie %hash;
