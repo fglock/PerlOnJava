@@ -143,12 +143,12 @@ public class DataSection {
             }
             switch (token.text) {
                 case "__DATA__" -> {
-                    if (isStandaloneMarker(tokens, i)) return pending;
+                    if (isSourceMarker(tokens, i)) return pending;
                 }
                 case "__END__" -> {
                     // A non-top-level __END__ stops parsing but does not populate
                     // a DATA handle - see parseDataSection().
-                    if (isStandaloneMarker(tokens, i)) {
+                    if (isSourceMarker(tokens, i)) {
                         return parser.isTopLevelScript ? "main" : null;
                     }
                 }
@@ -231,6 +231,26 @@ public class DataSection {
                 if (previous.type == LexerTokenType.WHITESPACE) continue;
                 if (previous.type == LexerTokenType.NEWLINE) break;
                 return false;
+            }
+        } else {
+            // An unqualified __DATA__ / __END__ preceded by a sigil ($__DATA__),
+            // package separator (Foo::__DATA__), arrow, brace, or 'sub' is an
+            // identifier/variable/sub name, not a source-level marker.
+            for (int i = markerIndex - 1; i >= 0; i--) {
+                LexerToken previous = tokens.get(i);
+                if (previous.type == LexerTokenType.WHITESPACE) continue;
+                if (previous.type == LexerTokenType.OPERATOR
+                        && (previous.text.equals("$") || previous.text.equals("@")
+                            || previous.text.equals("%") || previous.text.equals("&")
+                            || previous.text.equals("*") || previous.text.equals("$#")
+                            || previous.text.equals("::") || previous.text.equals("->")
+                            || previous.text.equals("{"))) {
+                    return false;
+                }
+                if (previous.type == LexerTokenType.IDENTIFIER && previous.text.equals("sub")) {
+                    return false;
+                }
+                break;
             }
         }
         // __END__ terminates source at the marker itself; any remaining text
