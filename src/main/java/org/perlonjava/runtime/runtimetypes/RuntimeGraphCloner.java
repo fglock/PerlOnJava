@@ -161,12 +161,14 @@ public class RuntimeGraphCloner {
     void cloneCompilationWarnings(
             CompilationRuntimeState source, CompilationRuntimeState target) {
         target.warningBitsByClass.putAll(source.warningBitsByClass);
+        target.warningBitsByClassVersion++;
         target.customWarningCategories.addAll(source.customWarningCategories);
         target.globalWarningsEnabled = source.globalWarningsEnabled;
         target.commandLineWarningOverride = source.commandLineWarningOverride;
         target.warningScopeIdCounter.set(source.warningScopeIdCounter.get());
         source.scopeDisabledWarnings.forEach((scope, categories) ->
                 target.scopeDisabledWarnings.put(scope, Set.copyOf(categories)));
+        target.scopeDisabledWarningsChanged();
         target.lastWarningScopeId = source.lastWarningScopeId;
         target.userWarningCategoryOffsets.putAll(source.userWarningCategoryOffsets);
         target.nextUserWarningOffset.set(source.nextUserWarningOffset.get());

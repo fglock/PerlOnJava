@@ -1822,7 +1822,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
      */
     public synchronized ArgumentAliasOwner retainArgumentAliasOwner() {
         PerlOwnerSlot ownerSlot = new PerlOwnerSlot(PerlOwnerSlot.Kind.ARGUMENT_ALIAS);
-        if (argumentAliasOwnerSlots == null) argumentAliasOwnerSlots = new ArrayList<>();
+        // Most cells are aliased by one call frame at a time.
+        if (argumentAliasOwnerSlots == null) argumentAliasOwnerSlots = new ArrayList<>(2);
         argumentAliasOwnerSlots.add(ownerSlot);
         try {
             refreshArgumentAliasOwnerSlots();

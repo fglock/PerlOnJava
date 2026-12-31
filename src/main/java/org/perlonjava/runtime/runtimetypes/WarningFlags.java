@@ -628,6 +628,7 @@ public class WarningFlags {
         CompilationRuntimeState state = state();
         state.globalWarningsEnabled = false;
         state.scopeDisabledWarnings.clear();
+        state.scopeDisabledWarningsChanged();
         state.warningScopeIdCounter.set(0);
         state.lastWarningScopeId = 0;
     }
@@ -655,6 +656,7 @@ public class WarningFlags {
         Set<String> expanded = new HashSet<>(categories);
 
         state().scopeDisabledWarnings.put(scopeId, expanded);
+        state().scopeDisabledWarningsChanged();
         
         // Set lastScopeId for StatementParser to read
         state().lastWarningScopeId = scopeId;
@@ -682,7 +684,7 @@ public class WarningFlags {
      * @return True if the category is disabled in this scope.
      */
     public static boolean isWarningDisabledInScope(int scopeId, String category) {
-        Set<String> disabled = state().scopeDisabledWarnings.get(scopeId);
+        Set<String> disabled = state().disabledWarningsInScope(scopeId);
         if (disabled != null) {
             return disabled.contains(category);
         }
