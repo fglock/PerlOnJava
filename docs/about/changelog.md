@@ -6,6 +6,10 @@ priorities and future plans.
 
 ## Work in progress
 
+- Support `opendir()`/`readdir()` on `jar-resource:` virtual directories, allow
+  `rename()` on dangling symlinks, return `"0 but true"` from `fcntl()` on zero
+  results, and skip unplanned `Test::More` subtests cleanly on `fork()` (#2638,
+  #2636, #2618, #2231).
 - Implement `Unicode::UCD::casefold()`, `Digest::SHA` `hmac_sha224`/`384`/`512*`
   functions, and `Bit::Vector` `Interval_Empty`, `Shadow`, `Clone`, `Copy`,
   `Resize`, `new_Bin`, `from_Bin`, `to_Bin`, `Or`, `Xor`, and `equal` using
