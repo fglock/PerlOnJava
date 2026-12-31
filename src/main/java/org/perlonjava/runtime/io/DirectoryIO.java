@@ -47,15 +47,27 @@ public class DirectoryIO {
      * @param directoryPath   the path of the directory
      */
     public DirectoryIO(DirectoryStream<Path> directoryStream, String directoryPath) {
+        this(directoryStream, directoryPath, resolveAbsolutePath(directoryPath));
+    }
+
+    /**
+     * Constructs a {@code DirectoryIO} with an explicit resolved {@link Path} (e.g. for virtual
+     * {@code jar-resource:} paths backed by an exploded directory {@code file:} URL).
+     */
+    public DirectoryIO(DirectoryStream<Path> directoryStream, String directoryPath, Path absoluteDirectoryPath) {
         this.directoryStream = directoryStream;
         this.directoryPath = directoryPath;
+        this.absoluteDirectoryPath = absoluteDirectoryPath != null
+                ? absoluteDirectoryPath.toAbsolutePath().normalize()
+                : null;
+    }
 
-        // Resolve and store absolute path
+    private static Path resolveAbsolutePath(String directoryPath) {
         Path path = Paths.get(directoryPath);
         if (!path.isAbsolute()) {
             path = Paths.get(org.perlonjava.runtime.runtimetypes.RuntimeEnvironment.currentDirectory(), directoryPath);
         }
-        this.absoluteDirectoryPath = path.toAbsolutePath().normalize();
+        return path.toAbsolutePath().normalize();
     }
 
     private DirectoryIO(String directoryPath, Path absoluteDirectoryPath,
@@ -113,7 +125,7 @@ public class DirectoryIO {
                     return null;
                 }
                 DirectoryStream<Path> stream = Files.newDirectoryStream(path);
-                return new DirectoryIO(stream, dirPath);
+                return new DirectoryIO(stream, dirPath, path);
             }
             if ("jar".equals(url.getProtocol())) {
                 if (!Jar.isResourceDirectory(normalized)) {
