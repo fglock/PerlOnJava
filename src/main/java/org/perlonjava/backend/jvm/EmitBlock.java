@@ -729,7 +729,8 @@ public class EmitBlock {
             // last/next/redo, matching Perl semantics.
             boolean topicalizerLoopBody = node.getBooleanAnnotation("topicalizerLoopBody");
             boolean isBareBlock = node.labelName == null
-                    && !node.getBooleanAnnotation("givenBlock");
+                    && !node.getBooleanAnnotation("givenBlock")
+                    && !node.getBooleanAnnotation("blockIsSubroutine");
             emitterVisitor.ctx.javaClassInfo.pushLoopLabels(
                     node.labelName,
                     nextLabel,
@@ -863,7 +864,7 @@ public class EmitBlock {
                         // An lvalue sub must preserve its assignment-target context through
                         // the nested bare block instead of reducing an array result to scalar.
                         int blockContext = emitterVisitor.ctx.javaClassInfo.isLvalueSubroutine
-                                ? RuntimeContextType.LVALUE : RuntimeContextType.SCALAR;
+                                ? RuntimeContextType.LVALUE : RuntimeContextType.RUNTIME;
                         element.accept(emitterVisitor.with(blockContext));
                     } else {
                         element.accept(emitterVisitor);
