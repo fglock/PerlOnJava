@@ -1,5 +1,6 @@
 package org.perlonjava.runtime.operators.pack;
 
+import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.Overload;
 import org.perlonjava.runtime.runtimetypes.PerlCompilerException;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
@@ -157,16 +158,34 @@ public class NumericPackHandler implements PackFormatHandler {
             // DEBUG: NumericPackHandler processing format '" + format + "' with value: " + value.toString()
 
             switch (format) {
-                case 'c':
+                case 'c': {
                     // Signed char
-                    int signedChar = (int) (long) value.getDouble();
-                    output.write(signedChar & 0xFF);
+                    long signedChar = value.type == RuntimeScalarType.INTEGER
+                            ? value.getLong()
+                            : (long) value.getDouble();
+                    if (signedChar < -128 || signedChar > 127) {
+                        WarnDie.warnWithCategory(
+                                new RuntimeScalar("Character in 'c' format wrapped in pack"),
+                                new RuntimeScalar(""),
+                                "pack");
+                    }
+                    output.write((int) signedChar & 0xFF);
                     break;
-                case 'C':
+                }
+                case 'C': {
                     // Unsigned char
-                    int intValue = (int) (long) value.getDouble();
-                    output.write(intValue & 0xFF);
+                    long unsignedChar = value.type == RuntimeScalarType.INTEGER
+                            ? value.getLong()
+                            : (long) value.getDouble();
+                    if (unsignedChar < 0 || unsignedChar > 255) {
+                        WarnDie.warnWithCategory(
+                                new RuntimeScalar("Character in 'C' format wrapped in pack"),
+                                new RuntimeScalar(""),
+                                "pack");
+                    }
+                    output.write((int) unsignedChar & 0xFF);
                     break;
+                }
                 case 's':
                     // Signed short - use endianness if specified
                     if (modifiers.bigEndian) {
