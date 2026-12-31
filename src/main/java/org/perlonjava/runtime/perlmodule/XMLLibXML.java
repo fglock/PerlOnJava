@@ -1610,6 +1610,14 @@ public class XMLLibXML extends PerlModuleBase {
         if (jdkMsg.contains("UTF-8") || jdkMsg.contains("byte") && jdkMsg.contains("sequence")) {
             return "Input is not proper UTF-8, indicate encoding !";
         }
+        // JDK: "The element type \"err\" must be terminated by the matching end-tag \"</err>\"."
+        // libxml2: "Opening and ending tag mismatch: err line 1 and rsp"
+        Matcher mismatchMatcher = Pattern.compile(
+                "The element type \"([^\"]+)\" must be terminated by the matching end-tag \"</[^\"]+>\"\\.")
+                .matcher(jdkMsg);
+        if (mismatchMatcher.find()) {
+            return "Opening and ending tag mismatch: " + mismatchMatcher.group(1);
+        }
         return jdkMsg;
     }
 
