@@ -73,6 +73,44 @@ public final class RegexStateSnapshotAnalysis {
         return true;
     }
 
+    private static final Set<String> FRESH_ARITHMETIC_OPERATORS = Set.of("+", "-", "*", "/", "%", "**");
+
+    /**
+     * Whether a subroutine body leaves only through its final statement and
+     * that statement is an arithmetic operator. Such an operator produces a
+     * new scalar, a cached read-only constant, or an overload result that
+     * the overload call already copied, so no callee cell can alias it. The
+     * runtime still checks that the value is a plain number before it skips
+     * the return copy.
+     */
+    public static boolean hasFreshArithmeticReturn(Node root) {
+        if (!(root instanceof BlockNode block) || !isPureExpressionTree(root)
+                || containsOperator(root, "return")) return false;
+        Node last = null;
+        for (int i = block.elements.size() - 1; i >= 0 && last == null; i--) {
+            Node element = block.elements.get(i);
+            while (element instanceof ListNode list && list.elements.size() == 1) {
+                element = list.elements.getFirst();
+            }
+            if (!(element instanceof ListNode list && list.elements.isEmpty())) last = element;
+        }
+        return last instanceof BinaryOperatorNode binary
+                && FRESH_ARITHMETIC_OPERATORS.contains(binary.operator);
+    }
+
+    private static boolean containsOperator(Node root, String name) {
+        Deque<Node> pending = new ArrayDeque<>();
+        Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        pending.push(root);
+        while (!pending.isEmpty()) {
+            Node node = pending.pop();
+            if (node == null || !seen.add(node)) continue;
+            if (node instanceof OperatorNode operator && name.equals(operator.operator)) return true;
+            if (!pushChildren(node, pending)) return true;
+        }
+        return false;
+    }
+
     /** Expressions without match, mutation, calls, or unknown operations cannot alter match state. */
     private static boolean isPureExpressionTree(Node root) {
         if (root == null || RegexUsageDetector.containsRegexOperation(root)) return false;
