@@ -317,6 +317,21 @@ public class BytecodeCompiler implements Visitor {
     private boolean compilingLvalueSubroutine;
     boolean isAnonymousSubroutine;
 
+    private static boolean isSpecialBlockSub(SubroutineNode node) {
+        if (!(node.block instanceof BlockNode bn) || bn.elements.isEmpty()) {
+            return false;
+        }
+        Node first = bn.elements.getFirst();
+        return first instanceof BinaryOperatorNode assign
+                && "=".equals(assign.operator)
+                && assign.left instanceof OperatorNode localOp
+                && "local".equals(localOp.operator)
+                && localOp.operand instanceof OperatorNode dollarOp
+                && "$".equals(dollarOp.operator)
+                && dollarOp.operand instanceof IdentifierNode id
+                && GlobalContext.GLOBAL_PHASE.equals(id.name);
+    }
+
     public int getSplitAssignmentLimit() { return splitAssignmentLimit; }
     public void setSplitAssignmentLimit(int limit) { splitAssignmentLimit = limit; }
 
@@ -8142,7 +8157,8 @@ public class BytecodeCompiler implements Visitor {
         // but named subs are NOT eval strings - clear the flag.
         subCompiler.isEvalString = false;
         subCompiler.isSubroutineBody = true;
-        subCompiler.isAnonymousSubroutine = (node.name == null || node.name.equals("<anon>")) && !node.useTryCatch;
+        subCompiler.isAnonymousSubroutine = (node.name == null || node.name.equals("<anon>"))
+                && !node.useTryCatch && !isSpecialBlockSub(node);
         subCompiler.isSortComparator = node.getBooleanAnnotation("isSortComparator");
         subCompiler.compilingLvalueSubroutine = node.getBooleanAnnotation("subroutineIsLvalue");
         subCompiler.isSmartmatchPredicate = node.getBooleanAnnotation("smartmatchPredicate");
@@ -8278,7 +8294,8 @@ public class BytecodeCompiler implements Visitor {
         // but anonymous subs are NOT eval strings - clear the flag.
         subCompiler.isEvalString = false;
         subCompiler.isSubroutineBody = true;
-        subCompiler.isAnonymousSubroutine = (node.name == null || node.name.equals("<anon>")) && !node.useTryCatch;
+        subCompiler.isAnonymousSubroutine = (node.name == null || node.name.equals("<anon>"))
+                && !node.useTryCatch && !isSpecialBlockSub(node);
         subCompiler.isSortComparator = node.getBooleanAnnotation("isSortComparator");
         subCompiler.isSmartmatchPredicate = node.getBooleanAnnotation("smartmatchPredicate");
         subCompiler.symbolTable.setCurrentPackage(getCurrentPackage(),
