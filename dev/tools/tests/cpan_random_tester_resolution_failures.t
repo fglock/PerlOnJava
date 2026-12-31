@@ -133,4 +133,45 @@ is($dependency_results[0]{status}, 'FAIL',
 is($dependency_results[0]{perl_oracle_log}, 'oracle-incomplete.log',
     'unavailable oracle log remains attached for investigation');
 
+my $unarchive_output = <<'LOG';
+Running test for module 'DR::TarantoolQueue'
+Checksum for /tmp/cpan/sources/authors/id/U/UN/UNERA/DR-TarantoolQueue-0.44.tar.gz ok
+DR-TarantoolQueue-0.44/MANIFEST: Can't replace existing directory with non-directory: Directory not empty
+tar: Error exit delayed from previous errors.
+Couldn't untar DR-TarantoolQueue-0.44.tar: child exited with value 1
+  UNERA/DR-TarantoolQueue-0.44.tar.gz
+  Had problems unarchiving. Please build manually
+LOG
+my @unarchive_results = parse_all_module_results($unarchive_output);
+is(scalar @unarchive_results, 1,
+    'CPAN unarchive failure creates a target result');
+is($unarchive_results[0]{module}, 'DR::TarantoolQueue',
+    'unarchive failure remains attached to the selected target');
+is($unarchive_results[0]{status}, 'FAIL',
+    'unarchive failure is a target failure');
+is($unarchive_results[0]{error}, 'Unarchive failed',
+    'unarchive failure has a specific classification');
+
+my ($unarchive_fh, $unarchive_path) = tempfile();
+print {$unarchive_fh} $unarchive_output;
+close $unarchive_fh or die "cannot close $unarchive_path: $!";
+my @streamed_unarchive_results = parse_all_module_results_from_file($unarchive_path);
+is(scalar @streamed_unarchive_results, 1,
+    'streaming parser creates a target result for unarchive failure');
+is($streamed_unarchive_results[0]{module}, 'DR::TarantoolQueue',
+    'streaming parser attributes unarchive failure to selected target');
+is($streamed_unarchive_results[0]{error}, 'Unarchive failed',
+    'streaming parser preserves the unarchive failure classification');
+
+{
+    no warnings 'redefine';
+    no warnings 'once';
+    local *main::run_standard_perl_oracle = sub { return ('FAIL', 'oracle-unarchive.log') };
+    apply_standard_perl_oracle(\@unarchive_results, 90);
+}
+is($unarchive_results[0]{status}, 'PERL_FAIL',
+    'matching standard Perl unarchive failure becomes PERL_FAIL');
+is($unarchive_results[0]{perl_oracle_log}, 'oracle-unarchive.log',
+    'standard Perl unarchive log is attached to the target result');
+
 done_testing;

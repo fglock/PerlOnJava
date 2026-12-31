@@ -48,6 +48,11 @@ for my $pattern (
     die "cannot load helper: $@" if $@;
 }
 
+my ($marker_source) = $source =~ /(sub failure_marker_from_log_line \{.*?)(?=\nsub failure_category_counts)/s;
+ok(defined $marker_source, 'extracted failure marker helpers');
+eval $marker_source;
+die "cannot load failure marker helpers: $@" if $@;
+
 my ($target_result_source) = $source =~ /(sub target_result_for_module \{.*?)(?=\nsub parse_all_module_results)/s;
 ok(defined $target_result_source, 'extracted strict target result matching');
 eval $target_result_source;
