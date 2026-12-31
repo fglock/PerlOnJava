@@ -6,6 +6,13 @@ priorities and future plans.
 
 ## Work in progress
 
+- Implement `DB_File::fd()` for file-backed databases, delegate `DBI::get_info`
+  and metadata methods on non-JDBC handles, preserve `Already in a transaction`
+  error semantics for repeated `begin_work` calls, and create
+  `blib/lib/auto/<FULLEXT>` and `blib/arch/auto/<FULLEXT>` in
+  `ExtUtils::MakeMaker` (#2633, #2612, #2598, #2629).
+- Classify `ExtUtils::Constant` and in-memory/unparsed `XS unsupported`
+  failures in `dev/tools/cpan_random_tester.pl` (#2630, #2599).
 - Make `POSIX::strptime` `%z` parsing timezone-independent on macOS.
 - Report arithmetic results on strings without string flags in `B` and preserve
   `autovivification` pragma hints inside subroutines.
