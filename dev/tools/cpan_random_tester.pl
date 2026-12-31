@@ -2688,6 +2688,9 @@ sub failure_marker_from_log_line {
     return ('XS unsupported', $current_module)
         if $current_module
             && $line =~ /This module contains XS\/C code\. PerlOnJava cannot compile native code\./i;
+    return ('XS unsupported', $current_module)
+        if $current_module
+            && $line =~ m{Can't locate ExtUtils/Constant\.pm in \@INC};
     return ('Dependency fail', $current_module, $1)
         if $current_module && $line =~ /one dependency not OK\s*\(([^)]+)\)/i;
     return ('Dependency fail', $current_module, $1)

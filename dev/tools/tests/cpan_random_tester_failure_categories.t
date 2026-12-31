@@ -38,6 +38,11 @@ is_deeply([failure_marker_from_log_line(
     ['XS unsupported', 'FFI::Build'],
     'native-code diagnostics identify the current distribution');
 is_deeply([failure_marker_from_log_line(
+        "Can't locate ExtUtils/Constant.pm in \@INC (you may need to install the ExtUtils::Constant module) at inc/MyBuilder.pm line 3.",
+        'File::Copy::clonefile')],
+    ['XS unsupported', 'File::Copy::clonefile'],
+    'missing ExtUtils::Constant during configure is classified as XS unsupported');
+is_deeply([failure_marker_from_log_line(
         'one dependency not OK (FFI::Platypus); additionally test harness failed',
         'Text::Hunspell::FFI')],
     ['Dependency fail', 'Text::Hunspell::FFI', 'FFI::Platypus'],
