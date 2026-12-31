@@ -251,6 +251,9 @@ public class Version extends PerlModuleBase {
             versionObj.put("qv", scalarFalse);
 
             // Normalize the version
+            if (cleanVersion.startsWith(".")) {
+                cleanVersion = "0" + cleanVersion;
+            }
             String normalized = VersionHelper.normalizeVersion(new RuntimeScalar(cleanVersion));
             versionObj.put("version", new RuntimeScalar(normalized));
         }
