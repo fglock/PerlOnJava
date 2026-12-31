@@ -28,7 +28,8 @@ public final class RegexStateSnapshotAnalysis {
     private static final Set<String> SAFE_UNARY_OPERATORS = Set.of("$", "@", "my", "return");
     private static final Set<String> PURE_BINARY_OPERATORS = Set.of(
             "[", "+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>");
-    private static final Set<String> PURE_UNARY_OPERATORS = Set.of("$", "@", "return", "+", "-", "!", "~");
+    private static final Set<String> PURE_UNARY_OPERATORS = Set.of("$", "@", "return", "+", "-", "!", "~",
+            "++", "--", "++postfix", "--postfix");
     private static final ClassValue<Field[]> AST_FIELDS = new ClassValue<>() {
         @Override
         protected Field[] computeValue(Class<?> type) {
@@ -83,7 +84,8 @@ public final class RegexStateSnapshotAnalysis {
             if (node == null || !seen.add(node)) continue;
             if (!(isSafeNode(node) || node instanceof ArrayLiteralNode)) return false;
             if (node instanceof BinaryOperatorNode binary
-                    && !PURE_BINARY_OPERATORS.contains(binary.operator)) return false;
+                    && !PURE_BINARY_OPERATORS.contains(binary.operator)
+                    && !isElementSubscript(binary)) return false;
             if (node instanceof OperatorNode operator) {
                 if (!PURE_UNARY_OPERATORS.contains(operator.operator)) return false;
                 if (("$".equals(operator.operator) || "@".equals(operator.operator))
@@ -92,6 +94,19 @@ public final class RegexStateSnapshotAnalysis {
             if (!pushChildren(node, pending)) return false;
         }
         return true;
+    }
+
+    /**
+     * A hash element or a dereferenced element subscript. Increment and
+     * decrement of such an element can reach Perl code only through tie,
+     * overload, or DESTROY callbacks, and those subroutines take their own
+     * regex state snapshot.
+     */
+    private static boolean isElementSubscript(BinaryOperatorNode binary) {
+        return "{".equals(binary.operator) && binary.right instanceof HashLiteralNode
+                || "->".equals(binary.operator)
+                    && (binary.right instanceof HashLiteralNode
+                        || binary.right instanceof ArrayLiteralNode);
     }
 
     private static boolean isSafeNode(Node node) {
