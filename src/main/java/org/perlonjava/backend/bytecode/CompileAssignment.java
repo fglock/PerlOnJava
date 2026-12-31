@@ -2437,7 +2437,7 @@ public class CompileAssignment {
                         if (sigilOp.operator.equals("$") && sigilOp.operand instanceof IdentifierNode) {
                             String varName = "$" + ((IdentifierNode) sigilOp.operand).name;
 
-                            Integer beginIdObj = bytecodeCompiler.isAnonymousSubroutine ? null : RuntimeCode.evalBeginIds().get(sigilOp);
+                            Integer beginIdObj = org.perlonjava.backend.jvm.EmitVariable.resolveBeginId(sigilOp, varName, bytecodeCompiler.isAnonymousSubroutine);
                             if (beginIdObj != null) {
                                 int beginId = beginIdObj;
                                 int nameIdx = bytecodeCompiler.addToStringPool(varName);
@@ -2579,7 +2579,7 @@ public class CompileAssignment {
                             // Handle my @array = ...
                             String varName = "@" + ((IdentifierNode) sigilOp.operand).name;
 
-                            Integer beginIdArr = bytecodeCompiler.isAnonymousSubroutine ? null : RuntimeCode.evalBeginIds().get(sigilOp);
+                            Integer beginIdArr = org.perlonjava.backend.jvm.EmitVariable.resolveBeginId(sigilOp, varName, bytecodeCompiler.isAnonymousSubroutine);
                             if (beginIdArr != null) {
                                 int beginId = beginIdArr;
                                 int nameIdx = bytecodeCompiler.addToStringPool(varName);
@@ -2677,7 +2677,7 @@ public class CompileAssignment {
                             // Handle my %hash = ...
                             String varName = "%" + ((IdentifierNode) sigilOp.operand).name;
 
-                            Integer beginIdHash = bytecodeCompiler.isAnonymousSubroutine ? null : RuntimeCode.evalBeginIds().get(sigilOp);
+                            Integer beginIdHash = org.perlonjava.backend.jvm.EmitVariable.resolveBeginId(sigilOp, varName, bytecodeCompiler.isAnonymousSubroutine);
                             if (beginIdHash != null) {
                                 int beginId = beginIdHash;
                                 int nameIdx = bytecodeCompiler.addToStringPool(varName);
@@ -2835,7 +2835,7 @@ public class CompileAssignment {
                                     String varName = sigil + ((IdentifierNode) sigilOp.operand).name;
                                     int varReg;
 
-                                    Integer beginIdList = bytecodeCompiler.isAnonymousSubroutine ? null : RuntimeCode.evalBeginIds().get(sigilOp);
+                                    Integer beginIdList = org.perlonjava.backend.jvm.EmitVariable.resolveBeginId(sigilOp, varName, bytecodeCompiler.isAnonymousSubroutine);
                                     if (beginIdList != null) {
                                         int beginId = beginIdList;
                                         int nameIdx = bytecodeCompiler.addToStringPool(varName);
@@ -4851,10 +4851,9 @@ public class CompileAssignment {
     private static boolean compileMySingleScalarFastPath(
             BytecodeCompiler bytecodeCompiler, BinaryOperatorNode node,
             OperatorNode myOp, OperatorNode sigilOp) {
-        var beginIds = RuntimeCode.evalBeginIds();
-        if (!bytecodeCompiler.isAnonymousSubroutine && !beginIds.isEmpty() && beginIds.get(sigilOp) != null) return false;
-        if (myOp.annotations != null && myOp.annotations.containsKey("attributes")) return false;
         String varName = "$" + ((IdentifierNode) sigilOp.operand).name;
+        if (org.perlonjava.backend.jvm.EmitVariable.resolveBeginId(sigilOp, varName, bytecodeCompiler.isAnonymousSubroutine) != null) return false;
+        if (myOp.annotations != null && myOp.annotations.containsKey("attributes")) return false;
         bytecodeCompiler.compileNode(node.right, -1, RuntimeContextType.SCALAR);
         int valueReg = bytecodeCompiler.lastResultReg;
         int reg = bytecodeCompiler.addVariable(varName, "my");

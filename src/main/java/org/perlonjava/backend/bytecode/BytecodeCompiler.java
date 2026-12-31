@@ -4465,7 +4465,7 @@ public class BytecodeCompiler implements Visitor {
                     boolean isDeclaredReference = node.annotations != null &&
                             Boolean.TRUE.equals(node.annotations.get("isDeclaredReference"));
 
-                    Integer beginId = isAnonymousSubroutine ? null : RuntimeCode.evalBeginIds().get(sigilOp);
+                    Integer beginId = org.perlonjava.backend.jvm.EmitVariable.resolveBeginId(sigilOp, varName, isAnonymousSubroutine);
                     if (beginId != null) {
                         // BEGIN-captured variable: use RETRIEVE_BEGIN_* (destructive removal from global storage)
                         int persistId = beginId;
@@ -4924,7 +4924,7 @@ public class BytecodeCompiler implements Visitor {
                                 continue;
                             }
 
-                            Integer beginId2 = isAnonymousSubroutine ? null : RuntimeCode.evalBeginIds().get(sigilOp);
+                            Integer beginId2 = org.perlonjava.backend.jvm.EmitVariable.resolveBeginId(sigilOp, varName, isAnonymousSubroutine);
                             if (beginId2 != null) {
                                 int persistId = beginId2;
                                 int reg = allocateLexicalRegister();
