@@ -6,6 +6,15 @@ priorities and future plans.
 
 ## Work in progress
 
+- Implement `Unicode::UCD::casefold()`, `Digest::SHA` `hmac_sha224`/`384`/`512*`
+  functions, and `Bit::Vector` `Interval_Empty`, `Shadow`, `Clone`, `Copy`,
+  `Resize`, `new_Bin`, `from_Bin`, `to_Bin`, `Or`, `Xor`, and `equal` using
+  inside-out blessed scalar references (#2657, #2634, #2639, #2631).
+- Normalize leading-dot version strings in `version->new()`, honor
+  `$List::Util::RAND` in `shuffle`/`sample`, preserve raw UTF-8 octets under
+  `HTML::Parser` `utf8_mode(1)` and stop dispatch on `eof()`, and normalize
+  `XML::LibXML` mismatched-tag errors to libxml2 format (#2637, #2603, #2604,
+  #2595, #2610).
 - Implement `DB_File::fd()` for file-backed databases, delegate `DBI::get_info`
   and metadata methods on non-JDBC handles, preserve `Already in a transaction`
   error semantics for repeated `begin_work` calls, and create
