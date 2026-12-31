@@ -276,12 +276,19 @@ public class CoreOperatorResolver {
         parser.ctx.symbolTable.setCurrentSubroutine(operator);
         parser.parsingPrototypeOperator = operator;
         try {
-            ListNode arguments = consumeArgsWithPrototype(parser, prototype);
+            boolean definedOrTerminates = !packageSubOverrides && isDefinedOrTerminatorOperator(operator);
+            ListNode arguments = consumeArgsWithPrototype(parser, prototype, true, definedOrTerminates);
             return new OperatorNode(operator, arguments, currentIndex);
         } finally {
             parser.ctx.symbolTable.setCurrentSubroutine(previousSubName);
             parser.parsingPrototypeOperator = previousPrototypeOperator;
         }
+    }
+
+    private static boolean isDefinedOrTerminatorOperator(String operator) {
+        return "getc".equals(operator)
+                || "readlink".equals(operator)
+                || "umask".equals(operator);
     }
 
     /** lock's prototype accepts several reference kinds, but the core op itself needs one. */

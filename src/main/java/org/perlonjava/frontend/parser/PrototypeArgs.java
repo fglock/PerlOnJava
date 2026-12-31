@@ -187,6 +187,7 @@ public class PrototypeArgs {
                 //   Foo | Bar  → (Foo()) | (Bar())  not  Foo(| Bar)
                 // This matches Perl's behavior where these operators signal
                 // "no argument provided" to the function.
+                (next.text.equals("//") && parser.definedOrTerminatesPrototypeArgs) ||
                 next.text.equals("|") ||
                 next.text.equals("^") ||
                 next.text.equals("|.") ||
@@ -233,10 +234,24 @@ public class PrototypeArgs {
      * @throws PerlCompilerException if the arguments don't match the prototype
      */
     static ListNode consumeArgsWithPrototype(Parser parser, String prototype) {
-        return consumeArgsWithPrototype(parser, prototype, true);
+        return consumeArgsWithPrototype(parser, prototype, true, false);
     }
 
     static ListNode consumeArgsWithPrototype(Parser parser, String prototype, boolean handleParen) {
+        return consumeArgsWithPrototype(parser, prototype, handleParen, false);
+    }
+
+    static ListNode consumeArgsWithPrototype(Parser parser, String prototype, boolean handleParen, boolean definedOrTerminates) {
+        boolean previousDefinedOrTerminates = parser.definedOrTerminatesPrototypeArgs;
+        parser.definedOrTerminatesPrototypeArgs = definedOrTerminates;
+        try {
+            return consumeArgsWithPrototypeImpl(parser, prototype, handleParen);
+        } finally {
+            parser.definedOrTerminatesPrototypeArgs = previousDefinedOrTerminates;
+        }
+    }
+
+    private static ListNode consumeArgsWithPrototypeImpl(Parser parser, String prototype, boolean handleParen) {
         int index = parser.tokenIndex;
         ListNode args = new ListNode(parser.tokenIndex);
         boolean hasParentheses = handleParen && handleOpeningParenthesis(parser);

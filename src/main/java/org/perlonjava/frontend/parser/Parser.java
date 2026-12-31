@@ -301,6 +301,9 @@ public class Parser {
     // This lets an incomplete sigil such as the trailing `$` in `flock _$`
     // report the operator's arity error instead of a generic variable error.
     public String parsingPrototypeOperator = null;
+    // True while parsing prototype arguments for Perl's XTERMORDORDOR core
+    // builtins (getc, readlink, umask), where `//` means defined-or rather than m//.
+    public boolean definedOrTerminatesPrototypeArgs = false;
     // Are we parsing the class variable in indirect object syntax? (e.g. import $pkg ())
     public boolean parsingIndirectObject = false;
     // Are we currently parsing a my/our/state declaration's variable list?
