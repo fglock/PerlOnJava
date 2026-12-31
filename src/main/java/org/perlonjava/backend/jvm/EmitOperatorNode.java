@@ -160,13 +160,22 @@ public class EmitOperatorNode {
                             .getSymbolEntry("$" + identifier.name);
                     discardedLexicalIncrement = entry != null && "my".equals(entry.decl());
                 }
+                // Perl's peephole optimizer turns a postfix increment whose
+                // value is discarded into preinc; doing the same avoids
+                // copying the old value only to drop it.
+                boolean voidContext = emitterVisitor.ctx.contextType
+                        == org.perlonjava.runtime.runtimetypes.RuntimeContextType.VOID;
                 EmitOperator.handleUnaryDefaultCase(
                         node,
-                        discardedLexicalIncrement
-                                ? "postAutoIncrementVoid" : "postAutoIncrement",
+                        discardedLexicalIncrement ? "postAutoIncrementVoid"
+                                : voidContext ? "preAutoIncrement" : "postAutoIncrement",
                         emitterVisitor);
             }
-            case "--postfix" -> EmitOperator.handleUnaryDefaultCase(node, "postAutoDecrement", emitterVisitor);
+            case "--postfix" -> EmitOperator.handleUnaryDefaultCase(node,
+                    emitterVisitor.ctx.contextType
+                            == org.perlonjava.runtime.runtimetypes.RuntimeContextType.VOID
+                            ? "preAutoDecrement" : "postAutoDecrement",
+                    emitterVisitor);
 
             // Special case for length under "use bytes"
             case "length" -> EmitOperator.handleLengthOperator(node, emitterVisitor);

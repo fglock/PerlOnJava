@@ -706,7 +706,7 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
 
     synchronized void addOwnerSlot(PerlOwnerSlot slot) {
         if (ownerSlots == null) {
-            ownerSlots = IdentityTokenMap.newSet();
+            ownerSlots = new SmallIdentitySet<>();
         }
         if (ownerSlots.add(slot)) {
             PerlOwnerSlot.Kind kind = slot.kind();

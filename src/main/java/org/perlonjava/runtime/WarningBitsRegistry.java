@@ -40,7 +40,9 @@ public class WarningBitsRegistry {
      */
     public static void register(String className, String bits) {
         if (className != null && bits != null) {
-            state().warningBitsByClass.put(className, bits);
+            CompilationRuntimeState state = state();
+            state.warningBitsByClass.put(className, bits);
+            state.warningBitsByClassVersion++;
         }
     }
     

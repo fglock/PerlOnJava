@@ -50,6 +50,13 @@ public final class ExecutionRuntimeState {
     RuntimeArray recycledMethodCallArguments;
     /** Internal staging only; each call still receives a fresh observable @_ array. */
     RuntimeCode.CallArguments recycledEmptyCallArguments;
+    /**
+     * Internal staging frames of completed method calls, indexed by capacity.
+     * A frame enters this cache only when no argument stack, staging list, or
+     * escaped {@code @_} can still refer to it.
+     */
+    final RuntimeCode.CallArguments[] recycledCallArguments =
+            new RuntimeCode.CallArguments[RuntimeCode.RECYCLED_CALL_ARGUMENT_CAPACITY + 1];
     final Stack<RuntimeHash> hashDynamicStates = new Stack<>();
     final Stack<RuntimeStash> stashDynamicStates = new Stack<>();
     final Stack<Object> globSlotStates = new Stack<>();
@@ -127,8 +134,15 @@ public final class ExecutionRuntimeState {
     public final Deque<RuntimeScalar> activeJvmSelfReferences = new ArrayDeque<>();
     /** Sort pseudo-block state for active JVM-generated Perl methods. */
     public final Deque<Boolean> activeJvmSortComparators = new ArrayDeque<>();
-    /** Dynamic state captured at entry to JVM-generated Perl method frames. */
-    public final Deque<RuntimeCode.JvmFrameSnapshot> activeJvmFrameSnapshots = new ArrayDeque<>();
+    /**
+     * Dynamic state captured at entry to JVM-generated Perl method frames:
+     * {@link RuntimeCode#JVM_FRAME_SNAPSHOT_WIDTH} ints per frame (self-reference
+     * depth, sort-comparator depth, flush-suppression mark depth). Kept as a
+     * primitive stack because every generated call pushes and pops one entry.
+     */
+    int[] activeJvmFrameSnapshots = new int[RuntimeCode.JVM_FRAME_SNAPSHOT_WIDTH * 32];
+    /** Number of live entries in {@link #activeJvmFrameSnapshots}. */
+    int activeJvmFrameDepth;
     /** Dynamic extent of a sort comparator invocation, including called subs. */
     public int activeSortComparatorInvocations;
     /** Combined Perl frame depth immediately before each sort comparator call. */
