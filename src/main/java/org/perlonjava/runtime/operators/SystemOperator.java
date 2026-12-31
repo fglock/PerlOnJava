@@ -1722,6 +1722,14 @@ public class SystemOperator {
                     throw new PerlExitException(0);
                 }
 
+                // A nested no-plan subtest can be skipped as a unit even before any
+                // assertions run inside it, so check that before emitting a top-level
+                // whole-file skip plan.
+                if (expected == 0 && isActiveTestBuilderSubtest()) {
+                    RuntimeControlFlowList skippedSubtest = skipUnplannedForkSubtest();
+                    if (skippedSubtest != null) return skippedSubtest;
+                }
+
                 if (current == 0) {
                     // Output TAP skip directive and exit cleanly
                     RuntimeIO stdout = GlobalVariable.getGlobalIO("main::STDOUT").getRuntimeIO();
@@ -1733,11 +1741,6 @@ public class SystemOperator {
                         System.out.flush();
                     }
                     throw new PerlExitException(0);
-                }
-
-                if (expected == 0 && isActiveTestBuilderSubtest()) {
-                    RuntimeControlFlowList skippedSubtest = skipUnplannedForkSubtest();
-                    if (skippedSubtest != null) return skippedSubtest;
                 }
             }
         } catch (PerlExitException e) {
