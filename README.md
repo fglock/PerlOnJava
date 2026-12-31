@@ -60,7 +60,7 @@ make
 | | | [Memory Management](docs/reference/memory-management.md) |
 | | | [Testing](docs/reference/testing.md) |
 
-**About:** [Why PerlOnJava?](docs/about/why-perlonjava.md) | [Roadmap](docs/about/roadmap.md#current-project-status) | [Changelog](docs/about/changelog.md) | [Support](docs/about/support.md)
+**About:** [Why PerlOnJava?](docs/about/why-perlonjava.md) | [Technical FAQ](docs/faq/README.md) | [Roadmap](docs/about/roadmap.md#current-project-status) | [Changelog](docs/about/changelog.md) | [Support](docs/about/support.md)
 
 **Project governance:** [Security](SECURITY.md) | [AI Policy](AI_POLICY.md) | [Code of Conduct](CODE_OF_CONDUCT.md)
 

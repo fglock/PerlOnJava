@@ -53,7 +53,7 @@ Say the three questions aloud. They return on the checkpoint slide and the closi
 ```
 
 - **Same tools, `j` prefix:** `jperl`, `jcpan`, `jprove`, `jperldoc`, and `jperl -d`.
-- **Modern Perl 5.44 (*blead*):** `signatures`, `try`/`catch`, `defer`, `class`; 150+ modules bundled.
+- **Targets Perl 5.44 / *blead* (reports 5.44.2):** `signatures`, `try`/`catch`, `defer`, `class`; 150+ modules bundled.
 - **One JAR on Java 24+:** runs unchanged on Linux, macOS, and Windows; same license as Perl.
 
 <div class="takeaway">JRuby runs Ruby on the JVM; PerlOnJava does the same for Perl 5.</div>
@@ -70,7 +70,7 @@ Point out modern Perl syntax explicitly so nobody assumes this is a Perl 5.8 sub
 
 <div class="define">PerlOnJava targets environments where Java is required or useful, not replacing standard <code>perl</code> everywhere.</div>
 
-- **JVM-only deployment:** one file, no `perl` build, no C compiler, no shared libraries.
+- **JVM-only deployment:** one file, no `perl` build, no C compiler, no external shared libraries to install.
 - **Java ecosystem:** any Java database driver works behind `DBI`; existing Perl embeds into Java apps.
 - **Healthier Perl:** a second implementation shows what the test suite actually specifies.
 
@@ -103,19 +103,19 @@ For Perl core and Raku attendees: Raku built Roast so multiple implementations s
 Note:
 Do not rush this slide; it keeps everyone oriented when bytecode, JIT, JAR, or garbage collector come up later.
 The garbage collector row sets up DESTROY on slide 7.
-PerlOnJava uses Java 24's Foreign Function and Memory API (FFM, JEP 454) for POSIX syscalls without sun.misc.Unsafe warnings.
+PerlOnJava's own POSIX layer uses Java 24's Foreign Function and Memory API (FFM, JEP 454) instead of JNR-POSIX; the jperl launcher still passes --sun-misc-unsafe-memory-access=allow for transitive Java libraries (such as ASM and ICU4J).
 
 ---
 
 <!-- .slide: data-section="Core Perl" -->
 
-<div class="kicker">1 · Does my code run? · One year of progress</div>
+<div class="kicker">1 · Does my code run? · Progress since GPW 2026</div>
 
 ## Two "JVM-incompatible" Perl features now work
 
 <div class="define">At the German Perl/Raku Workshop in 2026, three Perl features were listed as incompatible with the JVM: <code>DESTROY</code>, threads, and <code>fork</code>.</div>
 
-| Feature | Early 2026 | Today |
+| Feature | GPW 2026 | Today |
 |---|---|---|
 | `DESTROY` & `weaken` | "JVM-incompatible" | Fires at scope exit, like `perl` |
 | Threads | Not implemented | `threads`, `threads::shared`, `Thread::Queue` |
@@ -129,8 +129,8 @@ PerlOnJava uses Java 24's Foreign Function and Memory API (FFM, JEP 454) for POS
 <div class="answer fragment"><strong>Two of three:</strong> <code>DESTROY</code> and threads. Only <code>fork</code> is still missing.</div>
 
 Note:
-The "Early 2026" column comes from dev/presentations/German_Perl_Raku_Workshop_2026, framed so attendees who were not there follow immediately.
-Taint mode (-T) was also completed in the same year. Do not skip the last row.
+The "GPW 2026" column comes from dev/presentations/German_Perl_Raku_Workshop_2026, framed so attendees who were not there follow immediately.
+Taint mode (-T) was also completed since then. Do not skip the last row.
 
 ---
 
@@ -141,6 +141,7 @@ Taint mode (-T) was also completed in the same year. Do not skip the last row.
 <div class="define">Java's garbage collector frees unused objects later in the background — too late for Perl locks, handles, and transactions.</div>
 
 ```perl
+use v5.36;
 package Lock { sub new     { say "acquire"; bless {}, shift }
                sub DESTROY { say "release" } }
 {
@@ -170,6 +171,7 @@ Known difference: Internals::SvREFCNT returns an approximate value.
 <div class="define">Perl threads clone interpreter state per worker and share only <code>:shared</code> data; PerlOnJava maps each worker to a JVM thread.</div>
 
 ```perl
+use v5.36;
 use threads;
 use Thread::Queue;
 my $q = Thread::Queue->new(1 .. 20);  $q->end;
@@ -202,6 +204,7 @@ DBI connections are runtime-owned and cannot cross a thread boundary: open a con
 <div class="define">Java's built-in <code>java.util.regex</code> rejects many Perl patterns, so PerlOnJava switched to a maintained fork of Joni extended for Perl.</div>
 
 ```perl
+use v5.36;
 my $balanced = qr/ \( (?: [^()]++ | (?R) )* \) /x;         # recursion
 say "ok" if "f(a(b)c)" =~ $balanced;
 
@@ -274,18 +277,18 @@ jcpan install Try::Tiny       # fetch, build, test, install
 jcpan -t Mojolicious          # run upstream tests without installing
 ```
 
-Installable and running today, among others:
+Bundled or installable with `jcpan` today, among others:
 
 <div class="chips">
-<span>Moo</span><span>Moose</span><span>DBIx::Class</span><span>Catalyst</span><span>Mojolicious</span><span>Dancer2</span><span>Template Toolkit</span><span>WWW::Mechanize</span><span>Type::Tiny</span><span>Object::Pad</span><span>Future::AsyncAwait</span>
+<span>Moo</span><span>Moose</span><span>DBIx::Class</span><span>Catalyst</span><span>Mojolicious</span><span>Dancer2</span><span>Template Toolkit</span><span>WWW::Mechanize</span><span>Type::Tiny</span><span>Future::AsyncAwait</span>
 </div>
 
-<div class="takeaway">Check any module with the test suite you already trust: <code>jcpan -t Module::Name</code>.</div>
+<div class="takeaway">Check any pure-Perl module with the test suite you already trust: <code>jcpan -t Module::Name</code>.</div>
 
 Note:
-DBIx::Class 0.082843 passes its full test suite. Upstream Moose passes ~99% of its tests and ships in the JAR.
-Future::AsyncAwait is bundled and passes all 52 upstream test files (221 assertions). Object::Pad uses the native class compiler plus an Object::Pad::MOP::Class subset (see the feature matrix).
-Dancer2 2.3.0 has a runnable example in examples/dancer2. Web apps run on the bundled Plack::Handler::Netty PSGI server (opt-in JPERL_RUNTIME_POOL_SIZE=N); no prefork because there is no fork.
+Moose (~99% of upstream tests pass) and Future::AsyncAwait (all 52 upstream test files, 221 assertions pass) ship bundled inside the JAR. The others install from CPAN via jcpan (DBIx::Class 0.082843 passes its full test suite; Dancer2 2.3.0 has a runnable example in examples/dancer2).
+If asked about Object::Pad: a bundled partial implementation runs on PerlOnJava's native class compiler with an Object::Pad::MOP::Class subset (see docs/reference/feature-matrix.md); do not run jcpan -t Object::Pad because upstream CPAN Object::Pad uses C/XS.
+Web apps run on the bundled Plack::Handler::Netty PSGI server (opt-in JPERL_RUNTIME_POOL_SIZE=N); no prefork because there is no fork.
 
 ---
 
@@ -316,6 +319,7 @@ say "rejected: bad type" if $@;            # rejected: bad type
 
 Note:
 Upstream Moose and Class::MOP ship in the JAR; their XS parts are implemented in Java.
+Verbal nod for modern Perl users: Moo + Type::Tiny and core `use feature 'class'` (Corinna) work too — Moose is shown here because `make_immutable` is a tough stress test for MOP, typeglobs, and string eval.
 Identical output under perl, jperl, and jperl --interpreter; checked for this deck.
 
 ---
@@ -371,6 +375,7 @@ Note:
 Log::Parser is an illustrative name, not a real module.
 Runtime isolation answers a common Perl question: two ScriptEngines do not collide on @INC, $@, or package globals.
 eval() returns a Java Object (a stringified scalar value for simple expressions).
+If embedding the JAR directly without the jperl launcher script, pass --enable-native-access=ALL-UNNAMED (for JDK 24 FFM) and consider -Xss16m for deep Perl call stacks.
 
 ---
 
@@ -380,7 +385,7 @@ eval() returns a Java Object (a stringified scalar value for simple expressions)
 
 ## Unmodified upstream tests are our specification
 
-<div class="define">Perl 5 has no written spec, so we never edit a test to pass — we run <code>perl</code>'s own <code>t/</code> suite and a random sample of 10,000 CPAN modules.</div>
+<div class="define">Perl 5 has no written spec, so we never edit a test to pass — we run <code>perl</code>'s own <code>t/</code> suite and a rolling 10,000-module CPAN sample.</div>
 
 <div class="figure">
 <div><div class="n">575 / 575</div><div class="l">selected <code>perl</code> core <code>t/</code> files complete with 0 unexpected failures</div></div>
@@ -388,7 +393,7 @@ eval() returns a Java Object (a stringified scalar value for simple expressions)
 <div><div class="n">1,891</div><div class="l">unmodified checks across <code>perl</code>'s four thread modules</div></div>
 </div>
 
-<div class="ask">Pick CPAN modules at random (among those passing on <code>perl</code>). What share pass every test?</div>
+<div class="ask">Sample CPAN modules at random (among those passing on <code>perl</code>). What share pass every test?</div>
 
 <div class="answer fragment">
 
@@ -403,8 +408,8 @@ eval() returns a Java Object (a stringified scalar value for simple expressions)
 </div>
 
 Note:
-575 files were selected from 589 imported; exclusions are in docs/reference/testing.md. Skipped (10,335) and TODO (322) checks prove nothing; say so before someone asks. Core snapshot dated 2026-10-03, macOS, default mode.
-Random CPAN sampling measures CPAN as it is, not cherry-picked modules. On 2026-12-25 (10,000 sampled): 5,606 pass, 2,028 fail (1,385 test failures, 414 timeouts, 72 unsupported XS, 10 dependency fails, 147 other); 2,298 skipped because standard perl failed, 47 perl timeouts, 21 skipped.
+575 files were selected from 589 imported (exclusions in docs/reference/testing.md); the 575 count includes files whose checks all skip (0/0), and skipped (10,335) / TODO (322) checks prove nothing — say so before someone asks. Core snapshot dated 2026-10-03, macOS, default mode (refresh before the talk if a newer run exists).
+Sampling methodology: modules are picked at random from the CPAN index and tested with jcpan -t, and every dependency encountered during testing is also recorded. On 2026-12-25 (10,000 recorded): 5,606 pass, 2,028 fail (1,385 test failures, 414 timeouts, 72 unsupported XS, 10 dependency fails, 147 other); 2,298 skipped because standard perl failed, 47 perl timeouts, 21 skipped.
 Refresh from dev/cpan-reports/cpan-compatibility.md before the talk.
 
 ---
@@ -413,31 +418,31 @@ Refresh from dev/cpan-reports/cpan-compatibility.md before the talk.
 
 ## Honest limits — and why it is slower than `perl` today
 
-<div class="define">Three gaps matter in practice: no <code>fork</code>, missing XS ports (~27% of sampled CPAN fails), and slower execution than <code>perl</code> (plus JVM startup).</div>
+<div class="define">Three gaps matter in practice: no <code>fork</code>, ~27% of sampled CPAN modules still failing tests (plus missing XS ports), and slower warm execution than <code>perl</code>.</div>
 
-**Warm throughput relative to `perl` = 1.0** (dashed line; 2026-12-23, heavily loaded host):
+**Warm throughput relative to `perl` = 1.0** (dashed line; 2026-12-24, heavily loaded host):
 
 <div class="bars baseline" style="--max: 1.25">
-<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.10"><span>0.10</span></div></div>
-<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.22"><span>0.22</span></div></div>
-<div class="w">String operations</div><div class="pair"><div class="bar" style="--v:0.25"><span>0.25</span></div></div>
+<div class="w">Call a closure</div><div class="pair"><div class="bar" style="--v:0.08"><span>0.08</span></div></div>
+<div class="w">Numeric loop</div><div class="pair"><div class="bar" style="--v:0.21"><span>0.21</span></div></div>
+<div class="w">String operations</div><div class="pair"><div class="bar" style="--v:0.23"><span>0.23</span></div></div>
 </div>
 
 **No `fork`** (returns `undef`; prefork servers fail). **Priority:** compatibility · CPAN · speed · `fork`.
 
-<div class="ask">The JVM has a fast JIT compiler — why is warm PerlOnJava still 4–10× slower than <code>perl</code>?</div>
+<div class="ask">The JVM has a fast JIT compiler — why is warm PerlOnJava still 4–12× slower than <code>perl</code>?</div>
 
 <div class="answer fragment"><strong>Concrete compiler overhead:</strong> per-call heap allocations for <code>@_</code> and return lists, boxed scalars instead of primitive integers, uncached dynamic dispatch blocking JIT inlining, and large generated methods.</div>
 
 Note:
-Do not blame age or Perl semantics alone: C perl implements the exact same semantics and runs 4-10x faster on these loops.
-Measured technical causes (see issue #2509 and dev/design/performance-improvements-handoff.md):
+Do not blame age or Perl semantics alone: C perl implements the exact same semantics and runs 4-12x faster on these loops.
+Measured technical causes (see issue #2509, docs/faq/performance-and-startup.md, and dev/design/performance-improvements-handoff.md):
 1. Per-call boundary overhead: general calls allocate RuntimeArray/RuntimeList containers plus save-stack, regex-state, and mortal-cleanup bookkeeping, letting boxes escape.
-2. Always-boxed scalars: my $x is a heap RuntimeScalar checking for ties/overload/types rather than a primitive JVM long/double.
+2. Always-boxed scalars: my $x is a heap RuntimeScalar (with volatile type/value fields inhibiting C2 hoisting) rather than a primitive JVM long/double.
 3. Megamorphic dispatch: closure and method calls share PerlSubroutine.apply without invokedynamic inline caches, blocking HotSpot C2 inlining.
-4. Generated bytecode bloat: extra per-variable and per-statement bookkeeping can trip HotSpot C1 register limits or C2 compile-size limits (seen on examples/life_bitpacked.pl).
+4. Generated bytecode bloat: extra per-variable and per-statement bookkeeping can trip HotSpot C1 register limits or C2 compile-size limits (seen on examples/life_bitpacked.pl, which reaches ~1.5x C perl once C2 finishes compiling).
 5. Hot code in the interpreter: subs over 64 KB and anonymous closures from string eval (issue #2591) are not JIT-compiled by HotSpot.
-Chart details: dashed line perl = 1.0; three of five eligible workloads shown (method dispatch 0.12, regex 0.23; eval excluded because it ran in the interpreter). Source: dev/bench/three_engine_comparison.md, Perl 5.42.2, Temurin 24.0.2, macOS arm64, startup excluded.
+Chart details: dashed line perl = 1.0; 2026-12-24 paired run matching slides-java.md (method dispatch 0.11, regex 0.26, string eval 0.27 vs JRuby 0.28 and 68.6x Groovy 4.0.33). Source: dev/bench/three_engine_comparison.md, Perl 5.42.2, Temurin 24.0.2, macOS arm64, startup excluded.
 Of the 2,028 failing CPAN modules (26.6% of 7,634), only 72 are unsupported XS; 1,385 have test failures and 414 timed out.
 Startup is not measured in this benchmark, so do not quote a startup figure. fork will be pseudo-processes on threads, as perl does on Windows.
 
@@ -459,6 +464,7 @@ Startup is not measured in this benchmark, so do not quote a startup figure. for
 <div class="answer fragment">A <strong>second engine</strong> — PerlOnJava's own bytecode interpreter — runs one-shot <code>eval</code> strings, subs over the JVM's 64 KB limit, and <code>jperl -d</code>.</div>
 
 Note:
+Pacing: keep this slide under 40 seconds — the Perl room cares about workload fit and why eval works, not HotSpot internals. Keep energy for Slide 20 and Q&A.
 Both engines share one runtime and call each other transparently; Perl code cannot tell which engine ran a sub.
 Precision on eval: the eval body and anonymous closures (sub { ... }, including Moose's Eval::Closure / make_immutable) currently compile to InterpretedCode without generating JVM classes (issue #2591 tracks compiling eval closures to JVM classes). Named subs defined inside string eval (eval 'sub foo { ... }') are parsed eagerly and compiled lazily to a JVM class on first call in default JVM mode.
 Time your real workload end-to-end on both runtimes, and verify outputs match before comparing elapsed time.
@@ -474,6 +480,7 @@ Time your real workload end-to-end on both runtimes, and verify outputs match be
 - **Inspect the JAR:** a CycloneDX bill of materials (`META-INF/sbom/sbom.json`) lists every Java library and bundled Perl module.
 - **No C build step for Perl modules:** XS replacements run in Java on a memory-safe VM.
 - **Security process:** `SECURITY.md`, private advisories, and CPANSec coordination for bundled CPAN modules.
+- **Transparent provenance:** AI-assisted commits are labelled in git and human-reviewed (`AI_POLICY.md`); behaviour is verified by upstream tests.
 
 <div class="ask">How do you decide whether to trust a new Perl runtime with your code?</div>
 
@@ -481,9 +488,9 @@ Time your real workload end-to-end on both runtimes, and verify outputs match be
 
 Note:
 The CycloneDX SBOM is generated on every build and works with standard vulnerability scanners. Only the latest release gets fixes.
-Precision on native code: Perl modules never build or load XS/JNI libraries and PerlOnJava's POSIX calls use JDK 24 FFM (no sun.misc.Unsafe). Three bundled Java libraries (sqlite-jdbc, snappy-java, zstd-jni) ship prebuilt JNI inside the JAR and are listed in sbom.json.
+Precision on native code: Perl modules never build or load XS/JNI libraries, and PerlOnJava's own POSIX layer uses JDK 24 FFM (the jperl launcher still passes --sun-misc-unsafe-memory-access=allow for transitive Java libraries such as ASM and ICU4J). Three bundled Java libraries (sqlite-jdbc, snappy-java, zstd-jni) ship prebuilt JNI inside the JAR and are listed in sbom.json.
 Taint mode (-T) is implemented, but SECURITY.md says not to rely on it as the primary control.
-If asked about AI: AI-assisted commits are labelled in git, human-reviewed, and judged by the same external test suites (AI_POLICY.md).
+AI policy details (if asked): commits carry Generated-with and Co-Authored-By trailers; a human committer reviews and takes responsibility for correctness and licensing.
 
 ---
 
@@ -493,7 +500,7 @@ If asked about AI: AI-assisted commits are labelled in git, human-reviewed, and 
 
 ## Test your own Perl module in five commands
 
-<div class="define">Requires JDK 24 or later; <code>jcpan</code> installs into a PerlOnJava-only directory and never touches system <code>perl</code>.</div>
+<div class="define">Requires JDK 24+; <code>make</code> builds the JAR and runs the full unit-test suite (or grab a GitHub release); <code>jcpan</code> never touches system <code>perl</code>.</div>
 
 ```bash
 git clone https://github.com/fglock/PerlOnJava.git
@@ -503,14 +510,14 @@ prove -l t/parser.t
 "$poj/jprove" -l t/parser.t
 ```
 
-- Missing a dependency? Install it with `"$poj/jcpan" install Module::Name` and rerun.
+- Existing `local::lib` / Carton pure-Perl tree? Point `jprove` at it via `-Ilocal/lib/perl5` or `PERL5LIB`, or install with `"$poj/jcpan" install`.
 - Found a difference? Reduce it to a small reproducer and open an issue with both outputs.
 
 <div class="takeaway">Once one test matches <code>perl</code>, compare the full suite with <code>prove -lr t/</code> and <code>jprove -lr t/</code>.</div>
 
 Note:
-A JDK is the standard Java package that includes javac; available on every Linux distribution, Homebrew, and Windows package managers. A Dockerfile and make deb target are also in the repo.
-The first make downloads the Gradle wrapper and runs the unit tests.
+A JDK is the standard Java package that includes javac; available on every Linux distribution, Homebrew, and Windows package managers. Prebuilt GitHub Releases, a Dockerfile, and a make deb target are also available.
+Warn attendees that the first `make` downloads the Gradle wrapper and runs the full unit test suite (several minutes).
 
 ---
 
