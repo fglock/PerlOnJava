@@ -519,6 +519,10 @@ public class EmitterMethodCreator implements Opcodes {
                 : null;
         ctx.javaClassInfo.skipRegexStateSnapshot =
                 org.perlonjava.frontend.analysis.RegexStateSnapshotAnalysis.canSkipSnapshot(ast);
+        ctx.javaClassInfo.freshArithmeticReturn =
+                Boolean.TRUE.equals(ast.getAnnotation("blockIsSubroutine"))
+                        && org.perlonjava.frontend.analysis.RegexStateSnapshotAnalysis
+                                .hasFreshArithmeticReturn(ast);
         ctx.javaClassInfo.readOnlyArgumentFlagSlot = -1;
         ctx.javaClassInfo.readOnlyArgumentSlots = java.util.Collections.emptyMap();
         ctx.javaClassInfo.readOnlyArgumentHashFieldSlots = java.util.Collections.emptyMap();
@@ -1079,6 +1083,15 @@ public class EmitterMethodCreator implements Opcodes {
                     "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;IZ)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
                     false);
             mv.visitVarInsn(Opcodes.ASTORE, returnListSlot);
+            if (ctx.javaClassInfo.freshArithmeticReturn
+                    && !ctx.javaClassInfo.isLvalueSubroutine) {
+                mv.visitVarInsn(Opcodes.ALOAD, returnListSlot);
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/runtimetypes/RuntimeList",
+                        "markFreshNumericResult",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeList;)V",
+                        false);
+            }
             if (ctx.javaClassInfo.readOnlyArgumentFreshScalarReturn
                     && ctx.javaClassInfo.readOnlyArgumentFlagSlot >= 0) {
                 Label ordinaryReturn = new Label();
