@@ -140,41 +140,23 @@ sub shasum {
     return $sha->hexdigest;
 }
 
-# HMAC functionality (simplified)
-sub hmac_sha1 {
-    my ($data, $key) = @_;
-    return _hmac($data, $key, '1');
-}
-
-sub hmac_sha1_hex {
-    my ($data, $key) = @_;
-    my $hmac = _hmac($data, $key, '1');
-    return unpack('H*', $hmac);
-}
-
-sub hmac_sha1_base64 {
-    my ($data, $key) = @_;
-    my $hmac = _hmac($data, $key, '1');
-    require MIME::Base64;
-    return MIME::Base64::encode_base64($hmac, '');
-}
-
-sub hmac_sha256 {
-    my ($data, $key) = @_;
-    return _hmac($data, $key, '256');
-}
-
-sub hmac_sha256_hex {
-    my ($data, $key) = @_;
-    my $hmac = _hmac($data, $key, '256');
-    return unpack('H*', $hmac);
-}
-
-sub hmac_sha256_base64 {
-    my ($data, $key) = @_;
-    my $hmac = _hmac($data, $key, '256');
-    require MIME::Base64;
-    return MIME::Base64::encode_base64($hmac, '');
+# HMAC functionality
+for my $alg (qw(1 224 256 384 512 512224 512256)) {
+    my $prefix = "hmac_sha$alg";
+    no strict 'refs';
+    *{$prefix} = sub {
+        my ($data, $key) = @_;
+        return _hmac($data, $key, $alg);
+    };
+    *{"${prefix}_hex"} = sub {
+        my ($data, $key) = @_;
+        return unpack('H*', _hmac($data, $key, $alg));
+    };
+    *{"${prefix}_base64"} = sub {
+        my ($data, $key) = @_;
+        require MIME::Base64;
+        return MIME::Base64::encode_base64(_hmac($data, $key, $alg), '');
+    };
 }
 
 # Simple HMAC implementation
@@ -182,7 +164,8 @@ sub _hmac {
     my ($data, $key, $algorithm) = @_;
     
     my $sha = Digest::SHA->new($algorithm);
-    my $blocksize = $algorithm eq '384' || $algorithm eq '512' ? 128 : 64;
+    my $blocksize = ($algorithm eq '384' || $algorithm eq '512'
+        || $algorithm eq '512224' || $algorithm eq '512256') ? 128 : 64;
     
     # Adjust key length
     if (length($key) > $blocksize) {
