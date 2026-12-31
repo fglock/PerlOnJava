@@ -2,12 +2,23 @@ package org.perlonjava.runtime.io;
 
 import org.perlonjava.runtime.runtimetypes.*;
 
+import java.io.File;
+import java.io.IOException;
+import java.net.JarURLConnection;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.charset.Charset;
 import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 
 import static org.perlonjava.runtime.runtimetypes.RuntimeScalarCache.scalarTrue;
 import static org.perlonjava.runtime.runtimetypes.RuntimeScalarCache.scalarUndef;
@@ -54,6 +65,89 @@ public class DirectoryIO {
         this.allEntries = new ArrayList<>(allEntries);
         this.currentPosition = currentPosition;
         this.entriesLoaded = true;
+    }
+
+    /** Constructs a {@code DirectoryIO} from pre-loaded virtual directory entries (e.g. JAR resources). */
+    public DirectoryIO(List<String> entries, String directoryPath) {
+        this.directoryStream = null;
+        this.directoryPath = directoryPath;
+        this.absoluteDirectoryPath = null;
+        this.allEntries = new ArrayList<>();
+        this.allEntries.add(".");
+        this.allEntries.add("..");
+        this.allEntries.addAll(entries);
+        this.entriesLoaded = true;
+    }
+
+    /**
+     * Opens a JAR virtual directory (such as {@code jar-resource:/PERL5LIB} or its subdirectories)
+     * as a {@link DirectoryIO}, setting {@code $!} and returning {@code null} on failure.
+     */
+    public static DirectoryIO openJarDirectory(String dirPath) throws IOException {
+        String normalized = dirPath.endsWith("/") ? dirPath.substring(0, dirPath.length() - 1) : dirPath;
+        if (!Jar.exists(normalized)) {
+            GlobalVariable.getGlobalVariable("main::!").set(2); // ENOENT
+            return null;
+        }
+        if (!Jar.isResourceDirectory(normalized)) {
+            GlobalVariable.getGlobalVariable("main::!").set(20); // ENOTDIR
+            return null;
+        }
+
+        String resourcePath;
+        if (Jar.isPerlLibDirectory(normalized)) {
+            resourcePath = "/lib";
+        } else if (GlobalContext.JAR_PERLBIN.equals(normalized)) {
+            resourcePath = "/bin";
+        } else {
+            resourcePath = Jar.toResourcePath(normalized);
+        }
+        if (resourcePath == null) {
+            GlobalVariable.getGlobalVariable("main::!").set(2); // ENOENT
+            return null;
+        }
+
+        URL url = RuntimeScalar.class.getResource(resourcePath);
+        if (url == null) {
+            GlobalVariable.getGlobalVariable("main::!").set(2); // ENOENT
+            return null;
+        }
+
+        try {
+            if ("file".equals(url.getProtocol())) {
+                Path path = Paths.get(url.toURI());
+                DirectoryStream<Path> stream = Files.newDirectoryStream(path);
+                return new DirectoryIO(stream, dirPath);
+            }
+            if ("jar".equals(url.getProtocol())) {
+                JarURLConnection jarConn = (JarURLConnection) url.openConnection();
+                String prefix = resourcePath.startsWith("/") ? resourcePath.substring(1) : resourcePath;
+                if (!prefix.isEmpty() && !prefix.endsWith("/")) {
+                    prefix = prefix + "/";
+                }
+                Set<String> children = new LinkedHashSet<>();
+                try (JarFile jarFile = new JarFile(new File(jarConn.getJarFileURL().toURI()))) {
+                    Enumeration<JarEntry> entries = jarFile.entries();
+                    while (entries.hasMoreElements()) {
+                        String name = entries.nextElement().getName();
+                        if (name.startsWith(prefix) && name.length() > prefix.length()) {
+                            String rest = name.substring(prefix.length());
+                            int slash = rest.indexOf('/');
+                            String child = slash >= 0 ? rest.substring(0, slash) : rest;
+                            if (!child.isEmpty()) {
+                                children.add(child);
+                            }
+                        }
+                    }
+                }
+                return new DirectoryIO(new ArrayList<>(children), dirPath);
+            }
+        } catch (URISyntaxException e) {
+            throw new IOException("Invalid JAR resource URI: " + url, e);
+        }
+
+        GlobalVariable.getGlobalVariable("main::!").set(2); // ENOENT
+        return null;
     }
 
     /** Snapshot directory iteration state without sharing a closable stream. */

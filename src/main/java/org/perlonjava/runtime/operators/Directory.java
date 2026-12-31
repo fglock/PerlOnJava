@@ -198,9 +198,17 @@ public class Directory {
                 }
             }
 
-            Path fullDirPath = RuntimeIO.resolvePath(dirPath);
-            DirectoryStream<Path> stream = Files.newDirectoryStream(fullDirPath);
-            DirectoryIO dirIO = new DirectoryIO(stream, dirPath);
+            DirectoryIO dirIO;
+            if (dirPath.startsWith("jar:") || dirPath.startsWith("jar-resource:")) {
+                dirIO = DirectoryIO.openJarDirectory(dirPath);
+                if (dirIO == null) {
+                    return scalarFalse;
+                }
+            } else {
+                Path fullDirPath = RuntimeIO.resolvePath(dirPath);
+                DirectoryStream<Path> stream = Files.newDirectoryStream(fullDirPath);
+                dirIO = new DirectoryIO(stream, dirPath);
+            }
             RuntimeIO newDirectoryIO = new RuntimeIO(dirIO);
 
             if ((dirHandle.type == RuntimeScalarType.GLOB || dirHandle.type == RuntimeScalarType.GLOBREFERENCE) && dirHandle.value instanceof RuntimeGlob glob) {
