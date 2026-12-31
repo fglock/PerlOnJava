@@ -37,6 +37,17 @@ ok(defined $parser_source, 'extracted the CPAN result parser');
 eval $parser_source;
 die "cannot load CPAN result parser: $@" if $@;
 
+for my $pattern (
+    qr/(sub categorize_error \{.*?)(?=\n\nsub pass_percentage)/s,
+    qr/(sub classify_output_error_from_file \{.*?)(?=\n# ──)/s,
+    qr/(sub fail_event_line \{.*?)(?=\nsub should_skip_selected_module)/s,
+) {
+    my ($section) = $source =~ $pattern;
+    die "cannot extract helper for $pattern" unless defined $section;
+    eval $section;
+    die "cannot load helper: $@" if $@;
+}
+
 my ($target_result_source) = $source =~ /(sub target_result_for_module \{.*?)(?=\nsub parse_all_module_results)/s;
 ok(defined $target_result_source, 'extracted strict target result matching');
 eval $target_result_source;
@@ -499,5 +510,111 @@ is_deeply(
     },
     'timeout adds a target result when only dependencies were parsed',
 );
+
+my $bit_fast_log = <<'END_LOG';
+Running test for module 'Bit::Fast'
+Checksum for /tmp/cpan/authors/id/D/DM/DMITRI/Bit-Fast-0.01.tar.gz ok
+Configuring D/DM/DMITRI/Bit-Fast-0.01.tar.gz with Makefile.PL
+XS MODULE: Bit::Fast
+This module contains XS/C code. PerlOnJava cannot compile native code.
+Running make for D/DM/DMITRI/Bit-Fast-0.01.tar.gz
+Running make test for D/DM/DMITRI/Bit-Fast-0.01.tar.gz
+t/Bit-Fast.t .. 1/1
+Can't load loadable object for module Bit::Fast: no Java XS implementation available at t/Bit-Fast.t line 9.
+t/Bit-Fast.t .. Dubious, test returned 255 (wstat 65280, 0xff00)
+Failed 1/1 subtests
+
+Test Summary Report
+-------------------
+t/Bit-Fast.t (Wstat: 65280 (exited 255) Tests: 1 Failed: 1)
+  Failed test:  1
+  Non-zero exit status: 255
+Files=1, Tests=1,  0 wallclock secs ( 0.01 usr  0.00 sys +  0.10 cusr  0.01 csys =  0.12 CPU)
+Result: FAIL
+Failed 1/1 test programs. 1/1 subtests failed.
+  make test -- NOT OK
+END_LOG
+
+my @bit_fast_mem = parse_all_module_results($bit_fast_log);
+is(scalar @bit_fast_mem, 1, 'Bit::Fast in-memory parser returns one result');
+is($bit_fast_mem[0]{status}, 'FAIL', 'Bit::Fast in-memory status is FAIL');
+is($bit_fast_mem[0]{error}, 'XS unsupported',
+    'Bit::Fast in-memory parser classifies XS failure as XS unsupported');
+like(fail_event_line('  - FAIL   ', 'Bit::Fast', $bit_fast_mem[0], undef),
+    qr/\[XS unsupported\]/,
+    'Bit::Fast in-memory fail_event_line prints [XS unsupported]');
+
+my ($bit_fast_fh, $bit_fast_path) = tempfile();
+print {$bit_fast_fh} $bit_fast_log;
+close $bit_fast_fh or die "cannot close $bit_fast_path: $!";
+my @bit_fast_file = parse_all_module_results_from_file($bit_fast_path);
+is(scalar @bit_fast_file, 1, 'Bit::Fast file parser returns one result');
+is($bit_fast_file[0]{error}, 'XS unsupported',
+    'Bit::Fast file parser classifies XS failure as XS unsupported');
+like(fail_event_line('  - FAIL   ', 'Bit::Fast', $bit_fast_file[0], undef),
+    qr/\[XS unsupported\]/,
+    'Bit::Fast file fail_event_line prints [XS unsupported]');
+
+my $tie_sharelite_log = <<'END_LOG';
+Running test for module 'Tie::ShareLite'
+Checksum for /tmp/cpan/authors/id/N/NS/NSHAFER/Tie-ShareLite-0.03.tar.gz ok
+Configuring N/NS/NSHAFER/Tie-ShareLite-0.03.tar.gz with Makefile.PL
+---- Unsatisfied dependencies detected during ----
+----      N/NS/NSHAFER/Tie-ShareLite-0.03.tar.gz ----
+    IPC::ShareLite [requires]
+Running test for module 'IPC::ShareLite'
+Checksum for /tmp/cpan/authors/id/A/AN/ANDYA/IPC-ShareLite-0.17.tar.gz ok
+Configuring A/AN/ANDYA/IPC-ShareLite-0.17.tar.gz with Makefile.PL
+XS MODULE: IPC::ShareLite
+This module contains XS/C code. PerlOnJava cannot compile native code.
+Running make for N/NS/NSHAFER/Tie-ShareLite-0.03.tar.gz
+Running make test for N/NS/NSHAFER/Tie-ShareLite-0.03.tar.gz
+PERL_DL_NONLAZY=1 "/usr/bin/jperl" "-Iblib/lib" "-Iblib/arch" test.pl
+Can't load loadable object for module IPC::ShareLite: no Java XS implementation available at blib/lib/Tie/ShareLite.pm line 15.
+Compilation failed in require at test.pl line 11.
+BEGIN failed--compilation aborted at test.pl line 11.
+  make test -- NOT OK
+END_LOG
+
+my @tie_mem = parse_all_module_results($tie_sharelite_log);
+is(scalar @tie_mem, 1, 'Tie::ShareLite in-memory parser returns one result');
+is($tie_mem[0]{module}, 'Tie::ShareLite', 'Tie::ShareLite module name preserved');
+is($tie_mem[0]{status}, 'FAIL', 'Tie::ShareLite in-memory status is FAIL');
+is($tie_mem[0]{error}, 'XS unsupported',
+    'Tie::ShareLite in-memory parser classifies dependency XS load failure as XS unsupported');
+like(fail_event_line('  - FAIL   ', 'Tie::ShareLite', $tie_mem[0], undef),
+    qr/\[XS unsupported\]/,
+    'Tie::ShareLite in-memory fail_event_line prints [XS unsupported]');
+
+my ($tie_fh, $tie_path) = tempfile();
+print {$tie_fh} $tie_sharelite_log;
+close $tie_fh or die "cannot close $tie_path: $!";
+my @tie_file = parse_all_module_results_from_file($tie_path);
+is(scalar @tie_file, 1, 'Tie::ShareLite file parser returns one result');
+is($tie_file[0]{error}, 'XS unsupported',
+    'Tie::ShareLite file parser classifies dependency XS load failure as XS unsupported');
+
+for my $xs_snippet (
+    "XS MODULE: Bit::Fast\n",
+    "This module contains XS/C code. PerlOnJava cannot compile native code.\n",
+    "XS module not supported on PerlOnJava\n",
+    "Can't load loadable object for module Bit::Fast: no Java XS implementation available\n",
+) {
+    is(classify_output_error($xs_snippet), 'XS unsupported',
+        'classify_output_error classifies unparsed XS failure as XS unsupported');
+    my ($xs_fh, $xs_path) = tempfile();
+    print {$xs_fh} $xs_snippet;
+    close $xs_fh or die "cannot close $xs_path: $!";
+    is(classify_output_error_from_file($xs_path), 'XS unsupported',
+        'classify_output_error_from_file classifies unparsed XS failure as XS unsupported');
+}
+
+is(classify_output_error("Can't locate Foo/Bar.pm in \@INC\n"), 'Missing: Foo/Bar.pm',
+    'classify_output_error preserves non-XS Missing classification');
+my ($non_xs_fh, $non_xs_path) = tempfile();
+print {$non_xs_fh} "Can't locate Foo/Bar.pm in \@INC\n";
+close $non_xs_fh or die "cannot close $non_xs_path: $!";
+is(classify_output_error_from_file($non_xs_path), 'Missing: Foo/Bar.pm',
+    'classify_output_error_from_file preserves non-XS Missing classification');
 
 done_testing;
