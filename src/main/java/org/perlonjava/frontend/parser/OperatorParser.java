@@ -2012,7 +2012,22 @@ public class OperatorParser {
         }
 
         Node operand = ListParser.parseZeroOrMoreList(parser, 0, false, false, false, false);
+        if (operand instanceof ListNode list && !list.elements.isEmpty() && isEmptyLoopControlOperand(list)) {
+            operand = new ListNode(currentIndex);
+        }
         return new OperatorNode(token.text, operand, currentIndex);
+    }
+
+    private static boolean isEmptyLoopControlOperand(Node node) {
+        if (node instanceof ListNode list) {
+            for (Node element : list.elements) {
+                if (!isEmptyLoopControlOperand(element)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     private static void rejectNonAsciiByteSourceLabel(Parser parser, LexerToken label) {
