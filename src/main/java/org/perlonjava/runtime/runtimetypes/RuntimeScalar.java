@@ -5509,6 +5509,27 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 || ioOwnerSlot != null;
     }
 
+    /**
+     * Store an integer into a plain integer scalar when {@link #set(int)}
+     * would only replace the value: no tie, owner slot, watcher, magic,
+     * taint, literal text or other thread can observe the store. Returns
+     * false, without storing, when the general path is required.
+     */
+    boolean setUnobservedInteger(int newValue) {
+        if (type != INTEGER || getClass() != RuntimeScalar.class
+                || extendedState != null || threadShared
+                || argumentAliasOwnerSlots != null || suspendedFrameOwnerSlots != null
+                || refCountOwned || countedOwnerSlot != null
+                || untrackedReferenceOwnerSlot != null || scalarReferenceContentsOwner != null
+                || ioOwnerSlot != null || tainted || numericLiteralText != null
+                || numericContextSeen || integerContextSeen || vstringLiteralText != null
+                || firstClassRegexScalar || formatPictureTainted) {
+            return false;
+        }
+        this.value = newValue;
+        return true;
+    }
+
     public RuntimeScalar set(int value) {
         clearLastReadlineHandleIfGlobValue();
         if (this.type == TIED_SCALAR) {

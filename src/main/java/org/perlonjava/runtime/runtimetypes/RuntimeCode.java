@@ -15649,7 +15649,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      */
     protected static int enterCalleeWarningScope(RuntimeScalar scope) {
         int savedScope = scope.getInt();
-        if (savedScope != 0) {
+        if (savedScope != 0 && !scope.setUnobservedInteger(0)) {
             scope.set(0);
         }
         return savedScope;
@@ -15683,7 +15683,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     }
 
     protected static void restoreCallerWarningScope(RuntimeScalar scope, int savedScope) {
-        if (scope.getInt() != savedScope) {
+        if (scope.getInt() != savedScope && !scope.setUnobservedInteger(savedScope)) {
             scope.set(savedScope);
         }
     }
