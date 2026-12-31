@@ -8245,11 +8245,14 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     /** Postfix ++ in void context for a proven lexical lvalue. */
     public void postAutoIncrementVoid() {
+        if (getClass() != RuntimeScalar.class) {
+            postAutoIncrement();
+            return;
+        }
         watcherMutationDepth++;
         boolean completed = false;
         try {
-            if (getClass() == RuntimeScalar.class
-                    && type == INTEGER
+            if (type == INTEGER
                     && !isWideIntegerValue(value)) {
                 long integerValue = ((Number) value).longValue();
                 if (integerValue < Long.MAX_VALUE) {

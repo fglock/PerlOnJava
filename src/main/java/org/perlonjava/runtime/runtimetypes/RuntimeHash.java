@@ -2932,7 +2932,7 @@ public class RuntimeHash extends RuntimeBase implements RuntimeScalarReference, 
         Iterator<RuntimeScalar> iterator = iterator();
         while (iterator.hasNext()) {
             RuntimeScalar key = iterator.next();
-            RuntimeScalar val = iterator.hasNext() ? new RuntimeScalar(iterator.next()) : new RuntimeScalar();
+            RuntimeScalar val = iterator.hasNext() ? iterator.next() : new RuntimeScalar();
             arrElements.add(key);
             arrElements.add(val);
         }
