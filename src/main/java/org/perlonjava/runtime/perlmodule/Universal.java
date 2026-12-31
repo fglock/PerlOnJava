@@ -345,6 +345,12 @@ public class Universal extends PerlModuleBase {
             throw new IllegalStateException("Bad number of arguments for isa() method");
         }
         RuntimeScalar object = args.get(0);
+        while (object.type == TIED_SCALAR
+                || (object.type == READONLY_SCALAR && object.value instanceof RuntimeScalar)) {
+            object = object.type == TIED_SCALAR
+                    ? object.tiedFetch()
+                    : (RuntimeScalar) object.value;
+        }
         String argString = args.get(1).toString();
 
         // Retrieve Perl class name

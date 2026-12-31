@@ -477,6 +477,9 @@ public class ReferenceOperators {
      * @return A RuntimeScalar containing the boolean result of the inheritance check
      */
     public static RuntimeScalar isa(RuntimeScalar runtimeScalar, RuntimeScalar className) {
+        while (runtimeScalar.type == TIED_SCALAR) {
+            runtimeScalar = runtimeScalar.tiedFetch();
+        }
         RuntimeArray args = new RuntimeArray();
 
         if (blessedId(runtimeScalar) != 0) {
