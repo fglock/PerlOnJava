@@ -2974,7 +2974,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
             regex.lexicalDebugMode = callSiteDebugMode != 0
                     ? callSiteDebugMode : originalRegex.lexicalDebugMode;
             regex.lexicalReStrict = originalRegex.lexicalReStrict;
-            regex.regexFlags = mergeRegexFlags(originalRegex.regexFlags, modifierStr, originalRegex.patternString);
+            regex.regexFlags = mergeOperationFlags(originalRegex.regexFlags, modifierStr, originalRegex.patternString);
             regex.hasPreservesMatch = regex.hasPreservesMatch || regex.regexFlags.preservesMatch();
             regex.useGAssertion = regex.regexFlags.useGAssertion();
             regex.startRefCountTracking();
@@ -3024,7 +3024,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                     regex.lexicalDebugMode = callSiteDebugMode != 0
                             ? callSiteDebugMode : originalRegex.lexicalDebugMode;
                     regex.lexicalReStrict = originalRegex.lexicalReStrict;
-                    regex.regexFlags = mergeRegexFlags(originalRegex.regexFlags, modifierStr, originalRegex.patternString);
+                    regex.regexFlags = mergeOperationFlags(originalRegex.regexFlags, modifierStr, originalRegex.patternString);
                     regex.hasPreservesMatch = regex.hasPreservesMatch || regex.regexFlags.preservesMatch();
                     regex.useGAssertion = regex.regexFlags.useGAssertion();
                     regex.startRefCountTracking();
