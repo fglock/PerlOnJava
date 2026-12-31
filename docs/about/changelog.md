@@ -6,6 +6,11 @@ priorities and future plans.
 
 ## Work in progress
 
+- Fix JVM/bytecode backend handling of scalar-context comma void elements,
+  bare-block subroutine return context, `eval`/subroutine loop-control target
+  boundaries, `BEGIN` lexical isolation in anonymous subs, `delete`/`exists` on
+  `${BLOCK}[index]`, list-assignment `split` limit scoping, and stacked file
+  tests (`-d -w $path`) (#2651, #2652, #2653, #2654, #2649, #2594, #2593).
 - Fix parser/lexer handling for octal/binary `p`-exponents, `//` after
   unprototyped calls, braced element interpolation trailing brackets, indirect
   calls with trailing `::`, whitespace before `->` and nested sigils in braced
