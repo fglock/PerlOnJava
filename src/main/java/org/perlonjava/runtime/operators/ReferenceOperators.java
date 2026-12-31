@@ -489,8 +489,7 @@ public class ReferenceOperators {
                     RuntimeContextType.SCALAR).scalar();
         }
 
-        RuntimeArray.push(args, runtimeScalar);
-        RuntimeArray.push(args, className);
-        return Universal.isa(args, RuntimeContextType.SCALAR).scalar();
+        // Perl's infix `isa` operator only matches blessed objects.
+        return RuntimeScalarCache.scalarFalse;
     }
 }
