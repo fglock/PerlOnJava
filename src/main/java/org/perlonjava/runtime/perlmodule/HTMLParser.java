@@ -197,30 +197,17 @@ public class HTMLParser extends PerlModuleBase {
                     }
                     String chunkStr = chunk.toString();
                     RuntimeScalar buffered = pstate.get("_buf");
-                    boolean inputIsByteString = !buffered.toString().isEmpty()
-                            ? buffered.type == RuntimeScalarType.BYTE_STRING
-                            : chunk.type == RuntimeScalarType.BYTE_STRING;
-
-                    // When utf8_mode is set and the input is a BYTE_STRING, try to
-                    // decode UTF-8 byte sequences to characters. If decoding fails
-                    // (e.g., the bytes are Latin-1, not UTF-8), keep the original
-                    // string unchanged - each byte maps to the corresponding Unicode
-                    // code point, which preserves Latin-1 characters like ø (0xF8).
-                    // This matches Perl 5's XS parser behavior where character values
-                    // are preserved regardless of utf8_mode.
-                    if (pstate.get("utf8_mode").getBoolean()
-                            && chunk.type == RuntimeScalarType.BYTE_STRING) {
-                        byte[] bytes = chunkStr.getBytes(StandardCharsets.ISO_8859_1);
-                        java.nio.charset.CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
-                                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-                                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT);
-                        try {
-                            chunkStr = decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString();
-                            inputIsByteString = false;
-                        } catch (java.nio.charset.CharacterCodingException e) {
-                            // Not valid UTF-8; keep original string (Latin-1 identity mapping)
+                    boolean utf8Mode = pstate.get("utf8_mode").getBoolean();
+                    if (utf8Mode) {
+                        for (int idx = 0; idx < chunkStr.length(); idx++) {
+                            if (chunkStr.charAt(idx) > 255) {
+                                throw new PerlCompilerException("Wide character in subroutine entry");
+                            }
                         }
                     }
+                    boolean inputIsByteString = utf8Mode || (!buffered.toString().isEmpty()
+                            ? buffered.type == RuntimeScalarType.BYTE_STRING
+                            : chunk.type == RuntimeScalarType.BYTE_STRING);
 
                     pstate.put("_input_is_byte_string", inputIsByteString ? scalarTrue : scalarFalse);
                     String html = buffered.toString() + chunkStr;
@@ -238,6 +225,9 @@ public class HTMLParser extends PerlModuleBase {
 
         if (pstate.get("_eof").getBoolean()) {
             pstate.put("_eof", scalarFalse);
+            pstate.put("_buf", parsedScalar(pstate, ""));
+            pstate.put("_literal_mode", new RuntimeScalar(""));
+            pstate.put("_ignore_current_element", scalarFalse);
             return scalarUndef.getList();
         }
         return self.getList();
@@ -524,6 +514,9 @@ public class HTMLParser extends PerlModuleBase {
      * @param eventArgs the event-specific arguments
      */
     private static void fireEvent(RuntimeScalar self, RuntimeHash selfHash, RuntimeHash pstate, String eventName, RuntimeScalar... eventArgs) {
+        if (!"end_document".equals(eventName) && pstate.get("_eof").getBoolean()) {
+            return;
+        }
         updateEventPosition(pstate, eventName, eventArgs);
         RuntimeScalar pendingEndTag = pstate.get("_pending_end_tag");
         if (pendingEndTag != null && pendingEndTag.getDefinedBoolean()
@@ -751,13 +744,21 @@ public class HTMLParser extends PerlModuleBase {
                         // Decode entities in the text
                         String rawText = eventArgs[0].toString();
                         RuntimeHash entity2char = GlobalVariable.getGlobalHash("HTML::Entities::entity2char");
-                        String decoded = decodeEntitiesString(rawText, entity2char, false);
+                        boolean utf8Mode = pstate.get("utf8_mode").getBoolean();
+                        String decoded = decodeEntitiesString(rawText, entity2char, false, null, rawText, utf8Mode);
                         // Retain the original scalar when no entity changed the
                         // text.  In particular, an HTML document read as UTF-8
                         // octets must not acquire Perl's UTF-8 flag merely by
                         // passing through a dtext handler.
-                        RuntimeArray.push(result, decoded.equals(rawText)
-                                ? eventArgs[0] : new RuntimeScalar(decoded));
+                        if (decoded.equals(rawText)) {
+                            RuntimeArray.push(result, eventArgs[0]);
+                        } else {
+                            RuntimeScalar dtextScalar = new RuntimeScalar(decoded);
+                            if (utf8Mode) {
+                                dtextScalar.type = RuntimeScalarType.BYTE_STRING;
+                            }
+                            RuntimeArray.push(result, dtextScalar);
+                        }
                     } else if (eventArgs.length > 0) {
                         RuntimeArray.push(result, eventArgs[eventArgs.length - 1]);
                     } else {
@@ -1075,7 +1076,7 @@ public class HTMLParser extends PerlModuleBase {
             textStart = i;
         }
 
-        while (i < len) {
+        while (i < len && !pstate.get("_eof").getBoolean()) {
             if (html.charAt(i) == '<') {
                 // Flush pending text
                 if (i > textStart) {
@@ -1303,11 +1304,16 @@ public class HTMLParser extends PerlModuleBase {
                         // Consumers such as HTML::TokeParser rely on this for
                         // URLs and other values containing numeric entities.
                         String storedAttrValue = attrValue;
+                        boolean utf8Mode = pstate.get("utf8_mode").getBoolean();
                         if (!pstate.get("attr_encoded").getBoolean()) {
                             RuntimeHash entity2char = GlobalVariable.getGlobalHash("HTML::Entities::entity2char");
-                            storedAttrValue = decodeEntitiesString(attrValue, entity2char, false);
+                            storedAttrValue = decodeEntitiesString(attrValue, entity2char, false, null, attrValue, utf8Mode);
                         }
-                        attrs.put(attrName, new RuntimeScalar(storedAttrValue));
+                        RuntimeScalar attrScalar = new RuntimeScalar(storedAttrValue);
+                        if (utf8Mode) {
+                            attrScalar.type = RuntimeScalarType.BYTE_STRING;
+                        }
+                        attrs.put(attrName, attrScalar);
                     }
 
                     // Handle self-closing />
@@ -1409,7 +1415,7 @@ public class HTMLParser extends PerlModuleBase {
         }
 
         // Flush remaining text
-        if (textStart < len) {
+        if (textStart < len && !pstate.get("_eof").getBoolean()) {
             int tailStart = bufferTrailingChunkTail
                     ? trailingTextSuffixStart(html, textStart, len) : -1;
             if (tailStart >= 0) {
@@ -1619,11 +1625,16 @@ public class HTMLParser extends PerlModuleBase {
      * and prefix expansion mode.
      */
     private static String decodeEntitiesString(String input, RuntimeHash entity2char, boolean expandPrefix) {
-        return decodeEntitiesString(input, entity2char, expandPrefix, null, input);
+        return decodeEntitiesString(input, entity2char, expandPrefix, null, input, false);
     }
 
     private static String decodeEntitiesString(String input, RuntimeHash entity2char,
             boolean expandPrefix, RuntimeScalar monitoredInput, String originalInput) {
+        return decodeEntitiesString(input, entity2char, expandPrefix, monitoredInput, originalInput, false);
+    }
+
+    private static String decodeEntitiesString(String input, RuntimeHash entity2char,
+            boolean expandPrefix, RuntimeScalar monitoredInput, String originalInput, boolean encodeUtf8Entities) {
         if (input == null || input.isEmpty()) {
             return input;
         }
@@ -1769,7 +1780,14 @@ public class HTMLParser extends PerlModuleBase {
                 if (i < len && input.charAt(i) == ';') {
                     i++;
                 }
-                result.append(replacement);
+                if (encodeUtf8Entities) {
+                    byte[] utf8Bytes = replacement.getBytes(StandardCharsets.UTF_8);
+                    for (byte b : utf8Bytes) {
+                        result.append((char) (b & 0xFF));
+                    }
+                } else {
+                    result.append(replacement);
+                }
 
                 if (i >= len || input.charAt(i) != '&') {
                     highSurrogate = 0;
