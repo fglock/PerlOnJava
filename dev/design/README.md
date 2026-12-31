@@ -91,7 +91,7 @@ Proposals and plans for work that is being considered or is in progress.
 | [local_variable_codegen.md](local_variable_codegen.md) | Local Variable Declaration Code Generation Design | — |
 | [logical_or_list_context.md](logical_or_list_context.md) | Deep Dive: \|\| Operator in List Context | — |
 | [maven-central-publishing.md](maven-central-publishing.md) | Maven Central Publishing for PerlOnJava | Design refreshed; implementation not started |
-| [method-call-optimization.md](method-call-optimization.md) | Method Call Performance Optimization Plan | — |
+| [method-call-optimization.md](method-call-optimization.md) | Method Call Performance Optimization Plan | Active (2026-12-31) |
 | [module_build_test_fixes.md](module_build_test_fixes.md) | Module::Build Test Pass Rate Improvement Plan | — |
 | [nested-eval-string-lexicals.md](nested-eval-string-lexicals.md) | Fix: nested eval STRING cannot see outer my lexicals (interpreter backend) | — |
 | [net-async-http-uat-blockers.md](net-async-http-uat-blockers.md) | Net::Async::HTTP UAT Blockers | Implemented and validated; PR #1213 is based on master and… |

@@ -43,7 +43,7 @@ PerlOnJava is a Perl 5 implementation that compiles Perl source code to JVM byte
 | [signal-handling.md](signal-handling.md) | `%SIG` handler dispatch and signal safety |
 | [alarm.md](alarm.md) | `alarm()` / `SIGALRM` implementation |
 | [../design/inline-cache.md](../design/inline-cache.md) | Inline caching design (runtime global cache implemented; per-site variant planned) |
-| [../design/method-call-optimization.md](../design/method-call-optimization.md) | Method call optimization plan (Phase 1 done; Phases 2-3 not yet implemented) |
+| [../design/method-call-optimization.md](../design/method-call-optimization.md) | Method call optimization plan (active) |
 | [../design/interpreter.md](../design/interpreter.md) | Bytecode interpreter design |
 | [../design/variables_and_values.md](../design/variables_and_values.md) | Runtime value representation |
 
