@@ -31,13 +31,11 @@ no regression in the Perl test gates.
 |---|---|---|---|
 | PR #2621 head (`32035c00f`) vs `master` | 1.305 | [1.260, 1.352] | 6 |
 | `bccaecb10` vs `master` | 1.611 | [1.545, 1.679] | 6 |
+| `beb71123e` vs `master` | 1.807 | [1.678, 1.945] | 8 |
 
-`make` passes on `bccaecb10` (all unit tests, exit 0). The other gates have
-not been run on that commit.
-
-Reaching 2.0x from 1.611x requires removing 19.5% of the current per-call
-time. The steps below target 25 to 30% so that the lower bound of the
-interval, not only the mean, clears 2.0.
+`make` passes on the PR #2621 head, `bccaecb10` and `beb71123e`. The acceptance
+criterion is not met: the remaining planned steps either did not measure a
+gain or have an upper bound too small to resolve on this host.
 
 ### Delivered on the working branch
 
@@ -50,6 +48,17 @@ interval, not only the mean, clears 2.0.
 The first row is not individually significant and is kept because later steps
 depend on staging-frame reuse.
 
+Steps from this plan, measured against the previous build with 12 pairs:
+
+| Change | Commit | Paired gain |
+|---|---|---|
+| Warning-scope integer store without the general `set(int)` path, plus no regex state snapshot for bodies that only read, increment and add elements | `052b165a6`, `20bf64e30` | 1.085 [1.010, 1.165] |
+| No return copy for a fresh arithmetic result; pooled result lists clear the fresh flag | `beb71123e`, `bac27d885` | 1.094 [1.041, 1.150] |
+
+The regex snapshot was not in the original step list. Every call of the
+benchmark method allocated, pushed and restored a `RegexState` although the
+body has no regex; that cost appeared in the profile as `local` teardown.
+
 ### Rejected
 
 | Idea | Reason |
@@ -57,6 +66,12 @@ depend on staging-frame reuse.
 | Skip ARGUMENT_ALIAS identities for staged counted cells | Measured 1.126 but breaks `ArgumentAliasOwnerSlotTest` and `ForwardedArgumentAliasCurrentOwnerTest`, which require those identities. |
 | Skip warning-scope entry when the caller's disabled set is empty | A registered scope with an empty set is meaningful: `use warnings` in the caller overrides `no warnings` in the callee. Broke `definition_pragma_sub_scope.t` and `issue_1700_eval_warning_scope.t`. |
 | One shared ACTIVE_CODE identity per CV with a depth counter | `ActiveCodeOwnerTest` requires a distinct identity per recursive frame. |
+| Step 1: check only the read element in `getArgumentElement` | 0.940 [0.896, 0.986]. The scan's samples were the first load of the invocant, which moves rather than disappears. |
+| Step 3: reserve slot 0 for the invocant | Not applicable: the benchmark method has no arguments, so the shift copies nothing; the samples are the inlined `add`. |
+| Step 4: early return in `teardownFrameToLocalLevel` | Superseded: without the regex snapshot the dynamic stack is empty and the loop exits at once. |
+| Step 6: single-slot alias list, indexed loops, cached boxed hints | 1.012 [0.944, 1.085]. Patch kept outside the tree. |
+| Step 7: active-code slot reactivation | Upper bound with the slot removed entirely: 1.073 [0.990, 1.164]. A safe version gains less. |
+| Step 8: reuse of argument-alias slots | Only the allocation can be saved: the slot must still enter and leave the referent's owner set, which the ledger tests require. Comparable allocation cuts (step 6) did not measure. |
 | Raising JIT inlining limits | 0.972 [0.941, 1.004]. All hot methods already reach C2; work volume is the cost, not missed inlining. |
 | Non-volatile `type`/`value` on `RuntimeScalar` | 1.032, not significant, and unsafe for shared scalars. |
 
