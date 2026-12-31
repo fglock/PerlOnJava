@@ -85,14 +85,6 @@ public class DirectoryIO {
      */
     public static DirectoryIO openJarDirectory(String dirPath) throws IOException {
         String normalized = dirPath.endsWith("/") ? dirPath.substring(0, dirPath.length() - 1) : dirPath;
-        if (!Jar.exists(normalized)) {
-            GlobalVariable.getGlobalVariable("main::!").set(2); // ENOENT
-            return null;
-        }
-        if (!Jar.isResourceDirectory(normalized)) {
-            GlobalVariable.getGlobalVariable("main::!").set(20); // ENOTDIR
-            return null;
-        }
 
         String resourcePath;
         if (Jar.isPerlLibDirectory(normalized)) {
@@ -116,10 +108,18 @@ public class DirectoryIO {
         try {
             if ("file".equals(url.getProtocol())) {
                 Path path = Paths.get(url.toURI());
+                if (!Files.isDirectory(path)) {
+                    GlobalVariable.getGlobalVariable("main::!").set(20); // ENOTDIR
+                    return null;
+                }
                 DirectoryStream<Path> stream = Files.newDirectoryStream(path);
                 return new DirectoryIO(stream, dirPath);
             }
             if ("jar".equals(url.getProtocol())) {
+                if (!Jar.isResourceDirectory(normalized)) {
+                    GlobalVariable.getGlobalVariable("main::!").set(20); // ENOTDIR
+                    return null;
+                }
                 JarURLConnection jarConn = (JarURLConnection) url.openConnection();
                 String prefix = resourcePath.startsWith("/") ? resourcePath.substring(1) : resourcePath;
                 if (!prefix.isEmpty() && !prefix.endsWith("/")) {
