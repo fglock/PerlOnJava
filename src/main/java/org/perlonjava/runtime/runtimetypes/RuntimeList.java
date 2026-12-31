@@ -96,6 +96,7 @@ public class RuntimeList extends RuntimeBase {
         if (result.recyclableScalarResult && result.elements.size() == 1) {
             result.elements.clear();
             result.recyclableScalarResult = false;
+            result.freshScalarResult = false;
             PerlRuntime runtime = PerlRuntime.currentOrNull();
             if (runtime != null) {
                 runtime.executionState().availableScalarResultLists.addFirst(result);
@@ -113,6 +114,7 @@ public class RuntimeList extends RuntimeBase {
         if (result.recyclableScalarResult && result.elements.size() == 1) {
             result.elements.clear();
             result.recyclableScalarResult = false;
+            result.freshScalarResult = false;
             if (executionState != null) {
                 executionState.availableScalarResultLists.addFirst(result);
                 ScalarResultDiagnostics.recycled();
