@@ -398,7 +398,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
         }
 
         private boolean holdsProtectedTemporaryCell(RuntimeScalar scalar) {
-            return temporaryCellsProtected && temporaryArgumentCells.containsKey(scalar);
+            return temporaryCellsProtected
+                    && temporaryArgumentCells != null
+                    && temporaryArgumentCells.containsKey(scalar);
         }
 
         private void retainEscapedArguments(RuntimeArray arguments) {
@@ -411,7 +413,7 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                         && !(scalar instanceof ReadOnlyAlias);
                 boolean borrowed = !immutableConstant && (argumentAliasMagicProxy(scalar) != null
                         || !arguments.ownsElement(scalar)
-                            && !temporaryArgumentCells.containsKey(scalar)
+                            && (temporaryArgumentCells == null || !temporaryArgumentCells.containsKey(scalar))
                             && (hasPersistentArgumentCell(scalar) || scalar.hasCurrentAggregateStorageSlot()));
                 if (borrowed) {
                     arguments.retainArrayAliasCell(scalar);
@@ -420,7 +422,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     scalar.referencedByScalarReference = true;
                 } else {
                     arguments.retainEscapedArgumentCell(scalar);
-                    temporaryArgumentCells.remove(scalar);
+                    if (temporaryArgumentCells != null) {
+                        temporaryArgumentCells.remove(scalar);
+                    }
                 }
             }
         }
