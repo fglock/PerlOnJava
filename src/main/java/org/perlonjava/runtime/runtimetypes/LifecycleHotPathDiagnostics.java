@@ -2,6 +2,7 @@ package org.perlonjava.runtime.runtimetypes;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.LongAccumulator;
 import java.util.concurrent.atomic.LongAdder;
 
 /** Opt-in counters for measuring lifecycle scans and deferred-list cleanup. */
@@ -12,6 +13,10 @@ final class LifecycleHotPathDiagnostics {
 
     private static final LongAdder OWNER_SLOTS_VISITED = new LongAdder();
     private static final LongAdder OWNER_SLOT_IDENTITY_FAST_PATHS = new LongAdder();
+    private static final LongAdder ARGUMENT_OWNER_LOOKUPS = new LongAdder();
+    private static final LongAdder ARGUMENT_OWNER_FALLBACKS = new LongAdder();
+    private static final LongAdder ARGUMENT_OWNER_FALLBACK_CANDIDATES = new LongAdder();
+    private static final LongAccumulator ARGUMENT_OWNER_FALLBACK_MAX = new LongAccumulator(Long::max, 0);
     private static final LongAdder TRANSIENT_RHS_APPENDS = new LongAdder();
     private static final LongAdder TRANSIENT_RHS_DRAINS = new LongAdder();
     private static final LongAdder TRANSIENT_RHS_HANDOFFS = new LongAdder();
@@ -42,6 +47,18 @@ final class LifecycleHotPathDiagnostics {
 
     static void ownerSlotIdentityFastPath() {
         if (ENABLED) OWNER_SLOT_IDENTITY_FAST_PATHS.increment();
+    }
+
+    static void argumentOwnerLookup() {
+        if (ENABLED) ARGUMENT_OWNER_LOOKUPS.increment();
+    }
+
+    static void argumentOwnerFallback(int additionalCandidates) {
+        if (ENABLED) {
+            ARGUMENT_OWNER_FALLBACKS.increment();
+            ARGUMENT_OWNER_FALLBACK_CANDIDATES.add(additionalCandidates);
+            ARGUMENT_OWNER_FALLBACK_MAX.accumulate(additionalCandidates);
+        }
     }
 
     static void transientRhsAppended() {
@@ -104,6 +121,11 @@ final class LifecycleHotPathDiagnostics {
                 + "  \"owner_slots_visited\": " + OWNER_SLOTS_VISITED.sum() + ",\n"
                 + "  \"owner_slot_identity_fast_paths\": "
                 + OWNER_SLOT_IDENTITY_FAST_PATHS.sum() + ",\n"
+                + "  \"argument_owner_lookups\": " + ARGUMENT_OWNER_LOOKUPS.sum() + ",\n"
+                + "  \"argument_owner_fallbacks\": " + ARGUMENT_OWNER_FALLBACKS.sum() + ",\n"
+                + "  \"argument_owner_fallback_candidates\": "
+                + ARGUMENT_OWNER_FALLBACK_CANDIDATES.sum() + ",\n"
+                + "  \"argument_owner_fallback_max\": " + ARGUMENT_OWNER_FALLBACK_MAX.get() + ",\n"
                 + "  \"transient_rhs_appends\": " + TRANSIENT_RHS_APPENDS.sum() + ",\n"
                 + "  \"transient_rhs_drains\": " + TRANSIENT_RHS_DRAINS.sum() + ",\n"
                 + "  \"transient_rhs_handoffs\": " + TRANSIENT_RHS_HANDOFFS.sum() + ",\n"

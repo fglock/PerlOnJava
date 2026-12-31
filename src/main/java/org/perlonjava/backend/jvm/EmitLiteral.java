@@ -529,6 +529,18 @@ public class EmitLiteral {
         MethodVisitor mv = emitterVisitor.ctx.mv;
         int contextType = emitterVisitor.ctx.contextType;
 
+        if (node.getBooleanAnnotation("statementSequence")) {
+            EmitterVisitor voidVisitor = emitterVisitor.with(RuntimeContextType.VOID);
+            for (int i = 0; i < node.elements.size() - 1; i++) {
+                node.elements.get(i).accept(voidVisitor);
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/runtimetypes/MortalList",
+                        "flushStatementBoundary", "()V", false);
+            }
+            node.elements.getLast().accept(emitterVisitor);
+            return;
+        }
+
         // In VOID context, propagate VOID to elements
         if (contextType == RuntimeContextType.VOID) {
             for (Node element : node.elements) {

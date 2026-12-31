@@ -1029,6 +1029,7 @@ public class Dereference {
             }
 
             BinaryOperatorNode applyNode = new BinaryOperatorNode("(", node.left, node.right, node.tokenIndex);
+            applyNode.setAnnotation("indirectArrowCall", true);
             Object callerLineOverride = node.getAnnotation("callerLineTokenOverride");
             if (callerLineOverride instanceof Integer token && token > 0) {
                 applyNode.setAnnotation("callerLineTokenOverride", token);

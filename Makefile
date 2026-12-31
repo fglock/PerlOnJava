@@ -31,7 +31,11 @@ THREAD_TOOLING_TESTS := \
 CPAN_TESTER_TESTS := \
 	dev/tools/tests/cpan_import_sync.t \
 	dev/tools/tests/cpan_release_acceptance_contract.t \
+	dev/tools/tests/cpan_random_tester_build_failure.t \
 	dev/tools/tests/cpan_random_tester_parser.t \
+	dev/tools/tests/cpan_random_tester_perl_prerequisite_failure.t \
+	dev/tools/tests/cpan_random_tester_repeat_failure.t \
+	dev/tools/tests/cpan_random_tester_startup_timeout.t \
 	dev/tools/tests/cpan_random_tester_perl_oracle.t \
 	dev/tools/tests/cpan_random_tester_timeout.t
 

@@ -34,6 +34,8 @@ public class ControlFlowMarker {
     public final String evalScope;
     /** Whether the tail call itself was issued by the active sort comparator. */
     public final boolean tailCallFromSortComparator;
+    /** Operation token of the call which entered the frame replaced by goto &sub. */
+    final int tailCallerOperationToken;
     /** Original switch-only spelling (continue/break), when normalization used NEXT/LAST. */
     public final String switchControlOperator;
 
@@ -82,6 +84,7 @@ public class ControlFlowMarker {
         this.namedTarget = null;
         this.evalScope = evalScope;
         this.tailCallFromSortComparator = false;
+        this.tailCallerOperationToken = -1;
         this.switchControlOperator = switchControlOperator;
     }
 
@@ -112,6 +115,7 @@ public class ControlFlowMarker {
         this.namedTarget = namedTarget;
         this.evalScope = evalScope;
         this.tailCallFromSortComparator = RuntimeCode.isCurrentSortComparatorBlock();
+        this.tailCallerOperationToken = RuntimeCode.callerOperationTokenForTailCall();
         this.switchControlOperator = null;
     }
 

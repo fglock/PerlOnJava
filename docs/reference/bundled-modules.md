@@ -239,6 +239,7 @@ These are loaded automatically or via `use`:
 | Module | Implementation | Notes |
 |--------|---------------|-------|
 | `Data::Dumper` | Java + Perl | |
+| `UUID` | Java XS + Perl | CPAN 0.40 API, binary and text UUIDs, versions 0, 1, 3–7, and optional clock-state persistence |
 | `JSON` / `JSON::PP` | Perl | `JSON` delegates to the bundled pure-Perl `JSON::PP` |
 | `JSON::SL` | Perl | Bundled facade reuses `JSON::PP`; `feed` can emit completed pointer matches from an incomplete enclosing document, with limited streaming compatibility |
 | `Cpanel::JSON::XS` (+ `::Type`, `::Boolean`) | Perl | Same encoder/decoder as `JSON::PP`; XS-only type-aware `encode_json` / `decode_json` arguments are not supported |
@@ -257,6 +258,31 @@ These are loaded automatically or via `use`:
 | `Scalar::Type` | Java + Perl | Scalar storage-type introspection without native XS |
 | `List::Util` | Java | `reduce`, `first`, `min`, `max`, `sum`, `mesh`/`zip`, etc. |
 | `Hash::Util` | Java | Restricted-key enforcement and key/value/hash locks; `lock_keys`, `lock_keys_plus`, inspection helpers, and `lock_hash` are implemented. |
+
+#### Seeded random sequences
+
+An explicit integer passed to `srand` makes the following `rand` calls and
+bundled `List::Util::shuffle` repeatable in the same PerlOnJava version when
+they start from the same seed and consume random values in the same order.
+Exact sequences depend on the Perl implementation and version. For portable
+tests, compare a sequence with a second run from the same seed or check that
+the result is a permutation of the input.
+
+This example prints `repeatable`.
+
+```perl
+use List::Util qw(shuffle);
+
+sub seeded_sequence {
+    srand(1337);
+    my @numbers = map { int(rand(1000)) } 1 .. 3;
+    return join ',', @numbers, shuffle(1 .. 5);
+}
+
+my $sequence = seeded_sequence();
+die "sequence changed after reseeding\n" unless $sequence eq seeded_sequence();
+print "repeatable\n";
+```
 
 ### File & I/O
 
@@ -309,6 +335,7 @@ These are loaded automatically or via `use`:
 | Module | Implementation | Notes |
 |--------|---------------|-------|
 | `DBI` | Java + Perl | JDBC backend; see [Database Access](../guides/database-access.md) |
+| `DB_File` | Java + Perl | Tied HASH and BTREE use a dedicated SQLite format. RECNO uses flat record files. |
 | `DBD::SQLite` | Perl | Built-in — no driver setup needed |
 | `DBD::Mem` | Perl | In-memory tables |
 
@@ -349,6 +376,9 @@ These are loaded automatically or via `use`:
 |--------|---------------|-------|
 | `XML::Parser` | Perl | |
 | `XML::Parser::Expat` | Java | Uses Java SAX parser |
+| `XML::NamespaceSupport` | Perl | XML namespace handling for the SAX fallback parser |
+| `XML::SAX` | Perl | Parser factory with `XML::SAX::PurePerl` registered by default |
+| `XML::SAX::Base` | Perl | Driver and handler support for `XML::SAX` and `XML::LibXML` |
 | `XML::LibXML` | Java + Perl | JDK-backed DOM implementation; `XML::LibXML::Devel` supports opaque node identity tokens, not native libxml2 pointers |
 | `XML::LibXSLT` | Java + Perl | Core XSLT transformation API backed by JDK JAXP; requires bundled `XML::LibXML` |
 | `HTML::Parser` | Java | |
@@ -378,6 +408,7 @@ These are loaded automatically or via `use`:
 | Module | Implementation | Notes |
 |--------|---------------|-------|
 | `Math::BigInt` | Java | Uses `java.math.BigInteger` |
+| `Math::Random::MT` | Java XS + Perl | MT19937, compatible with CPAN version 1.17 |
 
 ### Process Control
 
@@ -420,6 +451,7 @@ These are loaded automatically or via `use`:
 | `Moose` | Perl | Upstream 2.4000 source; ~99% of upstream tests pass. PerlOnJava ithreads are available, but Moose's thread-specific suite remains only partially classified. See note below. |
 | `B` | Perl | `svref_2object`, `B::CV`/`GV`/`STASH`, `CVf_ANON`, etc. — enough for `Class::MOP::get_code_info` and `B::Deparse`. |
 | `B::Flags` | Perl | Portable `flagspv`/`privatepv` names for the subset of OP/SV state exposed by `B`. |
+| `B::Utils` and `B::Utils::OP` | Perl + Java | B::Utils 0.29 optree traversal and structural parents, with live operation inspection for ordinary subroutine calls, tail calls, and eval. |
 
 ### Testing
 

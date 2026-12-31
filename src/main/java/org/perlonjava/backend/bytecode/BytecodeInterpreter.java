@@ -1039,7 +1039,7 @@ public class BytecodeInterpreter {
                             }
 
                             // Handlers that only read frame state; see executeOpcodeGroup0.
-                            case Opcodes.NOP, Opcodes.MORTAL_FLUSH, Opcodes.MORTAL_STATEMENT_FLUSH, Opcodes.UNBIND_ACTIVE_LEXICAL, Opcodes.SNAPSHOT_SCOPE_RESULT, Opcodes.PREPARE_SCOPE_RETURN, Opcodes.RETURN_SCOPE_CLEANUP, Opcodes.RETURN_SCOPE_CLEANUP_HASH, Opcodes.RETURN_SCOPE_CLEANUP_ARRAY, Opcodes.GOTO, Opcodes.GOTO_IF_FALSE, Opcodes.GOTO_IF_TRUE, Opcodes.GOTO_IF_FALSE_NO_OVERLOAD, Opcodes.GOTO_IF_TRUE_NO_OVERLOAD, Opcodes.ALIAS, Opcodes.ALIAS_PRESERVE_READONLY, Opcodes.ALIAS_LVALUE_REFERENCE, Opcodes.ALIAS_AGGREGATE_LVALUE_REFERENCE, Opcodes.ALIAS_GLOBAL_SCALAR, Opcodes.ALIAS_GLOBAL_ARRAY, Opcodes.ALIAS_GLOBAL_HASH, Opcodes.LOAD_CONST, Opcodes.REGISTER_FORMAT, Opcodes.LOAD_INT, Opcodes.LOAD_STRING, Opcodes.LOAD_BYTE_STRING, Opcodes.LOAD_VSTRING, Opcodes.GLOB_OP, Opcodes.LOAD_UNDEF, Opcodes.LOAD_UNDEF_READONLY, Opcodes.MATERIALIZE_LEXICAL_SCALAR, Opcodes.INITIALIZE_LEXICAL_SCALAR, Opcodes.FOREACH_ALIAS_RETAIN, Opcodes.FOREACH_ALIAS_RELEASE, Opcodes.UNDEFINE_SCALAR, Opcodes.UNDEFINE_SCALAR_LVALUE, Opcodes.MY_SCALAR, Opcodes.REGISTER_MY_VAR, Opcodes.APPLY_LEXICAL_ALIAS, Opcodes.BIND_ACTIVE_LEXICAL, Opcodes.LOAD_GLOBAL_SCALAR, Opcodes.STORE_GLOBAL_SCALAR, Opcodes.RESTORE_FOREACH_GLOBAL_SCALAR, Opcodes.REJECT_READONLY_CAPTURE_ASSIGNMENT, Opcodes.STORE_GLOBAL_ARRAY, Opcodes.STORE_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_ARRAY, Opcodes.LOAD_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_CODE, Opcodes.STORE_GLOBAL_CODE, Opcodes.UNDEFINE_GLOBAL_CODE, Opcodes.UNDEFINE_CODE_REF, Opcodes.SET_SCALAR, Opcodes.COPY_DO_BLOCK_RESULT, Opcodes.REGEX_CALLBACK, Opcodes.REGEX_TEMPLATE, Opcodes.ASSIGN_LEXICAL_SCALAR, Opcodes.RELEASE_CONSUMED_TEMP, Opcodes.ADD_SCALAR, Opcodes.ADD_SCALAR_WARN, Opcodes.ADD_ASSIGN_SCALAR_WARN, Opcodes.SUB_SCALAR, Opcodes.MUL_SCALAR, Opcodes.DIV_SCALAR, Opcodes.MOD_SCALAR, Opcodes.POW_SCALAR, Opcodes.NEG_SCALAR, Opcodes.SUB_SCALAR_WARN, Opcodes.MUL_SCALAR_WARN, Opcodes.DIV_SCALAR_WARN, Opcodes.MOD_SCALAR_WARN, Opcodes.POW_SCALAR_WARN, Opcodes.NEG_SCALAR_WARN, Opcodes.INTEGER_ADD_WARN, Opcodes.INTEGER_SUBTRACT_WARN, Opcodes.INTEGER_MULTIPLY_WARN, Opcodes.INTEGER_ADD, Opcodes.INTEGER_SUBTRACT, Opcodes.INTEGER_MULTIPLY,
+                            case Opcodes.NOP, Opcodes.MORTAL_FLUSH, Opcodes.MORTAL_STATEMENT_FLUSH, Opcodes.UNBIND_ACTIVE_LEXICAL, Opcodes.SNAPSHOT_SCOPE_RESULT, Opcodes.PREPARE_SCOPE_RETURN, Opcodes.RETURN_SCOPE_CLEANUP, Opcodes.RETURN_SCOPE_CLEANUP_HASH, Opcodes.RETURN_SCOPE_CLEANUP_ARRAY, Opcodes.GOTO, Opcodes.GOTO_IF_FALSE, Opcodes.GOTO_IF_TRUE, Opcodes.GOTO_IF_FALSE_NO_OVERLOAD, Opcodes.GOTO_IF_TRUE_NO_OVERLOAD, Opcodes.ALIAS, Opcodes.ALIAS_PRESERVE_READONLY, Opcodes.ALIAS_LVALUE_REFERENCE, Opcodes.ALIAS_AGGREGATE_LVALUE_REFERENCE, Opcodes.ALIAS_GLOBAL_SCALAR, Opcodes.ALIAS_GLOBAL_ARRAY, Opcodes.ALIAS_GLOBAL_HASH, Opcodes.LOAD_CONST, Opcodes.REGISTER_FORMAT, Opcodes.LOAD_INT, Opcodes.LOAD_STRING, Opcodes.LOAD_BYTE_STRING, Opcodes.LOAD_VSTRING, Opcodes.GLOB_OP, Opcodes.LOAD_UNDEF, Opcodes.LOAD_UNDEF_READONLY, Opcodes.MATERIALIZE_LEXICAL_SCALAR, Opcodes.INITIALIZE_LEXICAL_SCALAR, Opcodes.FOREACH_ALIAS_RETAIN, Opcodes.FOREACH_ALIAS_RELEASE, Opcodes.UNDEFINE_SCALAR, Opcodes.UNDEFINE_SCALAR_LVALUE, Opcodes.MY_SCALAR, Opcodes.REGISTER_MY_VAR, Opcodes.APPLY_LEXICAL_ALIAS, Opcodes.BIND_ACTIVE_LEXICAL, Opcodes.BIND_FRESH_AGGREGATE_LEXICAL, Opcodes.LOAD_GLOBAL_SCALAR, Opcodes.STORE_GLOBAL_SCALAR, Opcodes.RESTORE_FOREACH_GLOBAL_SCALAR, Opcodes.REJECT_READONLY_CAPTURE_ASSIGNMENT, Opcodes.STORE_GLOBAL_ARRAY, Opcodes.STORE_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_ARRAY, Opcodes.LOAD_GLOBAL_HASH, Opcodes.LOAD_GLOBAL_CODE, Opcodes.STORE_GLOBAL_CODE, Opcodes.UNDEFINE_GLOBAL_CODE, Opcodes.UNDEFINE_CODE_REF, Opcodes.SET_SCALAR, Opcodes.COPY_DO_BLOCK_RESULT, Opcodes.REGEX_CALLBACK, Opcodes.REGEX_TEMPLATE, Opcodes.ASSIGN_LEXICAL_SCALAR, Opcodes.RELEASE_CONSUMED_TEMP, Opcodes.ADD_SCALAR, Opcodes.ADD_SCALAR_WARN, Opcodes.ADD_ASSIGN_SCALAR_WARN, Opcodes.SUB_SCALAR, Opcodes.MUL_SCALAR, Opcodes.DIV_SCALAR, Opcodes.MOD_SCALAR, Opcodes.POW_SCALAR, Opcodes.NEG_SCALAR, Opcodes.SUB_SCALAR_WARN, Opcodes.MUL_SCALAR_WARN, Opcodes.DIV_SCALAR_WARN, Opcodes.MOD_SCALAR_WARN, Opcodes.POW_SCALAR_WARN, Opcodes.NEG_SCALAR_WARN, Opcodes.INTEGER_ADD_WARN, Opcodes.INTEGER_SUBTRACT_WARN, Opcodes.INTEGER_MULTIPLY_WARN, Opcodes.INTEGER_ADD, Opcodes.INTEGER_SUBTRACT, Opcodes.INTEGER_MULTIPLY,
                                  Opcodes.INTEGER_BITWISE_AND, Opcodes.INTEGER_BITWISE_OR,
                                  Opcodes.INTEGER_BITWISE_XOR, Opcodes.INTEGER_NEGATE, Opcodes.INTEGER_ADD_ASSIGN, Opcodes.INTEGER_SUBTRACT_ASSIGN, Opcodes.INTEGER_MULTIPLY_ASSIGN, Opcodes.ADD_NO_OVERLOAD, Opcodes.SUB_NO_OVERLOAD, Opcodes.MUL_NO_OVERLOAD, Opcodes.DIV_NO_OVERLOAD, Opcodes.MOD_NO_OVERLOAD, Opcodes.POW_NO_OVERLOAD, Opcodes.NEG_NO_OVERLOAD, Opcodes.ADD_SCALAR_INT, Opcodes.CONCAT, Opcodes.REPEAT, Opcodes.LENGTH, Opcodes.COMPARE_NUM, Opcodes.COMPARE_STR, Opcodes.EQ_NUM, Opcodes.NE_NUM,
                                  Opcodes.LT_NUM, Opcodes.GT_NUM, Opcodes.LE_NUM, Opcodes.GE_NUM, Opcodes.EQ_STR,
@@ -1118,12 +1118,12 @@ public class BytecodeInterpreter {
                                  Opcodes.GETSOCKNAME, Opcodes.GETPEERNAME,
                                  Opcodes.WRITE, Opcodes.FORMLINE, Opcodes.PRINTF, Opcodes.ACCEPT,
                                  Opcodes.SYSSEEK, Opcodes.TRUNCATE, Opcodes.FLOCK, Opcodes.READ, Opcodes.OPENDIR, Opcodes.READDIR,
-                                 Opcodes.SEEKDIR, Opcodes.SET_PACKAGE, Opcodes.PUSH_PACKAGE, Opcodes.FLIP_FLOP, Opcodes.RUNTIME_RANGE_OR_FLIP_FLOP, Opcodes.LOCAL_GLOB, Opcodes.LOCAL_GLOB_DYNAMIC, Opcodes.LOCAL_SCALAR_DYNAMIC, Opcodes.LOCAL_GLOB_REF, Opcodes.POP_PACKAGE, Opcodes.DO_FILE, Opcodes.PUSH_DEFER, Opcodes.PUSH_CANCEL, Opcodes.APPLY_COMPILER_FLAGS, Opcodes.SET_CALL_SITE_HINTS, Opcodes.SET_CALL_SITE_HINT_HASH, Opcodes.SET_CALL_SITE_FEATURE_FLAGS, Opcodes.SET_CALL_SITE_WARNING_BITS, Opcodes.DEBUG, Opcodes.HASH_DEREF_FETCH_FOR_STORE, Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT, Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE,
+                                 Opcodes.SEEKDIR, Opcodes.SET_PACKAGE, Opcodes.PUSH_PACKAGE, Opcodes.FLIP_FLOP, Opcodes.RUNTIME_RANGE_OR_FLIP_FLOP, Opcodes.LOCAL_GLOB, Opcodes.LOCAL_GLOB_DYNAMIC, Opcodes.LOCAL_SCALAR_DYNAMIC, Opcodes.LOCAL_GLOB_REF, Opcodes.LOCAL_GLOB_INITIALIZED, Opcodes.LOCAL_GLOB_REF_INITIALIZED, Opcodes.POP_PACKAGE, Opcodes.DO_FILE, Opcodes.PUSH_DEFER, Opcodes.PUSH_CANCEL, Opcodes.APPLY_COMPILER_FLAGS, Opcodes.SET_CALL_SITE_HINTS, Opcodes.SET_CALL_SITE_HINT_HASH, Opcodes.SET_CALL_SITE_FEATURE_FLAGS, Opcodes.SET_CALL_SITE_WARNING_BITS, Opcodes.DEBUG, Opcodes.HASH_DEREF_FETCH_FOR_STORE, Opcodes.HASH_DEREF_FETCH_FOR_STORE_NONSTRICT, Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE,
                                  Opcodes.HASH_DEREF_FETCH_FOR_STORE_INTERMEDIATE_NONSTRICT, Opcodes.HASH_DEREF_FETCH_FOR_FOREACH, Opcodes.HASH_DEREF_FETCH_FOR_FOREACH_NONSTRICT, Opcodes.ARRAY_DEREF_FETCH_FOR_STORE, Opcodes.ARRAY_DEREF_FETCH_FOR_STORE_NONSTRICT, Opcodes.HASH_DEREF_FETCH_FOR_LOCAL, Opcodes.HASH_DEREF_FETCH_NONSTRICT_FOR_LOCAL, Opcodes.ARRAY_SLICE_DELETE, Opcodes.HASH_SLICE_DELETE_LOCAL, Opcodes.ARRAY_SLICE_DELETE_LOCAL, Opcodes.HASH_KV_SLICE_DELETE, Opcodes.ARRAY_KV_SLICE_DELETE, Opcodes.DISPATCH_VAR_ATTRS, Opcodes.VIVIFY_LVALUE, Opcodes.LIST_SLICE, Opcodes.REJECT_LOCALIZE_REFERENCE ->
                                     pc = executeOpcodeGroup1(opcode, pc, bytecode, registers, code, callContext, pcHolder, frame);
 
                             // Handlers using frame stacks; see executeFrameStateOpcode.
-                            case Opcodes.MORTAL_PUSH_MARK, Opcodes.MORTAL_PUSH_SCOPE_MARK, Opcodes.MORTAL_POP_FLUSH, Opcodes.MORTAL_POP_SCOPE_FLUSH, Opcodes.SCOPE_EXIT_CLEANUP, Opcodes.SCOPE_EXIT_CLEANUP_HASH, Opcodes.SCOPE_EXIT_CLEANUP_ARRAY, Opcodes.LAST, Opcodes.NEXT, Opcodes.REDO, Opcodes.LOCAL_SCALAR_SAVE_LEVEL, Opcodes.POP_LOCAL_LEVEL, Opcodes.SAVE_REGEX_STATE, Opcodes.RESTORE_REGEX_STATE, Opcodes.RESTORE_LOOP_REGEX_STATE, Opcodes.FOREACH_GLOBAL_NEXT_OR_EXIT, Opcodes.CREATE_CLOSURE, Opcodes.FOREACH_NEXT_OR_EXIT, Opcodes.HOLD_METHOD_INVOCANT, Opcodes.RELEASE_METHOD_INVOCANT, Opcodes.GOTO_TAILCALL, Opcodes.EVAL_TRY, Opcodes.EVAL_END, Opcodes.EVAL_CATCH, Opcodes.PUSH_LABELED_BLOCK, Opcodes.POP_LABELED_BLOCK, Opcodes.PUSH_CONTROL_BLOCK, Opcodes.POP_CONTROL_BLOCK, Opcodes.GET_LOCAL_LEVEL ->
+                            case Opcodes.MORTAL_PUSH_MARK, Opcodes.MORTAL_PUSH_SCOPE_MARK, Opcodes.MORTAL_POP_FLUSH, Opcodes.MORTAL_POP_SCOPE_FLUSH, Opcodes.SCOPE_EXIT_CLEANUP, Opcodes.SCOPE_EXIT_CLEANUP_HASH, Opcodes.SCOPE_EXIT_CLEANUP_ARRAY, Opcodes.LAST, Opcodes.NEXT, Opcodes.REDO, Opcodes.LOCAL_SCALAR_SAVE_LEVEL, Opcodes.POP_LOCAL_LEVEL, Opcodes.SAVE_REGEX_STATE, Opcodes.RESTORE_REGEX_STATE, Opcodes.RESTORE_LOOP_REGEX_STATE, Opcodes.FOREACH_GLOBAL_NEXT_OR_EXIT, Opcodes.CREATE_CLOSURE, Opcodes.FOREACH_NEXT_OR_EXIT, Opcodes.HOLD_METHOD_INVOCANT, Opcodes.RELEASE_METHOD_INVOCANT, Opcodes.GOTO_TAILCALL, Opcodes.EVAL_TRY, Opcodes.EVAL_END, Opcodes.EVAL_CATCH, Opcodes.PUSH_LABELED_BLOCK, Opcodes.POP_LABELED_BLOCK, Opcodes.PUSH_CONTROL_BLOCK, Opcodes.POP_CONTROL_BLOCK, Opcodes.GET_LOCAL_LEVEL, Opcodes.PUSH_SCOPE_MARKER ->
                                     pc = executeFrameStateOpcode(opcode, pc, bytecode, registers, code, callContext, pcHolder, frame, savedLocalLevel, currentPackageScalar, firstMyVarReg);
 
                             // Handlers that may return from the frame; see executeFrameExitOpcode.
@@ -2570,7 +2570,7 @@ public class BytecodeInterpreter {
                                 int returnReg = bytecode[pc++];
                                 RuntimeBase slot = registers[reg];
                                 if (slot instanceof RuntimeHash rh) {
-                                    MortalList.scopeExitCleanupHash(rh, registers[returnReg]);
+                                    MortalList.scopeExitCleanupHash(rh, registers[returnReg], reg);
                                 }
                             }
 
@@ -2582,7 +2582,7 @@ public class BytecodeInterpreter {
                                     registers[returnReg] = RuntimeCode.prepareLocalArrayReturn(
                                             registers[returnReg], ra, callContext,
                                             !RuntimeCode.isLvalueCode(code));
-                                    MortalList.scopeExitCleanupArray(ra, registers[returnReg]);
+                                    MortalList.scopeExitCleanupArray(ra, registers[returnReg], reg);
                                 }
                             }
 
@@ -2725,7 +2725,6 @@ public class BytecodeInterpreter {
                             case Opcodes.REGISTER_FORMAT -> {
                                 int constIndex = bytecode[pc++];
                                 RuntimeFormat format = (RuntimeFormat) code.constants[constIndex];
-                                GlobalVariable.warnIfFormatRedefined(format.formatName);
                                 // A FORMAT slot can already be aliased through a
                                 // localized typeglob.  Populate its existing
                                 // RuntimeFormat object rather than replacing it.
@@ -2894,21 +2893,27 @@ public class BytecodeInterpreter {
                                 int reg = bytecode[pc++];
                                 int nameIdx = bytecode[pc++];
                                 String variableName = code.stringPool[nameIdx];
-                                registers[reg] = code.resolveLexicalAlias(
-                                        variableName, registers[reg]);
+                                RuntimeBase fresh = registers[reg];
+                                registers[reg] = code.resolveLexicalAlias(variableName, fresh);
+                                if (fresh instanceof RuntimeArray || fresh instanceof RuntimeHash) {
+                                    RuntimeCode.recordFreshAggregateLexicalAlias(fresh,
+                                            registers[reg], variableName, reg);
+                                }
                                 if (registers[reg] instanceof RuntimeScalar scalar
                                         && variableName.startsWith("$")) {
                                     scalar.setLexicalDisplayName(variableName);
                                 }
                             }
 
-                            case Opcodes.BIND_ACTIVE_LEXICAL -> {
+                            case Opcodes.BIND_ACTIVE_LEXICAL, Opcodes.BIND_FRESH_AGGREGATE_LEXICAL -> {
                                 int reg = bytecode[pc++];
                                 int nameIdx = bytecode[pc++];
                                 String variableName = code.stringPool[nameIdx];
-                                code.bindActiveLexical(variableName, registers[reg]);
-                                if (registers[reg] instanceof RuntimeScalar scalar
-                                        && variableName.startsWith("$")) {
+                                RuntimeBase cell = registers[reg];
+                                code.bindActiveLexical(variableName, cell);
+                                if (opcode == Opcodes.BIND_FRESH_AGGREGATE_LEXICAL) {
+                                    RuntimeCode.recordFreshAggregateLexicalAlias(cell, cell, variableName, reg);
+                                } else if (cell instanceof RuntimeScalar scalar && variableName.startsWith("$")) {
                                     scalar.setLexicalDisplayName(variableName);
                                 }
                             }
@@ -4391,6 +4396,11 @@ public class BytecodeInterpreter {
                                 pc = InlineOpcodeHandler.executeLocalGlobRef(bytecode, pc, registers);
                             }
 
+                            case Opcodes.LOCAL_GLOB_INITIALIZED, Opcodes.LOCAL_GLOB_REF_INITIALIZED -> {
+                                pc = InlineOpcodeHandler.executeLocalGlobInitialized(bytecode, pc, registers, code,
+                                        opcode == Opcodes.LOCAL_GLOB_REF_INITIALIZED);
+                            }
+
                             case Opcodes.POP_PACKAGE -> {
                                 // Scoped package block exit — restore handled by POP_LOCAL_LEVEL.
                             }
@@ -4724,6 +4734,11 @@ public class BytecodeInterpreter {
         final String lazyPkg = currentPackageScalar.toString();
         final int lazyPc = callSitePc;
         CallerStack.pushLazy(lazyPkg, () -> getCallSiteInfo(code, lazyPc, lazyPkg));
+        ExecutionRuntimeState state = PerlRuntime.current().executionState();
+        Integer operationToken = code.callOperationTokens.get(callSitePc);
+        CallerStack.CallerInfo operationSite = operationToken == null ? null
+                : new CallerStack.CallerInfo(null, null, 0, operationToken);
+        if (operationSite != null) state.pendingDirectCallSites.push(operationSite);
         RuntimeList result;
         try {
             // Route interpreted code through RuntimeCode.apply too. Its wrapper
@@ -4744,6 +4759,9 @@ public class BytecodeInterpreter {
             result = RuntimeCode.resolveTailCalls(result, context);
         } finally {
             CallerStack.pop();
+            if (operationSite != null && state.pendingDirectCallSites.peek() == operationSite) {
+                state.pendingDirectCallSites.pop();
+            }
             if (shareArgs && stagedArgs != null) {
                 // `&$code` passes the caller's @_; the staged argument frame is
                 // never handed to the callee, so retire it here instead of leaving
@@ -5207,7 +5225,7 @@ public class BytecodeInterpreter {
                                 int reg = bytecode[pc++];
                                 RuntimeBase slot = registers[reg];
                                 if (slot instanceof RuntimeHash rh) {
-                                    MortalList.scopeExitCleanupHash(rh);
+                                    MortalList.scopeExitCleanupHash(rh, null, reg);
                                 }
                                 frame.releaseSuspendedOwnerForRegister(reg);
                                 if (!scopeCleanupBatches.isEmpty()) {
@@ -5245,7 +5263,7 @@ public class BytecodeInterpreter {
                                 int reg = bytecode[pc++];
                                 RuntimeBase slot = registers[reg];
                                 if (slot instanceof RuntimeArray ra) {
-                                    MortalList.scopeExitCleanupArray(ra);
+                                    MortalList.scopeExitCleanupArray(ra, null, reg);
                                 }
                                 frame.releaseSuspendedOwnerForRegister(reg);
                                 if (!scopeCleanupBatches.isEmpty()) {
@@ -5663,6 +5681,9 @@ public class BytecodeInterpreter {
                                     controlBlockStack.removeLast();
                                 }
                             }
+
+                            case Opcodes.PUSH_SCOPE_MARKER ->
+                                DynamicVariableManager.pushScopeMarker(PerlRuntime.current().executionState());
 
                             case Opcodes.GET_LOCAL_LEVEL -> {
                                 int rd = bytecode[pc++];

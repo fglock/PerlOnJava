@@ -180,10 +180,7 @@ public class ListOperators {
 
         RuntimeScalar saveValue = getGlobalVariable("main::_");
         boolean savedTemporaryAlias = GlobalVariable.isTemporaryGlobalAlias("main::_");
-        // Map results are captured by the caller after the operator returns;
-        // flushing between iterations can destroy blessed return values early.
         ElementSnapshot elements = snapshotElements(runtimeList);
-        boolean wasFlushing = MortalList.suppressFlush(true);
 
         try {
             // Use the outer @_ instead of an empty array
@@ -195,41 +192,35 @@ public class ListOperators {
                 // Create $_ argument for the map subroutine
                 GlobalVariable.aliasTemporaryGlobalVariable("main::_", element);
 
-                // Apply the Perl map subroutine with the outer @_ as arguments
-                int mapContext = ctx == RuntimeContextType.RUNTIME
-                        ? RuntimeCode.currentRawCallContext() : ctx;
-                RuntimeCode.pushMapGrepBlockWantArrayContext(mapContext);
+                // Preserve pending results from earlier iterations while allowing
+                // the callback to release its own discarded values.
+                int markDepth = MortalList.markDepth();
+                MortalList.pushScopeMark();
                 RuntimeList result;
                 try {
-                    result = RuntimeCode.apply(perlMapClosure, mapArgs, RuntimeContextType.LIST);
-                } finally {
-                    RuntimeCode.popMapGrepBlockWantArrayContext();
-                }
-
-                // Check for non-local return from map block
-                if (result instanceof RuntimeControlFlowList cfList
-                        && cfList.getControlFlowType() == ControlFlowType.RETURN) {
-                    throw new PerlNonLocalReturnException(cfList.getReturnValue());
-                }
-                // A goto leaving a map block must leave the map itself.  Do
-                // not continue iterating a snapshot after the target scope
-                // has changed; in particular that would run additional
-                // sparse-slot aliases after a structural array mutation.
-                if (result instanceof RuntimeControlFlowList cfList) {
-                    return cfList;
-                }
-
-                if (ctx == RuntimeContextType.VOID) {
-                    // A void-context map discards each block result as soon
-                    // as that iteration completes. Keep the normal deferred
-                    // cleanup boundary for list/scalar results, but release
-                    // this iteration's result before invoking the next block.
-                    if (!wasFlushing) {
-                        MortalList.suppressFlush(false);
-                        MortalList.flushAboveMark();
-                        MortalList.suppressFlush(true);
+                    int mapContext = ctx == RuntimeContextType.RUNTIME
+                            ? RuntimeCode.currentRawCallContext() : ctx;
+                    RuntimeCode.pushMapGrepBlockWantArrayContext(mapContext);
+                    try {
+                        result = RuntimeCode.apply(perlMapClosure, mapArgs, RuntimeContextType.LIST);
+                    } finally {
+                        RuntimeCode.popMapGrepBlockWantArrayContext();
                     }
-                    continue;
+
+                    // A non-local return or goto must leave the map itself.
+                    if (result instanceof RuntimeControlFlowList cfList) {
+                        if (cfList.getControlFlowType() == ControlFlowType.RETURN) {
+                            throw new PerlNonLocalReturnException(cfList.getReturnValue());
+                        }
+                        return cfList;
+                    }
+
+                    if (ctx == RuntimeContextType.VOID) {
+                        MortalList.flushAboveMark();
+                        continue;
+                    }
+                } finally {
+                    MortalList.restoreMarkDepth(markDepth);
                 }
 
                 // `result` list contains aliases to the original array;
@@ -255,7 +246,6 @@ public class ListOperators {
             }
         } finally {
             try {
-                MortalList.suppressFlush(wasFlushing);
                 GlobalVariable.restoreTemporaryGlobalVariable("main::_", saveValue, savedTemporaryAlias);
             } finally {
                 try {
@@ -459,9 +449,14 @@ public class ListOperators {
             };
             sortWithStableMergesort(array.elements, sortComparator);
 
-            // Create a new RuntimeList to hold the sorted elements
-            return new RuntimeList(array);
+            // Copy the sorted elements into a RuntimeList and clear the
+            // temporary alias array in finally so it does not remain
+            // registered in each element's containerOwners list.
+            RuntimeList result = new RuntimeList();
+            result.elements.addAll(array.elements);
+            return result;
         } finally {
+            array.elements.clear();
             DynamicVariableManager.popToLocalLevel(sortLocalLevel);
             releaseEphemeralCaptures(perlComparatorClosure);
         }

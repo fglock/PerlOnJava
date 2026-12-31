@@ -5,11 +5,16 @@ use warnings;
 use Exporter 'import';
 
 our $VERSION = '0.35';
-our @EXPORT_OK = qw(want_at HERE UP);
+our @EXPORT_OK = qw(want_at reap HERE UP SCOPE);
 our %EXPORT_TAGS = (
-    words => [qw(HERE UP)],
-    all   => [qw(want_at HERE UP)],
+    words => [qw(HERE UP SCOPE)],
+    all   => [qw(want_at reap HERE UP SCOPE)],
 );
+
+BEGIN {
+    require XSLoader;
+    XSLoader::load(__PACKAGE__);
+}
 
 # These portable context words cover caller-frame selection only. They are
 # depth values, not the opaque scope identities used by the XS implementation.
@@ -42,8 +47,11 @@ C<want_at> reports the wantarray value for an enclosing caller frame. The
 portable C<HERE> and C<UP> words select depth zero and one; larger non-negative
 integer depths are also accepted.
 
-The upstream scope identities are opaque and include block and eval scopes.
-This implementation does not provide those identities, non-local control
-flow, dynamic localization, or the rest of Scope::Upper's API.
+C<reap> registers a callback for the exit of the current or a selected
+active scope. C<SCOPE> selects a block or subroutine compiled with scope
+tracking enabled. Callbacks run in void context.
+
+Non-local control flow, dynamic localization, and the remaining context
+words are currently unsupported.
 
 =cut

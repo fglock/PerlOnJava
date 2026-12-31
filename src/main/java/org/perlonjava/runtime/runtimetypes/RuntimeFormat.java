@@ -106,6 +106,11 @@ public class RuntimeFormat extends RuntimeScalar implements RuntimeScalarReferen
         return this;
     }
 
+    /** Source lines retained by the declaration and by both executable backends. */
+    public List<FormatLine> deparseLines() {
+        return compiledLines == null ? List.of() : List.copyOf(compiledLines);
+    }
+
     /** Replace this FORMAT slot's body while retaining aliases to this object. */
     public RuntimeFormat replaceDefinition(RuntimeFormat source) {
         this.formatTemplate = source.formatTemplate;
@@ -248,16 +253,12 @@ public class RuntimeFormat extends RuntimeScalar implements RuntimeScalarReferen
         return this.isDefined;
     }
 
-    /**
-     * Creates a reference to the format.
-     *
-     * @return A RuntimeScalar representing the reference to the format.
-     */
+    /** A reference to a format-slot expression owns a separate scalar holding the FORMAT value. */
+    @Override
     public RuntimeScalar createReference() {
-        RuntimeScalar ret = new RuntimeScalar();
-        ret.type = RuntimeScalarType.REFERENCE;
-        ret.value = this;
-        return ret;
+        RuntimeScalar holder = new RuntimeScalar();
+        holder.set(this);
+        return holder.createReference();
     }
 
     /**

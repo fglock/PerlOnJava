@@ -99,21 +99,18 @@ public class PipeInputChannel implements IOHandle {
             throws IOException {
         this.isEOF = false;
         ProcessBuilder processBuilder = new ProcessBuilder(commandArgs);
-        setupProcess(processBuilder, environmentOverrides);
+        setupProcess(processBuilder, environmentOverrides, null);
     }
 
     /**
      * Common setup for the process builder.
      *
      * @param processBuilder the process builder to configure
+     * @param executable the original executable for a direct pipe open, or null for shell and replay
      * @throws IOException if an I/O error occurs starting the process
      */
-    private void setupProcess(ProcessBuilder processBuilder) throws IOException {
-        setupProcess(processBuilder, Map.of());
-    }
-
-    private void setupProcess(ProcessBuilder processBuilder, Map<String, String> environmentOverrides)
-            throws IOException {
+    private void setupProcess(ProcessBuilder processBuilder, Map<String, String> environmentOverrides,
+            String executable) throws IOException {
         // Set working directory to current directory
         String userDir = org.perlonjava.runtime.runtimetypes.RuntimeEnvironment.currentDirectory();
         processBuilder.directory(new File(userDir));
@@ -123,7 +120,7 @@ public class PipeInputChannel implements IOHandle {
         processBuilder.environment().putAll(environmentOverrides);
 
         // Start the process
-        process = processBuilder.start();
+        process = PipeStartException.start(processBuilder, executable);
 
         // Keep raw input stream for octet reading
         inputStream = process.getInputStream();
@@ -250,7 +247,7 @@ public class PipeInputChannel implements IOHandle {
             }
 
             ProcessBuilder processBuilder = new ProcessBuilder(shellCommand);
-            setupProcess(processBuilder);
+            setupProcess(processBuilder, Map.of(), null);
         } else {
             // No shell metacharacters, execute directly
             String[] words = command.trim().split("\\s+");
@@ -267,7 +264,7 @@ public class PipeInputChannel implements IOHandle {
     private void startProcessDirect(List<String> commandArgs) throws IOException {
         ProcessBuilder processBuilder = new ProcessBuilder(
                 SystemOperator.resolveCommandForProcessBuilder(commandArgs));
-        setupProcess(processBuilder);
+        setupProcess(processBuilder, Map.of(), commandArgs.getFirst());
     }
 
     /**

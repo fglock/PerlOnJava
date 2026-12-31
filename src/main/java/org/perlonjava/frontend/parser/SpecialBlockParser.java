@@ -88,10 +88,13 @@ public class SpecialBlockParser {
             ThreadLocal.withInitial(ArrayDeque::new);
     private static final class CompileTimePragmaMutation {
         final ScopedSymbolTable scope;
+        final Parser activeParser;
         Boolean utf8Enabled;
+        boolean autoboxApplied;
 
         CompileTimePragmaMutation(ScopedSymbolTable scope) {
             this.scope = scope;
+            this.activeParser = ParserExtensionRegistry.getActiveParser();
         }
     }
 
@@ -158,8 +161,19 @@ public class SpecialBlockParser {
         }
     }
 
-    /** End the import-site pragma mutation boundary. */
-    public static void popCompileTimePragmaMutationScope() {
+    /** Mark autobox as applied and return the lexical scope of its enclosing import. */
+    static ScopedSymbolTable markAutoboxPragmaMutation() {
+        CompileTimePragmaMutation mutation = compileTimePragmaMutationScopes.get().peek();
+        // A BEGIN in a file required by this import has its own source scope.
+        if (mutation == null || mutation.activeParser != ParserExtensionRegistry.getActiveParser()) {
+            return null;
+        }
+        mutation.autoboxApplied = true;
+        return mutation.scope;
+    }
+
+    /** End the import-site boundary and report whether it applied autobox bindings. */
+    public static boolean popCompileTimePragmaMutationScope() {
         Deque<CompileTimePragmaMutation> scopes = compileTimePragmaMutationScopes.get();
         if (scopes.isEmpty()) {
             throw new IllegalStateException("No compile-time pragma mutation scope to pop");
@@ -177,6 +191,7 @@ public class SpecialBlockParser {
         if (scopes.isEmpty()) {
             compileTimePragmaMutationScopes.remove();
         }
+        return mutation.autoboxApplied;
     }
 
     /**

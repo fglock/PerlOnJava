@@ -4,6 +4,9 @@ use strict;
 use warnings;
 use Math::BigInt;
 
+# Bit::Vector::Overload reopens this package under strict 'vars'.
+use vars qw(@CONFIG);
+
 our $VERSION = '7.4';
 
 sub Version   { '7.4' }

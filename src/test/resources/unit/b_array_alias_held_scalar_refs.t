@@ -1,0 +1,26 @@
+use strict;
+use warnings;
+use B ();
+use Scalar::Util qw(weaken);
+use Test::More;
+use feature 'refaliasing';
+no warnings 'experimental::refaliasing';
+
+my @values = ('cell', undef);
+my $held = \$values[0];
+my $weak = $held;
+weaken($weak);
+is(B::svref_2object($held)->REFCNT, 2, 'one array slot and one held reference count');
+\$values[1] = \$values[0];
+is(B::svref_2object($held)->REFCNT, 3, 'a second slot keeps the held reference in the count');
+my $another = $held;
+is(B::svref_2object($another)->REFCNT, 4, 'each held strong scalar reference is visible');
+undef $another;
+is(B::svref_2object($weak)->REFCNT, 3, 'releasing one strong reference subtracts one');
+undef $held;
+is(B::svref_2object($weak)->REFCNT, 2, 'the weak observer does not count');
+shift @values;
+is(B::svref_2object($weak)->REFCNT, 1, 'removing one alias keeps the other slot and weak observer live');
+@values = ();
+ok(!defined $weak, 'removing the final slot clears the weak observer');
+done_testing;

@@ -150,10 +150,12 @@ public class EmitControlFlow {
         // Match Perl's scope-exit ordering: hash values, scalar pads, arrays.
         for (int idx : hashIndices) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupHash",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
         for (int idx : scalarIndices) {
@@ -166,10 +168,12 @@ public class EmitControlFlow {
         }
         for (int idx : arrayIndices) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupArray",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
     }
@@ -593,8 +597,34 @@ public class EmitControlFlow {
                     false);
         }
 
+        // Materialize direct references to lexical aggregates before cleanup.
+        // The short-lived root installed below protects `return \@nodes` and
+        // `return \%items` without extending lifetimes for ordinary object
+        // returns, whose DESTROY timing must remain unchanged.
+        if (protectsLexicalAggregate) {
+            ctx.mv.visitVarInsn(Opcodes.ILOAD, 2);
+            ctx.mv.visitInsn(copyScopeReturn ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
+            ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                    "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                    "returnList",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;IZ)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
+                    false);
+        }
+
+        ctx.mv.visitVarInsn(Opcodes.ILOAD, 2);
+        ctx.mv.visitInsn(copyScopeReturn ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
+        ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/RuntimeCode", "prepareScopeReturn",
+                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;IZ)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                false);
+        ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                "materializeReturnedIoAliases",
+                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                false);
+
         if (ctx.javaClassInfo.isMapGrepBlock) {
-            // Non-local return from map/grep block: wrap the return value in a
+            // Non-local return from map/grep block: wrap the prepared return value in a
             // RuntimeControlFlowList(RETURN) marker so it propagates to the enclosing subroutine.
             // Stack: [returnValue : RuntimeBase]
             int tempSlot = ctx.javaClassInfo.acquireSpillSlot();
@@ -624,32 +654,6 @@ public class EmitControlFlow {
                 ctx.javaClassInfo.releaseSpillSlot();
             }
         }
-
-        // Materialize direct references to lexical aggregates before cleanup.
-        // The short-lived root installed below protects `return \@nodes` and
-        // `return \%items` without extending lifetimes for ordinary object
-        // returns, whose DESTROY timing must remain unchanged.
-        if (protectsLexicalAggregate) {
-            ctx.mv.visitVarInsn(Opcodes.ILOAD, 2);
-            ctx.mv.visitInsn(copyScopeReturn ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
-            ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                    "org/perlonjava/runtime/runtimetypes/RuntimeCode",
-                    "returnList",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;IZ)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
-                    false);
-        }
-
-        ctx.mv.visitVarInsn(Opcodes.ILOAD, 2);
-        ctx.mv.visitInsn(copyScopeReturn ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
-        ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                "org/perlonjava/runtime/runtimetypes/RuntimeCode", "prepareScopeReturn",
-                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;IZ)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
-                false);
-        ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                "org/perlonjava/runtime/runtimetypes/RuntimeCode",
-                "materializeReturnedIoAliases",
-                "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
-                false);
 
         JavaClassInfo.TryFinallyContext tryFinally =
                 ctx.javaClassInfo.activeTryFinallyContext;
@@ -701,10 +705,11 @@ public class EmitControlFlow {
             for (int idx : hashIndices) {
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
                 ctx.javaClassInfo.loadSpillRef(ctx.mv, spillRef);
+                ctx.mv.visitLdcInsn(idx);
                 ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/MortalList",
                         "scopeExitCleanupHash",
-                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                         false);
             }
             // Captured scalar slots belong to the enclosing closure frame.
@@ -761,10 +766,11 @@ public class EmitControlFlow {
                 ctx.javaClassInfo.storeSpillRef(ctx.mv, spillRef);
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
                 ctx.javaClassInfo.loadSpillRef(ctx.mv, spillRef);
+                ctx.mv.visitLdcInsn(idx);
                 ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/MortalList",
                         "scopeExitCleanupArray",
-                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                         false);
             }
             if (protectsLexicalAggregate) {

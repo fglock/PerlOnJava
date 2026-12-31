@@ -435,7 +435,7 @@ public final class SharedPerlStorage {
             }
             markShared(array);
             for (RuntimeScalar element : array.elements) markGraph(element, seen);
-            array.elements = Collections.synchronizedList(array.elements);
+            array.synchronizeElementStorage();
             return;
         }
         if (value instanceof RuntimeHash hash) {

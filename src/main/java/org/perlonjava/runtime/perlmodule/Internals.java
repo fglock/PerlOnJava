@@ -1,6 +1,11 @@
 package org.perlonjava.runtime.perlmodule;
 
 import org.perlonjava.backend.bytecode.InterpretedCode;
+import org.perlonjava.frontend.analysis.CvOptree;
+import org.perlonjava.frontend.astnode.ArgumentLine;
+import org.perlonjava.frontend.astnode.CommentLine;
+import org.perlonjava.frontend.astnode.FormatLine;
+import org.perlonjava.frontend.astnode.PictureLine;
 import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.*;
 
@@ -61,6 +66,12 @@ public class Internals extends PerlModuleBase {
             // such as Pod::Coverage can skip imported helpers.
             internals.registerMethod("jperl_is_imported_sub", "jperl_is_imported_sub", "$");
             internals.registerMethod("jperl_cv_start_location", "jperlCvStartLocation", "$");
+            internals.registerMethod("jperl_cv_start_identity", "jperlCvStartIdentity", "$");
+            internals.registerMethod("jperl_cv_optree", "jperlCvOptree", "$");
+            internals.registerMethod("jperl_caller_operations", "jperlCallerOperations", "$");
+            internals.registerMethod("jperl_enable_string_eval_optrees", "jperlEnableStringEvalOptrees", "");
+            internals.registerMethod("jperl_cv_anonymous_pad", "jperlCvAnonymousPad", "$");
+            internals.registerMethod("jperl_main_cv", "jperlMainCv", "");
             internals.registerMethod("jperl_cv_end_location", "jperlCvEndLocation", "$");
             internals.registerMethod("jperl_cv_backend", "jperlCvBackend", "$");
             internals.registerMethod("jperl_main_backend", "jperlMainBackend", "");
@@ -68,6 +79,8 @@ public class Internals extends PerlModuleBase {
             internals.registerMethod("jperl_eval_backend_stop", "jperlEvalBackendStop", "");
             internals.registerMethod("jperl_cv_forward_reference_package", "jperlCvForwardReferencePackage", "$");
             internals.registerMethod("jperl_cv_deparse_info", "jperlCvDeparseInfo", "$");
+            internals.registerMethod("jperl_cv_capture_sources", "jperlCvCaptureSources", "$");
+            internals.registerMethod("jperl_cv_source_edits", "jperlCvSourceEdits", "$");
             internals.registerMethod("jperl_cv_is_constant", "jperlCvIsConstant", "$");
             internals.registerMethod("jperl_cv_is_lexical_sub", "jperlCvIsLexicalSub", "$");
             internals.registerMethod("jperl_is_anonymous_stash", "jperlIsAnonymousStash", "$");
@@ -75,6 +88,10 @@ public class Internals extends PerlModuleBase {
             internals.registerMethod("jperl_end_av_ref", "jperlEndAvRef", "");
             internals.registerMethod("jperl_b_object_2svref", "jperlBObject2svref", "$");
             internals.registerMethod("jperl_b_object_store_reference", "jperlBObjectStoreReference", "$$");
+            internals.registerMethod("jperl_b_gv_metadata", "jperlBGvMetadata", "$");
+            internals.registerMethod("jperl_b_format_at", "jperlBFormatAt", "$");
+            internals.registerMethod("jperl_b_format_name", "jperlBFormatName", "$");
+            internals.registerMethod("jperl_b_format_lines", "jperlBFormatLines", "$");
             internals.registerMethod("jperl_b_scalar_flags", "jperlBScalarFlags", "$");
             internals.registerMethod("jperl_set_closed_over", "jperlSetClosedOver", null);
             internals.registerMethod("jperl_closed_over", "jperlClosedOver", null);
@@ -106,6 +123,52 @@ public class Internals extends PerlModuleBase {
         return new RuntimeList();
     }
 
+    /** Inspect the referent directly, without invoking a blessed glob's dereference overload. */
+    public static RuntimeList jperlBGvMetadata(RuntimeArray args, int ctx) {
+        RuntimeScalar reference = args.get(0);
+        RuntimeScalar referent = reference.value instanceof RuntimeScalar scalar ? scalar : reference;
+        if (!(referent.value instanceof RuntimeGlob glob)) return new RuntimeList();
+        return new RuntimeList(glob.getGlobSlot(new RuntimeScalar("NAME")),
+                glob.getGlobSlot(new RuntimeScalar("PACKAGE")));
+    }
+
+    public static RuntimeList jperlBFormatAt(RuntimeArray args, int ctx) {
+        String name = NameNormalizer.normalizeVariableName(args.get(0).toString(), "main");
+        if (!GlobalVariable.isGlobalFormatDefined(name)) return new RuntimeScalar().getList();
+        return GlobalVariable.getGlobalFormatRef(name).getList();
+    }
+
+    public static RuntimeList jperlBFormatName(RuntimeArray args, int ctx) {
+        if (!(args.get(0).value instanceof RuntimeFormat format)) return new RuntimeScalar().getList();
+        return new RuntimeScalar(format.formatName).getList();
+    }
+
+    public static RuntimeList jperlBFormatLines(RuntimeArray args, int ctx) {
+        RuntimeList result = new RuntimeList();
+        if (!(args.get(0).value instanceof RuntimeFormat format)) return result;
+        for (FormatLine line : format.deparseLines()) {
+            if (line instanceof CommentLine) continue;
+            ArgumentLine argument = line instanceof ArgumentLine value ? value : null;
+            String text = argument != null && argument.deparseSource != null
+                    ? argument.deparseSource : line.content;
+            boolean bytes;
+            if (line instanceof PictureLine picture && picture.deparseSource != null) {
+                text = picture.deparseSource;
+                bytes = picture.deparseBytes;
+            } else {
+                // ASCII argument text must not upgrade a byte-backed picture
+                // when the deparser joins the format body.
+                bytes = text.chars().allMatch(ch -> ch < 0x80);
+            }
+            RuntimeScalar source = new RuntimeScalar(text);
+            if (bytes) source.type = RuntimeScalarType.BYTE_STRING;
+            RuntimeArray row = new RuntimeArray(new RuntimeScalar(argument != null),
+                    source, new RuntimeScalar(argument == null ? 0 : argument.deparseFlags));
+            result.elements.add(row.createReference());
+        }
+        return result;
+    }
+
     /** Resolve a reference pseudo-address previously exposed by stringification. */
     public static RuntimeList jperlBObject2svref(RuntimeArray args, int ctx) {
         if (args.size() != 1) {
@@ -124,8 +187,12 @@ public class Internals extends PerlModuleBase {
         int flags = switch (scalar.type) {
             case RuntimeScalarType.INTEGER, RuntimeScalarType.BOOLEAN -> 0x100 | 0x1000;
             case RuntimeScalarType.DOUBLE -> 0x200 | 0x2000;
-            case RuntimeScalarType.DUALVAR -> bScalarFlags(
-                    ((DualVar) scalar.value).numericValue());
+            // The string channel is present even when the dualvar's string is empty.
+            case RuntimeScalarType.DUALVAR -> {
+                DualVar dual = (DualVar) scalar.value;
+                int numericFlags = bScalarFlags(dual.numericValue());
+                yield dual.numericResult() ? numericFlags : numericFlags | 0x400 | 0x4000;
+            }
             case RuntimeScalarType.STRING, RuntimeScalarType.BYTE_STRING -> {
                 int stringFlags = scalar.toString().isEmpty() ? 0 : 0x400 | 0x4000;
                 if (scalar.numericContextSeen) {
@@ -190,7 +257,7 @@ public class Internals extends PerlModuleBase {
         if (code.closedOverVariables != null) {
             for (Map.Entry<String, RuntimeBase> entry : code.closedOverVariables.entrySet()) {
                 RuntimeBase captured = entry.getValue();
-                if (captured != null) {
+                if (captured != null && isLexicalCapture(code, entry.getKey())) {
                     result.put(entry.getKey(), captured.createReference());
                 }
             }
@@ -202,7 +269,7 @@ public class Internals extends PerlModuleBase {
                     int capturedIndex = entry.getValue() - 3;
                     if (capturedIndex >= 0 && capturedIndex < interpreted.capturedVars.length) {
                         RuntimeBase captured = interpreted.capturedVars[capturedIndex];
-                        if (captured != null) {
+                        if (captured != null && isLexicalCapture(code, entry.getKey())) {
                             result.put(entry.getKey(), captured.createReference());
                         }
                     }
@@ -221,7 +288,7 @@ public class Internals extends PerlModuleBase {
                 try {
                     field.trySetAccessible();
                     RuntimeBase captured = (RuntimeBase) field.get(closure);
-                    if (captured != null) {
+                    if (captured != null && isLexicalCapture(code, field.getName())) {
                         result.put(field.getName(), captured.createReference());
                     }
                 } catch (IllegalAccessException e) {
@@ -231,6 +298,10 @@ public class Internals extends PerlModuleBase {
             }
         }
         return result.createAnonymousReference().getList();
+    }
+
+    private static boolean isLexicalCapture(RuntimeCode code, String name) {
+        return code.cvOptree == null || !code.cvOptree.packageAliasCaptures().contains(name);
     }
 
     /** Return the lexicals known to a CV, using live refs for captures. */
@@ -591,6 +662,15 @@ public class Internals extends PerlModuleBase {
             int countedExpressionOwners = base.countedNativeOwnerSlotCount(
                     PerlOwnerSlot.Kind.EXPRESSION_VALUE);
             int nativeOwners = base.nativeOwnerSlotCount() - expressionOwners;
+            boolean bObjectProbe = args.size() > 1 && args.get(1).getBoolean();
+            if (bObjectProbe && arg.type == RuntimeScalarType.REFERENCE && base instanceof RuntimeScalar cell) {
+                // The alias ledger keeps one edge per array and cell, but Perl counts each live slot.
+                nativeOwners += cell.additionalArrayAliasSlotCount();
+                if (!cell.isRefCountTracked()
+                        && cell.ownerSlotCount(PerlOwnerSlot.Kind.ARRAY_ALIAS_CELL) != 0) {
+                    nativeOwners += cell.untrackedHeldScalarReferenceCount();
+                }
+            }
             if (base.isRefCountTracked()) rc -= countedExpressionOwners;
             if (compileHintsHash) {
                 // The package-root identity records the strong table edge for
@@ -605,7 +685,12 @@ public class Internals extends PerlModuleBase {
                 nativeOwners--;
             }
             if (!base.isRefCountTracked()) {
-                if (nativeOwners == 0) return new RuntimeScalar(1).getList(); // untracked
+                if (nativeOwners == 0) {
+                    int untrackedOwners = arg.type == RuntimeScalarType.REFERENCE
+                            && base instanceof RuntimeScalar cell
+                            && bObjectProbe ? cell.untrackedCellReferenceCount() : 0;
+                    return new RuntimeScalar(Math.max(1, untrackedOwners)).getList();
+                }
                 rc = nativeOwners;
             } else {
                 rc += nativeOwners;
@@ -670,7 +755,6 @@ public class Internals extends PerlModuleBase {
                     && !base.localBindingExists
                     && base.hashSlotOwnerCount > 0
                     && !base.hasLiveStrongScalarOwnerSlotOtherThan(arg);
-            boolean bObjectProbe = args.size() > 1 && args.get(1).getBoolean();
             int adjust = compileHintsHash
                     ? -1
                     : base.localBindingExists || fieldOwnedMethodResult ? 0 : -1;
@@ -1294,6 +1378,64 @@ public class Internals extends PerlModuleBase {
         return new RuntimeList(new RuntimeScalar(file), new RuntimeScalar(line));
     }
 
+    public static RuntimeList jperlMainCv(RuntimeArray args, int ctx) {
+        RuntimeCode code = RuntimeCode.getMainCode();
+        return (code == null ? new RuntimeScalar() : new RuntimeScalar(code)).getList();
+    }
+
+    public static RuntimeList jperlCvStartIdentity(RuntimeArray args, int ctx) {
+        if (args.isEmpty() || !(args.get(0).value instanceof RuntimeCode code)
+                || code.cvOptree == null) {
+            return new RuntimeScalar().getList();
+        }
+        return new RuntimeScalar(code.cvOptree.sourceStartIdentity()).getList();
+    }
+
+    public static RuntimeList jperlEnableStringEvalOptrees(RuntimeArray args, int ctx) {
+        RuntimeCode.enableStringEvalOptrees();
+        return new RuntimeList();
+    }
+
+    public static RuntimeList jperlCallerOperations(RuntimeArray args, int ctx) {
+        if (args.isEmpty()) return new RuntimeList();
+        RuntimeCode.CallerOperations ops = RuntimeCode.callerOperations(args.get(0).getInt());
+        if (ops == null) return new RuntimeList();
+        return new RuntimeList(new RuntimeScalar(ops.owner()), new RuntimeScalar(ops.statement()),
+                new RuntimeScalar(ops.resume()));
+    }
+
+    public static RuntimeList jperlCvOptree(RuntimeArray args, int ctx) {
+        if (args.isEmpty() || !(args.get(0).value instanceof RuntimeCode code)
+                || code.cvOptree == null) {
+            return new RuntimeScalar().getList();
+        }
+        CvOptree tree = code.cvOptree;
+        RuntimeArray rows = new RuntimeArray(tree.operations().size() + 1);
+        rows.push(new RuntimeScalar(tree.linear() ? tree.start() : -tree.start()));
+        long identity = tree.identityBase();
+        for (CvOptree.Operation op : tree.operations()) {
+            RuntimeArray row = new RuntimeArray(new RuntimeScalar(op.name()),
+                    op.lexical() == null ? new RuntimeScalar() : new RuntimeScalar(op.lexical()),
+                    new RuntimeScalar(op.privateFlags()), new RuntimeScalar(op.first()),
+                    new RuntimeScalar(op.sibling()), new RuntimeScalar(op.next()),
+                    new RuntimeScalar(op.file() == null ? "-e" : op.file()), new RuntimeScalar(op.line()),
+                    new RuntimeScalar(++identity), new RuntimeScalar(0), new RuntimeScalar(op.other()));
+            rows.push(row.createReference());
+        }
+        return rows.createReference().getList();
+    }
+
+    public static RuntimeList jperlCvAnonymousPad(RuntimeArray args, int ctx) {
+        if (args.isEmpty() || !(args.get(0).value instanceof RuntimeCode code)) {
+            return new RuntimeList();
+        }
+        RuntimeList templates = new RuntimeList();
+        for (RuntimeCode template : code.getAnonymousCvPadTemplates()) {
+            templates.elements.add(new RuntimeScalar(template));
+        }
+        return templates;
+    }
+
     /** Return the source location of the last statement in a coderef body. */
     public static RuntimeList jperlCvEndLocation(RuntimeArray args, int ctx) {
         String file = "-e";
@@ -1383,6 +1525,36 @@ public class Internals extends PerlModuleBase {
                 : new RuntimeScalar();
         return new RuntimeList(source, new RuntimeScalar(code.deparseFlags),
                 new RuntimeScalar(code.deparseSourceOffset), new RuntimeScalar(code.deparseSourceEnd));
+    }
+
+    public static RuntimeList jperlCvCaptureSources(RuntimeArray args, int ctx) {
+        if (args.isEmpty() || !(args.get(0).value instanceof RuntimeCode code) || code.cvOptree == null) {
+            return new RuntimeList();
+        }
+        RuntimeList result = new RuntimeList();
+        for (CvOptree.CaptureSource source : code.cvOptree.captureSources()) {
+            RuntimeArray row = new RuntimeArray(new RuntimeScalar(source.name()), new RuntimeScalar(source.offset()));
+            result.elements.add(row.createReference());
+        }
+        return result;
+    }
+
+    public static RuntimeList jperlCvSourceEdits(RuntimeArray args, int ctx) {
+        RuntimeList result = new RuntimeList();
+        if (args.isEmpty() || !(args.get(0).value instanceof RuntimeCode code) || code.cvOptree == null) {
+            return result;
+        }
+        for (var edits : code.cvOptree.sourceEditGroups()) {
+            RuntimeArray group = new RuntimeArray();
+            for (CvOptree.SourceEdit edit : edits) {
+                RuntimeArray row = new RuntimeArray(new RuntimeScalar(edit.offset()),
+                        new RuntimeScalar(edit.original()), new RuntimeScalar(edit.replacement()));
+                if (edit.discardedConstant()) row.elements.add(new RuntimeScalar(true));
+                group.elements.add(row.createReference());
+            }
+            result.elements.add(group.createReference());
+        }
+        return result;
     }
 
     /**

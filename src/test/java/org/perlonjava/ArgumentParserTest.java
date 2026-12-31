@@ -159,4 +159,15 @@ public class ArgumentParserTest {
 
         assertTrue(options.code.contains("use less ++INC->{q-Devel/_.pm-};"));
     }
+
+    @Test
+    void moduleSwitchEscapesWindowsBackslashesAndSigils() {
+        CompilerOptions options = ArgumentParser.parseArguments(new String[] {
+                "-MLocalStdinCapture=C:\\Users\\runneradmin\\AppData\\Local\\Temp\\valid.log,$x",
+                "-e", "print qq(ok\\n);"
+        });
+
+        assertTrue(options.code.contains(
+                "use LocalStdinCapture (\"C:\\\\Users\\\\runneradmin\\\\AppData\\\\Local\\\\Temp\\\\valid.log\", \"\\$x\");"));
+    }
 }

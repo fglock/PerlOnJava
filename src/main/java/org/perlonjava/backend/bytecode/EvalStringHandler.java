@@ -5,6 +5,7 @@ import org.perlonjava.app.scriptengine.PerlLanguageProvider;
 import org.perlonjava.backend.jvm.EmitterContext;
 import org.perlonjava.backend.jvm.EmitterMethodCreator;
 import org.perlonjava.backend.jvm.JavaClassInfo;
+import org.perlonjava.frontend.analysis.CvOptree;
 import org.perlonjava.frontend.astnode.AbstractNode;
 import org.perlonjava.frontend.astnode.Node;
 import org.perlonjava.frontend.astnode.OperatorNode;
@@ -682,7 +683,7 @@ public class EvalStringHandler {
 
             evalTrace("EvalStringHandler compilePackage=" + compilePackage + " fileName=" + opts.fileName);
 
-            ErrorMessageUtil errorUtil = new ErrorMessageUtil(evalFileName, tokens);
+            ErrorMessageUtil errorUtil = new ErrorMessageUtil(evalFileName, tokens, perlCode);
             EmitterContext ctx = new EmitterContext(
                     new JavaClassInfo(),
                     symbolTable,
@@ -749,6 +750,9 @@ public class EvalStringHandler {
                     adjustedRegistry  // Pass adjusted registry for variable capture
             );
             evalCode = compiler.compile(ast, ctx);  // Pass ctx for context propagation
+            if (RuntimeCode.inspectsStringEvalOptrees()) {
+                evalCode.cvOptree = CvOptree.fromMainBody(ast, errorUtil);
+            }
             compiledSuccessfully = true;
             // Keep the package resolved while parsing this particular eval on its
             // frame.  Eval filenames are only `(eval N)` and are reused by other
@@ -964,7 +968,7 @@ public class EvalStringHandler {
             symbolTable.addVariable("@_", "our", null);
             symbolTable.addVariable("wantarray", "", null);
 
-            ErrorMessageUtil errorUtil = new ErrorMessageUtil(evalFileName, tokens);
+            ErrorMessageUtil errorUtil = new ErrorMessageUtil(evalFileName, tokens, perlCode);
             EmitterContext ctx = new EmitterContext(
                     new JavaClassInfo(),
                     symbolTable,
@@ -1006,6 +1010,9 @@ public class EvalStringHandler {
                     errorUtil
             );
             evalCode = compiler.compile(ast, ctx);  // Pass ctx for context propagation
+            if (RuntimeCode.inspectsStringEvalOptrees()) {
+                evalCode.cvOptree = CvOptree.fromMainBody(ast, errorUtil);
+            }
             if (RuntimeCode.isDisassemble()) {
                 System.out.println(Disassemble.disassemble(evalCode));
             }

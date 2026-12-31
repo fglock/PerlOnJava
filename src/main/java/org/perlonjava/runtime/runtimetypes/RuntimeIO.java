@@ -1459,6 +1459,15 @@ public class RuntimeIO extends RuntimeScalar {
             }
         } catch (IOException e) {
             handleIOException(e, "open failed");
+            if (e instanceof PipeStartException failure) {
+                RuntimeScalar error = getGlobalVariable("main::!");
+                int errno = error.getInt();
+                try {
+                    WarnDie.warnPipeExecFailure(failure.executable(), error.toString());
+                } finally {
+                    handleIOError(errno);
+                }
+            }
             fh = null;
         }
         return fh;

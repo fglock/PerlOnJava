@@ -2,6 +2,7 @@ package org.perlonjava.frontend.parser;
 
 import org.perlonjava.app.cli.CompilerOptions;
 
+import org.perlonjava.frontend.analysis.CvOptree;
 import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.frontend.lexer.LexerToken;
 import org.perlonjava.frontend.lexer.LexerTokenType;
@@ -351,6 +352,7 @@ public class Variable {
             // generation, which otherwise hides Perl's earlier strict-vars
             // diagnostic.
             checkStrictVarsAtParseTime(parser, sigil, varName, false);
+            materializeImplicitPackageAggregate(parser, sigil, varName, followingVariableToken(parser));
 
             SymbolTable.SymbolEntry lexicalExport = getLexicalExportEntry(parser, sigil, varName);
             if (lexicalExport != null) {
@@ -366,6 +368,9 @@ public class Variable {
             // Normal variable: create a simple variable reference node
             OperatorNode result = new OperatorNode(sigil,
                     new IdentifierNode(varName, parser.tokenIndex), parser.tokenIndex);
+            if (parser.baseLineNumber <= 0) {
+                attachLexicalSource(parser, result, sigil, varName, nextNonWsIndex, 0);
+            }
             SymbolTable.SymbolEntry ourBinding = parser.ctx.symbolTable.getSymbolEntry(sigil + varName);
             if (ourBinding != null && "our".equals(ourBinding.decl())) {
                 // Preserve the package alias on a parsed `our` reference. Some
@@ -397,6 +402,54 @@ public class Variable {
             checkStrictVarsAtParseTime(parser, "$", identifier.name, false);
         }
         return new OperatorNode(sigil, operand, parser.tokenIndex);
+    }
+
+    private static String followingVariableToken(Parser parser) {
+        int index = Whitespace.skipWhitespace(parser, parser.tokenIndex, parser.tokens);
+        return index < parser.tokens.size() ? parser.tokens.get(index).text : "";
+    }
+
+    private static String variableStorageSigil(String sigil, String next) {
+        if (sigil.equals("$#") || (sigil.equals("$") || sigil.equals("%")) && next.equals("[")) {
+            return "@";
+        }
+        if ((sigil.equals("$") || sigil.equals("@")) && next.equals("{")) {
+            return "%";
+        }
+        return sigil;
+    }
+
+    private static void materializeImplicitPackageAggregate(
+            Parser parser, String sigil, String name, String next) {
+        if (parser.parsingDeclaration || name.isEmpty() || name.endsWith("::")) return;
+        int first = name.codePointAt(0);
+        if (first != '_' && !Character.isLetter(first) && !name.startsWith("::")) return;
+        String storageSigil = variableStorageSigil(sigil, next);
+        if (!storageSigil.equals("@") && !storageSigil.equals("%")) return;
+        if (storageSigil.equals("@") && name.equals("_")) return;
+        var symbols = parser.ctx.symbolTable;
+        if (symbols.getSymbolEntry(storageSigil + name) != null) return;
+
+        String qualifiedName = NameNormalizer.normalizeVariableName(name, symbols.getCurrentPackage());
+        if (storageSigil.equals("@")) {
+            GlobalVariable.materializeImplicitArray(qualifiedName);
+        } else {
+            GlobalVariable.materializeImplicitHash(qualifiedName);
+        }
+    }
+
+    static void attachLexicalSource(Parser parser, OperatorNode node, String sigil, String name,
+                                    int sourceToken, int offsetInToken) {
+        if (name.isEmpty() || sourceToken < 0 || name.contains("::")) return;
+        String padSigil = variableStorageSigil(sigil, followingVariableToken(parser));
+        if (!(padSigil.equals("$") || padSigil.equals("@") || padSigil.equals("%"))) return;
+        String lexical = padSigil + name;
+        SymbolTable.SymbolEntry binding = parser.ctx.symbolTable.getSymbolEntry(lexical);
+        if (binding != null && binding.ast() != null
+                && ("my".equals(binding.decl()) || "state".equals(binding.decl()))) {
+            node.setAnnotation("lexicalSource", new CvOptree.LexicalOccurrence(
+                    lexical, sourceToken, offsetInToken, binding.ast().getIndex()));
+        }
     }
 
     private static SymbolTable.SymbolEntry getLexicalExportEntry(Parser parser, String sigil, String varName) {
@@ -536,27 +589,25 @@ public class Variable {
                 int peekIdx = Whitespace.skipWhitespace(parser, parser.tokenIndex, parser.tokens);
                 if (peekIdx < parser.tokens.size()) {
                     String nextText = parser.tokens.get(peekIdx).text;
-                    if (nextText.equals("{") && (GlobalVariable.existsGlobalHash(normalizedName)
-                            || GlobalVariable.isDeclaredGlobalHash(normalizedName))) existsGlobally = true;
-                    if (nextText.equals("[") && (GlobalVariable.existsGlobalArray(normalizedName)
-                            || GlobalVariable.isDeclaredGlobalArray(normalizedName))) existsGlobally = true;
+                    if (nextText.equals("{")
+                            && GlobalVariable.isAccessibleGlobalHashUnderStrictVars(normalizedName)) existsGlobally = true;
+                    if (nextText.equals("[")
+                            && GlobalVariable.isAccessibleGlobalArrayUnderStrictVars(normalizedName)) existsGlobally = true;
                 }
             }
         } else if (sigil.equals("@")) {
-            existsGlobally = GlobalVariable.existsGlobalArray(normalizedName)
-                    || GlobalVariable.isDeclaredGlobalArray(normalizedName);
+            existsGlobally = GlobalVariable.isAccessibleGlobalArrayUnderStrictVars(normalizedName);
             // For @hash{...} (hash slice), also check global hash
             if (!existsGlobally) {
                 int peekIdx = Whitespace.skipWhitespace(parser, parser.tokenIndex, parser.tokens);
                 if (peekIdx < parser.tokens.size()) {
                     String nextText = parser.tokens.get(peekIdx).text;
-                    if (nextText.equals("{") && (GlobalVariable.existsGlobalHash(normalizedName)
-                            || GlobalVariable.isDeclaredGlobalHash(normalizedName))) existsGlobally = true;
+                    if (nextText.equals("{")
+                            && GlobalVariable.isAccessibleGlobalHashUnderStrictVars(normalizedName)) existsGlobally = true;
                 }
             }
         } else if (sigil.equals("%") && !normalizedName.endsWith("::"))
-            existsGlobally = GlobalVariable.existsGlobalHash(normalizedName)
-                    || GlobalVariable.isDeclaredGlobalHash(normalizedName);
+            existsGlobally = GlobalVariable.isAccessibleGlobalHashUnderStrictVars(normalizedName);
 
         // Single-letter scalars ($A-$Z) bypass strict only if explicitly declared
         // (via use vars or Exporter import), not if merely auto-vivified under 'no strict'.
@@ -569,10 +620,10 @@ public class Variable {
             int peekIdx = Whitespace.skipWhitespace(parser, parser.tokenIndex, parser.tokens);
             if (peekIdx < parser.tokens.size()) {
                 String nextText = parser.tokens.get(peekIdx).text;
-                if (nextText.equals("[") && (GlobalVariable.existsGlobalArray(normalizedName)
-                        || GlobalVariable.isDeclaredGlobalArray(normalizedName))) isContainerAccess = true;
-                if (nextText.equals("{") && (GlobalVariable.existsGlobalHash(normalizedName)
-                        || GlobalVariable.isDeclaredGlobalHash(normalizedName))) isContainerAccess = true;
+                if (nextText.equals("[")
+                        && GlobalVariable.isAccessibleGlobalArrayUnderStrictVars(normalizedName)) isContainerAccess = true;
+                if (nextText.equals("{")
+                        && GlobalVariable.isAccessibleGlobalHashUnderStrictVars(normalizedName)) isContainerAccess = true;
             }
             if (!isContainerAccess && !GlobalVariable.isDeclaredGlobalVariable(normalizedName)) {
                 existsGlobally = false;
@@ -1529,6 +1580,9 @@ public class Variable {
                             }
                         }
 
+                        String next = operand instanceof BinaryOperatorNode access
+                                ? access.operator : followingVariableToken(parser);
+                        materializeImplicitPackageAggregate(parser, sigil, bracedVarName, next);
                         return operand;
                     } else {
                         // We didn't reach the closing brace, which means there's more content

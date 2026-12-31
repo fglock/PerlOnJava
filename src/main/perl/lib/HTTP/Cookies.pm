@@ -220,8 +220,8 @@ sub extract_cookies {
 
         my $domain = defined $attr{domain} && length $attr{domain}
             ? lc $attr{domain} : $host;
-        my $path = defined $attr{path} && length $attr{path}
-            ? $attr{path} : '/';
+        my $path_spec = defined $attr{path} && length $attr{path} ? 1 : undef;
+        my $path = $path_spec ? $attr{path} : '/';
         my $maxage = $attr{'max-age'};
         if (!defined($maxage) && defined($attr{expires})) {
             my $expires = HTTP::Date::str2time($attr{expires});
@@ -233,8 +233,7 @@ sub extract_cookies {
 
         $self->set_cookie(
             0, $key, $value, $path, $domain, undef,
-            exists($attr{path}) ? 1 : 0,
-            exists($attr{secure}) ? 1 : 0,
+            $path_spec, $attr{secure},
             $maxage, 1, \%rest,
         );
     }

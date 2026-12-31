@@ -442,13 +442,23 @@ for my $module (@selected) {
         @all_results = parse_all_module_results($output_tail, \%dist_to_canonical_module);
     }
 
-    # A timed-out target can still have parseable dependency results in the
-    # output. Preserve those, but make sure the target itself is recorded too.
     if ($timed_out) {
-        record_target_timeout(
-            \@all_results, $module,
-            $timeout_error || "TIMEOUT (>${module_timeout}s)",
-        );
+        my $error = $timeout_error || "TIMEOUT (>${module_timeout}s)";
+        my $selection = qr/^\h*Running (?:test|install) for module '[^']+'/m;
+        if (!@all_results
+            && !output_file_contains($log_path, $selection)
+            && $output_tail !~ $selection) {
+            # CPAN may still be reading its package index or initializing
+            # before it starts processing any distribution.
+            my $reason = "CPAN timed out before selecting a module: $error";
+            print "  (not tested: $reason)\n\n";
+            $not_tested++;
+            push @strict_failures, "$module: $reason" if $strict_exit;
+            next;
+        }
+
+        # A timed-out target may have results from dependencies. Keep them.
+        record_target_timeout(\@all_results, $module, $error);
     }
 
     # A CPAN source download failure means no test result exists for the
@@ -540,7 +550,7 @@ finalize_report_state();
 print "=" x 70, "\n";
 printf "This run:   %d targets | +%d pass | +%d fail | +%d skip | +%d Perl fail | +%d Perl timeout | %d upgraded (FAIL->PASS) | %d regressed (PASS->FAIL)\n",
     $target_count, $new_pass, $new_fail, $new_skip, $new_perl_fail, $new_perl_timeout, $upgraded, $regressed;
-printf "Not tested: %d targets (for example, CPAN download failures)\n", $not_tested
+printf "Not tested: %d targets\n", $not_tested
     if $not_tested;
 printf "Cumulative: %d pass | %d fail | %d skip | %d Perl fail | %d Perl timeout | %d total\n",
     scalar keys %pass_modules, scalar keys %fail_modules,
@@ -911,6 +921,10 @@ sub parse_all_module_results {
             $dependency_failures{$last_mod} = $1;
         }
 
+        record_perl_prerequisite_failure(
+            $line, \%dist_to_mod, $canonical_modules, \%seen, \@results,
+        );
+
         # CPAN reports a recursive resolver failure before any build or test
         # block exists. Keep it as a target failure so the Perl oracle can
         # classify the same resolver outcome.
@@ -938,7 +952,7 @@ sub parse_all_module_results {
 
         # Build failed (not test — that's caught in Pass 2)
         if ($last_mod && !$seen{$last_mod}
-            && $line =~ /(?:jperl|perl) Build -- NOT OK/) {
+            && is_module_build_failure($line)) {
             $seen{$last_mod}++;
             my %r = (
                 module => $last_mod, status => 'FAIL',
@@ -1081,6 +1095,10 @@ sub parse_all_module_results_from_file {
                 }
             }
 
+            record_perl_prerequisite_failure(
+                $line, \%dist_to_mod, $canonical_modules, \%seen, \@results,
+            );
+
             if ($last_mod && !$seen{$last_mod}
                 && $line =~ /\[depend\]\s*--\s*NOT OK/i) {
                 $seen{$last_mod}++;
@@ -1103,7 +1121,7 @@ sub parse_all_module_results_from_file {
             }
 
             if ($last_mod && !$seen{$last_mod}
-                && $line =~ /(?:jperl|perl) Build -- NOT OK/) {
+                && is_module_build_failure($line)) {
                 $seen{$last_mod}++;
                 my %r = (
                     module => $last_mod, status => 'FAIL',
@@ -1317,6 +1335,37 @@ sub finish_streamed_test_block {
     $r{status} = 'FAIL';
     $r{error}  = 'Unknown test outcome';
     push @$results, \%r;
+}
+
+sub record_perl_prerequisite_failure {
+    my ($line, $dist_to_mod, $canonical_modules, $seen, $results) = @_;
+
+    # The terminal diagnostic identifies the archive even when the most recent
+    # module selection was for one of its prerequisites.
+    my ($dist) = $line =~ m{
+        \A \h* \S+/ ([^/\s]+) \.(?:tar\.gz|tgz)
+        \h+ requires\ perl\ '[^'\r\n]+' (?:\ for\ testing)?;
+        \h+ you\ have\ only\ [0-9.]+; \h+ giving\ up \s* \z
+    }x;
+    return unless defined $dist;
+    my $module = ($canonical_modules && $canonical_modules->{$dist})
+        || $dist_to_mod->{$dist};
+    return unless $module && !$seen->{$module}++;
+
+    push @$results, {
+        module => $module, dist => $dist, status => 'FAIL',
+        tests => undef, pass_count => undef,
+        error => 'Perl prerequisite not satisfied', reason => '',
+    };
+}
+
+sub is_module_build_failure {
+    my ($line) = @_;
+    return $line =~ m{
+        \A \h* ["']? (?: [^\r\n]* [\\/] )?
+        (?: jperl(?:-exec)? | perl(?:[0-9]+(?:\.[0-9]+)*)? )
+        (?:\.(?:exe|bat))? ["']? \h+ Build\ --\ NOT\ OK \s* \z
+    }ix;
 }
 
 sub is_bundled_skip_output {
@@ -2203,6 +2252,7 @@ sub persist_module_results {
 
                 if ($fail_modules{$mod}) {
                     $fail_modules{$mod} = $r;
+                    push @events, sprintf "  - FAIL    %-38s [%s]", $mod, categorize_error($r);
                     push @diagnostics, {
                         kind => 'FAIL', result => $r,
                         target_module => $target_module, source_log => $source_log_path,

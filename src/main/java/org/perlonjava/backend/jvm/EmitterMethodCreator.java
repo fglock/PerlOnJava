@@ -1242,6 +1242,24 @@ public class EmitterMethodCreator implements Opcodes {
                     // so $@ must be preserved.
                     mv.visitJumpInsn(Opcodes.GOTO, endCatch);
                 } else {
+                    // A non-local RETURN from map/grep already ran its return-path
+                    // lexical cleanup and carries a return value whose mortal
+                    // owners must survive until the enclosing sub receives them.
+                    mv.visitVarInsn(Opcodes.ALOAD, returnListSlot);
+                    mv.visitTypeInsn(Opcodes.CHECKCAST, "org/perlonjava/runtime/runtimetypes/RuntimeControlFlowList");
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeControlFlowList",
+                            "getControlFlowType",
+                            "()Lorg/perlonjava/runtime/runtimetypes/ControlFlowType;",
+                            false);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                            "org/perlonjava/runtime/runtimetypes/ControlFlowType",
+                            "ordinal",
+                            "()I",
+                            false);
+                    mv.visitLdcInsn(org.perlonjava.runtime.runtimetypes.ControlFlowType.RETURN.ordinal());
+                    mv.visitJumpInsn(Opcodes.IF_ICMPEQ, normalReturn);
+
                     // A LAST/NEXT/REDO/GOTO marker abandons this Perl call
                     // frame even though it is represented as a return value,
                     // not a Java exception. Clean every lexical while the
@@ -2657,6 +2675,7 @@ public class EmitterMethodCreator implements Opcodes {
                 ? new SubroutineNode(null, null, null, ast, true, ast.getIndex())
                 : ast;
         InterpretedCode code = compiler.compile(interpreterAst, ctx);
+        code.cvOptree = org.perlonjava.frontend.analysis.CvOptree.fromBody(ast, ctx.errorUtil);
         code.isEvalBlock = useTryCatch;
 
         if (ctx.compilerOptions.disassembleEnabled) {

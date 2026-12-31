@@ -15,6 +15,7 @@ New to PerlOnJava? Start here:
 
 How-to guides for common tasks:
 
+- **[Application Deployment](guides/deployment.md)** - Package applications and run them in containers or under systemd
 - **[Database Access](guides/database-access.md)** - Using DBI with JDBC drivers
 - **[Web Server (PSGI)](../examples/http_server_plack/README.md)** - Run web apps with Plack::Handler::Netty
 - **[Java Integration](guides/java-integration.md)** - Call Perl from Java (JSR-223)

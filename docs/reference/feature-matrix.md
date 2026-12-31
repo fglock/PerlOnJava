@@ -1102,6 +1102,12 @@ maintenance contract.
   PerlOnJava-native SQLite format supporting tied-hash persistence, iteration,
   binary values, deletion, clearing, existence checks, and reopen. Native
   Berkeley DB/SDBM/NDBM/GDBM file compatibility is not provided.
+- 🟡  **`DB_File`**: The bundled Java provider supports the tied HASH, BTREE,
+  and RECNO interfaces, byte-string persistence, cursor operations, duplicate
+  B-tree values, and DBM filters. HASH and BTREE use their own SQLite format.
+  RECNO uses fixed-size or delimited records in flat files. The provider
+  rejects native Berkeley DB files in keyed mode and cannot return a native
+  file descriptor.
 
 ---
 

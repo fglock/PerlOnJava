@@ -69,12 +69,6 @@ public class EmitFormat {
             mv.visitInsn(Opcodes.POP); // Pop the boolean return value
         }
 
-        // Warn before replacing an already-defined format, then get the global
-        // format reference and set both template and compiled lines.
-        mv.visitLdcInsn(node.formatName);
-        mv.visitMethodInsn(Opcodes.INVOKESTATIC, "org/perlonjava/runtime/runtimetypes/GlobalVariable",
-                "warnIfFormatRedefined", "(Ljava/lang/String;)V", false);
-
         // Format name is already normalized by FormatParser using NameNormalizer
         // GlobalVariable.getGlobalFormatRef(formatName)
         mv.visitLdcInsn(node.formatName);
@@ -223,6 +217,13 @@ public class EmitFormat {
             mv.visitLdcInsn(pictureLine.tokenIndex);
             mv.visitMethodInsn(Opcodes.INVOKESPECIAL, "org/perlonjava/frontend/astnode/PictureLine",
                     "<init>", "(Ljava/lang/String;Ljava/util/List;Ljava/lang/String;I)V", false);
+            if (pictureLine.deparseSource != null) {
+                mv.visitLdcInsn(pictureLine.deparseSource);
+                mv.visitInsn(pictureLine.deparseBytes ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
+                mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                        "org/perlonjava/frontend/astnode/PictureLine", "withDeparseMetadata",
+                        "(Ljava/lang/String;Z)Lorg/perlonjava/frontend/astnode/PictureLine;", false);
+            }
 
         } else if (line instanceof ArgumentLine argumentLine) {
             // Create ArgumentLine(content, expressions, tokenIndex)
@@ -236,6 +237,13 @@ public class EmitFormat {
             mv.visitLdcInsn(argumentLine.tokenIndex);
             mv.visitMethodInsn(Opcodes.INVOKESPECIAL, "org/perlonjava/frontend/astnode/ArgumentLine",
                     "<init>", "(Ljava/lang/String;Ljava/util/List;I)V", false);
+            if (argumentLine.deparseSource != null) {
+                mv.visitLdcInsn(argumentLine.deparseFlags);
+                mv.visitLdcInsn(argumentLine.deparseSource);
+                mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                        "org/perlonjava/frontend/astnode/ArgumentLine", "withDeparseMetadata",
+                        "(ILjava/lang/String;)Lorg/perlonjava/frontend/astnode/ArgumentLine;", false);
+            }
             if (executableExpressionField != null) {
                 mv.visitInsn(Opcodes.DUP);
                 mv.visitLdcInsn("executableFormatExpressions");

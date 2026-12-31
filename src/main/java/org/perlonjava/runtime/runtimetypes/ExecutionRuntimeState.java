@@ -93,6 +93,7 @@ public final class ExecutionRuntimeState {
     /** Source files whose top-level code is currently executing. */
     public final Deque<String> activeSourceFiles = new ArrayDeque<>();
     public final ArrayDeque<ArrayList<String>> syntheticCallerFrames = new ArrayDeque<>();
+    final Deque<RuntimeCode> nativeFramesHiddenFromCaller = new ArrayDeque<>();
     public final ArgumentFrameStack argsStack = new ArgumentFrameStack();
     /** Whether each call frame inherited its caller's argument frame without pushing a duplicate. */
     final Deque<Boolean> inheritedArgumentFrames = new ArrayDeque<>();
@@ -113,6 +114,8 @@ public final class ExecutionRuntimeState {
      * deeper calls at the tail instead of scanning every active frame.
      */
     boolean callArgumentFramesDepthOrdered = true;
+    /** Number of active call frames whose temporary argument cells are shielded from destruction. */
+    int protectedTemporaryCellFrames;
     /** Temporary chained-method invocant owners active in the generated caller. */
     final ArrayList<RuntimeCode.MethodInvocantLease> methodInvocantHolds = new ArrayList<>();
     public final Deque<RuntimeCode> activeCodeStack = new ArrayDeque<>();

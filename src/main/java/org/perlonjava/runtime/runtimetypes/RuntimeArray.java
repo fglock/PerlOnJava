@@ -115,6 +115,19 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     public boolean elementsAliased;
     /** Scalar cells retained by explicit refalias list assignment. */
     private IdentityHashMap<RuntimeScalar, PerlOwnerSlot> referenceListAliasCellOwners;
+    private AliasStorageIndex aliasStorageIndex;
+    private RuntimeArrayElementList sharedElementBacking;
+
+    /** Exact slot occurrences for a backing list after its first refalias. */
+    private static final class AliasStorageIndex {
+        final List<RuntimeScalar> backing;
+        final IdentityHashMap<RuntimeScalar, Integer> counts = new IdentityHashMap<>();
+        Set<RuntimeScalar> pendingReleases;
+
+        AliasStorageIndex(List<RuntimeScalar> backing) {
+            this.backing = backing;
+        }
+    }
     private boolean referenceListAliasOwnerTracking;
     private int referenceListAliasOwnerMutationDepth;
     // True only for a syntactic @array expansion at a subroutine call site.
@@ -227,6 +240,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         } else {
             elements.add(0, invocant);
         }
+        elementsAliased = true;
     }
 
     /** Return a compiler-proven non-escaping method argument array to its thread-local pool. */
@@ -414,11 +428,43 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
     void replaceWithEmptySharedStorage() {
         type = PLAIN_ARRAY;
-        elements = Collections.synchronizedList(newElementList());
+        releaseReferenceListAliasCellOwners();
+        clearAliasStorageCounts();
+        sharedElementBacking = newElementList();
+        elements = Collections.synchronizedList(sharedElementBacking);
+    }
+
+    void synchronizeElementStorage() {
+        if (sharedElementBacking != null) return;
+        if (elements instanceof RuntimeArrayElementList backing) {
+            sharedElementBacking = backing;
+        } else {
+            sharedElementBacking = newElementList(elements);
+        }
+        elements = Collections.synchronizedList(sharedElementBacking);
+        if (aliasStorageIndex != null) indexAliasStorage();
+    }
+
+    void shareElementStorageFrom(RuntimeArray source) {
+        elements = source.elements;
+        sharedElementBacking = source.sharedElementBacking;
     }
 
     void resetElementListAfterAutovivification() {
+        clearAliasStorageCounts();
         elements = newElementList();
+    }
+
+    /** Keep alias observations attached to the array's current backing after a tie transition. */
+    public void replaceElementStorageAfterTie(List<RuntimeScalar> replacement) {
+        clearAliasStorageCounts();
+        sharedElementBacking = null;
+        elements = replacement;
+        if (type == PLAIN_ARRAY && referenceListAliasCellOwners != null) {
+            elements = newElementList(replacement);
+            indexAliasStorage();
+            reconcileReferenceListAliasCellOwners();
+        }
     }
 
     Object snapshotRegexMutationState() {
@@ -435,6 +481,8 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         deferElementsAddedSince(state.elements);
         List<RuntimeScalar> replaced = new ArrayList<>(elements);
         elements = newElementList(state.elements);
+        if (aliasStorageIndex != null) indexAliasStorage();
+        reconcileReferenceListAliasCellOwners();
         for (RuntimeScalar value : replaced) {
             if (value != null) value.reconcileContainerOwnerAfterMutation(this);
         }
@@ -495,6 +543,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         private void addBorrowedListResultValue(RuntimeScalar value) {
             owner.noteIsaMutation();
             super.add(value);
+            owner.adjustAliasStorageCount(this, value, 1);
             owner.validateIsaMutation();
         }
 
@@ -507,6 +556,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
             owner.noteIsaMutation();
             boolean changed = super.add(value);
             if (changed) {
+                owner.adjustAliasStorageCount(this, value, 1);
                 if (owner.elements == this) owner.retainReferenceListAliasCell(value);
                 if (value != null) value.markContainerOwner(owner);
                 owner.markPackageRootedValue(value);
@@ -524,6 +574,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
             }
             owner.noteIsaMutation();
             super.add(index, element);
+            owner.adjustAliasStorageCount(this, element, 1);
             if (owner.elements == this) owner.retainReferenceListAliasCell(element);
             if (element != null) element.markContainerOwner(owner);
             owner.markPackageRootedValue(element);
@@ -535,9 +586,16 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         public boolean addAll(java.util.Collection<? extends RuntimeScalar> c) {
             if (!owner.threadShared) {
                 if (!c.isEmpty()) owner.noteIsaMutation();
+                int firstInserted = size();
                 boolean changed = super.addAll(c);
                 if (changed) {
-                    for (RuntimeScalar value : c) {
+                    if (owner.hasAliasStorageIndex(this)) {
+                        for (int index = firstInserted; index < size(); index++) {
+                            owner.adjustAliasStorageCount(this, get(index), 1);
+                        }
+                    }
+                    for (int index = firstInserted; index < size(); index++) {
+                        RuntimeScalar value = get(index);
                         if (owner.elements == this) owner.retainReferenceListAliasCell(value);
                         if (value != null) value.markContainerOwner(owner);
                         owner.markPackageRootedValue(value);
@@ -559,9 +617,17 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         public boolean addAll(int index, java.util.Collection<? extends RuntimeScalar> c) {
             if (!owner.threadShared) {
                 if (!c.isEmpty()) owner.noteIsaMutation();
+                int oldSize = size();
                 boolean changed = super.addAll(index, c);
                 if (changed) {
-                    for (RuntimeScalar value : c) {
+                    int afterInserted = index + size() - oldSize;
+                    if (owner.hasAliasStorageIndex(this)) {
+                        for (int inserted = index; inserted < afterInserted; inserted++) {
+                            owner.adjustAliasStorageCount(this, get(inserted), 1);
+                        }
+                    }
+                    for (int inserted = index; inserted < afterInserted; inserted++) {
+                        RuntimeScalar value = get(inserted);
                         if (owner.elements == this) owner.retainReferenceListAliasCell(value);
                         if (value != null) value.markContainerOwner(owner);
                         owner.markPackageRootedValue(value);
@@ -590,6 +656,10 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
             if (owner.elements == this) owner.retainReferenceListAliasCell(element);
             owner.noteIsaMutation();
             RuntimeScalar result = super.set(index, element);
+            if (previous != element) {
+                owner.adjustAliasStorageCount(this, previous, -1);
+                owner.adjustAliasStorageCount(this, element, 1);
+            }
             if (element != null) element.markContainerOwner(owner);
             owner.markPackageRootedValue(element);
             refreshStoredUntrackedOwner(element);
@@ -618,6 +688,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         @Override
         public RuntimeScalar remove(int index) {
             RuntimeScalar previous = super.remove(index);
+            owner.adjustAliasStorageCount(this, previous, -1);
             owner.reconcileReferenceListAliasCellOwners();
             if (previous != null) previous.reconcileContainerOwnerAfterMutation(owner);
             owner.noteIsaMutation();
@@ -629,6 +700,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         @Override
         public RuntimeScalar removeFirst() {
             RuntimeScalar previous = super.removeFirst();
+            owner.adjustAliasStorageCount(this, previous, -1);
             owner.reconcileReferenceListAliasCellOwners();
             if (previous != null) previous.reconcileContainerOwnerAfterMutation(owner);
             RuntimeCode.argumentArraySlotRemoved(owner, previous);
@@ -638,6 +710,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         @Override
         public RuntimeScalar removeLast() {
             RuntimeScalar previous = super.removeLast();
+            owner.adjustAliasStorageCount(this, previous, -1);
             owner.reconcileReferenceListAliasCellOwners();
             if (previous != null) previous.reconcileContainerOwnerAfterMutation(owner);
             RuntimeCode.argumentArraySlotRemoved(owner, previous);
@@ -646,15 +719,10 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
         @Override
         public boolean remove(Object o) {
-            boolean removed = super.remove(o);
-            if (removed && o instanceof RuntimeScalar scalar) {
-                owner.reconcileReferenceListAliasCellOwners();
-                scalar.reconcileContainerOwnerAfterMutation(owner);
-                owner.noteIsaMutation();
-                owner.validateIsaMutation();
-                RuntimeCode.argumentArraySlotRemoved(owner, scalar);
-            }
-            return removed;
+            int index = indexOf(o);
+            if (index < 0) return false;
+            remove(index);
+            return true;
         }
 
         @Override
@@ -666,6 +734,9 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                     RuntimeCode.argumentArraySlotRemoved(owner, scalar);
                 }
                 super.clear();
+                if (owner.hasAliasStorageIndex(this)) {
+                    for (RuntimeScalar scalar : removed) owner.adjustAliasStorageCount(this, scalar, -1);
+                }
                 for (RuntimeScalar scalar : removed) {
                     if (scalar != null) scalar.reconcileContainerOwnerAfterMutation(owner);
                 }
@@ -685,6 +756,9 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                 RuntimeCode.argumentArraySlotRemoved(owner, get(i));
             }
             super.removeRange(fromIndex, toIndex);
+            if (owner.hasAliasStorageIndex(this)) {
+                for (RuntimeScalar scalar : removed) owner.adjustAliasStorageCount(this, scalar, -1);
+            }
             for (RuntimeScalar scalar : removed) {
                 if (scalar != null) scalar.reconcileContainerOwnerAfterMutation(owner);
             }
@@ -993,12 +1067,15 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     private void markPackageRootedValues(int fromIndex) {
         if (!isPackageGlobalRoot) return;
         for (int i = Math.max(0, fromIndex); i < elements.size(); i++) {
-            RuntimeScalar value = elements.get(i);
-            markPackageRootedValue(value);
-            if (value != null) {
-                value.markPrepopulatedPackageAggregateOwner(this);
-                value.refreshUntrackedReferenceOwner();
-            }
+            markPackageRootedValueAndRefresh(elements.get(i));
+        }
+    }
+
+    private void markPackageRootedValueAndRefresh(RuntimeScalar value) {
+        markPackageRootedValue(value);
+        if (value != null) {
+            value.markPrepopulatedPackageAggregateOwner(this);
+            value.refreshUntrackedReferenceOwner();
         }
     }
 
@@ -1041,9 +1118,80 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         retainArrayAliasCell(scalar);
     }
 
+    private List<RuntimeScalar> physicalElementList() {
+        return sharedElementBacking != null && threadShared ? sharedElementBacking : elements;
+    }
+
+    private boolean hasAliasStorageIndex(List<RuntimeScalar> backing) {
+        return aliasStorageIndex != null && aliasStorageIndex.backing == backing;
+    }
+
+    /** Adopt the existing slots once. Subsequent structural changes supply exact deltas. */
+    private void indexAliasStorage() {
+        List<RuntimeScalar> backing = physicalElementList();
+        if (hasAliasStorageIndex(backing)) return;
+        clearAliasStorageCounts();
+        aliasStorageIndex = new AliasStorageIndex(backing);
+        for (RuntimeScalar scalar : backing) {
+            if (scalar != null) aliasStorageIndex.counts.merge(scalar, 1, Integer::sum);
+        }
+        if (referenceListAliasCellOwners != null) {
+            for (RuntimeScalar scalar : referenceListAliasCellOwners.keySet()) {
+                scalar.adjustAdditionalArrayAliasSlots(extraAliasSlots(scalar));
+                if (!aliasStorageIndex.counts.containsKey(scalar)) queueAliasCellRelease(scalar);
+            }
+        }
+    }
+
+    private void clearAliasStorageCounts() {
+        if (aliasStorageIndex == null) return;
+        if (referenceListAliasCellOwners != null) {
+            for (RuntimeScalar scalar : referenceListAliasCellOwners.keySet()) {
+                scalar.adjustAdditionalArrayAliasSlots(-extraAliasSlots(scalar));
+            }
+        }
+        aliasStorageIndex = null;
+    }
+
+    private int extraAliasSlots(RuntimeScalar scalar) {
+        return aliasStorageIndex == null ? 0
+                : Math.max(0, aliasStorageIndex.counts.getOrDefault(scalar, 0) - 1);
+    }
+
+    private void adjustAliasStorageCount(List<RuntimeScalar> backing, RuntimeScalar scalar, int delta) {
+        if (scalar == null || !hasAliasStorageIndex(backing)) return;
+        var counts = aliasStorageIndex.counts;
+        int before = counts.getOrDefault(scalar, 0);
+        int after = before + delta;
+        if (after > 0) counts.put(scalar, after);
+        else counts.remove(scalar);
+        if (referenceListAliasCellOwners != null && referenceListAliasCellOwners.containsKey(scalar)) {
+            scalar.adjustAdditionalArrayAliasSlots(Math.max(0, after - 1) - Math.max(0, before - 1));
+            if (after == 0) queueAliasCellRelease(scalar);
+        }
+    }
+
+    private void queueAliasCellRelease(RuntimeScalar scalar) {
+        if (aliasStorageIndex.pendingReleases == null) {
+            aliasStorageIndex.pendingReleases = Collections.newSetFromMap(new IdentityHashMap<>());
+        }
+        aliasStorageIndex.pendingReleases.add(scalar);
+    }
+
     /** Retain one scalar cell stored by refaliasing into an array slot. */
     void retainArrayAliasCell(RuntimeScalar scalar) {
         if (scalar == null) return;
+        if (threadShared) {
+            synchronized (elements) {
+                retainStoredArrayAliasCell(scalar);
+            }
+        } else {
+            retainStoredArrayAliasCell(scalar);
+        }
+    }
+
+    private void retainStoredArrayAliasCell(RuntimeScalar scalar) {
+        indexAliasStorage();
         if (referenceListAliasCellOwners == null) {
             referenceListAliasCellOwners = new IdentityHashMap<>();
         }
@@ -1051,10 +1199,19 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         PerlOwnerSlot owner = new PerlOwnerSlot(PerlOwnerSlot.Kind.ARRAY_ALIAS_CELL);
         owner.acquireArrayAliasCellIdentity(scalar, this);
         referenceListAliasCellOwners.put(scalar, owner);
+        scalar.adjustAdditionalArrayAliasSlots(extraAliasSlots(scalar));
+        if (!aliasStorageIndex.counts.containsKey(scalar)) queueAliasCellRelease(scalar);
     }
 
     /** Acquire the cell owner before publishing a scalar refalias in this slot. */
     void setAliasedScalarCell(int index, RuntimeScalar scalar) {
+        if (threadShared && sharedElementBacking != null && sharedElementBacking.owner != this) {
+            sharedElementBacking.owner.setAliasedScalarCell(index, scalar);
+            return;
+        }
+        if (type == PLAIN_ARRAY && !threadShared && !(elements instanceof RuntimeArrayElementList)) {
+            elements = newElementList(elements);
+        }
         retainArrayAliasCell(scalar);
         try {
             elements.set(index, scalar);
@@ -1072,6 +1229,23 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     boolean argumentFramesTracked;
     /** The call-staging frame that materialized this array as {@code @_}, while it is active. */
     RuntimeCode.CallArguments stagingCallFrame;
+    boolean argumentFrameReferenceTaken;
+    private boolean escapedArgumentStorage;
+
+    void retainEscapedArgumentCell(RuntimeScalar scalar) {
+        escapedArgumentStorage = true;
+        markOwnedAliasElement(scalar);
+        scalar.markContainerOwner(this);
+        RuntimeScalar.incrementRefCountForContainerStore(scalar, PerlOwnerSlot.Kind.ARRAY_ELEMENT);
+        if (scalar.hasMortalReturnSnapshot()) {
+            scalar.finishMortalReturnHandoff();
+            scalar.releaseMortalReturnValueOwner();
+        }
+    }
+
+    boolean ownsStorageCell(RuntimeScalar scalar) {
+        return !elementsAliased || escapedArgumentStorage && ownsElement(scalar);
+    }
 
     /**
      * Identity membership test for an element cell. Lookups usually concern a
@@ -1082,6 +1256,14 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     boolean containsElementCell(Object cell) {
         List<RuntimeScalar> list = elements;
         if (list == null || !(cell instanceof RuntimeScalar scalar)) return false;
+        if (hasAliasStorageIndex(physicalElementList())) {
+            if (threadShared) {
+                synchronized (list) {
+                    return aliasStorageIndex.counts.containsKey(scalar);
+                }
+            }
+            return aliasStorageIndex.counts.containsKey(scalar);
+        }
         try {
             return containsElementCellNear(list, scalar);
         } catch (IndexOutOfBoundsException concurrentResize) {
@@ -1115,23 +1297,34 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     }
 
     private void reconcileReferenceListAliasCellOwners() {
-        if (referenceListAliasOwnerMutationDepth != 0
-                || referenceListAliasCellOwners == null) return;
-        for (RuntimeScalar cell : new ArrayList<>(referenceListAliasCellOwners.keySet())) {
-            if (containsElementCell(cell)) continue;
+        if (referenceListAliasOwnerMutationDepth != 0 || aliasStorageIndex == null
+                || aliasStorageIndex.pendingReleases == null) return;
+        Set<RuntimeScalar> removals = aliasStorageIndex.pendingReleases;
+        aliasStorageIndex.pendingReleases = null;
+        for (RuntimeScalar cell : removals) {
+            if (referenceListAliasCellOwners == null || containsElementCell(cell)) continue;
             PerlOwnerSlot owner = referenceListAliasCellOwners.remove(cell);
-            if (owner != null) owner.release();
+            if (owner != null) {
+                cell.adjustAdditionalArrayAliasSlots(-extraAliasSlots(cell));
+                owner.release();
+            }
         }
-        if (referenceListAliasCellOwners.isEmpty()) referenceListAliasCellOwners = null;
+        if (referenceListAliasCellOwners != null && referenceListAliasCellOwners.isEmpty()) {
+            referenceListAliasCellOwners = null;
+        }
     }
 
     void releaseReferenceListAliasCellOwners() {
         if (referenceListAliasCellOwners != null) {
             ArrayList<PerlOwnerSlot> owners = new ArrayList<>(referenceListAliasCellOwners.values());
+            for (RuntimeScalar scalar : referenceListAliasCellOwners.keySet()) {
+                scalar.adjustAdditionalArrayAliasSlots(-extraAliasSlots(scalar));
+            }
             referenceListAliasCellOwners.clear();
             referenceListAliasCellOwners = null;
             for (PerlOwnerSlot owner : owners) owner.release();
         }
+        if (aliasStorageIndex != null) aliasStorageIndex.pendingReleases = null;
         referenceListAliasOwnerTracking = false;
         referenceListAliasOwnerMutationDepth = 0;
     }
@@ -1481,20 +1674,53 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         return switch (runtimeArray.type) {
             case PLAIN_ARRAY -> {
                 boolean wasAliased = runtimeArray.elementsAliased;
-                RuntimeArray arr = new RuntimeArray();
-                RuntimeArray.push(arr, value);
-                runtimeArray.elements.addAll(0, arr.elements);
-                runtimeArray.markPackageRootedValues(0);
-                if (wasAliased) {
-                    for (RuntimeScalar elem : arr.elements) {
-                        runtimeArray.markOwnedAliasElement(elem);
-                    }
-                    runtimeArray.elementsAliased = true;
-                } else {
-                    runtimeArray.elementsOwned = true;
-                    runtimeArray.elementsAliased = false;
-                    runtimeArray.ownedAliasElements = null;
+                List<RuntimeScalar> plainCopies = runtimeArray.threadShared
+                        ? null : plainValueCopies(value);
+                if (plainCopies != null) {
+                    runtimeArray.activateBlessedAggregateTrackingFor(plainCopies);
+                    runtimeArray.elements.addAll(0, plainCopies);
+                    runtimeArray.finishPrependedSlots(0, plainCopies.size(), wasAliased);
+                    yield getScalarInt(runtimeArray.elements.size());
                 }
+                RuntimeArray staged = new RuntimeArray();
+                value.addToArray(staged);
+                PerlOwnerSlot.Kind ownerKind = wasAliased
+                        ? PerlOwnerSlot.Kind.SCALAR_CELL : PerlOwnerSlot.Kind.ARRAY_ELEMENT;
+                if (runtimeArray.threadShared) {
+                    // Like push, publish each validated shared slot before
+                    // validating the next so an accepted prefix is retained.
+                    for (int i = 0; i < staged.elements.size(); i++) {
+                        RuntimeScalar element = staged.elements.get(i);
+                        SharedPerlStorage.validateStoredValue(element);
+                        SharedPerlStorage.publishBlessing(element);
+                        if (!wasAliased && runtimeArray.hasDurableElementLifetime()) {
+                            RuntimeScalar.retainUnstashedIoForDurableSlot(element);
+                        }
+                        int index = i;
+                        RuntimeScalar.transitionContainerSlots(
+                                List.of(), element == null ? List.of() : Collections.singletonList(element),
+                                ownerKind, runtimeArray, () -> {
+                                    runtimeArray.lastCellLookupIndex = index;
+                                    runtimeArray.elements.add(index, element);
+                                    runtimeArray.finishPrependedSlots(index, index + 1, wasAliased);
+                                }, null);
+                    }
+                } else {
+                    if (!wasAliased && runtimeArray.hasDurableElementLifetime()) {
+                        for (RuntimeScalar element : staged.elements) {
+                            RuntimeScalar.retainUnstashedIoForDurableSlot(element);
+                        }
+                    }
+                    RuntimeScalar.transitionContainerSlots(
+                            List.of(), staged.elements, ownerKind, runtimeArray, () -> {
+                                // The inserted prefix is already known. Avoid
+                                // a membership search from the old tail.
+                                runtimeArray.lastCellLookupIndex = 0;
+                                runtimeArray.elements.addAll(0, staged.elements);
+                                runtimeArray.finishPrependedSlots(0, staged.elements.size(), wasAliased);
+                            }, null);
+                }
+                staged.elements.clear();
                 yield getScalarInt(runtimeArray.elements.size());
             }
             case AUTOVIVIFY_ARRAY -> {
@@ -1505,6 +1731,23 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
             case READONLY_ARRAY -> throw new PerlCompilerException("Modification of a read-only value attempted");
             default -> throw new IllegalStateException("Unknown array type: " + runtimeArray.type);
         };
+    }
+
+    private void finishPrependedSlots(int start, int end, boolean wasAliased) {
+        if (isPackageGlobalRoot || wasAliased) {
+            for (int index = start; index < end; index++) {
+                RuntimeScalar value = elements.get(index);
+                if (isPackageGlobalRoot) markPackageRootedValueAndRefresh(value);
+                if (wasAliased) markOwnedAliasElement(value);
+            }
+        }
+        if (wasAliased) {
+            elementsAliased = true;
+        } else {
+            elementsOwned = true;
+            elementsAliased = false;
+            ownedAliasElements = null;
+        }
     }
 
     public RuntimeScalar shift() {
@@ -2066,7 +2309,9 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
         extendForCallArgumentSlice(indices);
         RuntimeList result = new RuntimeList();
         for (RuntimeScalar index : indices) {
-            result.elements.add(getLvalue(index));
+            // A call aliases the current cell even if a later expression
+            // shifts the source array before the callee starts.
+            result.elements.add(get(index));
         }
         return result;
     }
@@ -2074,7 +2319,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
     /** Return an alias for a one-element array slice passed as an argument. */
     public RuntimeScalar getCallArgument(int index) {
         extendForCallArgumentIndex(index);
-        return getLvalue(index);
+        return get(index);
     }
 
     /** Scalar-index overload used by dynamic one-element slice arguments. */
@@ -2663,6 +2908,10 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
 
     /** Replace this array's slots with the scalar referents supplied by a ref-alias list. */
     public RuntimeArray setFromReferenceList(RuntimeList list) {
+        if (threadShared && sharedElementBacking != null && sharedElementBacking.owner != this) {
+            sharedElementBacking.owner.setFromReferenceList(list);
+            return this;
+        }
         if (type == AUTOVIVIFY_ARRAY) {
             AutovivificationArray.vivify(this);
             return setFromReferenceList(list);
@@ -2732,6 +2981,10 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
      * @return A scalar representing the array reference.
      */
     public RuntimeScalar createReference() {
+        if (stagingCallFrame != null) {
+            argumentFrameReferenceTaken = true;
+            stagingCallFrame.protectTemporaryCells();
+        }
         // Opt into refCount tracking when a reference to a named array is created.
         // Named arrays begin untracked. When \@array creates a reference, we
         // enter the tracked mode with zero counted external refs.
@@ -3156,7 +3409,7 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                 arr.elements.add(null);
             } else {
                 arr.elements.add(element);
-                if (this.elementsAliased && this.ownsElement(element)) {
+                if (this.elementsAliased && !escapedArgumentStorage && this.ownsElement(element)) {
                     arr.markOwnedAliasElement(element);
                 }
             }
@@ -3520,6 +3773,14 @@ public class RuntimeArray extends RuntimeBase implements RuntimeScalarReference,
                 this.elements = newElementList(previousState.elements);
                 refreshUntrackedElementOwners();
                 previousState.elements.clear();
+            }
+            if (aliasStorageIndex != null) {
+                if (previousState.type == PLAIN_ARRAY) {
+                    indexAliasStorage();
+                    reconcileReferenceListAliasCellOwners();
+                } else {
+                    clearAliasStorageCounts();
+                }
             }
             markPackageRootedValues(0);
             // Restore the type from the saved state (important for tied arrays)

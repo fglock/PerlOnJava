@@ -6,17 +6,27 @@ import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.frontend.lexer.Lexer;
 import org.perlonjava.frontend.lexer.LexerToken;
 import org.perlonjava.frontend.lexer.LexerTokenType;
+import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.NameNormalizer;
 import org.perlonjava.runtime.runtimetypes.PerlCompilerException;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeFormat;
+import org.perlonjava.runtime.runtimetypes.RuntimeCode;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
+import org.perlonjava.runtime.runtimetypes.WarningFlags;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_REFS;
+import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_SUBS;
+import static org.perlonjava.runtime.perlmodule.Strict.HINT_STRICT_VARS;
+import static org.perlonjava.runtime.perlmodule.Strict.HINT_UTF8;
 
 /**
  * Parser for Perl format declarations.
@@ -90,6 +100,7 @@ public class FormatParser {
         // subroutine is called.  A later write() must find this slot even when
         // the containing sub has only been compiled (as with a lexical sub in
         // the format's argument line).
+        warnIfFormatRedefined(parser, formatName, tokenIndex);
         RuntimeFormat format = new RuntimeFormat(formatName);
         format.setCompiledLines(templateLines);
         String declaringSubroutine = parser.ctx.symbolTable.getCurrentSubroutine();
@@ -98,6 +109,21 @@ public class FormatParser {
         GlobalVariable.setGlobalFormatRef(formatName, format);
 
         return formatNode;
+    }
+
+    private static void warnIfFormatRedefined(Parser parser, String name, int tokenIndex) {
+        var scope = parser.ctx.symbolTable;
+        if (!GlobalVariable.isGlobalFormatDefined(name)
+                || !WarningFlags.ckWarnForScope(scope, "redefine")) return;
+
+        String shownName = name.startsWith("main::") ? name.substring("main::".length()) : name;
+        RuntimeScalar message = new RuntimeScalar("Format " + shownName + " redefined");
+        RuntimeScalar location = new RuntimeScalar(parser.ctx.errorUtil.warningLocation(tokenIndex));
+        if (WarningFlags.isFatalInBits(scope.getWarningBitsString(), "redefine")) {
+            WarnDie.die(message, location);
+        } else {
+            WarnDie.warn(message, location);
+        }
     }
 
     /**
@@ -368,7 +394,7 @@ public class FormatParser {
         if (!multilineBracedArgument && containsFormatFields(line)) {
             List<FormatField> fields = parseFormatFields(line);
             String literalText = extractLiteralText(line);
-            return new PictureLine(line, fields, literalText, tokenIndex);
+            return pictureLine(parser, line, fields, literalText, tokenIndex);
         }
 
         // Lines in a format are either pictures (including literal-only
@@ -377,7 +403,7 @@ public class FormatParser {
         // attempting to parse words like "body" as expressions both rejects
         // valid formats under strict subs and executes text as code.
         if (!expectsArgumentLine && !multilineBracedArgument) {
-            return new PictureLine(line, List.of(), line, tokenIndex);
+            return pictureLine(parser, line, List.of(), line, tokenIndex);
         }
 
         // Otherwise, treat as argument line
@@ -395,12 +421,71 @@ public class FormatParser {
         List<Node> expressions = parseArgumentExpressions(
                 parser, line, tokenIndex, multilineBracedArgument);
         ArgumentLine argumentLine = new ArgumentLine(line, expressions, tokenIndex);
+        int flags = 0;
+        if (!parser.ctx.symbolTable.warningFlagsStack.peek().isEmpty()) {
+            flags = RuntimeCode.DEPARSE_FLAG_WARNINGS;
+        } else if (parser.ctx.symbolTable.isWarningCategoryDisabled("all")) {
+            flags = ArgumentLine.DEPARSE_FLAG_NO_WARNINGS;
+        }
+        int strict = HINT_STRICT_REFS | HINT_STRICT_SUBS | HINT_STRICT_VARS;
+        if ((parser.ctx.symbolTable.getStrictOptions() & strict) == strict) {
+            flags |= RuntimeCode.DEPARSE_FLAG_STRICT;
+        }
+        argumentLine.withDeparseMetadata(flags, deparseArgumentLine(line, expressions, flags));
         if (argumentLineExpressionsUseRuntimeFallback(line, expressions)) {
             argumentLine.setAnnotation("formatExpressionParseFallback", true);
         }
         annotateUnavailableLexicalSub(parser, argumentLine);
         annotateUnavailableLexicalVariables(parser, argumentLine);
         return argumentLine;
+    }
+
+    private static PictureLine pictureLine(Parser parser, String line, List<FormatField> fields,
+                                           String literalText, int tokenIndex) {
+        PictureLine picture = new PictureLine(line, fields, literalText, tokenIndex);
+        boolean byteTokens = parser.sourceTokensAreOctets || parser.ctx.compilerOptions.isByteStringSource;
+        boolean unicode = parser.ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8)
+                || parser.ctx.compilerOptions.isUnicodeSource;
+        if (line.chars().allMatch(ch -> ch < 0x80)) {
+            return picture.withDeparseMetadata(line, !unicode);
+        }
+        if (unicode) {
+            return byteTokens
+                    ? picture.withDeparseMetadata(SourceByteUtf8.decodeValidated(line), false)
+                    : picture.withDeparseMetadata(line, false);
+        }
+        String octets = byteTokens ? line
+                : new String(line.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
+        return picture.withDeparseMetadata(octets, true);
+    }
+
+    private static String deparseArgumentLine(String line, List<Node> expressions, int flags) {
+        if (expressions.isEmpty()) return line;
+        List<String> rendered = new ArrayList<>(expressions.size());
+        if (expressions.getFirst() instanceof StringNode
+                && !argumentLineExpressionsUseRuntimeFallback(line, expressions)) {
+            for (Node expression : expressions) {
+                if (!(expression instanceof StringNode literal) || literal.isVString
+                        || literal.value.chars().anyMatch(ch -> ch < ' ' || ch > '~'
+                                || ch == '\\' || ch == '\'')) return line;
+                rendered.add("'" + literal.value + "'");
+            }
+            return String.join(", ", rendered);
+        }
+        if ((flags & RuntimeCode.DEPARSE_FLAG_STRICT) == 0) return line;
+        for (Node expression : expressions) {
+            if (!(expression instanceof OperatorNode variable)
+                    || !(variable.operand instanceof IdentifierNode identifier)
+                    || !(variable.operator.equals("$") || variable.operator.equals("@")
+                         || variable.operator.equals("%"))
+                    || !identifier.name.matches("(?:[A-Za-z_]\\w*::)*[A-Za-z_]\\w*")) return line;
+            String name = identifier.name;
+            if (variable.getAnnotation("ourPackage") instanceof String perlPackage) {
+                name = NameNormalizer.normalizeVariableName(name, perlPackage);
+            }
+            rendered.add(variable.operator + name);
+        }
+        return String.join(", ", rendered);
     }
 
     private static boolean argumentLineExpressionsUseRuntimeFallback(String line,

@@ -970,13 +970,15 @@ public class InlineOpcodeHandler {
     }
 
     /**
-     * Get the scalar-context count for {@code keys %hash} without first
-     * materializing a key list. Format: HASH_KEYS_SCALAR rd hashReg.
+     * Get the scalar or boolean value of {@code keys %hash} without
+     * materializing a key list. Format: HASH_KEYS_SCALAR rd hashReg booleanContext.
      */
     public static int executeHashKeysScalar(int[] bytecode, int pc, RuntimeBase[] registers) {
         int rd = bytecode[pc++];
         int hashReg = bytecode[pc++];
-        registers[rd] = registers[hashReg].keys(RuntimeContextType.SCALAR);
+        boolean booleanContext = bytecode[pc++] != 0;
+        RuntimeBase hash = registers[hashReg];
+        registers[rd] = booleanContext ? hash.keysBoolean() : hash.keys(RuntimeContextType.SCALAR);
         return pc;
     }
 
@@ -1803,6 +1805,18 @@ public class InlineOpcodeHandler {
         // pushLocalVariable returns the NEW glob (installed by dynamicSaveState),
         // ensuring \do { local *FH } captures a unique glob per call (Perl 5 parity).
         registers[rd] = DynamicVariableManager.pushLocalVariable(glob);
+        return pc;
+    }
+
+    public static int executeLocalGlobInitialized(
+            int[] bytecode, int pc, RuntimeBase[] registers, InterpretedCode code, boolean fromRegister) {
+        int rd = bytecode[pc++];
+        int target = bytecode[pc++];
+        RuntimeScalar initializer = registers[bytecode[pc++]].scalar();
+        RuntimeGlob glob = fromRegister
+                ? registers[target].scalar().globDeref()
+                : GlobalVariable.getGlobalIO(code.stringPool[target]);
+        registers[rd] = DynamicVariableManager.pushLocalGlob(glob, initializer);
         return pc;
     }
 

@@ -60,6 +60,13 @@ public class ScalarSpecialVariable extends RuntimeBaseProxy {
         this.position = position;
     }
 
+    @Override
+    public boolean isLvalueScalar() {
+        // Perl exposes $. as a magical scalar, although reads and writes
+        // here are implemented by a proxy to the active handle.
+        return variableId != Id.INPUT_LINE_NUMBER;
+    }
+
     /** Whether this proxy is a numbered regex capture such as $1 or $99. */
     public boolean isNumberedCapture() {
         return variableId == Id.CAPTURE;

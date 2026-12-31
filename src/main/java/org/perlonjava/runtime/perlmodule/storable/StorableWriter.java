@@ -163,12 +163,12 @@ public final class StorableWriter {
             // fall through to write the body
         }
 
-        // 3. Record seen NOW (matching upstream's SEEN order: container is
-        //    registered before the body). The seen tag covers the inner
-        //    container; the bless/ref wrappers don't get their own tag.
-        c.recordWriteSeen(key);
+        // Containers have a body tag of their own. A scalar referent
+        // uses the tag of the scalar or SX_REF opcode that stores its value.
+        if (refScalar.type != RuntimeScalarType.REFERENCE) {
+            c.recordWriteSeen(key);
+        }
 
-        // 4. Emit body based on referent kind.
         switch (refScalar.type) {
             case RuntimeScalarType.ARRAYREFERENCE:
                 writeArrayBody(c, (RuntimeArray) refScalar.value);
@@ -177,11 +177,15 @@ public final class StorableWriter {
                 writeHashBody(c, (RuntimeHash) refScalar.value);
                 break;
             case RuntimeScalarType.REFERENCE:
-                // Scalar ref. The SX_REF byte was already written by our
-                // caller (either `dispatch` for an inner ref, or
-                // `emitTopLevel` which strips the outer ref entirely and
-                // dispatches the referent directly). Emit only the inner.
-                dispatch(c, (RuntimeScalar) refScalar.value);
+                RuntimeScalar slot = (RuntimeScalar) refScalar.value;
+                if (RuntimeScalarType.isReference(slot)) {
+                    // The slot and its referent have distinct identities,
+                    // even if the referent already has a back-reference tag.
+                    writeReference(c, slot, key);
+                } else {
+                    c.recordWriteSeen(key);
+                    writeScalar(c, slot);
+                }
                 break;
             case RuntimeScalarType.CODE:
                 // Storable's $Deparse flag enables code-reference storage by
@@ -457,45 +461,33 @@ public final class StorableWriter {
                 c.writeU32Length(tag);
                 return;
             }
-            int blessId = RuntimeScalarType.blessedId(value);
-            boolean isOverloaded = blessId != 0
-                    && org.perlonjava.runtime.runtimetypes.OverloadContext
-                            .prepare(blessId) != null;
-            boolean isWeak =
-                    org.perlonjava.runtime.runtimetypes.WeakRefRegistry.weakRefsExist()
-                            && org.perlonjava.runtime.runtimetypes.WeakRefRegistry.isweak(value);
-            int opcode;
-            if (isWeak) {
-                opcode = isOverloaded ? Opcodes.SX_WEAKOVERLOAD : Opcodes.SX_WEAKREF;
-            } else {
-                opcode = isOverloaded ? Opcodes.SX_OVERLOAD : Opcodes.SX_REF;
-            }
-            c.writeByte(opcode);
-            c.recordWriteSeen(new Object());
-            dispatchReferent(c, value);
+            writeReference(c, value, new Object());
             return;
         }
-        // Scalar dispatch.
+        c.recordWriteSeen(new Object());
         writeScalar(c, value);
     }
 
-    /** Emit the body of a non-reference scalar. Mirrors
-     *  {@code store_scalar} (Storable.xs L2393).
-     *
-     * <p>Every reader in {@code Scalars.java} calls {@code c.recordSeen(sv)}
-     * so the read-side seen-table grows by one entry per plain scalar.
-     * We must mirror that on the write side so that {@code SX_OBJECT} tag
-     * numbers computed here match the indices the reader will compute. */
-    private void writeScalar(StorableContext c, RuntimeScalar v) {
-        // Every fresh leaf scalar consumes a seen-tag on the read side
-        // (Storable.xs `retrieve_*` for SX_SCALAR / SX_BYTE / SX_INTEGER /
-        // SX_DOUBLE / SX_UTF8STR / SX_LSCALAR / SX_LUTF8STR / SX_UNDEF /
-        // SX_SV_* all call SEEN_NN). The writer must allocate the
-        // matching tag here so subsequent SX_OBJECT backrefs line up.
-        // The key is unique per emission — leaf scalars don't
-        // participate in identity-shared backref deduplication.
-        c.recordWriteSeen(new Object());
+    private void writeReference(StorableContext c, RuntimeScalar value, Object key) {
+        int blessId = RuntimeScalarType.blessedId(value);
+        boolean isOverloaded = blessId != 0
+                && org.perlonjava.runtime.runtimetypes.OverloadContext.prepare(blessId) != null;
+        boolean isWeak = org.perlonjava.runtime.runtimetypes.WeakRefRegistry.weakRefsExist()
+                && org.perlonjava.runtime.runtimetypes.WeakRefRegistry.isweak(value);
+        int opcode;
+        if (isWeak) {
+            opcode = isOverloaded ? Opcodes.SX_WEAKOVERLOAD : Opcodes.SX_WEAKREF;
+        } else {
+            opcode = isOverloaded ? Opcodes.SX_OVERLOAD : Opcodes.SX_REF;
+        }
+        c.writeByte(opcode);
+        c.recordWriteSeen(key);
+        dispatchReferent(c, value);
+    }
 
+    /** Emit the body of a non-reference scalar. The caller registers its
+     *  identity before writing the body, matching the reader's seen table. */
+    private void writeScalar(StorableContext c, RuntimeScalar v) {
         // undef
         if (v.type == RuntimeScalarType.UNDEF || !v.getDefinedBoolean()) {
             c.writeByte(Opcodes.SX_UNDEF);

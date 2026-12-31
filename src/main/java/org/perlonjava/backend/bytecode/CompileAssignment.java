@@ -1730,9 +1730,10 @@ public class CompileAssignment {
                         refreshOurRegister(bc, varName, nameIdx, Opcodes.LOAD_GLOBAL_HASH);
                     }
                     case "*" -> {
-                        bc.emitWithToken(Opcodes.LOCAL_GLOB, node.getIndex());
+                        bc.emitWithToken(Opcodes.LOCAL_GLOB_INITIALIZED, node.getIndex());
                         bc.emitReg(localReg);
                         bc.emit(nameIdx);
+                        bc.emitReg(valueReg);
                         bc.emit(Opcodes.STORE_GLOB);
                         bc.emitReg(localReg);
                         bc.emitReg(valueReg);
@@ -1748,19 +1749,18 @@ public class CompileAssignment {
                 bc.compileNode(sigilOp.operand, -1, RuntimeContextType.SCALAR);
                 int globReg = emitGlobDeref(bc, bc.lastResultReg, node.getIndex());
 
-                // Push the glob onto the local stack
-                bc.emit(Opcodes.PUSH_LOCAL_VARIABLE);
-                bc.emitReg(globReg);
-
-                // Compile the RHS value
                 int valueReg = compileLocalScalarRhs(bc, node.right);
-
-                // Store value to glob
-                bc.emit(Opcodes.STORE_GLOB);
+                int localReg = bc.allocateRegister();
+                bc.emitWithToken(Opcodes.LOCAL_GLOB_REF_INITIALIZED, node.getIndex());
+                bc.emitReg(localReg);
                 bc.emitReg(globReg);
                 bc.emitReg(valueReg);
 
-                bc.lastResultReg = globReg;
+                bc.emit(Opcodes.STORE_GLOB);
+                bc.emitReg(localReg);
+                bc.emitReg(valueReg);
+
+                bc.lastResultReg = localReg;
                 return true;
             }
             if (sigil.equals("our") && sigilOp.operand instanceof OperatorNode innerSigilOp
@@ -2064,9 +2064,10 @@ public class CompileAssignment {
                 String globalVarName = NameNormalizer.normalizeVariableName(globId.name, bc.getCurrentPackage());
                 int nameIdx = bc.addToStringPool(globalVarName);
                 int localReg = bc.allocateRegister();
-                bc.emitWithToken(Opcodes.LOCAL_GLOB, node.getIndex());
+                bc.emitWithToken(Opcodes.LOCAL_GLOB_INITIALIZED, node.getIndex());
                 bc.emitReg(localReg);
                 bc.emit(nameIdx);
+                bc.emitReg(valueReg);
                 bc.emit(Opcodes.STORE_GLOB);
                 bc.emitReg(localReg);
                 bc.emitReg(valueReg);
@@ -2180,14 +2181,18 @@ public class CompileAssignment {
                             globId.name, bc.getCurrentPackage());
                     int nameIdx = bc.addToStringPool(globalGlobName);
                     globReg = bc.allocateRegister();
-                    bc.emitWithToken(Opcodes.LOCAL_GLOB, node.getIndex());
+                    bc.emitWithToken(Opcodes.LOCAL_GLOB_INITIALIZED, node.getIndex());
                     bc.emitReg(globReg);
                     bc.emit(nameIdx);
+                    bc.emitReg(elemReg);
                 } else {
                     bc.compileNode(globOp.operand, -1, RuntimeContextType.SCALAR);
-                    globReg = emitGlobDeref(bc, bc.lastResultReg, node.getIndex());
-                    bc.emit(Opcodes.PUSH_LOCAL_VARIABLE);
+                    int targetReg = emitGlobDeref(bc, bc.lastResultReg, node.getIndex());
+                    globReg = bc.allocateRegister();
+                    bc.emitWithToken(Opcodes.LOCAL_GLOB_REF_INITIALIZED, node.getIndex());
                     bc.emitReg(globReg);
+                    bc.emitReg(targetReg);
+                    bc.emitReg(elemReg);
                 }
                 bc.emit(Opcodes.STORE_GLOB);
                 bc.emitReg(globReg);
@@ -3130,20 +3135,10 @@ public class CompileAssignment {
                         bytecodeCompiler.lastResultReg = lvalReg;
                     }
                 } else if (leftOp.operator.equals("@") && leftOp.operand instanceof IdentifierNode) {
-                    // Array assignment: @array = ...
-                    String varName = "@" + ((IdentifierNode) leftOp.operand).name;
-
-                    int arrayReg;
-                    if (bytecodeCompiler.hasVariable(varName)) {
-                        arrayReg = bytecodeCompiler.getVariableRegister(varName);
-                    } else {
-                        arrayReg = bytecodeCompiler.allocateRegister();
-                        String globalArrayName = NameNormalizer.normalizeVariableName(((IdentifierNode) leftOp.operand).name, bytecodeCompiler.getCurrentPackage());
-                        int nameIdx = bytecodeCompiler.addToStringPool(globalArrayName);
-                        bytecodeCompiler.emit(Opcodes.LOAD_GLOBAL_ARRAY);
-                        bytecodeCompiler.emitReg(arrayReg);
-                        bytecodeCompiler.emit(nameIdx);
-                    }
+                    // Resolve the current aggregate at the store so an our declaration
+                    // follows the caller's localized package slot.
+                    bytecodeCompiler.compileNode(leftOp, -1, RuntimeContextType.LIST);
+                    int arrayReg = bytecodeCompiler.lastResultReg;
 
                     int countReg = -1;
                     if (outerContext == RuntimeContextType.SCALAR) {
@@ -3171,20 +3166,8 @@ public class CompileAssignment {
                         bytecodeCompiler.lastResultReg = arrayReg;
                     }
                 } else if (leftOp.operator.equals("%") && leftOp.operand instanceof IdentifierNode) {
-                    // Hash assignment: %hash = ...
-                    String varName = "%" + ((IdentifierNode) leftOp.operand).name;
-
-                    int hashReg;
-                    if (bytecodeCompiler.hasVariable(varName)) {
-                        hashReg = bytecodeCompiler.getVariableRegister(varName);
-                    } else {
-                        hashReg = bytecodeCompiler.allocateRegister();
-                        String globalHashName = NameNormalizer.normalizeVariableName(((IdentifierNode) leftOp.operand).name, bytecodeCompiler.getCurrentPackage());
-                        int nameIdx = bytecodeCompiler.addToStringPool(globalHashName);
-                        bytecodeCompiler.emit(Opcodes.LOAD_GLOBAL_HASH);
-                        bytecodeCompiler.emitReg(hashReg);
-                        bytecodeCompiler.emit(nameIdx);
-                    }
+                    bytecodeCompiler.compileNode(leftOp, -1, RuntimeContextType.LIST);
+                    int hashReg = bytecodeCompiler.lastResultReg;
 
                     // In scalar context, count RHS elements BEFORE hash assignment
                     // (the assignment may modify the RHS if it's the same hash)
@@ -4812,7 +4795,7 @@ public class CompileAssignment {
                     bytecodeCompiler.emit(Opcodes.PUSH_ASSIGNMENT_RHS);
                     bytecodeCompiler.emitReg(rhsListReg);
                 }
-                bytecodeCompiler.compileNode(listNode, -1, RuntimeContextType.LVALUE_LIST);
+                bytecodeCompiler.compileListAssignmentTarget(listNode);
                 if (lvalueCall) {
                     bytecodeCompiler.emit(Opcodes.POP_ASSIGNMENT_RHS);
                 }

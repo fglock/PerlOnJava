@@ -61,7 +61,6 @@ public class XSLoader extends PerlModuleBase {
      * Kept in sync with the Perl-side copy in {@code lib/XSLoader.pm}.
      */
     private static final Set<String> XS_ONLY_NOT_SUPPORTED = Set.of(
-            "DB_File",
             "BerkeleyDB",
             "GDBM_File",
             "NDBM_File",
@@ -162,7 +161,7 @@ public class XSLoader extends PerlModuleBase {
         }
 
         // Bail out cleanly for pure-XS modules PerlOnJava can't back.
-        // Without this, modules like DB_File load but their XS helpers
+        // Without this, these modules load but their XS helpers
         // (constant, etc.) are undefined, leading to infinite AUTOLOAD
         // recursion (StackOverflowError) the first time the module is
         // actually used. CPAN test suites commonly probe optional backends

@@ -626,6 +626,15 @@ public class WarnDie {
         };
     }
 
+    public static void warnPipeExecFailure(String executable, String error) {
+        // Perl handles these warnings in the forked child. A failed
+        // ProcessBuilder start has no child in which to die or run a handler.
+        if (categoryDecision("exec", false, null) == CATEGORY_WARN && !hasCustomWarningHandler()) {
+            warn(new RuntimeScalar("Can't exec \"" + executable + "\": " + error),
+                    RuntimeScalarCache.scalarEmptyString);
+        }
+    }
+
     private static final int CATEGORY_SUPPRESSED = 0;
     private static final int CATEGORY_WARN = 1;
     private static final int CATEGORY_FATAL = 2;
@@ -941,8 +950,9 @@ public class WarnDie {
                 // Perl still gives __DIE__ the formatted exception value, but
                 // that value must not alias the mutable global while the
                 // handler is executing.
-                RuntimeList res = RuntimeCode.apply(sigHandler,
-                        new RuntimeArray(new RuntimeScalar(errVariable)),
+                // Invoke the handler with its own @_ frame.
+                RuntimeList res = RuntimeCode.apply(sigHandler, null,
+                        new RuntimeBase[]{new RuntimeScalar(errVariable)},
                         RuntimeContextType.SCALAR);
 
                 // Handle TAILCALL with trampoline loop (for goto &sub in __DIE__ handlers)

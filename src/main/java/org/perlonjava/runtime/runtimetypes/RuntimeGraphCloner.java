@@ -783,7 +783,7 @@ public class RuntimeGraphCloner {
         if (source.threadShared && source.type == RuntimeArray.PLAIN_ARRAY) {
             // The aggregate wrapper (including blessing) is runtime-local;
             // only its synchronized backing storage crosses by identity.
-            target.elements = source.elements;
+            target.shareElementStorageFrom(source);
         } else if (source.elements instanceof ArraySpecialVariable special) {
             // Regex capture arrays are dynamic views over the bound runtime's
             // match state. Copy the view mode, never its current elements.

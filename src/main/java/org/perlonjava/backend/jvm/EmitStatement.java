@@ -194,17 +194,20 @@ public class EmitStatement {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
             if (returnedLvalueSlot >= 0) {
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, returnedLvalueSlot);
+                ctx.mv.visitLdcInsn(idx);
                 ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/MortalList",
                         "scopeExitCleanupHash",
-                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                         false);
                 continue;
             }
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupHash",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
 
@@ -259,18 +262,21 @@ public class EmitStatement {
                 ctx.mv.visitVarInsn(Opcodes.ASTORE, returnedLvalueSlot);
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
                 ctx.mv.visitVarInsn(Opcodes.ALOAD, returnedLvalueSlot);
+                ctx.mv.visitLdcInsn(idx);
                 ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/MortalList",
                         "scopeExitCleanupArray",
-                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                         false);
                 continue;
             }
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupArray",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
         // Phase 2: Null all my variable slots to help GC collect associated objects.
@@ -368,18 +374,22 @@ public class EmitStatement {
         }
         for (int idx : cleanup.hashIndices) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupHash",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeHash;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
         for (int idx : cleanup.arrayIndices) {
             ctx.mv.visitVarInsn(Opcodes.ALOAD, idx);
+            ctx.mv.visitInsn(Opcodes.ACONST_NULL);
+            ctx.mv.visitLdcInsn(idx);
             ctx.mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                     "org/perlonjava/runtime/runtimetypes/MortalList",
                     "scopeExitCleanupArray",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;)V",
+                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeArray;Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;I)V",
                     false);
         }
 
@@ -685,8 +695,10 @@ public class EmitStatement {
         // A final if in a subroutine runs in RUNTIME context. Its ordinary
         // branches must retain that context, but a branch ending in a nested
         // bare block needs scalar context so the nested block produces the
-        // enclosing subroutine's return value.
+        // enclosing subroutine's return value. Map/grep callbacks retain the
+        // context chosen by their operator even through nested bare blocks.
         if (emitterVisitor.ctx.contextType == RuntimeContextType.RUNTIME
+                && !emitterVisitor.ctx.javaClassInfo.isMapGrepBlock
                 && isNestedBareBlock(branch)) {
             return emitterVisitor.with(RuntimeContextType.SCALAR);
         }

@@ -121,6 +121,10 @@ public class ScalarUtil extends PerlModuleBase {
             throw new IllegalStateException("Bad number of arguments for refaddr() method");
         }
         RuntimeScalar scalar = magicallyDeref(args.get(0));
+        // Bare typeglobs are values. An IO slot can use the same tag for a reference.
+        if (scalar.type == GLOB && !(scalar.value instanceof RuntimeIO)) {
+            return new RuntimeScalar().getList();
+        }
         if (scalar.value instanceof RuntimeBase referent) {
             BObjectRegistry.register(referent);
         }
@@ -184,7 +188,7 @@ public class ScalarUtil extends PerlModuleBase {
                     yield switch (inner.type) {
                         case VSTRING -> "VSTRING";
                         case REGEX -> "REF";
-                        case ARRAYREFERENCE, HASHREFERENCE, CODE, GLOBREFERENCE, REFERENCE -> "REF";
+                        case ARRAYREFERENCE, HASHREFERENCE, CODE, GLOBREFERENCE, REFERENCE, FORMAT -> "REF";
                         case GLOB -> "GLOB";
                         default -> "SCALAR";
                     };

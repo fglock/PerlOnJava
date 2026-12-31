@@ -135,9 +135,14 @@ public class IOPoll extends PerlModuleBase {
 
                     int ops = 0;
                     if ((events & (POLLIN | POLLPRI)) != 0) {
-                        ops |= (ch instanceof ServerSocketChannel)
-                                ? SelectionKey.OP_ACCEPT
-                                : SelectionKey.OP_READ;
+                        if (socketIO.hasBufferedTlsRead()) {
+                            revents[i] |= POLLIN;
+                            readyCount++;
+                        } else {
+                            ops |= (ch instanceof ServerSocketChannel)
+                                    ? SelectionKey.OP_ACCEPT
+                                    : SelectionKey.OP_READ;
+                        }
                     }
                     if ((events & POLLOUT) != 0) {
                         if (ch instanceof SocketChannel sc && sc.isConnectionPending()) {

@@ -575,11 +575,9 @@ public class EmitVariable {
                     if (sigil.equals("$")) {
                         allowIfAlreadyExists = GlobalVariable.existsGlobalVariable(normalizedName);
                     } else if (sigil.equals("@")) {
-                        allowIfAlreadyExists = GlobalVariable.existsGlobalArray(normalizedName)
-                                || GlobalVariable.isDeclaredGlobalArray(normalizedName);
+                        allowIfAlreadyExists = GlobalVariable.isAccessibleGlobalArrayUnderStrictVars(normalizedName);
                     } else if (sigil.equals("%") && !normalizedName.endsWith("::")) {
-                        allowIfAlreadyExists = GlobalVariable.existsGlobalHash(normalizedName)
-                                || GlobalVariable.isDeclaredGlobalHash(normalizedName);
+                        allowIfAlreadyExists = GlobalVariable.isAccessibleGlobalHashUnderStrictVars(normalizedName);
                     }
 
                     // Single-letter scalars ($A-$Z) bypass strict only if explicitly declared
@@ -1859,7 +1857,12 @@ public class EmitVariable {
                             "pushAssignmentRhs",
                             "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)V", false);
                 }
-                node.left.accept(emitterVisitor.with(lhsContext));   // emit the variable
+                EmitterVisitor lhsVisitor = emitterVisitor.with(lhsContext);
+                if (isLocalAssignment && nodeLeft != null && nodeLeft.operator.equals("*")) {
+                    EmitOperatorLocal.handleLocal(lhsVisitor, (OperatorNode) node.left, rhsSlot);
+                } else {
+                    node.left.accept(lhsVisitor);
+                }
                 if (lvalueCall) {
                     mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                             "org/perlonjava/runtime/runtimetypes/RuntimeCode",
@@ -3481,11 +3484,15 @@ public class EmitVariable {
                             Node codeRef = new OperatorNode("__SUB__", null, node.tokenIndex);
                             codeRef.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
                             ctx.mv.visitLdcInsn(var);
+                            boolean freshAggregate = beginId == null && !sigil.equals("$");
+                            if (freshAggregate) ctx.mv.visitLdcInsn(varIndex);
                             ctx.mv.visitMethodInsn(
                                     Opcodes.INVOKESTATIC,
                                     "org/perlonjava/runtime/runtimetypes/RuntimeCode",
-                                    "resolveLexicalAlias",
-                                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                                    freshAggregate ? "resolveFreshAggregateLexicalAlias" : "resolveLexicalAlias",
+                                    freshAggregate
+                                            ? "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;"
+                                            : "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
                                     false);
                             ctx.mv.visitTypeInsn(Opcodes.CHECKCAST, className);
                         }
