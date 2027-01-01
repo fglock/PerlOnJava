@@ -1,7 +1,10 @@
 package org.perlonjava.runtime.perlmodule;
 
 import com.ibm.icu.lang.UCharacter;
+import com.ibm.icu.lang.UCharacterCategory;
 import com.ibm.icu.lang.UProperty;
+import com.ibm.icu.lang.UScript;
+import com.ibm.icu.text.Normalizer2;
 import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeArray;
@@ -45,6 +48,7 @@ public class UnicodeUCD extends PerlModuleBase {
         try {
             unicodeUCD.registerMethod("prop_invmap", null);
             unicodeUCD.registerMethod("prop_invlist", null);
+            unicodeUCD.registerMethod("charinfo", null);
             unicodeUCD.registerMethod("casefold", null);
             unicodeUCD.registerMethod("all_casefolds", null);
             unicodeUCD.registerMethod("UnicodeVersion", null);
@@ -486,6 +490,165 @@ public class UnicodeUCD extends PerlModuleBase {
             sb.append(String.format("%04X", codePoints[i]));
         }
         return sb.toString();
+    }
+
+    /**
+     * Get Unicode character database information for a code point.
+     *
+     * @param args Code point (integer, decimal string, "0x...", "U+...", or hex string)
+     * @param ctx  Context
+     * @return RuntimeList containing hash reference or undef
+     */
+    public static RuntimeList charinfo(RuntimeArray args, int ctx) {
+        if (args.isEmpty()) {
+            return new RuntimeList(RuntimeScalarCache.scalarUndef);
+        }
+        int cp = parseCodePoint("charinfo", args.get(0));
+        if (cp < 0 || cp > 0x10FFFF || !UCharacter.isDefined(cp)) {
+            return new RuntimeList(RuntimeScalarCache.scalarUndef);
+        }
+
+        int catType = UCharacter.getType(cp);
+        String category = getCategoryName(catType);
+        String name = UCharacter.getName(cp);
+        if (name == null) {
+            name = (catType == UCharacterCategory.CONTROL) ? "<control>" : "";
+        }
+
+        String bidi = UCharacter.getPropertyValueName(
+                UProperty.BIDI_CLASS,
+                UCharacter.getDirection(cp),
+                UProperty.NameChoice.SHORT);
+        if (bidi == null) {
+            bidi = "";
+        }
+
+        int combining = UCharacter.getCombiningClass(cp);
+        String decomposition = getDecompositionString(cp);
+
+        String decimal = "";
+        String digit = "";
+        String numeric = "";
+        int numType = UCharacter.getIntPropertyValue(cp, UProperty.NUMERIC_TYPE);
+        if (numType == UCharacter.NumericType.DECIMAL) {
+            int val = UCharacter.getNumericValue(cp);
+            String s = String.valueOf(val);
+            decimal = s;
+            digit = s;
+            numeric = s;
+        } else if (numType == UCharacter.NumericType.DIGIT) {
+            int val = UCharacter.getNumericValue(cp);
+            String s = String.valueOf(val);
+            digit = s;
+            numeric = s;
+        } else if (numType == UCharacter.NumericType.NUMERIC) {
+            double nv = UCharacter.getUnicodeNumericValue(cp);
+            if (nv != UCharacter.NO_NUMERIC_VALUE) {
+                numeric = formatNumericValue(nv);
+            }
+        }
+
+        String mirrored = UCharacter.isMirrored(cp) ? "Y" : "N";
+        String unicode10 = UCharacter.getName1_0(cp);
+        if (unicode10 == null) {
+            unicode10 = "";
+        }
+        String comment = UCharacter.getISOComment(cp);
+        if (comment == null) {
+            comment = "";
+        }
+
+        int up = UCharacter.toUpperCase(cp);
+        String upper = (up != cp) ? String.format("%04X", up) : "";
+        int lo = UCharacter.toLowerCase(cp);
+        String lower = (lo != cp) ? String.format("%04X", lo) : "";
+        int ti = UCharacter.toTitleCase(cp);
+        String title = (ti != cp) ? String.format("%04X", ti) : "";
+
+        String block = UCharacter.getPropertyValueName(
+                UProperty.BLOCK,
+                UCharacter.getIntPropertyValue(cp, UProperty.BLOCK),
+                UProperty.NameChoice.LONG);
+        block = (block == null) ? "" : block.replace('_', ' ');
+        String script = UScript.getName(UScript.getScript(cp));
+        if (script == null) {
+            script = "";
+        }
+
+        RuntimeHash info = new RuntimeHash();
+        info.put("code", new RuntimeScalar(String.format("%04X", cp)));
+        info.put("name", new RuntimeScalar(name));
+        info.put("category", new RuntimeScalar(category));
+        info.put("combining", new RuntimeScalar(combining));
+        info.put("bidi", new RuntimeScalar(bidi));
+        info.put("decomposition", new RuntimeScalar(decomposition));
+        info.put("decimal", decimal.isEmpty() ? new RuntimeScalar("") : new RuntimeScalar(Integer.parseInt(decimal)));
+        info.put("digit", digit.isEmpty() ? new RuntimeScalar("") : new RuntimeScalar(Integer.parseInt(digit)));
+        info.put("numeric", numeric.isEmpty() ? new RuntimeScalar("") :
+                (numeric.matches("^-?\\d+$") ? new RuntimeScalar(Long.parseLong(numeric)) : new RuntimeScalar(numeric)));
+        info.put("mirrored", new RuntimeScalar(mirrored));
+        info.put("unicode10", new RuntimeScalar(unicode10));
+        info.put("comment", new RuntimeScalar(comment));
+        info.put("upper", new RuntimeScalar(upper));
+        info.put("lower", new RuntimeScalar(lower));
+        info.put("title", new RuntimeScalar(title));
+        info.put("block", new RuntimeScalar(block));
+        info.put("script", new RuntimeScalar(script));
+
+        return new RuntimeList(info.createReference());
+    }
+
+    private static String getDecompositionString(int cp) {
+        int dt = UCharacter.getIntPropertyValue(cp, UProperty.DECOMPOSITION_TYPE);
+        if (dt == UCharacter.DecompositionType.NONE) {
+            return "";
+        }
+        String decomp = (dt == UCharacter.DecompositionType.CANONICAL)
+                ? Normalizer2.getNFDInstance().getDecomposition(cp)
+                : Normalizer2.getNFKDInstance().getDecomposition(cp);
+        if (decomp == null || decomp.isEmpty()) {
+            return "";
+        }
+        String tag = getDecompositionTag(dt);
+        String hex = formatCodePoints(decomp.codePoints().toArray());
+        return tag.isEmpty() ? hex : tag + " " + hex;
+    }
+
+    private static String getDecompositionTag(int dt) {
+        return switch (dt) {
+            case UCharacter.DecompositionType.CANONICAL -> "";
+            case UCharacter.DecompositionType.COMPAT -> "<compat>";
+            case UCharacter.DecompositionType.CIRCLE -> "<circle>";
+            case UCharacter.DecompositionType.FINAL -> "<final>";
+            case UCharacter.DecompositionType.FONT -> "<font>";
+            case UCharacter.DecompositionType.FRACTION -> "<fraction>";
+            case UCharacter.DecompositionType.INITIAL -> "<initial>";
+            case UCharacter.DecompositionType.ISOLATED -> "<isolated>";
+            case UCharacter.DecompositionType.MEDIAL -> "<medial>";
+            case UCharacter.DecompositionType.NARROW -> "<narrow>";
+            case UCharacter.DecompositionType.NOBREAK -> "<noBreak>";
+            case UCharacter.DecompositionType.SMALL -> "<small>";
+            case UCharacter.DecompositionType.SQUARE -> "<square>";
+            case UCharacter.DecompositionType.SUB -> "<sub>";
+            case UCharacter.DecompositionType.SUPER -> "<super>";
+            case UCharacter.DecompositionType.VERTICAL -> "<vertical>";
+            case UCharacter.DecompositionType.WIDE -> "<wide>";
+            default -> "";
+        };
+    }
+
+    private static String formatNumericValue(double nv) {
+        if (nv == Math.rint(nv) && Math.abs(nv) <= Long.MAX_VALUE) {
+            return String.valueOf((long) nv);
+        }
+        for (int denom = 2; denom <= 10000; denom++) {
+            double num = nv * denom;
+            long rounded = Math.round(num);
+            if (Math.abs(num - rounded) < 1e-9) {
+                return rounded + "/" + denom;
+            }
+        }
+        return String.valueOf(nv);
     }
 
     /**
