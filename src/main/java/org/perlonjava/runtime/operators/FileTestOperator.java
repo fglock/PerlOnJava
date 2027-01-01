@@ -222,8 +222,12 @@ public class FileTestOperator {
             }
         }
 
-        // If lastBasicAttr is null (e.g., after testing a JAR path), fall back to re-testing
+        // If lastBasicAttr is null (e.g., after testing a JAR path or StandardIO),
+        // evaluate from cached native stat fields if available, otherwise re-test.
         if (state.lastBasicAttr == null) {
+            if (state.lastNativeStatFields != null) {
+                return fileTestFromNativeStat(operator, state.lastNativeStatFields);
+            }
             return fileTest(operator, state.lastFileHandle);
         }
 
@@ -559,15 +563,31 @@ public class FileTestOperator {
                     return fileTest(operator, new RuntimeScalar(dirPath.toString()));
                 }
             }
-            // Fallback for non-file handles (pipes, sockets, etc.)
-            if ((operator.equals("-T") || operator.equals("-B"))
-                    && fh.ioHandle instanceof StandardIO) {
-                // Standard streams have no filesystem path, but Perl still
-                // records a successful stat-like operation for `_`.  Do not
-                // extend this to scalar-backed handles: those report EBADF.
-                updateLastStat(fileHandle, true, 0);
+            // StandardIO handles (STDIN, STDOUT, STDERR, or dups thereof)
+            if (innerHandle instanceof StandardIO sio) {
+                Stat.NativeStatFields nf = Stat.fstatNative(sio.fileno().getInt());
+                if (operator.equals("-T") || operator.equals("-B")) {
+                    // Standard streams have no filesystem path, but Perl still
+                    // records a successful stat-like operation for `_`.  Do not
+                    // extend this to scalar-backed handles: those report EBADF.
+                    updateLastStat(fileHandle, true, 0);
+                    state().lastNativeStatFields = nf;
+                    getGlobalVariable("main::!").set(0);
+                    return scalarFalse;
+                }
+                if (nf == null) {
+                    getGlobalVariable("main::!").set(9);
+                    updateLastStat(fileHandle, false, 9);
+                    return scalarUndef;
+                }
                 getGlobalVariable("main::!").set(0);
-                return scalarFalse;
+                updateLastStat(fileHandle, true, 0, false);
+                State state = state();
+                state.lastBasicAttr = null;
+                state.lastPosixAttr = null;
+                state.lastNativeStatFields = nf;
+                state.lastFileTestOperator = operator;
+                return fileTestFromNativeStat(operator, nf);
             }
             getGlobalVariable("main::!").set(9);
             updateLastStat(fileHandle, false, 9);
@@ -1169,5 +1189,67 @@ public class FileTestOperator {
 
         double daysDifference = (currentTime - fileTime) / (1000.0 * 60 * 60 * 24);
         return new RuntimeScalar(daysDifference);
+    }
+
+    private static RuntimeScalar fileTestFromNativeStat(String operator, Stat.NativeStatFields nf) {
+        long mode = nf.mode();
+        long uid = nf.uid();
+        long gid = nf.gid();
+        getGlobalVariable("main::!").set(0);
+        return switch (operator) {
+            case "-e" -> scalarTrue;
+            case "-r" -> getScalarBoolean(checkNativePermission(mode, uid, gid, false, 0400, 0040, 0004));
+            case "-w" -> getScalarBoolean(checkNativePermission(mode, uid, gid, false, 0200, 0020, 0002));
+            case "-x" -> getScalarBoolean(checkNativePermission(mode, uid, gid, false, 0100, 0010, 0001));
+            case "-R" -> getScalarBoolean(checkNativePermission(mode, uid, gid, true, 0400, 0040, 0004));
+            case "-W" -> getScalarBoolean(checkNativePermission(mode, uid, gid, true, 0200, 0020, 0002));
+            case "-X" -> getScalarBoolean(checkNativePermission(mode, uid, gid, true, 0100, 0010, 0001));
+            case "-o" -> getScalarBoolean(uid == FFMPosix.get().geteuid());
+            case "-O" -> getScalarBoolean(uid == FFMPosix.get().getuid());
+            case "-z" -> getScalarBoolean(nf.size() == 0);
+            case "-s" -> nf.size() > 0 ? new RuntimeScalar(nf.size()) : RuntimeScalarCache.scalarZero;
+            case "-f" -> getScalarBoolean((mode & 0170000) == 0100000);
+            case "-d" -> getScalarBoolean((mode & 0170000) == 0040000);
+            case "-l" -> getScalarBoolean((mode & 0170000) == 0120000);
+            case "-p" -> getScalarBoolean((mode & 0170000) == 0010000);
+            case "-S" -> getScalarBoolean((mode & 0170000) == 0140000);
+            case "-b" -> getScalarBoolean((mode & 0170000) == 0060000);
+            case "-c" -> getScalarBoolean((mode & 0170000) == 0020000);
+            case "-u" -> getScalarBoolean((mode & 04000) != 0);
+            case "-g" -> getScalarBoolean((mode & 02000) != 0);
+            case "-k" -> getScalarBoolean((mode & 01000) != 0);
+            case "-M" -> {
+                long baseTime = getGlobalVariable("main::" + Character.toString('T' - 'A' + 1)).getLong();
+                yield new RuntimeScalar((baseTime - nf.mtime()) / 86400.0);
+            }
+            case "-A" -> {
+                long baseTime = getGlobalVariable("main::" + Character.toString('T' - 'A' + 1)).getLong();
+                yield new RuntimeScalar((baseTime - nf.atime()) / 86400.0);
+            }
+            case "-C" -> {
+                long baseTime = getGlobalVariable("main::" + Character.toString('T' - 'A' + 1)).getLong();
+                yield new RuntimeScalar((baseTime - nf.ctime()) / 86400.0);
+            }
+            case "-T", "-B" -> scalarFalse;
+            default -> scalarUndef;
+        };
+    }
+
+    private static boolean checkNativePermission(
+            long mode, long uid, long gid, boolean useRealIds,
+            int ownerMask, int groupMask, int otherMask) {
+        long checkUid = useRealIds ? FFMPosix.get().getuid() : FFMPosix.get().geteuid();
+        long checkGid = useRealIds ? FFMPosix.get().getgid() : FFMPosix.get().getegid();
+        if (checkUid == 0) {
+            // Root can read/write any file, and execute if any x bit is set
+            return ownerMask != 0100 || (mode & 0111) != 0;
+        }
+        if (checkUid == uid) {
+            return (mode & ownerMask) != 0;
+        }
+        if (checkGid == gid) {
+            return (mode & groupMask) != 0;
+        }
+        return (mode & otherMask) != 0;
     }
 }
