@@ -632,6 +632,17 @@ public class SystemOperator {
         // child's (possibly deliberately cleaned) PATH and environment.
         if (isCurrentJperlExecutable(commandArgs.getFirst(), currentDirectory)) {
             List<String> direct = new ArrayList<>(ForkOpenState.currentJavaCommand());
+            if (isMacOs()) {
+                // On macOS, CoreFoundation injects __CF_USER_TEXT_ENCODING into
+                // environ during JVM startup if absent. Record whether the parent
+                // %ENV actually contains it so the child only strips synthetic entries.
+                direct.removeIf(arg -> arg.startsWith("-Dperlonjava.stripCfUserTextEncoding"));
+                if (!hasDefinedPerlEnvValue("__CF_USER_TEXT_ENCODING")) {
+                    int cpIndex = direct.indexOf("-cp");
+                    if (cpIndex < 0) cpIndex = direct.size() - 1;
+                    direct.add(cpIndex, "-Dperlonjava.stripCfUserTextEncoding=true");
+                }
+            }
             direct.addAll(commandArgs.subList(1, commandArgs.size()));
             return direct;
         }
@@ -945,6 +956,20 @@ public class SystemOperator {
             // Fall back to the JVM environment below.
         }
         return System.getenv(key);
+    }
+
+    private static boolean hasDefinedPerlEnvValue(String key) {
+        try {
+            RuntimeHash envHash = GlobalVariable.getGlobalHash("main::ENV");
+            RuntimeScalar value = envHash.get(key);
+            return value != null && value.defined().getBoolean();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static boolean isMacOs() {
+        return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac");
     }
 
     /**

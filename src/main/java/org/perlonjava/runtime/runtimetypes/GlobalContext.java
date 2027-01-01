@@ -283,7 +283,13 @@ public class GlobalContext {
         RuntimeHash environmentHash = GlobalVariable.getGlobalHash("main::ENV");
         environmentHash.isEnvironmentHash = true;
         Map<String, RuntimeScalar> env = environmentHash.elements;
+        boolean stripCfUserTextEncoding =
+                System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac")
+                        && Boolean.getBoolean("perlonjava.stripCfUserTextEncoding");
         System.getenv().forEach((k, v) -> {
+            if (stripCfUserTextEncoding && "__CF_USER_TEXT_ENCODING".equals(k)) {
+                return;
+            }
             RuntimeScalar envValue = new RuntimeScalar(v);
             envValue.tainted = compilerOptions.taintMode || compilerOptions.taintWarnings;
             env.put(k, envValue);
