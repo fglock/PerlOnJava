@@ -11374,6 +11374,25 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
      * @param currentSub The __SUB__ reference from the calling subroutine (may be null)
      */
     public static RuntimeList callerWithSub(RuntimeList args, int ctx, RuntimeScalar currentSub) {
+        ExecutionRuntimeState callerState = PerlRuntime.current().executionState();
+        RuntimeCode hiddenCoreCaller = null;
+        if (!callerState.activeCodeStack.isEmpty()) {
+            RuntimeCode top = callerState.activeCodeStack.peekFirst();
+            if (top != null && "CORE".equals(top.packageName) && "caller".equals(top.subName)) {
+                hiddenCoreCaller = top;
+                callerState.nativeFramesHiddenFromCaller.push(top);
+            }
+        }
+        try {
+            return callerWithSubImpl(args, ctx, currentSub);
+        } finally {
+            if (hiddenCoreCaller != null) {
+                callerState.nativeFramesHiddenFromCaller.pop();
+            }
+        }
+    }
+
+    private static RuntimeList callerWithSubImpl(RuntimeList args, int ctx, RuntimeScalar currentSub) {
         RuntimeList res = new RuntimeList();
         boolean scalarContext = ctx == RuntimeContextType.SCALAR
                 || ctx == RuntimeContextType.OBJECT;

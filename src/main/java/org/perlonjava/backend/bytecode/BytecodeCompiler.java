@@ -8452,7 +8452,7 @@ public class BytecodeCompiler implements Visitor {
             System.out.println(Disassemble.disassemble(subCode));
         }
 
-        if (canCompileToJvm) {
+        if (canCompileToJvm && (subCode.gotoLabelPcs == null || subCode.gotoLabelPcs.isEmpty())) {
             final ErrorMessageUtil evalErrorUtil = this.errorUtil;
             final org.perlonjava.app.cli.CompilerOptions jvmCompilerOptions = this.emitterContext.compilerOptions.clone();
             final Class<?>[] paramTypes = new Class<?>[closureVarNames.size()];
@@ -8492,6 +8492,7 @@ public class BytecodeCompiler implements Visitor {
                                         new RuntimeArray()
                                 );
                                 newCtx.isAnonymousSubroutine = isAnonSubForJvm;
+                                newCtx.sourceLexicalSlotMap = new HashMap<>();
                                 RuntimeCode runtimeCode = EmitterMethodCreator.createRuntimeCode(
                                         newCtx, compilationBlock, false);
                                 if (runtimeCode instanceof CompiledCode compiledCode) {
