@@ -11,11 +11,15 @@ sub TIEARRAY {
     my ($class, $target, %options) = @_;
     my $fh = _is_filehandle($target) ? $target : undef;
     my $self = bless {
-        filename => $fh ? undef : $target,
-        fh       => $fh,
-        recsep   => exists $options{recsep} ? $options{recsep} : $/,
-        records  => [],
-        trailing => 0,
+        filename  => $fh ? undef : $target,
+        fh        => $fh,
+        lock_fh   => undef,
+        recsep    => exists $options{recsep} ? $options{recsep} : $/,
+        autochomp => exists $options{autochomp} ? ($options{autochomp} ? 1 : 0) : 1,
+        autodefer => exists $options{autodefer} ? ($options{autodefer} ? 1 : 0) : 1,
+        deferred  => 0,
+        records   => [],
+        trailing  => 0,
     }, $class;
     $self->_load;
     return $self;
@@ -70,7 +74,8 @@ sub _load_content {
 }
 
 sub _flush {
-    my ($self) = @_;
+    my ($self, $force) = @_;
+    return if $self->{deferred} && !$force;
     if (my $fh = $self->{fh}) {
         seek($fh, 0, 0) or return;
         my $sep = defined $self->{recsep} ? $self->{recsep} : "\n";
@@ -100,10 +105,28 @@ sub STORESIZE {
     $self->_flush;
 }
 
-sub FETCH { $_[0]{records}[ $_[1] ] }
+sub FETCH {
+    my ($self, $index) = @_;
+    return undef unless defined $index;
+    my $records = $self->{records};
+    $index += @$records if $index < 0;
+    return undef if $index < 0 || $index >= @$records;
+    my $val = $records->[$index];
+    return $val if $self->{autochomp};
+    my $sep = defined $self->{recsep} ? $self->{recsep} : "\n";
+    return $val if $index == $#$records && !$self->{trailing};
+    return $val . $sep;
+}
 
 sub STORE {
     my ($self, $index, $value) = @_;
+    my $sep = defined $self->{recsep} ? $self->{recsep} : "\n";
+    if (!$self->{autochomp} && defined $value && length($sep)
+        && length($value) >= length($sep)
+        && substr($value, -length($sep)) eq $sep) {
+        $value = substr($value, 0, length($value) - length($sep));
+        $self->{trailing} = 1 if $index >= $#{$self->{records}};
+    }
     $self->{records}[$index] = $value;
     $self->_flush;
 }
@@ -171,7 +194,90 @@ sub DELETE {
     return $value;
 }
 
-sub UNTIE { $_[0]->_flush }
-sub DESTROY { $_[0]->_flush }
+sub UNTIE {
+    my ($self) = @_;
+    $self->{deferred} = 0;
+    $self->_flush(1);
+    if (my $lfh = delete $self->{lock_fh}) {
+        close $lfh;
+    }
+}
+
+sub DESTROY {
+    my ($self) = @_;
+    $self->{deferred} = 0;
+    $self->_flush(1);
+    if (my $lfh = delete $self->{lock_fh}) {
+        close $lfh;
+    }
+}
+
+sub flock {
+    my ($self, $op) = @_;
+    my $fh = $self->{fh} || $self->{lock_fh};
+    if (!$fh && defined $self->{filename}) {
+        my $mode = -e $self->{filename} ? '+<' : '>';
+        open $fh, $mode, $self->{filename} or return;
+        $self->{lock_fh} = $fh;
+    }
+    return unless $fh;
+    return CORE::flock($fh, $op);
+}
+
+sub autochomp {
+    my $self = shift;
+    my $old = $self->{autochomp};
+    if (@_) {
+        $self->{autochomp} = $_[0] ? 1 : 0;
+    }
+    return $old;
+}
+
+sub autodefer {
+    my $self = shift;
+    my $old = $self->{autodefer};
+    if (@_) {
+        $self->{autodefer} = $_[0] ? 1 : 0;
+    }
+    return $old;
+}
+
+sub defer {
+    my ($self) = @_;
+    $self->{deferred} = 1;
+    return 1;
+}
+
+sub flush {
+    my ($self) = @_;
+    $self->{deferred} = 0;
+    $self->_flush(1);
+    return 1;
+}
+
+sub discard {
+    my ($self) = @_;
+    $self->{deferred} = 0;
+    $self->_load;
+    return 1;
+}
+
+sub offset {
+    my ($self, $n) = @_;
+    return undef unless defined $n;
+    my $records = $self->{records};
+    return undef if $n < 0 || $n > @$records;
+    my $sep = defined $self->{recsep} ? $self->{recsep} : "\n";
+    my $sep_len = length($sep);
+    my $off = 0;
+    for (my $i = 0; $i < $n; $i++) {
+        $off += length($records->[$i] // '') + $sep_len;
+    }
+    return $off;
+}
+
+sub discard_offsets {
+    return [];
+}
 
 1;
