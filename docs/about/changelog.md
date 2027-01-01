@@ -6,6 +6,9 @@ priorities and future plans.
 
 ## Work in progress
 
+- Support `stat()` and file test operators (`-e`, `-r`, `-w`, `-x`, `-s`, `-z`,
+  etc.) on `StandardIO` handles (`STDIN`, `STDOUT`, `STDERR`, and duplicates)
+  (#2671).
 - Bundle core `sigtrap` pragma and `meta_notation.pm`, implement
   `Unicode::UCD::charinfo`, support blessed coderefs in
   `Class::MOP::get_code_info` and `B::CV::_introspect`, add `flock` and
