@@ -61,7 +61,13 @@ public class EmitForeach {
                     && assignment.operator.equals("=")
                     && LValueVisitor.getContext(assignment.left) == RuntimeContextType.SCALAR) {
                 assignment.accept(emitterVisitor.with(RuntimeContextType.VOID));
-                assignment.left.accept(emitterVisitor.with(RuntimeContextType.LVALUE));
+                Node lvalueTarget = assignment.left;
+                if (lvalueTarget instanceof OperatorNode decl
+                        && (decl.operator.equals("my") || decl.operator.equals("our") || decl.operator.equals("state"))
+                        && decl.operand != null) {
+                    lvalueTarget = decl.operand;
+                }
+                lvalueTarget.accept(emitterVisitor.with(RuntimeContextType.LVALUE));
             } else if (isIndexValueArraySliceLvalueSub(source)) {
                 source.accept(emitterVisitor.with(RuntimeContextType.LVALUE_LIST));
             } else {
