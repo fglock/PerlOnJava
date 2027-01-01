@@ -6,6 +6,10 @@ priorities and future plans.
 
 ## Work in progress
 
+- Preserve `eval`-compiled anonymous subroutine package in `caller()` during
+  nested `eval`/`require`, honor explicit `package main;` inside `eval`
+  `require`, and allow returning `pos()` from `:lvalue` subroutines (#2611,
+  #2620, #2662, #2663).
 - Fix `->method(...)` and `->$var(...)` argument parsing leaking
   `parsingForLoopVariable` state, and ignore prototype characters after slurpy
   `@` or `%` slots (#2660, #2661, #2681).
