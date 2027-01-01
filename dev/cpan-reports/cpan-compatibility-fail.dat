@@ -1,15 +1,16 @@
 ADAMK::Release	FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2026-12-01		
-AI::Nerl	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-18		
 AI::NeuralNet::FastSOM	FAIL	27	8	19/27 subtests failed; 11/13 test programs failed	2026-12-05		
 AI::ParticleSwarmOptimization::MCE	FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-12-14		
 AI::Pathfinding::OptimizeMultiple	FAIL	9	5	4/9 subtests failed; 3/4 test programs failed	2026-12-09		
 AIIA::GMT	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-12		
 API::BigBlueButton	FAIL	5		XS unsupported	2026-12-24		
+APP::REST::ParallelMyUA	FAIL	1		1 subtests failed in test files	2027-01-01		
 APR::HTTP::Headers::Compat	FAIL	7	4	3/7 subtests failed; 5/6 test programs failed	2026-12-07		
 ASNMTAP::Asnmtap	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-11-20		
 AVLTree	FAIL	1		1 subtests failed in test files	2026-12-15		
 AWS::IP	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 227s)	2026-12-08		
 A_Third_Package	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 231s)	2026-12-13		
+Affix	FAIL			Configure failed	2027-01-01		
 Agni	FAIL			Make failed	2026-12-08		
 Aion	FAIL	44			2026-11-18		
 Aion::Enum	FAIL				2026-12-02		
@@ -24,41 +25,42 @@ Algorithm::HITS	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-14
 Algorithm::Heapify::XS	FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-05		
 Algorithm::LUHN_XS	FAIL			XS unsupported	2026-12-23		
 Algorithm::Line::Lerp	FAIL				2026-12-10		
-Algorithm::Odometer::Gray	FAIL	16		2 subtests failed in test files	2026-11-17		
 Algorithm::QuadTree::XS	FAIL	16	15	XS unsupported	2026-12-24		
-Algorithm::RandomPointGenerator	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-17		
 Algorithm::Simplex	FAIL	12	10	2/12 subtests failed; 3/5 test programs failed	2026-12-12		
+Algorithm::StringHash::FromCSharp35::XS	FAIL	1	0	XS unsupported	2026-12-31		
 Algorithm::ToNumberMunger	FAIL	825	824	XS unsupported	2026-12-23		
 Alien::ActiveMQ	FAIL	7	1	6/7 subtests failed; 4/5 test programs failed	2026-12-08		
 Alien::Alien	FAIL			Make failed	2026-12-12		
 Alien::Base	FAIL	421	412	9/421 subtests failed; 6/87 test programs failed	2026-12-04		
-Alien::Boost::ProgramOptions	FAIL			Make failed	2026-11-20		
+Alien::Boost::ProgramOptions	FAIL			XS unsupported	2027-01-01		
 Alien::Build::MB	FAIL	4	1	3/4 subtests failed; 1/2 test programs failed	2026-12-13		
 Alien::Build::Plugin::Fetch::HostAllowList	FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-11-19		
 Alien::FFCall	FAIL			No parseable output	2026-12-05		
 Alien::FFI	FAIL			Make failed	2026-12-07		
 Alien::FreeImage	FAIL			No parseable output	2026-12-10		
 Alien::GMP	FAIL			Make failed	2026-12-15		
+Alien::LMDB	FAIL			Build failed	2027-01-01		
 Alien::LZ4	FAIL			Make failed	2026-12-14		
 Alien::Libevent	FAIL			TIMEOUT (runtime >600s; last output 3s ago)	2026-12-10		
 Alien::OpenCV	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-12		
 Alien::OpenSSL::Static	FAIL			No parseable output	2026-12-25		
 Alien::OpenVcdiff	FAIL			No parseable output	2026-12-13		
-Alien::Plotly::Kaleido	FAIL			Make failed	2026-11-17		
 Alien::SeqAlignment::edlib	FAIL			Make failed	2026-12-04		
-Alien::Sodium	FAIL			Make failed	2026-12-24		
+Alien::Sodium	FAIL			Make failed	2026-12-31		
 Alien::TALib	FAIL			Configure failed	2026-12-07		
 Alien::Taco	FAIL	69		1/8 test programs failed; 0/69 subtests failed	2026-11-30		
 Alien::Xmake	FAIL			No parseable output	2026-12-23		
-Alien::cmark	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-18		
 Alien::ffmpeg	FAIL			No parseable output	2026-12-02		
 Alien::ghostunnel	FAIL			Make failed	2026-12-04		
 Alien::hiredis	FAIL			Make failed	2026-12-24		
-Alien::libsdl2	FAIL			Make failed	2026-12-01		
+Alien::libsdl2	FAIL			XS unsupported	2026-12-31		
 Alien::libt2t	FAIL	2		4/6 test programs failed; 0/2 subtests failed	2026-12-13		
+Alien::libtickit	FAIL			Build failed	2026-12-31		
 Alien::raylib5	FAIL			Make failed	2026-12-05		
 Alien::wasmtime	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-06		
+Alien::wxWidgets	FAIL			Build failed	2027-01-01		
 Alien::zlib	FAIL			Make failed	2026-12-05		
+Alien::zstd	FAIL			Make failed	2026-12-30		
 Alt::Acme::Math::XS::CPP	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-11		
 Alt::Alien::ZMQ::Alien::ZMQ::latest	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 156s)	2026-12-14		
 Alt::Devel::CallParser::ButWorking	FAIL	22		6/16 test programs failed; 0/22 subtests failed	2026-12-04		
@@ -67,34 +69,28 @@ Alzabo	FAIL			Configure failed	2026-12-08
 Amazon::Credentials	FAIL	161	160	1/161 subtests failed; 1/27 test programs failed	2026-12-10		
 Amazon::S3::Thin::ResponseParser	FAIL	8		5 subtests failed in test files	2026-12-08		
 Amazon::SES	FAIL			1/3 test programs failed; 0/0 subtests failed	2026-12-07		
-AmberDB::String	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 223s)	2026-12-08		
+AmberDB::String	FAIL	432	308	124/432 subtests failed; 29/47 test programs failed	2026-12-30		
 Amon2::Plugin::Web::FormValidator::Simple	FAIL	11	3	8/11 subtests failed; 1/2 test programs failed	2026-12-07		
 Analizo	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-14		
 Ansible::Util	FAIL	1	0	1/1 subtests failed; 6/7 test programs failed	2026-12-10		
-AnyEvent::AIO	FAIL			Configure failed	2026-12-10		
-AnyEvent::ForkManager	FAIL	1		146 subtests failed in test files	2026-11-17		
+AnyEvent::AIO	FAIL			Configure failed	2027-01-01		
 AnyEvent::HTTP::Message	FAIL	99	98	1/99 subtests failed; 1/5 test programs failed	2026-12-03		
 AnyEvent::HTTP::ScopedClient	FAIL	3	1	2/3 subtests failed; 1/2 test programs failed	2026-12-09		
-AnyEvent::HTTP::Socks	FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-24		
+AnyEvent::HTTP::Socks	FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-31		
 AnyEvent::Impl::Event::CondVar	FAIL	4	2	2/4 subtests failed; 2/2 test programs failed	2026-12-13		
 AnyEvent::MySQL	FAIL	1		1 subtests failed in test files	2026-11-20		
-AnyEvent::ProcessPool::Pipe	FAIL	1		3/5 test programs failed; 0/1 subtests failed	2026-11-18		
-AnyEvent::RFXCOM::Base	FAIL	147	145	2/147 subtests failed; 2/14 test programs failed	2026-11-18		
 AnyEvent::Sereal	FAIL	24		1/3 test programs failed; 0/24 subtests failed	2026-12-12		
 AnyEvent::Subprocess	FAIL	89		1/22 test programs failed; 0/89 subtests failed	2026-12-24		
 AnyEvent::Watchdog	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-11-30		
 AnyEvent::WebSocket::Server	FAIL	13	6	7/13 subtests failed; 8/11 test programs failed	2026-12-23		
-AnyEvent::XSPromises	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-17		
 Apache2::AUS	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-12		
 Apache2::AuthCASpbh	FAIL			Unknown test outcome	2026-11-20		
 Apache2::AuthenNIS	FAIL	6	4	2/6 subtests failed; 2/4 test programs failed	2026-12-05		
 Apache2::AuthenNTLM::Cookie	FAIL			Unknown test outcome	2026-12-11		
 Apache2::AuthzNIS	FAIL	3	2	1/3 subtests failed; 1/3 test programs failed	2026-11-20		
-Apache2::Controller	FAIL	113	50	63/113 subtests failed; 7/10 test programs failed	2026-11-17		
 Apache2::LogNotify	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-12		
 Apache2::xForwardedFor	FAIL			Unknown test outcome	2026-12-14		
 Apache::ASP	FAIL	2	0	2/2 subtests failed; 47/47 test programs failed	2026-12-25		
-Apache::AddReqHeader	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-11-18		
 Apache::AppSamurai	FAIL	39	37	2/39 subtests failed; 2/10 test programs failed	2026-12-05		
 Apache::Archive	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-02		
 Apache::Authen::Generic	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-14		
@@ -141,14 +137,13 @@ App::EmacsLockfileUtils	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-
 App::EscapeUtils	FAIL	1		1/5 test programs failed; 0/1 subtests failed	2026-12-02		
 App::FfmpegUtils	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-01		
 App::FileCleanerByDiskUage	FAIL	1		1 subtests failed in test files	2026-12-11		
-App::FileMoveUtils	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-11-17		
 App::FirefoxMultiAccountContainersUtils	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-04		
 App::FishCompleteUtils	FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-12-02		
 App::FoodAdditivesUtils	FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-11-18		
 App::FuguSeed	FAIL	3			2026-12-14		
 App::GitUtils	FAIL			TIMEOUT (runtime >600s; last output 46s ago)	2026-11-30		
 App::GnuplotUtils	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-11-19		
-App::Grepl	FAIL	123	122	1/123 subtests failed; 1/9 test programs failed	2026-12-05		
+App::Grepl	FAIL	123	122	1/123 subtests failed; 1/9 test programs failed	2026-12-31		
 App::Greple	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-11		
 App::IndonesianNumberUtils	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-06		
 App::InterpreterUtils	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-09		
@@ -165,11 +160,9 @@ App::MediaInfoUtils	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-0
 App::ModuleFeaturesUtils	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-30		
 App::MtAws::Job	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 172s)	2026-12-24		
 App::MtAws::ProxyTask	FAIL	25202		7013 subtests failed in test files	2026-11-19		
-App::MultiModule	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 134s)	2026-11-18		
 App::MultiModule::Tasks::DocGateway	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-23		
 App::MultiModule::Tasks::HTTPClient	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-10		
 App::MultiModule::Tasks::MongoDB	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-06		
-App::Muter	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 163s)	2026-11-18		
 App::MysqlUtils	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-07		
 App::Netdisco::DB::Result::PortCtlRole	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-18		
 App::OATH	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-13		
@@ -185,11 +178,11 @@ App::Pimpd::Collection::Album	FAIL			TIMEOUT (soft limit 240s exceeded; no outpu
 App::Project::Doctor	FAIL	399	398	1/399 subtests failed; 1/7 test programs failed	2026-12-13		
 App::Prove::Plugin::Distributed	FAIL	45	40	5/45 subtests failed; 2/6 test programs failed	2026-12-05		
 App::Prove::Plugin::TestArgs	FAIL	11	10	1/11 subtests failed; 1/5 test programs failed	2026-12-24		
+App::Prove::Plugin::TraceUse	FAIL	169	165	4/169 subtests failed; 4/15 test programs failed	2026-12-30		
 App::Prove::Plugin::andoc	FAIL	68		Syntax error	2026-12-11		
 App::Prove::Watch	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 212s)	2026-12-11		
 App::ProveRdeps	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-02		
 App::PythonToPerl	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-05		
-App::QRCodeUtils	FAIL			TIMEOUT (runtime >600s; last output 6s ago)	2026-12-06		
 App::RetroPAN	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 168s)	2026-12-14		
 App::RunStopRun	FAIL	10	2	8/10 subtests failed; 1/1 test programs failed	2026-12-15		
 App::SahUtils	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-07		
@@ -207,6 +200,7 @@ App::TableDataUtils	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-0
 App::TailRabbit::Growl	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-19		
 App::TarColor	FAIL	19	18	1/19 subtests failed; 1/1 test programs failed	2026-12-10		
 App::Tarotplane	FAIL	1		1 subtests failed in test files	2026-12-02		
+App::TenableSC	FAIL	48		1/7 test programs failed; 0/48 subtests failed	2026-12-30		
 App::Test::Generator	FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-12-06		
 App::TimeClock	FAIL	58		3/12 test programs failed; 0/58 subtests failed	2026-12-23		
 App::UuidUtils	FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-12-22		
@@ -215,7 +209,6 @@ App::VersioningSchemeUtils	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	20
 App::Yath::Command::recent	FAIL	177		2/9 test programs failed; 0/177 subtests failed	2026-12-03		
 App::a2p	FAIL			Make failed	2026-11-30		
 App::bmkpasswd	FAIL	28	10	18/28 subtests failed; 5/13 test programs failed	2026-12-13		
-App::coinbasepro::lite	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-11-17		
 App::cpan2arch	FAIL			No parseable output	2026-12-15		
 App::cpanm::allperls	FAIL	1		1/4 test programs failed; 0/1 subtests failed	2026-12-04		
 App::cryp::arbit	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-13		
@@ -224,13 +217,11 @@ App::eachperl	FAIL	2		1/2 test programs failed; 0/2 subtests failed	2026-12-09
 App::find2perl	FAIL	46		1/2 test programs failed; 0/46 subtests failed	2026-12-02		
 App::grep::url	FAIL			TIMEOUT (runtime >600s; last output 11s ago)	2026-12-02		
 App::hashdata	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-01		
-App::host::struct	FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-11-18		
-App::indent	FAIL	1		1/4 test programs failed; 0/1 subtests failed	2026-11-30		
+App::ipinfo	FAIL	21	20	1/21 subtests failed; 1/12 test programs failed	2027-01-01		
 App::isbn	FAIL			TIMEOUT (runtime >600s; last output 44s ago)	2026-11-20		
-App::japerl	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-06		
+App::japerl	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-31		
 App::jl	FAIL	42	31	11/42 subtests failed; 2/5 test programs failed	2026-12-02		
 App::lcpan::Cmd::bencher_benched_mods	FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-12-01		
-App::lcpan::Cmd::colortheme_mods	FAIL			TIMEOUT (runtime >600s; last output 55s ago)	2026-11-17		
 App::lcpan::Cmd::cpantesters_author	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-14		
 App::lcpan::Cmd::cwalitee_of_module_abstract	FAIL			TIMEOUT (runtime >600s; last output 8s ago)	2026-12-09		
 App::lcpan::Cmd::depsort_dist	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-06		
@@ -246,18 +237,15 @@ App::pod2pdf	FAIL	3	2	1/3 subtests failed; 1/2 test programs failed	2026-12-05
 App::pod2wp	FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-12-02		
 App::podweaver	FAIL	1		1 subtests failed in test files	2026-12-10		
 App::progpatcher	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-22		
-App::rmhere	FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-11-17		
 App::rsynccolor	FAIL	2	1	1/2 subtests failed; 1/4 test programs failed	2026-12-10		
 App::ruler	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-11-19		
 App::runscript	FAIL	1		1 subtests failed in test files	2026-12-23		
 App::scriptdist	FAIL	40	35	5/40 subtests failed; 2/3 test programs failed	2026-12-22		
 App::seq::numseq	FAIL	1		1/4 test programs failed; 0/1 subtests failed	2026-12-07		
-App::shcompgen	FAIL			TIMEOUT (runtime >600s; last output 20s ago)	2026-11-18		
 App::td	FAIL	2	1	1/2 subtests failed; 1/5 test programs failed	2026-12-14		
 App::trash::all::empty::files::u	FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-12-01		
 App::xsum	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-03		
-AproJo	FAIL	53		9 subtests failed in test files	2026-11-17		
-Archive::BagIt	FAIL	326		2/14 test programs failed; 0/326 subtests failed	2026-12-06		
+Archive::BagIt	FAIL	380		1/14 test programs failed; 0/380 subtests failed	2026-12-31		
 Archive::BagIt::DotBagIt	FAIL	291	276	15/291 subtests failed; 4/13 test programs failed	2026-12-12		
 Archive::Lha::Debug	FAIL	28	27	1/28 subtests failed; 2/6 test programs failed	2026-12-05		
 Archive::Tar::Merge	FAIL			1/5 test programs failed; 0/0 subtests failed	2026-11-19		
@@ -266,13 +254,13 @@ Array::Each::Override	FAIL	3	1	2/3 subtests failed; 7/8 test programs failed	202
 Array::Heap::ModifiablePriorityQueue	FAIL	4	0	4/4 subtests failed; 4/4 test programs failed	2026-12-14		
 Array::Parallel	FAIL			No parseable output	2026-12-09		
 Arthas::Defaults::534	FAIL	9	8	1/9 subtests failed; 1/1 test programs failed	2026-12-13		
+Articulate	FAIL	128	127	1/128 subtests failed; 1/17 test programs failed	2027-01-01		
 Aspect::Library::NYTProf	FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-19		
 Aspect::Library::Profiler::Cleanup	FAIL	12	10	2/12 subtests failed; 2/6 test programs failed	2026-11-20		
 Astro::App::Satpass2	FAIL	921		1/22 test programs failed; 0/921 subtests failed	2026-12-08		
+Astro::Coords	FAIL	35	19	XS unsupported	2027-01-01		
 Astro::FITS::CFITSIO::FileName	FAIL	46		7 subtests failed in test files	2026-12-24		
 Attribute::Overload::Match	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 230s)	2026-12-02		
-Attribute::RecordCallers	FAIL	64	63	1/64 subtests failed; 1/8 test programs failed	2026-11-18		
-Audio::LibSampleRate	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-18		
 AudioFile::Info::MP3::Tag	FAIL	6	4	2/6 subtests failed; 3/4 test programs failed	2026-12-06		
 Authen::DecHpwd	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 176s)	2026-12-02		
 Authen::Htpasswd	FAIL	42	40	2/42 subtests failed; 2/5 test programs failed	2026-12-24		
@@ -281,11 +269,10 @@ Authen::SASL	FAIL	251	244	7/251 subtests failed; 5/17 test programs failed	2026-
 Authen::Simple	FAIL	54	52	2/54 subtests failed; 1/7 test programs failed	2026-12-15		
 Authen::Simple::DBI	FAIL	11	10	1/11 subtests failed; 1/4 test programs failed	2026-12-24		
 Authen::Simple::DBM	FAIL	15	12	3/15 subtests failed; 1/4 test programs failed	2026-12-23		
+Authen::Simple::NIS	FAIL	1	0	XS unsupported	2026-12-31		
 Authen::Simple::Passwd	FAIL	9	8	1/9 subtests failed; 1/4 test programs failed	2026-12-15		
 Authen::Ticket	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-09		
 Authorization::AccessControl	FAIL	66		6/9 test programs failed; 0/66 subtests failed	2026-12-10		
-AutoCRUDUser	FAIL			TIMEOUT (runtime >600s; last output 84s ago)	2026-11-17		
-AxKit::XSP::ESQL	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-11-18		
 AxKit::XSP::Minisession	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-06		
 AxKit::XSP::Util	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-03		
 B::COW	FAIL	2	1	1/2 subtests failed; 2/3 test programs failed	2026-12-09		
@@ -320,13 +307,13 @@ Bible::OBML	FAIL	1	0	1/1 subtests failed; 2/9 test programs failed	2026-12-12
 Bible::OBML::HTML	FAIL	2	0	2/2 subtests failed; 3/10 test programs failed	2026-12-01		
 Biblio::Citation::Compare	FAIL	14		2/3 test programs failed; 0/14 subtests failed	2026-12-10		
 Biblio::Isis	FAIL	5	2	3/5 subtests failed; 3/4 test programs failed	2026-12-22		
-Bijection::XS	FAIL	1		1 subtests failed in test files	2026-11-17		
 Bio::DB::Ace	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-13		
 Bio::DB::GFF::Aggregator::match_gap	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 210s)	2026-12-12		
 Bio::DB::Sam	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 230s)	2026-12-12		
 Bio::Gonzales	FAIL	205		2/38 test programs failed; 0/205 subtests failed	2026-12-03		
 Bio::Grid::Run::SGE	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-08		
 Bio::JBrowse::FeatureStream	FAIL	14		1/9 test programs failed; 0/14 subtests failed	2026-12-05		
+Bio::MAGETAB	FAIL			TIMEOUT (runtime >600s; last output 21s ago)	2026-12-31		
 Bio::Minimizer	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 212s)	2026-12-03		
 Bio::SeqAlignment::Components::Libraries::edlib	FAIL			Unknown test outcome	2026-12-04		
 Bio::Tools::Run::QCons	FAIL	6		1/4 test programs failed; 0/6 subtests failed	2026-11-19		
@@ -341,47 +328,44 @@ Bot::BasicBot::Pluggable::Module::GitHub	FAIL	7	4	3/7 subtests failed; 2/4 test 
 Bot::BasicBot::Pluggable::Module::MetaSyntactic	FAIL	2		1/6 test programs failed; 0/2 subtests failed	2026-12-05		
 Bot::BasicBot::Pluggable::Module::Notes	FAIL	28	27	1/28 subtests failed; 2/2 test programs failed	2026-12-22		
 Bot::BasicBot::Pluggable::Module::PasteBin	FAIL	3	2	1/3 subtests failed; 1/3 test programs failed	2026-12-10		
-Bot::BasicBot::Pluggable::Module::Twitter	FAIL	3		1/5 test programs failed; 0/3 subtests failed	2026-11-19		
-Bot::ChatBots	FAIL	157		44 subtests failed in test files	2026-12-01		
+Bot::ChatBots	FAIL	157		44 subtests failed in test files	2026-12-31		
 Bot::Cobalt::Plugin::YouTube	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 197s)	2026-12-10		
 Bot::IRC::X::Dice	FAIL	1	0	1/1 subtests failed; 2/8 test programs failed	2026-12-07		
 Bot::IRC::X::ManagementSpeak	FAIL	1	0	1/1 subtests failed; 2/8 test programs failed	2026-12-06		
 Bot::Training	FAIL	6		1/3 test programs failed; 0/6 subtests failed	2026-12-10		
 Boulder::Blast	FAIL	20		1/2 test programs failed; 0/20 subtests failed	2026-12-10		
 Boulder::Labbase	FAIL	20		1/2 test programs failed; 0/20 subtests failed	2026-12-08		
-Bread::Board::Declare	FAIL			TIMEOUT (runtime >600s; last output 73s ago)	2026-11-18		
 Business::Colissimo	FAIL	135		1/11 test programs failed; 0/135 subtests failed	2026-12-08		
 Business::DK::CVR	FAIL	56		2/16 test programs failed; 0/56 subtests failed	2026-12-02		
 Business::GoCardless	FAIL	108	104	4/108 subtests failed; 2/3 test programs failed	2026-12-11		
 Business::WebMoney	FAIL	14		1/2 test programs failed; 0/14 subtests failed	2026-12-04		
 BusyBird	FAIL			TIMEOUT (runtime >600s; last output 7s ago)	2026-12-09		
 CDS	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-14		
-CGI::Application::Plugin::Authentication::Driver::DBIC	FAIL	3		3/7 test programs failed; 0/3 subtests failed	2026-11-17		
 CGI::Application::Plugin::OpenTracing	FAIL	2	0	2/2 subtests failed; 6/6 test programs failed	2026-12-10		
 CGI::Application::Plugin::RunmodeDeclare	FAIL	9	4	5/9 subtests failed; 6/10 test programs failed	2026-11-19		
 CGI::Application::Plugin::RunmodeParseKeyword	FAIL	21	6	15/21 subtests failed; 9/12 test programs failed	2026-11-19		
 CGI::Application::Plugin::Sentry	FAIL			TIMEOUT (runtime >600s; last output 3s ago)	2026-12-13		
 CGI::Carp::WarningsToBrowser	FAIL	6		1 subtests failed in test files	2026-12-08		
 CGI::Compile	FAIL	133		2 subtests failed in test files	2026-12-04		
+CGI::Fast	FAIL			XS unsupported	2027-01-01		
 CGI::FormBuilder	FAIL	597	596	1/597 subtests failed; 1/11 test programs failed	2026-12-01		
 CGI::Lazy::ModPerl	FAIL	3	1	2/3 subtests failed; 1/1 test programs failed	2026-12-03		
 CGI::Lingua	FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-12-06		
 CGI::PSGI	FAIL	181		3 subtests failed in test files	2026-12-12		
 CGI::Portable	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-07		
 CGI::Test	FAIL	95		3/8 test programs failed; 0/95 subtests failed	2026-12-08		
-CGI::Tiny	FAIL	35		1/4 test programs failed; 0/35 subtests failed	2026-11-20		
+CGI::Tiny	FAIL	35		1/4 test programs failed; 0/35 subtests failed	2026-12-31		
+CGI::Untaint::CountyStateProvince::US	FAIL	28	27	1/28 subtests failed; 1/26 test programs failed	2026-12-31		
 CHI::Driver::Elasticache::Memcache	FAIL				2026-12-13		
 CHI::Driver::SharedMem	FAIL	1		1 subtests failed in test files	2026-12-09		
 CLI::Helpers	FAIL	23	22	1/23 subtests failed; 1/2 test programs failed	2026-12-12		
 CP932NEC::R2	FAIL			13/13 test programs failed; 0/0 subtests failed	2026-12-01		
 CPAN::Audit	FAIL	20	14	6/20 subtests failed; 2/7 test programs failed	2026-12-12		
-CPAN::Changes	FAIL	419	418	1/419 subtests failed; 1/33 test programs failed	2026-11-18		
 CPAN::Index::API::File	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-23		
 CPAN::Mini::Inject	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 156s)	2026-12-12		
 CPAN::Site	FAIL	71		1/3 test programs failed; 0/71 subtests failed	2026-12-01		
 CPAN::Test::Dummy::Perl5::Make::CircDepeOne	FAIL			No parseable output	2026-12-13		
 CPAN::Testers::Backend	FAIL			TIMEOUT (runtime >600s; last output 10s ago)	2026-12-22		
-CPAN::Testers::WWW::Reports	FAIL	87	72	15/87 subtests failed; 2/6 test programs failed	2026-12-01		
 CPU::Z80::Assembler::Line	FAIL			Make failed	2026-12-08		
 CSS::DOM	FAIL	455	453	2/455 subtests failed; 22/31 test programs failed	2026-12-11		
 CSS::Sass	FAIL			Make failed	2026-11-20		
@@ -426,10 +410,11 @@ Char::Latin7	FAIL			TIMEOUT (runtime >600s; last output 6s ago)	2026-12-23
 Char::Replace	FAIL	2	1	1/2 subtests failed; 12/13 test programs failed	2026-12-05		
 Char::Sjis	FAIL			396/396 test programs failed; 0/0 subtests failed	2026-12-11		
 Char::Windows1252	FAIL			210/210 test programs failed; 0/0 subtests failed	2026-12-12		
-Chart::Kaleido	FAIL			1/2 test programs failed; 0/0 subtests failed	2026-11-17		
 Chart::OFC	FAIL	42	38	4/42 subtests failed; 17/29 test programs failed	2026-12-11		
 Chart::Scientific	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-07		
+CheckAncestors	FAIL	129	123	6/129 subtests failed; 6/21 test programs failed	2026-12-31		
 Child::IPC::Socket	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 204s)	2026-12-10		
+Chipcard::PCSC	FAIL			XS unsupported	2027-01-01		
 Circle::Net::Matrix	FAIL	14	12	2/14 subtests failed; 1/3 test programs failed	2026-12-07		
 Class::Abstract	FAIL	195	191	4/195 subtests failed; 3/12 test programs failed	2026-12-05		
 Class::Accessor::TrackDirty	FAIL	354		63 subtests failed in test files	2026-12-14		
@@ -440,17 +425,16 @@ Class::AutoDB	FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-12-06
 Class::Build::Array::Glob	FAIL	1	0	XS unsupported	2026-12-25		
 Class::C3::Adopt::NEXT	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 223s)	2026-12-07		
 Class::Closure	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-10		
-Class::DBI::Lite::Object::Has::Been::Deleted	FAIL	46	45	1/46 subtests failed; 13/19 test programs failed	2026-11-18		
 Class::DBI::Loader::DB2	FAIL	2		1/2 test programs failed; 0/2 subtests failed	2026-12-08		
 Class::DBI::Plugin::MultiDatabases	FAIL	36		1/4 test programs failed; 0/36 subtests failed	2026-12-14		
 Class::DOES	FAIL	114	111	3/114 subtests failed; 1/4 test programs failed	2026-11-19		
 Class::Delegator	FAIL	101	100	1/101 subtests failed; 1/3 test programs failed	2026-12-23		
+Class::Dot	FAIL	90		1/11 test programs failed; 0/90 subtests failed	2026-12-31		
 Class::Fields	FAIL	53	46	7/53 subtests failed; 4/7 test programs failed	2026-12-03		
 Class::Observable	FAIL	58		1/7 test programs failed; 0/58 subtests failed	2026-12-07		
 Class::Plain	FAIL			Configure failed	2026-12-13		
 Class::Spiffy	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 215s)	2026-12-08		
 Class::Usul	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-09		
-Claude::Agent::Code::Review	FAIL	1		1 subtests failed in test files	2026-11-17		
 ClickHouse::Encoder	FAIL	2	1	1/2 subtests failed; 75/75 test programs failed	2026-12-07		
 Client	FAIL				2026-11-20		
 CloudApp::REST::Item	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-10		
@@ -458,14 +442,12 @@ Clownfish::CFC	FAIL	43	2	41/43 subtests failed; 43/43 test programs failed	2026-
 Code::ART	FAIL	31	27	4/31 subtests failed; 5/10 test programs failed	2026-12-23		
 Code::Class::C	FAIL			TIMEOUT (runtime >600s; last output 11s ago)	2026-12-23		
 Colon::Config	FAIL	302	296	6/302 subtests failed; 5/16 test programs failed	2026-12-13		
-Colouring::In	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 199s)	2026-12-07		
 Command::Run	FAIL	58		8 subtests failed in test files	2026-12-02		
 CommitBit	FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-12-08		
-Compiler::Lexer	FAIL			Configure failed	2026-12-24		
+Compiler::Lexer	FAIL			Configure failed	2027-01-01		
 Compress::LZ4Frame	FAIL	5	0	5/5 subtests failed; 2/2 test programs failed	2026-12-06		
 Compress::LZV1	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-19		
 Compress::LZW	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 223s)	2026-12-23		
-Concierge::Auth	FAIL	23	18	5/23 subtests failed; 6/7 test programs failed	2026-11-18		
 ConditionSystem	FAIL			2/5 test programs failed; 0/0 subtests failed	2026-12-03		
 Conduit	FAIL	3		6/7 test programs failed; 0/3 subtests failed	2026-11-30		
 Config::AutoConf::INI	FAIL	4		1/3 test programs failed; 0/4 subtests failed	2026-11-19		
@@ -473,6 +455,7 @@ Config::DBI	FAIL			Unknown test outcome	2026-12-04
 Config::ENV	FAIL	52		1 subtests failed in test files	2026-12-03		
 Config::Framework	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 233s)	2026-12-05		
 Config::INI::RefVars	FAIL	147	145	2/147 subtests failed; 2/34 test programs failed	2026-12-23		
+Config::Inetd	FAIL	1		1/4 test programs failed; 0/1 subtests failed	2026-12-31		
 Config::Model::Backend::OpenSsh::Role::MatchBlock	FAIL	36		2/6 test programs failed; 0/36 subtests failed	2026-12-06		
 Config::Neat	FAIL	86	84	2/86 subtests failed; 1/4 test programs failed	2026-12-12		
 Config::Objective	FAIL				2026-12-01		
@@ -490,11 +473,12 @@ Convert::Base81	FAIL	1		1 subtests failed in test files	2026-12-01
 Convert::Binary::C	FAIL	39	7	32/39 subtests failed; 57/58 test programs failed	2026-12-14		
 Convert::Color::mIRC	FAIL	2	1	1/2 subtests failed; 2/3 test programs failed	2026-12-13		
 Convert::PEM	FAIL	329	287	42/329 subtests failed; 6/16 test programs failed	2026-12-13		
-Convert::Pheno::BFF	FAIL			5/5 test programs failed; 0/0 subtests failed	2026-11-19		
+Convert::Pheno::BFF	FAIL			XS unsupported	2026-12-31		
 Convert::Pheno::Bff2Omop	FAIL			5/5 test programs failed; 0/0 subtests failed	2026-12-11		
 Convert::UUlib	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-01		
 Convert::yEnc	FAIL	122	119	3/122 subtests failed; 3/4 test programs failed	2026-11-19		
-Coro	FAIL			XS unsupported	2026-12-24		
+Coro	FAIL			XS unsupported	2027-01-01		
+Coro::Channel::Factory	FAIL	1	0	Dependency fail: Coro	2026-12-31		
 Coro::ProcessPool	FAIL	1		Dependency fail: Coro	2026-12-24		
 Coro::ProcessPool::Mailbox	FAIL	1		1 subtests failed in test files	2026-12-14		
 Crate	FAIL			Unknown test outcome	2026-12-15		
@@ -503,16 +487,18 @@ Crypt::Anubis	FAIL	123	0	123/123 subtests failed; 123/123 test programs failed	2
 Crypt::Blowfish::Mod	FAIL	2	0	2/2 subtests failed; 1/5 test programs failed	2026-11-19		
 Crypt::CAST5	FAIL	1	0	XS unsupported	2026-12-22		
 Crypt::Dining	FAIL	3	1	2/3 subtests failed; 2/2 test programs failed	2026-12-13		
-Crypt::ECB	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-18		
 Crypt::Elijah	FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-12		
 Crypt::FNA	FAIL	73		3/5 test programs failed; 0/73 subtests failed	2026-12-09		
 Crypt::HSM::Key	FAIL	12		11 subtests failed in test files	2026-12-09		
 Crypt::JWT	FAIL	85	31	54/85 subtests failed; 21/23 test programs failed	2026-12-10		
 Crypt::Misty1	FAIL	49	0	XS unsupported	2026-12-23		
+Crypt::NaCl::Sodium	FAIL	1		Dependency fail: Alien::Sodium	2026-12-31		
 Crypt::OpenBSD::Blowfish	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-18		
 Crypt::OpenSSL::ConfiguredAPI	FAIL	2	1	1/2 subtests failed; 1/6 test programs failed	2026-11-30		
 Crypt::OpenToken	FAIL	34		2/10 test programs failed; 0/34 subtests failed	2026-12-24		
-Crypt::Passphrase	FAIL	52		2/5 test programs failed; 0/52 subtests failed	2026-11-30		
+Crypt::Passphrase	FAIL	52		2/5 test programs failed; 0/52 subtests failed	2026-12-30		
+Crypt::Perl::PKCS10::ASN1	FAIL	2877	154	2723/2877 subtests failed; 11/15 test programs failed	2027-01-01		
+Crypt::Random	FAIL			Dependency fail: Math::Pari	2026-12-31		
 Crypt::Skipjack	FAIL	3	0	XS unsupported	2026-12-23		
 Crypt::TEA_XS	FAIL	2	0	2/2 subtests failed; 1/2 test programs failed	2026-12-06		
 Crypt::X509::CRL	FAIL	17	7	10/17 subtests failed; 2/6 test programs failed	2026-12-13		
@@ -522,6 +508,7 @@ Crypt::Yescrypt	FAIL	1		1 subtests failed in test files	2026-12-08
 Csistck	FAIL	5	4	1/5 subtests failed; 17/18 test programs failed	2026-12-12		
 CtrlO::Crypt::XkcdPassword	FAIL	10	7	3/10 subtests failed; 5/6 test programs failed	2026-12-09		
 Curses::UI::AnyEvent	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-22		
+Curses::UI::Char	FAIL	5	1	XS unsupported	2026-12-30		
 Curses::UI::POE	FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-12		
 CustomCallbacks	FAIL	19		1 subtests failed in test files	2026-12-02		
 Cyrillic	FAIL			212/212 test programs failed; 0/0 subtests failed	2026-12-23		
@@ -529,7 +516,6 @@ CzFast	FAIL				2026-12-10
 D64::Disk::BAM	FAIL	6	0	6/6 subtests failed; 6/6 test programs failed	2026-11-19		
 D64::Disk::Dir::Item	FAIL	7	0	7/7 subtests failed; 8/8 test programs failed	2026-12-08		
 DAIA	FAIL	305	304	1/305 subtests failed; 1/12 test programs failed	2026-12-07		
-DB::AsKVS	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-18		
 DB::Sandbox	FAIL	1	0	1/1 subtests failed; 1/4 test programs failed	2026-12-14		
 DBD::BlackHole	FAIL	67		10 subtests failed in test files	2026-12-06		
 DBD::CSV	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-23		
@@ -540,16 +526,17 @@ DBD::SQLite2	FAIL	35	34	1/35 subtests failed; 23/29 test programs failed	2026-12
 DBIO	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-24		
 DBIO::Async	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-15		
 DBIO::DB2	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 126s)	2026-12-07		
-DBIO::PostgreSQL	FAIL			TIMEOUT (runtime >600s; last output 3s ago)	2026-11-17		
 DBIO::Shortcut::sqlite	FAIL			TIMEOUT (runtime >600s; last output 96s ago)	2026-12-24		
 DBIx::Broker	FAIL				2026-12-07		
 DBIx::Class::BatchUpdate	FAIL			1/2 test programs failed; 0/0 subtests failed	2026-12-07		
+DBIx::Class::ColumnDefault	FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-30		
 DBIx::Class::DeploymentHandler	FAIL	294	293	1/294 subtests failed; 4/25 test programs failed	2026-12-03		
 DBIx::Class::EncodedColumn	FAIL	16		1 subtests failed in test files	2026-12-11		
 DBIx::Class::Helper::WindowFunctions	FAIL	2	1	1/2 subtests failed; 1/16 test programs failed	2026-12-13		
 DBIx::Class::InflateColumn::Authen::Passphrase	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-08		
 DBIx::Class::PseudoEnum	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-09		
 DBIx::Class::ResultDDL	FAIL	30	6	24/30 subtests failed; 7/10 test programs failed	2026-12-24		
+DBIx::Class::ResultSet::PrettyPrint	FAIL	3		2/6 test programs failed; 0/3 subtests failed	2026-12-31		
 DBIx::Class::Schema::PopulateMore	FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-25		
 DBIx::Class::Schema::ResultSetAccessors	FAIL	9	8	1/9 subtests failed; 1/1 test programs failed	2026-11-19		
 DBIx::Class::Schema::ResultSetNames	FAIL	9	8	1/9 subtests failed; 1/4 test programs failed	2026-12-15		
@@ -559,8 +546,6 @@ DBIx::Connector::Pool	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-
 DBIx::Custom	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-30		
 DBIx::DataStore	FAIL	26		1/6 test programs failed; 0/26 subtests failed	2026-12-08		
 DBIx::Deployer	FAIL			XS unsupported	2026-12-23		
-DBIx::Diff::Schema	FAIL	12	10	2/12 subtests failed; 1/6 test programs failed	2026-11-18		
-DBIx::FileSystem	FAIL	291	283	8/291 subtests failed; 1/4 test programs failed	2026-11-18		
 DBIx::Frame	FAIL				2026-12-14		
 DBIx::Loop	FAIL	1		1 subtests failed in test files	2026-12-15		
 DBIx::Migration	FAIL	27	25	2/27 subtests failed; 5/10 test programs failed	2026-12-09		
@@ -568,27 +553,26 @@ DBIx::MultiDB	FAIL	12	7	5/12 subtests failed; 5/11 test programs failed	2026-12-
 DBIx::QuickORM::Manual::Classes	FAIL			TIMEOUT (runtime >600s; last output 3s ago)	2026-12-14		
 DBIx::QuickORM::Util::HashBase	FAIL	26		26/30 test programs failed; 0/26 subtests failed	2026-11-19		
 DBIx::Roles	FAIL	26	22	4/26 subtests failed; 1/2 test programs failed	2026-12-03		
-DBIx::Schema::DSL	FAIL	1		1 subtests failed in test files	2026-11-18		
 DBIx::ScopedTransaction	FAIL	72	71	1/72 subtests failed; 1/12 test programs failed	2026-12-01		
+DBIx::Simple::Class	FAIL	146	143	3/146 subtests failed; 2/9 test programs failed	2027-01-01		
 DBIx::SimpleMigration	FAIL	3		4 subtests failed in test files	2026-12-15		
 DBIx::Sunny	FAIL	101		6 subtests failed in test files	2026-12-24		
 DBIx::Transaction	FAIL			XS unsupported	2026-12-25		
 DBIx::TxnPool	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-14		
 DB_File::Utils	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 227s)	2026-12-09		
 DJabberd::Component::External::Connection	FAIL	24	21	3/24 subtests failed; 12/15 test programs failed	2026-12-12		
+DR::TarantoolQueue	FAIL			No parseable output	2026-12-31		
 Daemon::Device	FAIL	3		1/9 test programs failed; 0/3 subtests failed	2026-12-11		
 Dallycot	FAIL			TIMEOUT (runtime >600s; last output 3s ago)	2026-12-13		
 Dancer2::Plugin::Auth::Extensible::Provider::LDAP	FAIL			1/4 test programs failed; 0/0 subtests failed	2026-12-13		
-Dancer2::Plugin::Interchange6	FAIL	16		2/9 test programs failed; 0/16 subtests failed	2026-11-18		
-Dancer::Plugin::Interchange6	FAIL	20	19	1/20 subtests failed; 1/9 test programs failed	2026-12-10		
 Dancer::Plugin::Interchange6::Cart::DBIC	FAIL	1		1 subtests failed in test files	2026-12-11		
 DarkPAN::Resolver::SQLite	FAIL			No parseable output	2026-12-02		
 Dash	FAIL	33		5/14 test programs failed; 0/33 subtests failed	2026-12-08		
-Data::Babel	FAIL				2026-12-01		
+Data::Babel	FAIL			XS unsupported	2026-12-30		
 Data::Bool	FAIL	363	349	14/363 subtests failed; 7/26 test programs failed	2026-12-09		
 Data::Checks	FAIL				2026-11-20		
 Data::Circular::Util	FAIL	3	2	1/3 subtests failed; 1/5 test programs failed	2026-12-15		
-Data::Clone	FAIL			Configure failed	2026-12-25		
+Data::Clone	FAIL			Configure failed	2027-01-01		
 Data::Compare::Plugins::JSON	FAIL	75	74	1/75 subtests failed; 1/11 test programs failed	2026-11-19		
 Data::Context	FAIL	112	110	2/112 subtests failed; 2/16 test programs failed	2026-12-04		
 Data::Couplet	FAIL	48	46	2/48 subtests failed; 1/7 test programs failed	2026-12-04		
@@ -600,16 +584,16 @@ Data::Dumper::Interp	FAIL			14/16 test programs failed; 0/0 subtests failed	2026
 Data::Format::Pretty::Console	FAIL	43	42	1/43 subtests failed; 1/5 test programs failed	2026-12-12		
 Data::Frame	FAIL			24/25 test programs failed; 0/0 subtests failed	2026-12-15		
 Data::Freq::Field	FAIL	38	37	1/38 subtests failed; 1/6 test programs failed	2026-12-22		
-Data::Graph::Util	FAIL	5	4	1/5 subtests failed; 1/5 test programs failed	2026-12-09		
+Data::Graph::Util	FAIL	5	4	1/5 subtests failed; 1/5 test programs failed	2027-01-01		
 Data::Handle	FAIL	89	67	22/89 subtests failed; 3/12 test programs failed	2026-12-12		
 Data::HashMap	FAIL			23/23 test programs failed; 0/0 subtests failed	2026-12-03		
 Data::Hexify	FAIL	38	32	6/38 subtests failed; 1/8 test programs failed	2026-12-04		
 Data::Keys	FAIL	83	81	2/83 subtests failed; 1/10 test programs failed	2026-12-25		
 Data::LnArray::XS	FAIL	1		1 subtests failed in test files	2026-12-09		
-Data::Monad	FAIL	68		Syntax error	2026-11-18		
 Data::Monad::CondVar	FAIL	95		1 subtests failed in test files	2026-12-10		
 Data::OFN::Thing	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 125s)	2026-11-18		
 Data::OptList::Object	FAIL	8	5	3/8 subtests failed; 3/6 test programs failed	2026-12-07		
+Data::Page::Pagination	FAIL	18	17	1/18 subtests failed; 1/7 test programs failed	2026-12-31		
 Data::Password::zxcvbn	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-06		
 Data::Printer::Filter::PDL	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-13		
 Data::Ref::JSON	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-18		
@@ -619,7 +603,6 @@ Data::Sah::Coerce	FAIL	69	65	4/69 subtests failed; 4/16 test programs failed	202
 Data::Sah::Coerce::js::To_array::From_str::comma_sep	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 156s)	2026-12-10		
 Data::SearchEngine::Solr	FAIL	4	3	1/4 subtests failed; 1/4 test programs failed	2026-11-19		
 Data::Section::Pluggable::Role::FormatContentPlugin	FAIL	1		3/7 test programs failed; 0/1 subtests failed	2026-12-07		
-Data::Session	FAIL			3/3 test programs failed; 0/0 subtests failed	2026-11-17		
 Data::Stream::Bulk	FAIL			TIMEOUT (runtime >600s; last output 14s ago)	2026-12-24		
 Data::StreamSerializer	FAIL	7	2	5/7 subtests failed; 5/5 test programs failed	2026-12-09		
 Data::Text	FAIL	134	133	1/134 subtests failed; 1/37 test programs failed	2026-12-05		
@@ -628,7 +611,6 @@ Data::Tools	FAIL	29		3/5 test programs failed; 0/29 subtests failed	2026-12-08
 Data::Transfigure	FAIL			No parseable output	2026-12-07		
 Data::Transform::ExplicitMetadata	FAIL	25	23	2/25 subtests failed; 4/5 test programs failed	2026-12-14		
 Data::TreeValidator	FAIL	7	3	4/7 subtests failed; 6/12 test programs failed	2026-12-11		
-Data::UUID::MT	FAIL	2	1	1/2 subtests failed; 2/3 test programs failed	2026-11-17		
 Data::Undump	FAIL			XS unsupported	2026-12-24		
 Data::Unixish	FAIL	55	9	46/55 subtests failed; 40/49 test programs failed	2026-12-12		
 Data::Unixish::Perl	FAIL	2	1	1/2 subtests failed; 1/4 test programs failed	2026-12-13		
@@ -643,7 +625,6 @@ Date::Calc	FAIL	3381	3363	18/3381 subtests failed; 2/51 test programs failed	202
 Date::Extract::P800Picture	FAIL	28	21	7/28 subtests failed; 8/9 test programs failed	2026-12-04		
 Date::Handler	FAIL	195	188	7/195 subtests failed; 3/8 test programs failed	2026-12-13		
 DateTime::Calendar::FrenchRevolutionary	FAIL	1546	1545	1/1546 subtests failed; 1/19 test programs failed	2026-12-11		
-DateTime::Event::Lunar	FAIL	3	0	3/3 subtests failed; 3/5 test programs failed	2026-12-11		
 DateTime::Lite	FAIL	355	349	XS unsupported	2026-12-24		
 DateTimeX::Factory::Declare	FAIL	38	37	1/38 subtests failed; 2/6 test programs failed	2026-12-15		
 Debian::Debarnacle::Alternatives	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 231s)	2026-12-04		
@@ -667,24 +648,20 @@ Devel::GDB::Reflect	FAIL			Make failed	2026-12-09
 Devel::IPerl::Plugin::CpanMinus	FAIL	10		5/6 test programs failed; 0/10 subtests failed	2026-12-07		
 Devel::IPerl::Plugin::PDLGraphicsGnuplot	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-11		
 Devel::InterpreterSize	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-10		
-Devel::Kit	FAIL	589	573	16/589 subtests failed; 3/13 test programs failed	2026-11-18		
 Devel::MAT	FAIL	36		Dependency fail: Syntax::Keyword::Match	2026-12-23		
 Devel::Nopeep	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-04		
-Devel::OptreeDiff	FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-11-18		
 Devel::PackagePath	FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-11		
 Devel::REPL::Plugin::Clipboard	FAIL	1	0	1/1 subtests failed; 1/2 test programs failed	2026-12-04		
 Devel::RingBuffer	FAIL			4/4 test programs failed; 0/0 subtests failed	2026-12-07		
+Devel::SelfStubber	FAIL			1/3 test programs failed; 0/0 subtests failed	2026-12-31		
 Devel::StrictObjectHash	FAIL	141	139	2/141 subtests failed; 2/6 test programs failed	2026-12-14		
-Devel::TraceUse	FAIL	154	28	126/154 subtests failed; 1/7 test programs failed	2026-11-18		
 Devel::VersionDump	FAIL			TIMEOUT (runtime >600s; last output 17s ago)	2026-12-23		
 Devel::vscode	FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-12-04		
 Device::BCM2835::Timer	FAIL	1	0	XS unsupported	2026-12-22		
 Device::CableModem::SURFboard	FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-14		
 Device::Chip::ADT7470	FAIL	2	1	1/2 subtests failed; 3/4 test programs failed	2026-11-19		
-Device::Chip::BME280	FAIL	2		4/5 test programs failed; 0/2 subtests failed	2026-11-17		
 Device::Chip::BNO055	FAIL	1		4/5 test programs failed; 0/1 subtests failed	2026-12-09		
 Device::Chip::DS1307	FAIL	1		3/4 test programs failed; 0/1 subtests failed	2026-12-03		
-Device::Chip::MCP23S17	FAIL	4		5/7 test programs failed; 0/4 subtests failed	2026-12-07		
 Device::Chip::OPT3001	FAIL	1		3/4 test programs failed; 0/1 subtests failed	2026-12-10		
 Device::Chip::PMS5003	FAIL	1		3/4 test programs failed; 0/1 subtests failed	2026-11-30		
 Device::Chip::SDCard	FAIL	10		2/6 test programs failed; 0/10 subtests failed	2026-12-08		
@@ -692,27 +669,29 @@ Device::Chip::Si5351	FAIL	1		7/8 test programs failed; 0/1 subtests failed	2026-
 Device::Modbus::RTU	FAIL	63	61	2/63 subtests failed; 3/9 test programs failed	2026-12-14		
 Device::RFXCOM::Base	FAIL	409	408	1/409 subtests failed; 1/16 test programs failed	2026-12-04		
 Device::Serial::MSLuRM	FAIL			No parseable output	2026-12-22		
+Digest::BLAKE	FAIL	8	3	XS unsupported	2026-12-31		
 Digest::EdonR	FAIL	8	3	5/8 subtests failed; 6/7 test programs failed	2026-12-13		
 Digest::Elf	FAIL			XS unsupported	2026-12-22		
 Digest::FNV	FAIL	4	2	2/4 subtests failed; 2/2 test programs failed	2026-12-03		
 Digest::FP56x1xor	FAIL	1	0	XS unsupported	2026-12-24		
 Digest::Groestl	FAIL	8	3	5/8 subtests failed; 6/7 test programs failed	2026-12-11		
+Digest::Guava	FAIL	1	0	XS unsupported	2026-12-31		
 Digest::Hamsi	FAIL	8	3	5/8 subtests failed; 5/6 test programs failed	2026-12-15		
-Digest::Hashcash	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-18		
 Digest::QuickXor	FAIL	11	5	XS unsupported	2026-12-23		
 Digest::SHA2	FAIL	21		20/21 test programs failed; 0/21 subtests failed	2026-12-09		
-Digest::SipHash	FAIL	1		1 subtests failed in test files	2026-11-18		
 Digest::Skein	FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-11-20		
 Dir::List	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 227s)	2026-12-08		
 Dir::ls	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-01		
 Directory::Queue	FAIL	219		2/9 test programs failed; 0/219 subtests failed	2026-12-24		
 Dist::Build::DynamicPrereqs	FAIL	21		1 subtests failed in test files	2026-12-09		
 Dist::Dzpl	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-03		
+Dist::Iller	FAIL	17		2/4 test programs failed; 0/17 subtests failed	2027-01-01		
 Dist::Iller::Config::Author::CSSON	FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-12-11		
 Dist::Mgr	FAIL	2048	2046	2/2048 subtests failed; 2/29 test programs failed	2026-12-15		
 Dist::Zilla::App::Command::add_header	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-11		
 Dist::Zilla::App::Command::chainsmoke	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-23		
 Dist::Zilla::App::Command::listdeps_darkpan	FAIL	6		1/7 test programs failed; 0/6 subtests failed	2026-12-23		
+Dist::Zilla::App::Command::msg_compile	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-31		
 Dist::Zilla::App::Command::podchecker	FAIL	5	2	3/5 subtests failed; 1/18 test programs failed	2026-12-03		
 Dist::Zilla::MintingProfile::Author::CHIM	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-19		
 Dist::Zilla::MintingProfile::Author::CSSON	FAIL			TIMEOUT (runtime >600s; last output 1161s ago)	2026-12-23		
@@ -721,15 +700,13 @@ Dist::Zilla::MintingProfile::Author::WATERKIP	FAIL			TIMEOUT (soft limit 240s ex
 Dist::Zilla::MintingProfile::Starter	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-02		
 Dist::Zilla::Plugin::Author::KENTNL::Prereqs::Latest::Selective	FAIL	2		1/3 test programs failed; 0/2 subtests failed	2026-11-20		
 Dist::Zilla::Plugin::AuthorSignatureTest	FAIL			2/5 test programs failed; 0/0 subtests failed	2026-12-11		
-Dist::Zilla::Plugin::Beam::Connector	FAIL	2		1/3 test programs failed; 0/2 subtests failed	2026-12-23		
 Dist::Zilla::Plugin::BumpVersionAfterRelease::Transitional	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-14		
 Dist::Zilla::Plugin::CheckChangesHasContent	FAIL	1		2/3 test programs failed; 0/1 subtests failed	2026-12-11		
 Dist::Zilla::Plugin::CheckEmacsChangeLog	FAIL	2	1	1/2 subtests failed; 1/7 test programs failed	2026-12-08		
 Dist::Zilla::Plugin::CheckForUnwantedFiles	FAIL	3		1/3 test programs failed; 0/3 subtests failed	2026-12-13		
 Dist::Zilla::Plugin::CheckStrictVersion	FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-12-14		
-Dist::Zilla::Plugin::ContributorsFromGit	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-19		
+Dist::Zilla::Plugin::ContributorsFromGit	FAIL	40	39	1/40 subtests failed; 4/6 test programs failed	2026-12-31		
 Dist::Zilla::Plugin::CopyFilesFromBuild::Filtered	FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-12-23		
-Dist::Zilla::Plugin::DROLSKY::DevTools	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-17		
 Dist::Zilla::Plugin::DROLSKY::Role::MaybeFileWriter	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-06		
 Dist::Zilla::Plugin::DynamicPrereqs	FAIL	25		19/24 test programs failed; 0/25 subtests failed	2026-12-10		
 Dist::Zilla::Plugin::EnsureMinimumPerl	FAIL	3	2	1/3 subtests failed; 1/3 test programs failed	2026-12-14		
@@ -755,8 +732,6 @@ Dist::Zilla::Plugin::SimpleBootstrap	FAIL	2		1/3 test programs failed; 0/2 subte
 Dist::Zilla::Plugin::StaticInstall	FAIL			TIMEOUT (runtime >600s; last output 29s ago)	2026-11-20		
 Dist::Zilla::Plugin::Test::CPAN::Changes	FAIL	5		2 subtests failed in test files	2026-12-22		
 Dist::Zilla::Plugin::Test::CPAN::Meta::JSON	FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-12-11		
-Dist::Zilla::Plugin::Test::Compile::PerFile	FAIL			TIMEOUT (runtime >600s; last output 26s ago)	2026-11-18		
-Dist::Zilla::Plugin::Test::Rinci	FAIL			TIMEOUT (runtime >600s; last output 44s ago)	2026-11-18		
 Dist::Zilla::Plugin::TrialVersionComment	FAIL	3			2026-12-09		
 Dist::Zilla::Plugin::test2t	FAIL	3		1/4 test programs failed; 0/3 subtests failed	2026-11-20		
 Dist::Zilla::PluginBundle::AJGB	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-08		
@@ -768,21 +743,18 @@ Dist::Zilla::PluginBundle::Author::KENTNL::Lite	FAIL			TIMEOUT (soft limit 240s 
 Dist::Zilla::PluginBundle::Author::RHOELZ	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-10		
 Dist::Zilla::PluginBundle::Author::XENO	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 121s)	2026-12-12		
 Dist::Zilla::PluginBundle::DBR	FAIL			TIMEOUT (runtime >600s; last output 48s ago)	2026-12-02		
-Dist::Zilla::PluginBundle::FAYLAND	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-17		
 Dist::Zilla::PluginBundle::GENEHACK	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-22		
 Dist::Zilla::PluginBundle::HARTZELL	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 121s)	2026-12-01		
 Dist::Zilla::PluginBundle::LEONT	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-15		
 Dist::Zilla::PluginBundle::MIKKOI	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-05		
-Dist::Zilla::PluginBundle::MITHALDU	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-18		
 Dist::Zilla::PluginBundle::MMCCLIMON	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-23		
-Dist::Zilla::PluginBundle::MSCHOUT	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-17		
-Dist::Zilla::PluginBundle::OYOULE	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-18		
 Dist::Zilla::PluginBundle::PDONELAN	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-05		
 Dist::Zilla::PluginBundle::RBUELS	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-15		
 Dist::Zilla::PluginBundle::RSRCHBOY	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-15		
 Dist::Zilla::PluginBundle::WOLVERIAN	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-06		
 Dist::Zilla::Role::RegisterStash	FAIL	22		2/5 test programs failed; 0/22 subtests failed	2026-12-04		
 Dist::Zilla::Role::TextTemplater	FAIL	1		1 subtests failed in test files	2026-12-11		
+Doc::Simply	FAIL	1		XS unsupported	2026-12-30		
 Docker::Client	FAIL	3		5/6 test programs failed; 0/3 subtests failed	2026-12-08		
 Doubly::Linked	FAIL	1		XS unsupported	2026-12-24		
 DracPerl::Client	FAIL	3		1 subtests failed in test files	2026-12-13		
@@ -790,13 +762,13 @@ EV	FAIL	2	1	XS unsupported	2026-12-24
 EV::ClickHouse	FAIL	1	0	1/1 subtests failed; 79/79 test programs failed	2026-11-30		
 EV::Future	FAIL			XS unsupported	2026-12-24		
 EV::Loop::Async	FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-05		
+EV::Redis	FAIL			XS unsupported	2026-12-30		
 EV::cares	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-04		
 Egbk	FAIL			397/397 test programs failed; 0/0 subtests failed	2026-12-23		
 Egg::Plugin::Authen::Captcha	FAIL	3	1	2/3 subtests failed; 2/4 test programs failed	2026-12-11		
 Egg::Plugin::Cache::UA	FAIL	4		1/5 test programs failed; 0/4 subtests failed	2026-12-07		
 Eixo::Base	FAIL				2026-11-19		
 Ekoi8u	FAIL			212/212 test programs failed; 0/0 subtests failed	2026-11-20		
-Ekorn::Pipeline	FAIL	669		44 subtests failed in test files	2026-11-18		
 Elasticsearch::Model	FAIL	42	36	6/42 subtests failed; 1/1 test programs failed	2026-12-06		
 Elatin10	FAIL			212/212 test programs failed; 0/0 subtests failed	2026-12-24		
 Email::Abuse::Investigator	FAIL	988	987	1/988 subtests failed; 1/20 test programs failed	2026-12-10		
@@ -805,7 +777,6 @@ Email::Filter	FAIL	9	8	1/9 subtests failed; 1/2 test programs failed	2026-12-14
 Email::MIME::Kit::Bulk	FAIL	5		2/4 test programs failed; 0/5 subtests failed	2026-12-02		
 Email::Store::NamedEntity	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 136s)	2026-12-02		
 Emailesque	FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-01		
-Encode	FAIL			Make failed	2026-11-17		
 Encode::Arabic	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 189s)	2026-12-11		
 Encode::Detect	FAIL	2	1	1/2 subtests failed; 2/2 test programs failed	2026-12-03		
 Encode::DoubleEncodedUTF8	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-19		
@@ -816,16 +787,13 @@ Encode::JISX0213	FAIL	8	4	4/8 subtests failed; 2/3 test programs failed	2026-12-
 Encode::JP::Emoji	FAIL	21935	20461	1474/21935 subtests failed; 5/22 test programs failed	2026-12-08		
 Encode::ZapCP1252	FAIL	23		1/3 test programs failed; 0/23 subtests failed	2026-12-14		
 Encoding::FixLatin::XS	FAIL			XS unsupported	2026-12-24		
-English::Control	FAIL	49		3 subtests failed in test files	2026-11-30		
-English::Script	FAIL	1	0	1/1 subtests failed; 12/19 test programs failed	2026-12-11		
-EntityModel::Apache2::Apache	FAIL	10	9	1/10 subtests failed; 1/2 test programs failed	2026-11-18		
+English::Control	FAIL	49		3 subtests failed in test files	2026-12-31		
+English::Script	FAIL	1	0	1/1 subtests failed; 12/19 test programs failed	2026-12-30		
 EntityModel::Array	FAIL	64	63	1/64 subtests failed; 2/6 test programs failed	2026-12-03		
 EntityModel::EventLoop	FAIL	6	2	4/6 subtests failed; 4/14 test programs failed	2026-12-07		
 Enumeration	FAIL	74	72	2/74 subtests failed; 2/8 test programs failed	2026-12-11		
 Env::Dot	FAIL	37	29	8/37 subtests failed; 3/12 test programs failed	2026-12-12		
 Error::Show	FAIL	29	28	1/29 subtests failed; 1/5 test programs failed	2026-12-04		
-Error::Wait	FAIL	6	5	1/6 subtests failed; 1/1 test programs failed	2026-11-18		
-Esjis	FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-11-18		
 Eval::Logic	FAIL	90		1/10 test programs failed; 0/90 subtests failed	2026-11-20		
 Event	FAIL			XS unsupported	2026-12-25		
 Evented::Configuration	FAIL			Configure failed	2026-12-08		
@@ -835,30 +803,33 @@ Ewindows1257	FAIL			212/212 test programs failed; 0/0 subtests failed	2026-11-20
 Ewindows1258	FAIL			212/212 test programs failed; 0/0 subtests failed	2026-12-09		
 Excel::Grinder	FAIL	3		1 subtests failed in test files	2026-12-06		
 Exception::Died	FAIL	34	32	2/34 subtests failed; 2/2 test programs failed	2026-12-02		
-ExclusiveLock::Guard	FAIL	4		1 subtests failed in test files	2026-11-17		
 Expect::Simple	FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-13		
 ExtUtils::Typemaps::STL::Extra	FAIL	1		1/8 test programs failed; 0/1 subtests failed	2026-12-04		
-Extism	FAIL	6		6 subtests failed in test files	2026-11-17		
 FASTX::XS	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-04		
 FB3::Convert	FAIL	2		2 subtests failed in test files	2026-12-08		
 FCGI::Buffer	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-03		
 FCGI::Engine::ProcManager::Constrained	FAIL	38	18	20/38 subtests failed; 11/18 test programs failed	2026-12-10		
 FCGI::ProcManager::Dynamic	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-03		
 FFI	FAIL	3	2	XS unsupported	2026-12-25		
-FFI::Build	FAIL			XS unsupported	2026-12-25		
+FFI::Build	FAIL			XS unsupported	2026-12-31		
 FFI::C	FAIL	1		13/14 test programs failed; 0/1 subtests failed	2026-12-13		
+FFI::Platypus	FAIL			XS unsupported	2027-01-01		
 FFI::Platypus::Lang::CPP::Demangle::XS	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-12		
+FFI::Platypus::Lang::Raw	FAIL	1		Dependency fail: FFI::Build,FFI::Build::MM,FFI::Platypus	2026-12-31		
 FSA::Rules	FAIL	405		1/6 test programs failed; 0/405 subtests failed	2026-12-14		
+FTN::JAM	FAIL	19	14	5/19 subtests failed; 1/5 test programs failed	2026-12-30		
 Fake::Our	FAIL	12		1/4 test programs failed; 0/12 subtests failed	2026-11-19		
+Farly	FAIL			TIMEOUT (runtime >600s; last output 8s ago)	2026-12-30		
 Farly::Optimizer	FAIL	176	175	1/176 subtests failed; 12/25 test programs failed	2026-12-12		
 Feed::Pipe	FAIL	4		5/8 test programs failed; 0/4 subtests failed	2026-12-07		
 Fey::DBIManager	FAIL	89	83	6/89 subtests failed; 1/11 test programs failed	2026-12-03		
 File::BLOB	FAIL	33		1/3 test programs failed; 0/33 subtests failed	2026-12-03		
-File::Cache	FAIL				2026-11-18		
 File::Catalog	FAIL	11	9	2/11 subtests failed; 1/5 test programs failed	2026-12-05		
 File::Coda	FAIL	8	7	1/8 subtests failed; 2/5 test programs failed	2026-12-24		
 File::Collector::Base	FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-12-12		
+File::Copy::clonefile	FAIL			Configure failed	2026-12-30		
 File::DirCompare	FAIL	16	15	1/16 subtests failed; 1/8 test programs failed	2026-12-03		
+File::Find::Declare	FAIL	172	169	3/172 subtests failed; 1/16 test programs failed	2026-12-31		
 File::Finder	FAIL	87	85	2/87 subtests failed; 1/8 test programs failed	2026-11-20		
 File::FormatIdentification::Pronom	FAIL	54	48	6/54 subtests failed; 1/2 test programs failed	2026-12-06		
 File::KDBX	FAIL	81	61	20/81 subtests failed; 18/27 test programs failed	2026-12-02		
@@ -871,8 +842,7 @@ File::Raw::XML	FAIL	1		1 subtests failed in test files	2026-12-03
 File::Replace::Fancy	FAIL	3		12 subtests failed in test files	2026-12-13		
 File::RotateLogs	FAIL	19		1/4 test programs failed; 0/19 subtests failed	2026-12-03		
 File::Scan::ClamAV	FAIL	11		3 subtests failed in test files	2026-12-23		
-File::Share	FAIL	1		1/3 test programs failed; 0/1 subtests failed	2026-11-19		
-File::Sort	FAIL				2026-11-17		
+File::Share	FAIL	1		1/3 test programs failed; 0/1 subtests failed	2026-12-30		
 File::StatX	FAIL			Configure failed	2026-12-07		
 File::Takeput	FAIL	5	0	5/5 subtests failed; 6/6 test programs failed	2026-12-05		
 File::Tee	FAIL	50	24	26/50 subtests failed; 1/2 test programs failed	2026-12-25		
@@ -901,8 +871,6 @@ Form::Toolkit	FAIL	203		1/15 test programs failed; 0/203 subtests failed	2026-12
 FormValidator::Simple	FAIL	319	311	8/319 subtests failed; 1/29 test programs failed	2026-12-06		
 FormValidator::Simple::Struct	FAIL	272		2 subtests failed in test files	2026-12-10		
 Fred::Fish::DBUG	FAIL	1541	1534	7/1541 subtests failed; 4/42 test programs failed	2026-12-04		
-FreeMind::Convert	FAIL	4	3	1/4 subtests failed; 1/3 test programs failed	2026-11-18		
-FreezeThaw	FAIL	12		1/2 test programs failed; 0/12 subtests failed	2026-11-17		
 Frozen	FAIL	1		1 subtests failed in test files	2026-12-09		
 Future	FAIL	794	782	12/794 subtests failed; 3/56 test programs failed	2026-12-04		
 Future::AsyncAwait::Metrics	FAIL			No parseable output	2026-12-13		
@@ -916,16 +884,15 @@ Game::Go	FAIL	2		1 subtests failed in test files	2026-12-06
 Game::Merrills	FAIL			4 subtests failed in test files	2026-12-14		
 Game::Snake::Ticker	FAIL	99	92	7/99 subtests failed; 5/17 test programs failed	2026-12-04		
 Game::Sternhalma	FAIL	1		1 subtests failed in test files	2026-12-01		
-Games::Go::Image2SGF	FAIL			Missing: Imager.pm	2026-11-18		
 Games::RailRoad	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-20		
 Games::Solitaire::BlackHole::Solver	FAIL	8	2	6/8 subtests failed; 2/2 test programs failed	2026-12-09		
 Gantry::Plugins::Uaf	FAIL	3	2	1/3 subtests failed; 2/3 test programs failed	2026-12-23		
 Gears::Logger::Handler	FAIL	9	6	3/9 subtests failed; 22/25 test programs failed	2026-12-06		
-Gedcom::FOAF	FAIL	11	9	2/11 subtests failed; 2/5 test programs failed	2026-11-17		
 GenOO	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 168s)	2026-12-10		
 Genealogy::Military::Branch	FAIL	154	153	1/154 subtests failed; 1/6 test programs failed	2026-12-12		
 Genealogy::ObituaryDailyTimes	FAIL	1		2 subtests failed in test files	2026-12-08		
 Generator::Object	FAIL			Missing: Coro.pm	2026-12-09		
+Genome	FAIL			Build failed	2026-12-30		
 Gentoo::MetaEbuild::Spec::MiniSpec	FAIL	2		1/3 test programs failed; 0/2 subtests failed	2026-12-13		
 Gentoo::Overlay	FAIL	38	36	2/38 subtests failed; 1/10 test programs failed	2026-12-13		
 Gentoo::Overlay::Group::INI	FAIL	11	5	6/11 subtests failed; 2/4 test programs failed	2026-12-23		
@@ -937,7 +904,9 @@ Geo::Coder::Free	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 201s)	2
 Geo::Coder::XYZ	FAIL			TIMEOUT (runtime >600s; last output 7s ago)	2026-12-10		
 Geo::Coordinates::Converter::Format::IArea	FAIL	1	0	1/1 subtests failed; 5/5 test programs failed	2026-12-02		
 Geo::Hash::XS	FAIL			5/5 test programs failed; 0/0 subtests failed	2026-12-12		
+Geo::Index	FAIL	196	195	XS unsupported	2026-12-30		
 Geo::Location::IP	FAIL			No parseable output	2026-12-25		
+Geo::ReadGRIB	FAIL	7	5	XS unsupported	2027-01-01		
 Getopt::EX::Factotum	FAIL	27		14 subtests failed in test files	2026-12-11		
 Getopt::Flex	FAIL			TIMEOUT (runtime >600s; last output 2440s ago)	2026-11-19		
 Getopt::Guided	FAIL	60	59	1/60 subtests failed; 1/10 test programs failed	2026-12-08		
@@ -950,7 +919,6 @@ Google::Ads::AdWords::AuthTokenHandler	FAIL			TIMEOUT (soft limit 240s exceeded;
 Google::Ads::AdWords::v201306::AccessReason	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 143s)	2026-12-13		
 Google::Ads::GoogleAds::BaseEntity	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-08		
 Google::Ads::GoogleAds::GoogleAuthHandler	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-04		
-Google::Ads::GoogleAds::V19::Errors::ErrorCode	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-18		
 Google::Cloud::Securityposture::V1	FAIL	2		2 subtests failed in test files	2026-11-30		
 Google::Cloud::Workloadmanager::V1	FAIL	2		2 subtests failed in test files	2026-12-01		
 Google::reCAPTCHA	FAIL	10	3	7/10 subtests failed; 1/5 test programs failed	2026-12-07		
@@ -983,10 +951,8 @@ HTML::LinkAdd	FAIL				2026-11-18
 HTML::Native	FAIL	313	312	1/313 subtests failed; 4/14 test programs failed	2026-12-13		
 HTML::SocialMedia::Hashtag	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-12		
 HTML::StickyQuery	FAIL	25	24	1/25 subtests failed; 1/14 test programs failed	2026-12-14		
-HTML::T5	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-18		
 HTML::TagParser	FAIL	68		10/16 test programs failed; 0/68 subtests failed	2026-12-22		
 HTML::Template::Pro	FAIL	5	4	1/5 subtests failed; 14/15 test programs failed	2026-12-08		
-HTML::Transmorgify	FAIL	84	73	11/84 subtests failed; 7/10 test programs failed	2026-11-17		
 HTML::TreeBuilder::LibXML	FAIL	110		44 subtests failed in test files	2026-12-04		
 HTML::YUI3::Menu	FAIL	3	2	1/3 subtests failed; 1/2 test programs failed	2026-11-20		
 HTML::_AnchorNameAssembler	FAIL	87	86	1/87 subtests failed; 1/12 test programs failed	2026-12-05		
@@ -997,12 +963,10 @@ HTTP::Exception	FAIL	8	2	6/8 subtests failed; 27/33 test programs failed	2026-12
 HTTP::OAI::Headers	FAIL	65	59	6/65 subtests failed; 6/12 test programs failed	2026-12-24		
 HTTP::Request::CurlParameters	FAIL	33		11/19 test programs failed; 0/33 subtests failed	2026-11-19		
 HTTP::Router	FAIL	6		1 subtests failed in test files	2026-12-07		
-Hades::Realm::Import::Export	FAIL	1		1 subtests failed in test files	2026-11-17		
 Hades::Realm::Rope	FAIL	11		3/8 test programs failed; 0/11 subtests failed	2026-12-10		
 Ham::ADIF	FAIL	8		6 subtests failed in test files	2026-12-10		
 Hardware::UPS::Perl::Connection	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-20		
 Hardware::Vhdl::Tidy	FAIL	90	75	15/90 subtests failed; 1/7 test programs failed	2026-12-15		
-Hash::Normalize	FAIL	1	0	1/1 subtests failed; 6/6 test programs failed	2026-11-18		
 Hash::SafeKeys	FAIL	1		1 subtests failed in test files	2026-12-12		
 Hash::Spy	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-05		
 HoneyClient::Agent	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-02		
@@ -1018,6 +982,7 @@ IO::CaptureOutput::_proxy	FAIL	20	19	1/20 subtests failed; 1/4 test programs fai
 IO::Compress::Adapter::Zstd	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-24		
 IO::Easy	FAIL	86	82	4/86 subtests failed; 1/7 test programs failed	2026-12-11		
 IO::Factotum::Highlight::gnu	FAIL	34		13 subtests failed in test files	2026-12-10		
+IO::Interface	FAIL	1	0	XS unsupported	2026-12-31		
 IO::Iron	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 251s)	2026-12-03		
 IO::Journal	FAIL	6	3	3/6 subtests failed; 2/9 test programs failed	2026-12-02		
 IO::Prompt::Timeout	FAIL	5	4	1/5 subtests failed; 1/3 test programs failed	2026-12-24		
@@ -1027,6 +992,7 @@ IO::Trace	FAIL	840	674	166/840 subtests failed; 22/24 test programs failed	2026-
 IP::Country::DB_File	FAIL	2	0	XS unsupported	2026-12-24		
 IP::Geolocation::MMDB	FAIL			1/4 test programs failed; 0/0 subtests failed	2026-12-10		
 IPC::Filter	FAIL	16	13	3/16 subtests failed; 1/3 test programs failed	2026-12-25		
+IPC::Manager::ServicePeer	FAIL	2	0	2/2 subtests failed; 1/2 test programs failed	2027-01-01		
 IPC::MicroSocket	FAIL			No parseable output	2026-12-14		
 IPC::Mmap	FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-11		
 IPC::Open3::Callback	FAIL	36	34	2/36 subtests failed; 2/6 test programs failed	2026-12-11		
@@ -1039,10 +1005,11 @@ Image::Imlib2::Thumbnail::S3	FAIL	2	1	1/2 subtests failed; 1/2 test programs fai
 Image::MetaData::JPEG	FAIL	810	809	1/810 subtests failed; 1/17 test programs failed	2026-12-03		
 Image::Select	FAIL	6	2	4/6 subtests failed; 5/5 test programs failed	2026-12-05		
 Image::ThumbHash	FAIL	19	10	9/19 subtests failed; 1/2 test programs failed	2026-12-09		
-Imager	FAIL			XS unsupported	2026-12-24		
+Imager	FAIL			XS unsupported	2026-12-31		
 Imager::AverageGray	FAIL	6	4	Dependency fail: Imager	2026-12-23		
 Imager::File::QOI	FAIL	2		3/5 test programs failed; 0/2 subtests failed	2026-12-06		
 Imager::Filter::Autocrop	FAIL	1		1 subtests failed in test files	2026-12-14		
+Imager::Filter::Bakumatsu	FAIL	1		Dependency fail: Imager	2026-12-30		
 Imager::Image::Base	FAIL			Dependency fail: Imager	2026-12-23		
 Import::Export	FAIL	24		1/9 test programs failed; 0/24 subtests failed	2026-12-07		
 Importer	FAIL	41	40	1/41 subtests failed; 1/6 test programs failed	2026-12-10		
@@ -1059,9 +1026,10 @@ JIP::Daemon	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-09
 JMX::Jmx4Perl	FAIL	71	70	1/71 subtests failed; 3/7 test programs failed	2026-11-19		
 JQ::XS	FAIL			4/4 test programs failed; 0/0 subtests failed	2026-11-19		
 JSON::Schema::Generate	FAIL	16	13	3/16 subtests failed; 3/12 test programs failed	2026-12-04		
-JSON::Schema::Tiny	FAIL	1			2026-12-24		
+JSON::Schema::Tiny	FAIL	1			2026-12-31		
 JSON::T	FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-02		
 JSON::YY	FAIL	1		30/31 test programs failed; 0/1 subtests failed	2026-12-07		
+JSON::YY::Doc	FAIL	1		XS unsupported	2027-01-01		
 JSONY	FAIL	51	36	15/51 subtests failed; 2/7 test programs failed	2026-12-08		
 JavaScript::Embedded	FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-12-03		
 JavaScript::Prepare	FAIL	1	0	XS unsupported	2026-12-24		
@@ -1104,35 +1072,34 @@ Kwiki::User::Cookie	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 222s
 Kwiki::UserPreferences	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 222s)	2026-12-02		
 Kwiki::Widgets::RandomQuote	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 225s)	2026-12-01		
 Kwiki::Widgets::RecentChanges	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 227s)	2026-12-14		
-LEOCHARRE::Database	FAIL	32		1/3 test programs failed; 0/32 subtests failed	2026-12-09		
+LEOCHARRE::Database	FAIL	32		1/3 test programs failed; 0/32 subtests failed	2027-01-01		
 LJ::Simple	FAIL				2026-12-01		
 LWP::Protocol::ldap	FAIL	268		4/27 test programs failed; 0/268 subtests failed	2026-11-19		
 LaTeX::Replicase	FAIL	342	340	2/342 subtests failed; 1/14 test programs failed	2026-12-12		
 LaTeX::TikZ	FAIL	484	449	35/484 subtests failed; 4/11 test programs failed	2026-12-13		
-LabmanSoap	FAIL	3	2	1/3 subtests failed; 1/4 test programs failed	2026-11-17		
 Labyrinth::Plugin::Review::Book	FAIL	3	1	2/3 subtests failed; 5/6 test programs failed	2026-12-01		
 Labyrinth::Plugin::Survey	FAIL	20	7	13/20 subtests failed; 5/6 test programs failed	2026-11-19		
 Labyrinth::Plugin::Wiki	FAIL	6	2	4/6 subtests failed; 5/6 test programs failed	2026-12-02		
 Lang::HL	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-13		
 Langertha::Holmgang	FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-12-23		
 Language::Befunge	FAIL	612	610	2/612 subtests failed; 62/76 test programs failed	2026-12-06		
-Language::Befunge::Vector::XS	FAIL	3	1	2/3 subtests failed; 3/4 test programs failed	2026-11-17		
 Language::Expr	FAIL	14	13	1/14 subtests failed; 6/9 test programs failed	2026-12-24		
 Language::Prolog::Sugar	FAIL	2		1/2 test programs failed; 0/2 subtests failed	2026-11-30		
 Lexical::Attributes	FAIL	1025	1005	20/1025 subtests failed; 1/12 test programs failed	2026-12-25		
 LibWeb::HTML::Site	FAIL	32	19	13/32 subtests failed; 6/12 test programs failed	2026-12-13		
 Lingua::EN::NamedEntity	FAIL	3	1	XS unsupported	2026-12-24		
 Lingua::ES::Numeros	FAIL	54138	54136	2/54138 subtests failed; 1/4 test programs failed	2026-12-14		
-Lingua::HE::MacHebrew	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-18		
+Lingua::Guess	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 174s)	2026-12-31		
+Lingua::Identify::CLD	FAIL			Build failed	2026-12-31		
 Lingua::JA::MacJapanese	FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-02		
-Lingua::JA::Romanize::Base	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 229s)	2026-11-17		
 Lingua::NameUtils	FAIL	9008	8956	52/9008 subtests failed; 1/3 test programs failed	2026-12-03		
 Lingua::PT::PLN	FAIL	6	5	1/6 subtests failed; 4/5 test programs failed	2026-12-07		
 Lingua::Stem::Snowball	FAIL	3	1	2/3 subtests failed; 5/6 test programs failed	2026-12-08		
 Lingua::Stem::Snowball::Lt	FAIL	3	1	2/3 subtests failed; 4/5 test programs failed	2026-12-10		
+Lingua::Word::Parser	FAIL	9		1/8 test programs failed; 0/9 subtests failed	2026-12-30		
 Lingua::ZH::CCDICT	FAIL	16		1/4 test programs failed; 0/16 subtests failed	2026-12-12		
 Linux::Pid	FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-12-02		
-List::Enumerator	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 218s)	2026-12-23		
+List::Enumerator	FAIL	303	302	1/303 subtests failed; 1/5 test programs failed	2027-01-01		
 List::Flatten::XS	FAIL			Configure failed	2026-12-23		
 List::Gen	FAIL	18	13	5/18 subtests failed; 16/18 test programs failed	2026-12-03		
 List::Pairwise	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-09		
@@ -1142,7 +1109,6 @@ List::Vectorize	FAIL	641		1/82 test programs failed; 0/641 subtests failed	2026-
 Local::NoUnused	FAIL	9	1	8/9 subtests failed; 2/3 test programs failed	2026-12-06		
 Locale::MO::File	FAIL	26	21	5/26 subtests failed; 6/15 test programs failed	2026-12-05		
 Locale::Maketext::Gettext	FAIL	357	41	316/357 subtests failed; 12/14 test programs failed	2026-12-10		
-Locale::Meta	FAIL	3		1/3 test programs failed; 0/3 subtests failed	2026-11-17		
 Lock::Socket	FAIL	32		1/2 test programs failed; 0/32 subtests failed	2026-12-25		
 Log::Any::Adapter::JSON	FAIL	10	3	7/10 subtests failed; 7/10 test programs failed	2026-12-14		
 Log::Any::Adapter::Log4perl	FAIL	71	35	36/71 subtests failed; 1/2 test programs failed	2026-11-30		
@@ -1172,13 +1138,12 @@ MKDoc::Apache_Cache	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-2
 MLDBM::TinyDB	FAIL				2026-12-12		
 MOSES::MOBY	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 129s)	2026-12-10		
 MPMinus::Debug::Info	FAIL	26	22	4/26 subtests failed; 3/5 test programs failed	2026-12-08		
+MS	FAIL	213	201	XS unsupported	2026-12-31		
 Mac::Alias	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 172s)	2026-12-23		
-Mac::OSA::Dialog::Tiny	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 224s)	2026-11-18		
 Mac::OSA::Notification::Tiny	FAIL	5	1	4/5 subtests failed; 1/5 test programs failed	2026-12-04		
 Mac::OSVersion::Lite	FAIL	11		2 subtests failed in test files	2026-12-09		
 Mac::Pasteboard	FAIL	1		XS unsupported	2026-12-24		
 Mail::ClamAV::Status	FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-12-05		
-Mail::DKIM2	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-18		
 Mail::Mbox::MessageParser	FAIL	1149	1097	52/1149 subtests failed; 10/35 test programs failed	2026-12-23		
 Mail::Qmail::Filter	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-25		
 Mail::SpamAssassin::Plugin::Konfidi	FAIL	10	7	3/10 subtests failed; 3/5 test programs failed	2026-12-04		
@@ -1187,13 +1152,16 @@ Manip::END	FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-12
 Map::Metro::Plugin::Map::Gothenburg	FAIL	2	1	1/2 subtests failed; 2/3 test programs failed	2026-12-12		
 Markdown::Pod	FAIL			TIMEOUT (runtime >600s; last output 12s ago)	2026-12-09		
 Marlin	FAIL	173	162	11/173 subtests failed; 8/34 test programs failed	2026-12-05		
+Marpa::R2	FAIL			Build failed	2026-12-31		
+MarpaX::ESLIF::ECMA404	FAIL	3	1	2/3 subtests failed; 2/3 test programs failed	2026-12-31		
+MarpaX::Languages::Perl::PackUnpack	FAIL			Dependency fail: Marpa::R2	2026-12-31		
 MarpaX::Languages::SQL2003::AST	FAIL	7	1	6/7 subtests failed; 2/3 test programs failed	2026-12-07		
 MarpaX::RFC::RFC3629	FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-12-04		
 MarpaX::Repa	FAIL			Dependency fail: Marpa::R2	2026-12-23		
+MarpaX::Role::Parameterized::ResourceIdentifier	FAIL	10	7	Dependency fail: Marpa::R2	2026-12-31		
 MarpaX::Simple	FAIL	1	0	1/1 subtests failed; 1/4 test programs failed	2026-12-01		
 Mason::Plugin::SliceFilter	FAIL	1		1 subtests failed in test files	2026-12-06		
 Math::BaseCalc	FAIL	78	76	2/78 subtests failed; 1/8 test programs failed	2026-12-03		
-Math::Basic::XS	FAIL	1		1 subtests failed in test files	2026-11-18		
 Math::BigInt::BitVect	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 218s)	2026-12-05		
 Math::Business::BlackScholes::Binaries::Greeks	FAIL	21	15	6/21 subtests failed; 2/4 test programs failed	2026-12-01		
 Math::ConvexHull::MonotoneChain	FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-12-06		
@@ -1208,15 +1176,14 @@ Math::PhaseOnlyCorrelation	FAIL	1	0	1/1 subtests failed; 6/6 test programs faile
 Math::Preference::SVD	FAIL	1	0	XS unsupported	2026-12-25		
 Math::Project3D::Plot	FAIL	2	1	1/2 subtests failed; 2/3 test programs failed	2026-12-11		
 Math::Random::ISAAC::XS	FAIL	2	1	1/2 subtests failed; 5/10 test programs failed	2026-12-02		
-Math::Random::MT::Auto	FAIL	3140	652	XS unsupported	2026-12-23		
+Math::Random::MT::Auto	FAIL	3140	642	XS unsupported	2027-01-01		
 Math::Random::MT::Perl	FAIL	127	112	15/127 subtests failed; 2/10 test programs failed	2026-12-09		
 Math::Random::TT800	FAIL			XS unsupported	2026-12-23		
 Math::Rational::Approx	FAIL	33		2/9 test programs failed; 0/33 subtests failed	2026-12-01		
+Math::RiceMath::Cgt	FAIL	5230	5072	158/5230 subtests failed; 4/11 test programs failed	2027-01-01		
 Math::Round::Fair	FAIL	2	0	2/2 subtests failed; 6/9 test programs failed	2026-12-06		
-Math::SNAFU	FAIL	63	60	3/63 subtests failed; 1/4 test programs failed	2026-11-18		
 Math::SimpleHisto::XS	FAIL	12	0	XS unsupported	2026-12-22		
 Math::SimpleHisto::XS::CLI	FAIL	1	0	XS unsupported	2026-12-24		
-Math::Symbolic::Custom::Polynomial	FAIL	262		1/5 test programs failed; 0/262 subtests failed	2026-11-18		
 Math::Utils::XS	FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-08		
 Math::Vector::Real::Random	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-20		
 MathWorks::componentDepItem	FAIL	33		1/7 test programs failed; 0/33 subtests failed	2026-12-07		
@@ -1233,6 +1200,7 @@ MikroTik::Client	FAIL	81	77	4/81 subtests failed; 1/11 test programs failed	2026
 Minecraft::RCON	FAIL	122	119	3/122 subtests failed; 3/10 test programs failed	2026-12-25		
 Minion::Notifier	FAIL				2026-12-03		
 Mirror::CPAN	FAIL	59	55	4/59 subtests failed; 1/9 test programs failed	2026-12-01		
+Mnet	FAIL			TIMEOUT (runtime >600s; last output 80s ago)	2026-12-31		
 Mock::Apache	FAIL	1	0	1/1 subtests failed; 5/5 test programs failed	2026-12-07		
 Mock::Config	FAIL	1		1/4 test programs failed; 0/1 subtests failed	2026-12-05		
 MockSDL	FAIL	18	14	4/18 subtests failed; 2/3 test programs failed	2026-12-06		
@@ -1244,22 +1212,21 @@ Module::CheckVersion::cpan	FAIL	1		1/5 test programs failed; 0/1 subtests failed
 Module::Depakable	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-11-20		
 Module::Extract::VERSION	FAIL	17	16	1/17 subtests failed; 1/4 test programs failed	2026-12-01		
 Module::Generate::Hash	FAIL	1		1/5 test programs failed; 0/1 subtests failed	2026-12-08		
-Module::Install::AutomatedTester	FAIL	4		1/4 test programs failed; 0/4 subtests failed	2026-11-17		
 Module::Install::PRIVATE::Add_Test_Target	FAIL	386	318	68/386 subtests failed; 8/22 test programs failed	2026-12-01		
 Module::Pluggable::Ordered	FAIL			No parseable output	2026-12-15		
 Module::Refresh	FAIL	16	14	2/16 subtests failed; 2/4 test programs failed	2026-11-20		
 Module::ScanDeps::FindRequires	FAIL	24	23	1/24 subtests failed; 1/6 test programs failed	2026-12-07		
 Module::ScanDeps::VERSION	FAIL	4	3	1/4 subtests failed; 1/2 test programs failed	2026-12-13		
 MogileFS::Admin	FAIL	2	0	2/2 subtests failed; 4/4 test programs failed	2026-12-12		
-MogileFS::Sys	FAIL	12		14/16 test programs failed; 0/12 subtests failed	2026-11-17		
 Mojo::IOLoop::ForkCall	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 203s)	2026-11-19		
 Mojo::IOLoop::Stream::Role::LineBuffer	FAIL	7		5 subtests failed in test files	2026-12-06		
 Mojo::JSON::MaybeXS	FAIL	146		5 subtests failed in test files	2026-12-04		
+Mojo::Log::JSON	FAIL	11		1 subtests failed in test files	2026-12-31		
 Mojo::MemoryMap	FAIL			XS unsupported	2026-12-22		
 Mojo::Promise::Role::Repeat	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 202s)	2026-12-07		
 Mojo::SMTP::Client	FAIL	3		1/3 test programs failed; 0/3 subtests failed	2026-12-02		
 Mojo::TFTPd	FAIL	37	32	5/37 subtests failed; 3/7 test programs failed	2026-12-14		
-MojoX::CPAN::Uploader	FAIL	22	21	1/22 subtests failed; 1/6 test programs failed	2026-12-14		
+MojoX::CPAN::Uploader	FAIL	22	21	1/22 subtests failed; 1/6 test programs failed	2026-12-31		
 MojoX::HTTP::Async	FAIL	5	0	5/5 subtests failed; 5/5 test programs failed	2026-12-10		
 MojoX::Log::Declare	FAIL	3	1	XS unsupported	2026-12-25		
 MojoX::Renderer::IncludeLater	FAIL			TIMEOUT (runtime >600s; last output 9s ago)	2026-12-24		
@@ -1273,12 +1240,12 @@ Mojolicious::Plugin::OpenAPI::Modern	FAIL	1			2026-12-05
 Mojolicious::Plugin::RedisSubscriber	FAIL	1		1 subtests failed in test files	2026-12-08		
 Mojolicious::Plugin::SPNEGO	FAIL			Make failed	2026-12-10		
 Mojolicious::Plugin::Scrypt	FAIL				2026-12-15		
+Mojolicious::Plugin::Sprite	FAIL	9	0	9/9 subtests failed; 1/1 test programs failed	2026-12-31		
 Mojolicious::Plugin::Template::Mustache	FAIL				2026-12-03		
 Mojolicious::Static::Role::Compressed	FAIL	972		9 subtests failed in test files	2026-12-09		
 Monitoring::Icinga2::Client::Simple	FAIL	88	84	4/88 subtests failed; 1/4 test programs failed	2026-12-08		
-MooX::Async	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-17		
 MooX::HasEnv	FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-12-23		
-MooX::Keyword::Chain	FAIL	1		1 subtests failed in test files	2026-12-01		
+MooX::Keyword::Chain	FAIL	1		XS unsupported	2026-12-30		
 MooX::Keyword::Factory	FAIL	1		1 subtests failed in test files	2026-12-10		
 MooX::MouseTypeConstraints	FAIL	11		1 subtests failed in test files	2026-12-08		
 MooX::PDL::Role::Proxy	FAIL	2		1 subtests failed in test files	2026-12-12		
@@ -1289,14 +1256,17 @@ Moose::Meta::Attribute::Custom::Trait::MooseX::Getopt::Defanged::Option	FAIL	8		
 Moose::Meta::Attribute::Custom::Trait::PRANG::Attr	FAIL	279	278	1/279 subtests failed; 1/14 test programs failed	2026-12-04		
 Moose::Meta::Attribute::Custom::Trait::XML	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-07		
 Moose::Meta::Attribute::Custom::Trait::XmlField	FAIL	34	33	1/34 subtests failed; 17/22 test programs failed	2026-12-14		
+MooseX::Constructor::AllErrors	FAIL			TIMEOUT (runtime >600s; last output 100s ago)	2026-12-31		
 MooseX::Constructor::AllErrors::Meta::Attribute	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-08		
 MooseX::DeclareX::Keyword::interface	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 132s)	2026-12-08		
 MooseX::Deprecated	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-02		
 MooseX::FileAttribute	FAIL	1		6 subtests failed in test files	2026-12-14		
+MooseX::MojoControllerExposingAttributes	FAIL	1		1/13 test programs failed; 0/1 subtests failed	2026-12-30		
 MooseX::Role::LogHandler	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 199s)	2026-12-13		
 MooseX::ShortHas	FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-12-10		
 MooseX::Types::DBIx::Class::Parameterizable	FAIL	5		1/8 test programs failed; 0/5 subtests failed	2026-12-15		
 MooseX::Types::ISO8601	FAIL	2		1 subtests failed in test files	2026-12-12		
+MooseX::Types::Locale::Language	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 217s)	2026-12-31		
 MooseX::Types::NumUnit	FAIL	12		4/7 test programs failed; 0/12 subtests failed	2026-12-09		
 MooseX::Types::Path::Class::MoreCoercions	FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-14		
 MouseX::Types	FAIL	123	102	21/123 subtests failed; 1/9 test programs failed	2026-12-24		
@@ -1305,12 +1275,12 @@ MsgPack::Raw	FAIL	5	0	5/5 subtests failed; 19/22 test programs failed	2026-12-07
 MultiProcFactory	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-14		
 Music::Tag::Amazon	FAIL	4	3	1/4 subtests failed; 2/3 test programs failed	2026-12-11		
 MusicBase	FAIL	16	12	4/16 subtests failed; 9/12 test programs failed	2026-12-13		
-MyClass02LowRPerlNew	FAIL			TIMEOUT (runtime >600s; last output 3s ago)	2026-11-17		
 MyTestModule	FAIL			No parseable output	2026-12-15		
 Myriad::RPC::Client::Implementation::Perl	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-06		
 Myriad::Transport::PostgreSQL	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-11		
 NBI::EcoScheduler	FAIL	339	337	2/339 subtests failed; 1/27 test programs failed	2026-12-14		
 NNexus	FAIL	34		5/12 test programs failed; 0/34 subtests failed	2026-12-13		
+NVDefined	FAIL			XS unsupported	2026-12-31		
 Nagios::NRPE	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-07		
 Neo4j::Cypher::Abstract	FAIL	180		1/10 test programs failed; 0/180 subtests failed	2026-12-24		
 Neo4j::Types	FAIL	124	122	2/124 subtests failed; 1/6 test programs failed	2026-12-03		
@@ -1323,18 +1293,14 @@ Net::Autoconfig	FAIL	25	0	25/25 subtests failed; 6/6 test programs failed	2026-1
 Net::CalDAVTalk	FAIL	1		1 subtests failed in test files	2026-12-07		
 Net::DAV::Server	FAIL	621		1/33 test programs failed; 0/621 subtests failed	2026-12-22		
 Net::DNS::Nameserver::Trivial	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-24		
-Net::DNS::Native	FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-11-17		
 Net::DNS::RR::OPT::NSID	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-07		
 Net::Daemon	FAIL	29	28	1/29 subtests failed; 8/18 test programs failed	2026-12-02		
 Net::Domain::ExpireDate	FAIL	83	79	4/83 subtests failed; 1/1 test programs failed	2026-12-05		
-Net::Domain::Info	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 177s)	2026-11-18		
 Net::FTP::Tiny	FAIL	191	190	1/191 subtests failed; 1/6 test programs failed	2026-12-11		
 Net::Frame::Layer::LLC	FAIL	5		1/5 test programs failed; 0/5 subtests failed	2026-12-14		
 Net::Google::SafeBrowsing2	FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2026-12-23		
 Net::HTTP2::nghttp2	FAIL	4	3	1/4 subtests failed; 32/33 test programs failed	2026-12-13		
-Net::IP::LPM	FAIL	2	0	2/2 subtests failed; 4/4 test programs failed	2026-11-17		
 Net::IP::XS	FAIL	2	1	1/2 subtests failed; 46/48 test programs failed	2026-12-08		
-Net::IPAddress::Filter	FAIL	1	0	1/1 subtests failed; 1/7 test programs failed	2026-11-18		
 Net::IRR	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 201s)	2026-11-20		
 Net::Ident	FAIL	114	103	11/114 subtests failed; 3/10 test programs failed	2026-12-02		
 Net::Kubernetes	FAIL			4/5 test programs failed; 0/0 subtests failed	2026-12-08		
@@ -1342,6 +1308,7 @@ Net::LDAP::Class	FAIL	32		4/8 test programs failed; 0/32 subtests failed	2026-11
 Net::LDAP::Server::Test	FAIL	6		5/11 test programs failed; 0/6 subtests failed	2026-12-14		
 Net::MirrorDir	FAIL	75		1/1 test programs failed; 0/75 subtests failed	2026-12-05		
 Net::Multicast::PeerDiscovery	FAIL	2		2 subtests failed in test files	2026-11-19		
+Net::NIS::Listgroup	FAIL			XS unsupported	2027-01-01		
 Net::Netcat	FAIL	8		1/5 test programs failed; 0/8 subtests failed	2026-11-20		
 Net::Netmask	FAIL	1349	1344	5/1349 subtests failed; 3/31 test programs failed	2026-12-25		
 Net::OAI::Base	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-14		
@@ -1366,45 +1333,39 @@ Net::Stripe	FAIL	5	0	XS unsupported	2026-12-25
 Net::Telnet::Trango	FAIL	161	160	1/161 subtests failed; 1/13 test programs failed	2026-12-13		
 Net::Tools	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 206s)	2026-12-01		
 Net::UCP	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-07		
-Net::UPS	FAIL	15		5/9 test programs failed; 0/15 subtests failed	2026-11-17		
 Net::WebSocket::Base::Parser	FAIL	31	25	6/31 subtests failed; 3/8 test programs failed	2026-12-13		
 Net::WebSocket::Handshake::Base	FAIL	30	24	6/30 subtests failed; 2/9 test programs failed	2026-12-03		
 Net::validMX	FAIL	79	70	9/79 subtests failed; 1/9 test programs failed	2026-12-08		
-Netscape::Cache	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 226s)	2026-11-18		
 Nitesi::Object	FAIL	50		2/8 test programs failed; 0/50 subtests failed	2026-12-10		
 No::Worries	FAIL	236		2/15 test programs failed; 0/236 subtests failed	2026-12-01		
 Number::Fraction	FAIL	175	171	4/175 subtests failed; 3/16 test programs failed	2026-12-09		
 Number::Phone	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-10		
 Number::Phone::JP::AreaCode	FAIL	8		3/5 test programs failed; 0/8 subtests failed	2026-12-25		
 Number::RGB	FAIL	32	28	4/32 subtests failed; 1/2 test programs failed	2026-12-14		
-Number::Range::Regex::InfiniteRange	FAIL	4958	4956	2/4958 subtests failed; 2/11 test programs failed	2026-11-17		
 Numeric::Matrix	FAIL	5	0	5/5 subtests failed; 56/59 test programs failed	2026-12-11		
+OBO::APO::APO_ID	FAIL	1535		6/39 test programs failed; 0/1535 subtests failed	2026-12-31		
 ODF::lpOD	FAIL	1		2/2 test programs failed; 0/1 subtests failed	2026-12-05		
 ODF::lpOD_Helper	FAIL			11/14 test programs failed; 0/0 subtests failed	2026-12-07		
 ODS	FAIL	1		7/11 test programs failed; 0/1 subtests failed	2026-12-14		
 OSLV::Monitor	FAIL	29		1/17 test programs failed; 0/29 subtests failed	2026-12-07		
-Object::Cache::Sqlite	FAIL	37		1/3 test programs failed; 0/37 subtests failed	2026-11-18		
 Object::Iterate	FAIL	13	10	3/13 subtests failed; 10/11 test programs failed	2026-12-22		
 Object::Pad	FAIL			Configure failed	2026-12-13		
 Object::Pad::FieldAttr::Checked	FAIL			Configure failed	2026-12-13		
 Object::Pad::FieldAttr::LazyInit	FAIL			Configure failed	2026-12-05		
 Object::Pad::Keyword::Accessor	FAIL			Configure failed	2026-12-08		
+Object::Pad::LexicalMethods	FAIL			XS unsupported	2026-12-31		
 Object::PadX::Role::AutoMarshal	FAIL	3	2	1/3 subtests failed; 3/4 test programs failed	2026-12-04		
 Object::Proto::Install::Files	FAIL	255	172	83/255 subtests failed; 52/60 test programs failed	2026-12-07		
 ObjectDB	FAIL	208		2 subtests failed in test files	2026-12-11		
-ObjectDB::Exception	FAIL	212		1 subtests failed in test files	2026-11-18		
 OpenAPI::PerlGenerator	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-11		
 OpenGL	FAIL			XS unsupported	2026-12-22		
-OpenGL::Earth	FAIL	14	10	4/14 subtests failed; 5/6 test programs failed	2026-11-18		
 OpenOffice::OODoc	FAIL	20	19	1/20 subtests failed; 2/2 test programs failed	2026-12-14		
 OpenTelemetry::Processor::Batch	FAIL	4		3 subtests failed in test files	2026-12-10		
-OpenTracing::AutoScope	FAIL	11	8	3/11 subtests failed; 20/22 test programs failed	2026-11-17		
 OpenTracing::Integration::DBI	FAIL	20	19	1/20 subtests failed; 2/4 test programs failed	2026-12-24		
-OpenVZ	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-17		
 Optree::Generate	FAIL			Configure failed	2026-12-02		
 Ouch	FAIL	75	69	6/75 subtests failed; 2/5 test programs failed	2026-11-20		
 PAM	FAIL			Make failed	2026-12-10		
-PAR	FAIL			Make failed	2026-12-11		
+PAR	FAIL			Make failed	2026-12-31		
 PApp::SQL	FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-12-10		
 PDF::Reuse	FAIL	29		1/3 test programs failed; 0/29 subtests failed	2026-11-30		
 PDF::Tiny	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-25		
@@ -1416,7 +1377,7 @@ PDL::FuncND	FAIL	3	1	2/3 subtests failed; 9/10 test programs failed	2026-11-30
 PDL::Graphics::ColorSpace	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-20		
 PDL::IO::DBI	FAIL	1	0	1/1 subtests failed; 5/5 test programs failed	2026-12-04		
 PDL::IO::GGUF	FAIL			3/3 test programs failed; 0/0 subtests failed	2026-12-12		
-PDL::IO::Protobuf	FAIL	9		1/2 test programs failed; 0/9 subtests failed	2026-12-01		
+PDL::IO::Protobuf	FAIL			Make failed	2027-01-01		
 PDL::IO::XLSX	FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-12-02		
 PDL::ML	FAIL			Make failed	2026-12-13		
 PDL::ML::Preprocess	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-03		
@@ -1432,20 +1393,18 @@ PHP::Functions::Mail	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026
 PHP::Serialization::XS	FAIL	9	7	2/9 subtests failed; 7/10 test programs failed	2026-12-05		
 PHPLive::Report	FAIL	2		1/5 test programs failed; 0/2 subtests failed	2026-12-05		
 PLP	FAIL	54	51	3/54 subtests failed; 1/7 test programs failed	2026-12-07		
-POE::Component::Client::SOAP	FAIL			TIMEOUT (runtime >600s; last output 20s ago)	2026-11-18		
 POE::Component::Player::Slideshow	FAIL				2026-12-08		
 POE::Component::Sequence	FAIL	46	45	1/46 subtests failed; 1/7 test programs failed	2026-12-24		
 POE::Component::Server::Discard	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 207s)	2026-11-19		
 POE::Filter::SimpleHTTP	FAIL	40	39	1/40 subtests failed; 1/3 test programs failed	2026-12-04		
 POE::Filter::XML::Utils	FAIL	17	8	9/17 subtests failed; 3/3 test programs failed	2026-12-10		
-POE::Session::YieldCC	FAIL	1	0	1/1 subtests failed; 4/4 test programs failed	2026-12-01		
 POOF	FAIL	130	129	1/130 subtests failed; 3/12 test programs failed	2026-12-08		
 POSIX::AtFork	FAIL			5/5 test programs failed; 0/0 subtests failed	2026-12-04		
+POSIX::RT::SharedMem	FAIL			Configure failed	2027-01-01		
 PPI::XS	FAIL	5	4	XS unsupported	2026-12-25		
 PPIx::IndexLines	FAIL	12		1 subtests failed in test files	2026-12-15		
 PPIx::QuoteLike	FAIL	199		5/8 test programs failed; 0/199 subtests failed	2026-12-07		
-Package::Base	FAIL	53		1/4 test programs failed; 0/53 subtests failed	2026-12-03		
-Package::Localize	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-05		
+Package::Localize	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-31		
 Package::Prototype	FAIL			Configure failed	2026-12-12		
 Package::Tent	FAIL	4		1/2 test programs failed; 0/4 subtests failed	2026-12-01		
 Padre::Wx::Menu::Catalyst	FAIL	8	7	1/8 subtests failed; 2/3 test programs failed	2026-11-20		
@@ -1455,11 +1414,12 @@ Pandoc::Filter::Usage	FAIL	211			2026-12-04
 Panotools::Makefile	FAIL	275	269	6/275 subtests failed; 1/22 test programs failed	2026-12-09		
 Parallel::ForkControl	FAIL	7		1/3 test programs failed; 0/7 subtests failed	2026-12-11		
 Parallel::Jobs	FAIL	2	1	1/2 subtests failed; 1/1 test programs failed	2026-12-24		
+Parallel::Pipes	FAIL	3			2026-12-30		
 Parallel::SubFork	FAIL	90		4/6 test programs failed; 0/90 subtests failed	2026-12-06		
 Parallel::TaskExecutor	FAIL	1		6/9 test programs failed; 0/1 subtests failed	2026-12-12		
-Params::PatternMatch	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-17		
 Params::Validate::Strict	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 136s)	2026-11-19		
 Paranoid::Log::Syslog	FAIL	8	4	4/8 subtests failed; 2/3 test programs failed	2026-11-20		
+Parataxis	FAIL			Build failed	2027-01-01		
 Parse::AccessLog	FAIL	81	25	56/81 subtests failed; 4/11 test programs failed	2026-12-04		
 Parse::CPAN::Cached	FAIL	30		1/3 test programs failed; 0/30 subtests failed	2026-12-08		
 Parse::ErrorString::Perl	FAIL	90	87	3/90 subtests failed; 1/7 test programs failed	2026-12-24		
@@ -1475,7 +1435,7 @@ Paws::Credential::AssumeRoleWebIdentity	FAIL			TIMEOUT (soft limit 240s exceeded
 Paws::Net::MultiplexCaller	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-07		
 PawsX::FakeImplementation::Instance	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-14		
 Pcore::Core::Event::Listener::xmpp	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-20		
-Performance::Probability	FAIL	17	16	1/17 subtests failed; 2/4 test programs failed	2026-11-20		
+Performance::Probability	FAIL	17	16	XS unsupported	2026-12-31		
 Perinci::Access::Base::Patch::PeriAHS	FAIL	12		1/6 test programs failed; 0/12 subtests failed	2026-12-06		
 Perinci::CmdLine::Classic::Examples	FAIL			TIMEOUT (runtime >600s; last output 12s ago)	2026-12-09		
 Perinci::Examples::Bin::Any	FAIL			TIMEOUT (runtime >600s; last output 81s ago)	2026-11-20		
@@ -1483,13 +1443,14 @@ Perinci::Examples::Bin::Classic	FAIL			TIMEOUT (runtime >600s; last output 2s ag
 Perinci::Gen::ForModule	FAIL	1		1/6 test programs failed; 0/1 subtests failed	2026-12-08		
 Perinci::Script::Any	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-04		
 Perl500503Syntax::OrDie	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 141s)	2026-12-14		
+Perl6::Rule::Parser	FAIL	5	4	1/5 subtests failed; 19/19 test programs failed	2026-12-31		
 Perl7::Handy	FAIL	660	638	22/660 subtests failed; 6/25 test programs failed	2026-11-19		
-Perl::AfterSubclass	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-07		
 Perl::Class	FAIL			TIMEOUT (runtime >600s; last output 3s ago)	2026-12-07		
 Perl::Critic	FAIL			No parseable output	2026-12-25		
 Perl::Critic::Deprecated	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-12		
 Perl::Critic::Lax	FAIL	1		7/8 test programs failed; 0/1 subtests failed	2026-12-25		
 Perl::Critic::Policy::BuiltinFunctions::ProhibitDeleteOnArrays	FAIL			1/2 test programs failed; 0/0 subtests failed	2026-12-13		
+Perl::Critic::Policy::ControlStructures::ProhibitReturnInDoBlock	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-30		
 Perl::Critic::Policy::Modules::RequireExplicitInclusion	FAIL	28	27	1/28 subtests failed; 1/1 test programs failed	2026-12-02		
 Perl::Critic::Policy::Performance::ProhibitRegexForSimpleSubstring	FAIL	1	0	1/1 subtests failed; 2/15 test programs failed	2026-12-10		
 Perl::Critic::Policy::ProhibitNoWarningsRedefine	FAIL	1	0	1/1 subtests failed; 2/18 test programs failed	2026-12-13		
@@ -1505,25 +1466,28 @@ Perl::Critic::Policy::Subroutines::ProhibitLvalueMethods	FAIL			1/1 test program
 Perl::Critic::Policy::ValuesAndExpressions::ProhibitDescendingRanges	FAIL	1	0	1/1 subtests failed; 2/18 test programs failed	2026-12-25		
 Perl::Critic::Policy::logicLAB::RequireVersionFormat	FAIL	6		1/8 test programs failed; 0/6 subtests failed	2026-12-09		
 Perl::Critic::PolicyBundle::PERLANCAR	FAIL	3	1	2/3 subtests failed; 1/4 test programs failed	2026-12-24		
+Perl::LanguageServer	FAIL	1		Dependency fail: AnyEvent::AIO,Compiler::Lexer,Coro	2027-01-01		
 Perl::MinimumVersion::Fast	FAIL	1		1 subtests failed in test files	2026-12-07		
 Perl::Phase	FAIL	1	0	1/1 subtests failed; 3/12 test programs failed	2026-12-07		
+Perl::PrereqScanner::Scanner::DistZilla::PluginBundle	FAIL	1		1/4 test programs failed; 0/1 subtests failed	2026-12-31		
 Perl::Repository::APC	FAIL	57	55	2/57 subtests failed; 1/8 test programs failed	2026-11-19		
 Perl::Shell	FAIL	12	11	1/12 subtests failed; 1/6 test programs failed	2026-12-07		
 Perl::Syntax	FAIL	11	2	9/11 subtests failed; 1/1 test programs failed	2026-12-13		
 PerlIO::bitswap	FAIL	379	55	324/379 subtests failed; 7/8 test programs failed	2026-12-25		
 PerlIO::bom	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-08		
-PerlIO::eol	FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-11-18		
+PerlIO::gzip	FAIL			XS unsupported	2027-01-01		
 PerlIO::http	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-10		
 PerlIO::if	FAIL	1	0	1/1 subtests failed; 2/5 test programs failed	2026-12-11		
 PerlIO::locale	FAIL	3	1	XS unsupported	2026-12-24		
 PerlIO::unicodeeol	FAIL	17	2	15/17 subtests failed; 2/2 test programs failed	2026-12-11		
 PerlIO::via::EscStatus	FAIL	61		1/7 test programs failed; 0/61 subtests failed	2026-12-13		
 PerlIO::via::csv	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 154s)	2026-12-09		
-PerlYamlReferenceParserFunc	FAIL	1	0	1/1 subtests failed; 2/3 test programs failed	2026-11-18		
+Perlito5	FAIL	5349	5314	35/5349 subtests failed; 21/194 test programs failed	2026-12-30		
 PersonName::Format	FAIL	207	203	XS unsupported	2026-12-24		
 Peta::NN	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-13		
 Pg::hstore	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-14		
 Picture::Lock	FAIL	1		1 subtests failed in test files	2026-12-14		
+PidFile	FAIL	1		XS unsupported	2026-12-31		
 Plack::Auth::SSO	FAIL	39	38	1/39 subtests failed; 1/7 test programs failed	2026-12-09		
 Plack::Handler::Feersum::SS	FAIL	1	0	1/1 subtests failed; 4/4 test programs failed	2026-12-07		
 Plack::Middleware::Acme::PHPE9568F34::D428::11d2::A769::00AA001ACF42	FAIL	1	0	1/1 subtests failed; 1/2 test programs failed	2026-12-02		
@@ -1538,7 +1502,6 @@ Pod::Weaver::Plugin::Data::Sah::Filter	FAIL	1	0	1/1 subtests failed; 1/4 test pr
 Pod::Weaver::Plugin::Include	FAIL	10		1/4 test programs failed; 0/10 subtests failed	2026-12-22		
 Pod::Weaver::Plugin::PatchModule	FAIL	1	0	1/1 subtests failed; 1/4 test programs failed	2026-12-13		
 Pod::Weaver::Plugin::Rinci	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-08		
-Pod::Weaver::Plugin::Sah::Schemas	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-11-17		
 Pod::Weaver::PluginBundle::Author::PERLANCAR	FAIL			TIMEOUT (runtime >600s; last output 21s ago)	2026-12-12		
 Pod::Weaver::Section::Homepage::DefaultCPAN	FAIL	1	0	1/1 subtests failed; 1/4 test programs failed	2026-12-15		
 Pod::Weaver::Section::Legal::Supplemented	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-11		
@@ -1555,11 +1518,11 @@ Proc::Background	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 231s)	2
 Proc::Fork	FAIL	12		1/2 test programs failed; 0/12 subtests failed	2026-12-06		
 Proc::Fork::Control	FAIL	13	7	6/13 subtests failed; 1/2 test programs failed	2026-12-06		
 Proc::Hevy	FAIL	12		3/6 test programs failed; 0/12 subtests failed	2026-12-02		
+Proc::PidChange	FAIL	8		1/4 test programs failed; 0/8 subtests failed	2026-12-31		
 Proc::SafePipe	FAIL	10	8	2/10 subtests failed; 1/1 test programs failed	2026-12-12		
 Process::MaxSize	FAIL	1		1/1 test programs failed; 0/1 subtests failed	2026-12-04		
 Promises::Cookbook::Recursion	FAIL	77	73	4/77 subtests failed; 1/18 test programs failed	2026-12-03		
 Protocol::CassandraCQL	FAIL	240	239	1/240 subtests failed; 2/8 test programs failed	2026-12-13		
-Protocol::Dqlite	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-11-18		
 Protocol::Matrix	FAIL	12	11	XS unsupported	2026-12-24		
 Protocol::Sys::Virt::Devel	FAIL			Unknown test outcome	2026-12-08		
 Punk::Plugin::TOTP	FAIL	2	1	1/2 subtests failed; 6/14 test programs failed	2026-12-06		
@@ -1568,6 +1531,7 @@ QBit::TestWebInterface::Request	FAIL			No parseable output	2026-12-01
 Quiq::Zugferd2	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 225s)	2026-12-09		
 Quote::Code	FAIL	1	0	1/1 subtests failed; 11/11 test programs failed	2026-12-10		
 Quote::LineProtocol	FAIL	1		1 subtests failed in test files	2026-12-03		
+RBGen	FAIL			XS unsupported	2026-12-30		
 RCU	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 231s)	2026-12-12		
 RDF::Flow	FAIL	51		1/15 test programs failed; 0/51 subtests failed	2026-12-10		
 RDF::Lazy	FAIL	121		9 subtests failed in test files	2026-12-11		
@@ -1592,31 +1556,31 @@ Regexp::Lexer	FAIL	9		6 subtests failed in test files	2026-11-19
 Relations::Display	FAIL				2026-12-07		
 Renard::Curie	FAIL			TIMEOUT (runtime >600s; last output 7s ago)	2026-12-11		
 Renard::Incunabula	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-24		
-Resource::Silo	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 221s)	2026-12-12		
+Resource::Silo	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 180s)	2026-12-31		
 Reverse::Proxy	FAIL	1		1 subtests failed in test files	2026-12-14		
 Rex::Commands::PerlSync	FAIL	4	0	4/4 subtests failed; 1/2 test programs failed	2026-12-25		
 Rex::Dondley::ProcessTaskArgs	FAIL	1	0	1/1 subtests failed; 5/5 test programs failed	2026-12-07		
 Role::Declare	FAIL			6/6 test programs failed; 0/0 subtests failed	2026-11-20		
+Role::LibXSLT::Extender	FAIL	4		1/4 test programs failed; 0/4 subtests failed	2027-01-01		
 Roman::Unicode	FAIL	108		3/7 test programs failed; 0/108 subtests failed	2026-12-06		
 Rose::DBx::CannedQuery::Glycosylated	FAIL	2	1	1/2 subtests failed; 4/7 test programs failed	2026-12-08		
 Rose::DBx::MoreConfig	FAIL	4	0	4/4 subtests failed; 4/6 test programs failed	2026-12-11		
+Rose::DBx::Object::Loader::FormMaker	FAIL	3		1/4 test programs failed; 0/3 subtests failed	2026-12-31		
 Rose::Planter	FAIL	10	5	5/10 subtests failed; 2/3 test programs failed	2026-12-13		
 Run::Parts	FAIL	2		2 subtests failed in test files	2026-11-19		
 SADI::Simple	FAIL	2		1/2 test programs failed; 0/2 subtests failed	2026-12-13		
 SBOM::CycloneDX	FAIL	192		2/16 test programs failed; 0/192 subtests failed	2026-12-23		
 SBOM::CycloneDX::Issue::Source	FAIL			TIMEOUT (runtime >600s; last output 22s ago)	2026-12-09		
 SMS::Send::TW::chtsns	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-11-20		
-SMS::Send::UK::AA	FAIL	15	12	3/15 subtests failed; 1/4 test programs failed	2026-12-23		
+SMS::Send::UK::AA	FAIL	15	12	3/15 subtests failed; 1/4 test programs failed	2026-12-30		
 SNA::Network::Algorithm::Betweenness	FAIL	40	37	3/40 subtests failed; 15/17 test programs failed	2026-11-30		
 SNMP::OID::Translate	FAIL			1/2 test programs failed; 0/0 subtests failed	2026-12-09		
-SNMP::Util	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 229s)	2026-11-17		
 SOAP::Client	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-05		
 SOAP::ISIWoK	FAIL	2		1/1 test programs failed; 0/2 subtests failed	2026-12-02		
 SOAP::Transport::MQ	FAIL			Unknown test outcome	2026-12-08		
 SPVM	FAIL			TIMEOUT (runtime >600s; last output 1s ago)	2026-12-12		
 SPVM::File::Glob	FAIL			XS unsupported	2026-12-25		
 SPVM::Go	FAIL			15/15 test programs failed; 0/0 subtests failed	2026-12-10		
-SPVM::HTTP::Tiny	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-12		
 SPVM::IO	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-11-19		
 SPVM::Mojo::Cache	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-08		
 SPVM::Net::DNS::Native	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-07		
@@ -1627,10 +1591,9 @@ SQL::Shell	FAIL	33	32	1/33 subtests failed; 1/3 test programs failed	2026-12-03
 SWF::Builder::Text::TEXTRECORD	FAIL	12	11	1/12 subtests failed; 1/2 test programs failed	2026-12-08		
 SWISH::Fork	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 229s)	2026-12-22		
 Same::Boy	FAIL	1		1 subtests failed in test files	2026-12-09		
-Scalar::Andand	FAIL	5	3	2/5 subtests failed; 4/5 test programs failed	2026-11-18		
+Scalar::Construct	FAIL	21	1	XS unsupported	2026-12-30		
 Scalar::Util::Instance	FAIL	1	0	1/1 subtests failed; 6/6 test programs failed	2026-12-09		
 Scalar::ValueTags::LineageTracking	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-06		
-Scope::Context	FAIL	1	0	1/1 subtests failed; 8/8 test programs failed	2026-11-17		
 Scope::Escape	FAIL	30	3	27/30 subtests failed; 26/30 test programs failed	2026-12-05		
 Script::Ichigeki	FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-12-23		
 ScriptX::Rinci	FAIL	1		1/4 test programs failed; 0/1 subtests failed	2026-12-04		
@@ -1646,6 +1609,7 @@ Sereal::Merger	FAIL	7	5	2/7 subtests failed; 12/12 test programs failed	2026-12-
 SerealX::Store	FAIL	2	0	2/2 subtests failed; 1/1 test programs failed	2026-12-24		
 Server::Control	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 176s)	2026-12-15		
 Session::Token	FAIL			XS unsupported	2026-12-24		
+Set::IntRange	FAIL	1		7/8 test programs failed; 0/1 subtests failed	2026-12-30		
 Set::Light	FAIL	4	1	3/4 subtests failed; 2/17 test programs failed	2026-12-08		
 Set::SegmentTree	FAIL	5	4	XS unsupported	2026-12-23		
 Setup::File	FAIL	9	2	7/9 subtests failed; 8/15 test programs failed	2026-12-09		
@@ -1657,6 +1621,7 @@ Shebangml	FAIL	61		1/7 test programs failed; 0/61 subtests failed	2026-12-11
 Shell::Autobox	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-10		
 ShiftJIS::String	FAIL	781	760	21/781 subtests failed; 6/25 test programs failed	2026-12-12		
 Shipment	FAIL	157		1/12 test programs failed; 0/157 subtests failed	2026-11-20		
+Signal::Info	FAIL			Configure failed	2027-01-01		
 Signals::XSIG::TieArray56	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 220s)	2026-12-23		
 SimpleFlake	FAIL	1			2026-12-25		
 Simulation::DiscreteEvent	FAIL	99		3/15 test programs failed; 0/99 subtests failed	2026-12-08		
@@ -1664,10 +1629,10 @@ Sisimai::Data	FAIL	5202		8 subtests failed in test files	2026-12-12
 Sisimai::Group	FAIL	1532		25/57 test programs failed; 0/1532 subtests failed	2026-12-08		
 Sisimai::Lhost::InterScanMSS	FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-12-08		
 Sisimai::MTA::Fallback	FAIL	1509		22/54 test programs failed; 0/1509 subtests failed	2026-12-02		
+SkewHeap	FAIL			XS unsupported	2026-12-31		
 Slay::Maker	FAIL	21		1/1 test programs failed; 0/21 subtests failed	2026-12-01		
 Sledge::Plugin::JSON::XS	FAIL	13	10	3/13 subtests failed; 1/2 test programs failed	2026-12-25		
 Slurm::Sacctmgr	FAIL			TIMEOUT (runtime >600s; last output 93s ago)	2026-12-06		
-Soar::Production	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-18		
 Socket::GetAddrInfo	FAIL	106	98	8/106 subtests failed; 2/7 test programs failed	2026-11-19		
 Socket::MsgHdr	FAIL	3	1	2/3 subtests failed; 5/6 test programs failed	2026-11-20		
 Solaris::Sysconf	FAIL			XS unsupported	2026-12-25		
@@ -1675,34 +1640,30 @@ Soo	FAIL	9	4	5/9 subtests failed; 5/5 test programs failed	2026-12-13
 Sort::Key::Domain	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-13		
 Sort::Key::IPv4	FAIL			1/2 test programs failed; 0/0 subtests failed	2026-12-05		
 Sort::Key::Top::PP	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-02		
-SpeL::I18n	FAIL	90		2/6 test programs failed; 0/90 subtests failed	2026-11-17		
 SpeL::Parser::Aux	FAIL	21		2/5 test programs failed; 0/21 subtests failed	2026-12-10		
 Spork::S5ThemePixel	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 192s)	2026-11-20		
 Spreadsheet::Edit	FAIL			5/7 test programs failed; 0/0 subtests failed	2026-12-07		
 Spreadsheet::SimpleExcel	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 157s)	2026-12-01		
-Spreadsheet::Wright	FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-11-18		
 Stable::Module	FAIL			26/26 test programs failed; 0/0 subtests failed	2026-12-11		
 Starlink::AST	FAIL	30	1	XS unsupported	2026-12-22		
 Statistics::CountAverage::XS	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-07		
 Statistics::Descriptive::PDL	FAIL	1		1 subtests failed in test files	2026-12-07		
 Statistics::Distribution::Generator	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 199s)	2026-12-08		
 Statistics::FactorAnalysis	FAIL	2	0	2/2 subtests failed; 2/2 test programs failed	2026-12-10		
-Statistics::Multtest	FAIL	52	46	6/52 subtests failed; 1/6 test programs failed	2026-11-17		
 Statistics::NiceR	FAIL			7/7 test programs failed; 0/0 subtests failed	2026-12-15		
 Statistics::WeightedSelection	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-19		
 Stats::LikeR	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-12		
 Storable::Improved	FAIL	1677	1573	104/1677 subtests failed; 25/46 test programs failed	2026-12-02		
 StorageDisplay	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-12-02		
 Strict::Perl	FAIL	24	22	2/24 subtests failed; 2/2 test programs failed	2026-12-12		
-String::Approx	FAIL			7/7 test programs failed; 0/0 subtests failed	2026-11-18		
 String::Base	FAIL	2	1	1/2 subtests failed; 5/6 test programs failed	2026-11-19		
-String::Compare::ConstantTime	FAIL			3/3 test programs failed; 0/0 subtests failed	2026-11-17		
 String::Defer	FAIL	1173	1046	127/1173 subtests failed; 4/6 test programs failed	2026-12-03		
 String::Diff	FAIL	94		2/17 test programs failed; 0/94 subtests failed	2026-12-04		
 String::Multibyte	FAIL	576	525	51/576 subtests failed; 2/22 test programs failed	2026-12-24		
 String::Obfuscate	FAIL	217		21 subtests failed in test files	2026-12-09		
 String::ToIdentifier::EN	FAIL	803		1/5 test programs failed; 0/803 subtests failed	2026-12-23		
 String::Unescape	FAIL	50	48	2/50 subtests failed; 1/10 test programs failed	2026-12-13		
+String::Validator::Email	FAIL	65	62	3/65 subtests failed; 1/8 test programs failed	2026-12-31		
 Struct::Path::PerlStyle	FAIL	113	111	2/113 subtests failed; 3/11 test programs failed	2026-12-25		
 Sub::Alias	FAIL	1		25 subtests failed in test files	2026-12-01		
 Sub::Composable	FAIL	1	0	1/1 subtests failed; 10/12 test programs failed	2026-12-08		
@@ -1710,11 +1671,9 @@ Sub::Defer	FAIL	6649	6647	2/6649 subtests failed; 2/15 test programs failed	2026
 Sub::Exporter::ForMethods	FAIL	10	6	4/10 subtests failed; 2/3 test programs failed	2026-12-12		
 Sub::HandlesVia::XS	FAIL	1		45/46 test programs failed; 0/1 subtests failed	2026-12-14		
 Sub::Spy	FAIL	13	12	1/13 subtests failed; 1/8 test programs failed	2026-12-12		
-Sub::StrictDecl	FAIL			TIMEOUT (runtime >600s; last output 13s ago)	2026-12-23		
+Sub::StrictDecl	FAIL	60	6	XS unsupported	2026-12-31		
 Sub::Trigger::Lock	FAIL	22	21	1/22 subtests failed; 1/3 test programs failed	2026-12-13		
-Sub::WrapPackages	FAIL	6	4	2/6 subtests failed; 22/23 test programs failed	2026-11-18		
-Sweat	FAIL	1		1 subtests failed in test files	2026-11-18		
-Sybase::Xfer	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 232s)	2026-12-07		
+Sub::WrapInType::Attribute	FAIL	28		2 subtests failed in test files	2026-12-31		
 Symbol::Alias	FAIL	90	87	3/90 subtests failed; 2/6 test programs failed	2026-11-18		
 Symbol::Table	FAIL	13	9	4/13 subtests failed; 3/5 test programs failed	2026-12-13		
 Sympatic	FAIL	37	34	3/37 subtests failed; 5/12 test programs failed	2026-12-01		
@@ -1725,7 +1684,7 @@ Syntax::Highlight::Engine::Kate	FAIL	588	585	3/588 subtests failed; 2/7 test pro
 Syntax::Infix::ConditionalSplice	FAIL	1		1 subtests failed in test files	2026-12-04		
 Syntax::Infix::OptionalChain	FAIL	1		1 subtests failed in test files	2026-12-14		
 Syntax::Keyword::Assert	FAIL			Configure failed	2026-12-12		
-Syntax::Keyword::Defer	FAIL			Configure failed	2026-12-12		
+Syntax::Keyword::Defer	FAIL			XS unsupported	2026-12-30		
 Syntax::Keyword::Dynamically	FAIL			Configure failed	2026-12-23		
 Syntax::Keyword::Finally	FAIL			Configure failed	2026-12-03		
 Syntax::Keyword::Match	FAIL			XS unsupported	2026-12-23		
@@ -1742,21 +1701,17 @@ Sys::Tlock	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-03
 System::Daemon	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-09		
 System::InitD	FAIL	19	18	1/19 subtests failed; 1/3 test programs failed	2026-11-19		
 TEI::Lite	FAIL	14		3/6 test programs failed; 0/14 subtests failed	2026-12-15		
-TOBYINK::Test::Template	FAIL	8	4	4/8 subtests failed; 1/4 test programs failed	2026-11-17		
 TSQL::AST::Factory	FAIL	51		51 subtests failed in test files	2026-12-11		
 TV::ARIB::ProgramGenre	FAIL	19	18	1/19 subtests failed; 1/2 test programs failed	2026-11-19		
 TX	FAIL	27		1/5 test programs failed; 0/27 subtests failed	2026-12-03		
 TableData::Perl::CPAN::Release::Dynamic	FAIL			TIMEOUT (runtime >600s; last output 91s ago)	2026-12-14		
 Tailscale	FAIL			Unknown test outcome	2026-12-15		
-Tapper::Action	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-17		
 Tapper::CLI	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-03		
 Tapper::Cmd	FAIL			TIMEOUT (runtime >600s; last output 10s ago)	2026-12-05		
 Tapper::MCP	FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-12-01		
 Tapper::MCP::MessageReceiver	FAIL			TIMEOUT (runtime >600s; last output 2s ago)	2026-12-02		
-Tapper::RawSQL::ReportsDB::reports	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 120s)	2026-11-17		
 Tapper::TAP::Harness	FAIL	601	597	4/601 subtests failed; 6/39 test programs failed	2026-12-08		
 TaskPipe::DaemonManager	FAIL	80	69	11/80 subtests failed; 1/1 test programs failed	2026-12-08		
-TeX::Hyphen::Pattern	FAIL			TIMEOUT (runtime >600s; last output 21s ago)	2026-12-03		
 Template::Caribou	FAIL	8	2	6/8 subtests failed; 14/15 test programs failed	2026-12-04		
 Template::Declare::Anon	FAIL	3	2	1/3 subtests failed; 1/1 test programs failed	2026-12-04		
 Template::Plugin::LanguageName	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 191s)	2026-12-09		
@@ -1771,9 +1726,10 @@ Term::Emit	FAIL	3	1	2/3 subtests failed; 16/17 test programs failed	2026-12-25
 Term::Maze	FAIL	1		1 subtests failed in test files	2026-12-08		
 Term::QRCode::Compact	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-09		
 Tesla::Vehicle	FAIL	1		1 subtests failed in test files	2026-12-15		
-Test2::EventFacet::Coverage	FAIL	1		15/16 test programs failed; 0/1 subtests failed	2026-11-17		
+Test2::EventFacet::Coverage	FAIL	1		XS unsupported	2026-12-31		
 Test2::Harness::UI::Schema::MySQL56	FAIL	176		1/7 test programs failed; 0/176 subtests failed	2026-12-09		
 Test2::Plugin::DBBreak	FAIL	3	2	1/3 subtests failed; 1/1 test programs failed	2026-12-23		
+Test2::Tools::Process	FAIL	10	6	4/10 subtests failed; 6/9 test programs failed	2027-01-01		
 Test2::Tools::TypeTiny	FAIL	13	11	2/13 subtests failed; 2/7 test programs failed	2026-12-13		
 Test::BDD::Cucumber::Definitions::Data::Util	FAIL	5		2 subtests failed in test files	2026-12-12		
 Test::CPAN::Health	FAIL			TIMEOUT (runtime >600s; last output 10s ago)	2026-12-14		
@@ -1782,6 +1738,7 @@ Test::Collectd::Config	FAIL			Make failed	2026-12-13
 Test::Compiles	FAIL	7	5	2/7 subtests failed; 1/1 test programs failed	2026-12-07		
 Test::ConsistentVersion	FAIL	7	4	3/7 subtests failed; 3/8 test programs failed	2026-11-20		
 Test::Deep::Fuzzy	FAIL	12		2 subtests failed in test files	2026-12-02		
+Test::DependentModules	FAIL	8	7	1/8 subtests failed; 1/2 test programs failed	2026-12-31		
 Test::DistManifest	FAIL	12		8 subtests failed in test files	2026-11-19		
 Test::Expr	FAIL	3	1	2/3 subtests failed; 4/5 test programs failed	2026-12-11		
 Test::Format	FAIL	15		2/5 test programs failed; 0/15 subtests failed	2026-12-23		
@@ -1795,7 +1752,7 @@ Test::MockCommand	FAIL	244	211	33/244 subtests failed; 5/23 test programs failed
 Test::MockFile	FAIL	3		2 subtests failed in test files	2026-12-11		
 Test::MockPackages	FAIL	11	7	4/11 subtests failed; 6/8 test programs failed	2026-11-20		
 Test::MockTime::HiRes	FAIL	216		199 subtests failed in test files	2026-12-06		
-Test::Module::Runnable	FAIL			14/14 test programs failed; 0/0 subtests failed	2026-12-13		
+Test::Module::Runnable	FAIL			14/14 test programs failed; 0/0 subtests failed	2026-12-31		
 Test::Perl::Critic::Git	FAIL	3		1/4 test programs failed; 0/3 subtests failed	2026-12-05		
 Test::PerlTidy::Concurrent	FAIL	5	3	2/5 subtests failed; 1/2 test programs failed	2026-12-23		
 Test::Permissions	FAIL			11/14 test programs failed; 0/0 subtests failed	2026-12-07		
@@ -1810,7 +1767,6 @@ Test::Smoke	FAIL	1705	1704	1/1705 subtests failed; 2/55 test programs failed	202
 Test::Snapshots	FAIL	22	20	2/22 subtests failed; 1/6 test programs failed	2026-12-08		
 Test::Spec	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 222s)	2026-12-11		
 Test::Spec::Acceptance	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 213s)	2026-12-23		
-Test::Sweet	FAIL			3/4 test programs failed; 0/0 subtests failed	2026-11-18		
 Test::Validator::Declarative	FAIL	3394	3393	1/3394 subtests failed; 1/52 test programs failed	2026-12-04		
 Test::XML::Ordered	FAIL	1		2/3 test programs failed; 0/1 subtests failed	2026-12-14		
 Test::XML::XPath::XML::XPath	FAIL	78	76	2/78 subtests failed; 1/8 test programs failed	2026-12-03		
@@ -1842,15 +1798,15 @@ Text::Phonex	FAIL	10	9	1/10 subtests failed; 1/1 test programs failed	2026-12-05
 Text::SRT::Align	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 187s)	2026-12-01		
 Text::ScriptTemplate	FAIL	23	22	1/23 subtests failed; 1/5 test programs failed	2026-12-24		
 Text::Summarizer	FAIL			No parseable output	2026-12-04		
+Text::Table::Boxed	FAIL			XS unsupported	2026-12-30		
 Text::Template::Inline	FAIL	48	45	3/48 subtests failed; 2/6 test programs failed	2026-12-11		
 Text::Templet	FAIL	16	2	14/16 subtests failed; 1/1 test programs failed	2026-12-03		
-Text::Tmpl	FAIL			24/24 test programs failed; 0/0 subtests failed	2026-11-17		
 Text::TokenStream	FAIL	23			2026-12-13		
 Text::Transliterator	FAIL	7		1/3 test programs failed; 0/7 subtests failed	2026-12-01		
-Text::Unicode::Equivalents	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-11-18		
 Text::Upskirt	FAIL	2	0	2/2 subtests failed; 1/3 test programs failed	2026-12-10		
+Text::WordGrams	FAIL	3	1	2/3 subtests failed; 6/7 test programs failed	2027-01-01		
+Text::Wrap::Smart::XS	FAIL	1	0	XS unsupported	2027-01-01		
 Text::WrapI18N	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-06		
-Text::vCard::Precisely	FAIL			TIMEOUT (runtime >600s; last output 17s ago)	2026-11-18		
 TheSchwartz::Moosified	FAIL	68	24	44/68 subtests failed; 11/15 test programs failed	2026-12-08		
 Thread::Bless	FAIL	104	89	15/104 subtests failed; 7/7 test programs failed	2026-12-02		
 Thread::Queue::Duplex	FAIL	4	3	1/4 subtests failed; 1/1 test programs failed	2026-12-12		
@@ -1885,7 +1841,6 @@ Tree::VP	FAIL			No parseable output	2026-12-08
 Trim	FAIL	25	24	1/25 subtests failed; 1/1 test programs failed	2026-12-01		
 TripleStore	FAIL			Make failed	2026-12-13		
 Try::Catch	FAIL	91		3/9 test programs failed; 0/91 subtests failed	2026-12-10		
-Try::Chain	FAIL	66		2/10 test programs failed; 0/66 subtests failed	2026-11-18		
 Tuple::Munge	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 202s)	2026-12-09		
 Type::Alias	FAIL	44			2026-12-15		
 Type::FromSah	FAIL	9	8	1/9 subtests failed; 2/5 test programs failed	2026-12-04		
@@ -1895,6 +1850,7 @@ Types::ReadOnly	FAIL	53		1/8 test programs failed; 0/53 subtests failed	2026-12-
 UI::Dialog	FAIL			TIMEOUT (runtime >600s; last output 0s ago)	2026-12-09		
 UNIVERSAL::has	FAIL	1	0	1/1 subtests failed; 1/1 test programs failed	2026-12-11		
 URI::Fast	FAIL			19/19 test programs failed; 0/0 subtests failed	2026-11-19		
+URL::XS	FAIL	3	1	XS unsupported	2027-01-01		
 UTF8::R2	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 206s)	2026-12-06		
 UUID	FAIL			Make failed	2026-12-15		
 Ubic::Service::Memcached	FAIL			1/3 test programs failed; 0/0 subtests failed	2026-11-30		
@@ -1902,6 +1858,7 @@ Ufal::Parsito	FAIL	1	0	1/1 subtests failed; 2/2 test programs failed	2026-12-13
 Unblock::HTTP2	FAIL	60	59	1/60 subtests failed; 30/31 test programs failed	2026-12-14		
 UniEvent::Socks	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-08		
 Unicode::Block	FAIL	6	2	4/6 subtests failed; 12/12 test programs failed	2026-12-02		
+Unicode::CaseFold	FAIL			1/2 test programs failed; 0/0 subtests failed	2026-12-31		
 Unicode::Japanese	FAIL	718	711	7/718 subtests failed; 13/34 test programs failed	2026-12-06		
 Unicode::Map	FAIL			XS unsupported	2026-12-25		
 Unicode::Transform	FAIL			10/10 test programs failed; 0/0 subtests failed	2026-12-13		
@@ -1911,6 +1868,7 @@ Unix::Groups::FFI	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-11-
 Unix::Processors	FAIL	3		1/3 test programs failed; 0/3 subtests failed	2026-11-18		
 Unix::Sudo	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 234s)	2026-12-04		
 Unknown::Values	FAIL	63	62	1/63 subtests failed; 1/6 test programs failed	2026-12-22		
+Util::Cn	FAIL	109		1/8 test programs failed; 0/109 subtests failed	2026-12-31		
 Util::Medley	FAIL			18/19 test programs failed; 0/0 subtests failed	2026-12-10		
 Util::Underscore	FAIL	53	51	2/53 subtests failed; 3/16 test programs failed	2026-12-01		
 V	FAIL	11	10	1/11 subtests failed; 7/8 test programs failed	2026-12-14		
@@ -1952,7 +1910,9 @@ Weather::WeatherKit	FAIL	8	4	4/8 subtests failed; 2/3 test programs failed	2026-
 Web3::Tiny	FAIL	71		2/8 test programs failed; 0/71 subtests failed	2026-11-19		
 Web::Gui	FAIL	8	7	1/8 subtests failed; 2/5 test programs failed	2026-12-09		
 Web::PerlDistSite	FAIL	1		2/3 test programs failed; 0/1 subtests failed	2026-12-11		
+Web::Query	FAIL	184	170	14/184 subtests failed; 14/48 test programs failed	2027-01-01		
 Web::Session	FAIL	1946	1931	15/1946 subtests failed; 4/62 test programs failed	2026-12-12		
+WebService::Beeminder	FAIL	1	0	XS unsupported	2027-01-01		
 WebService::Freshservice	FAIL	2	1	1/2 subtests failed; 6/8 test programs failed	2026-12-06		
 WebService::Google::Closure	FAIL			TIMEOUT (soft limit 240s exceeded; no output for 192s)	2026-12-12		
 WebService::GoogleAPI::Client::AuthStorage::ConfigJSON	FAIL	34	33	1/34 subtests failed; 1/7 test programs failed	2026-12-06		
@@ -1966,18 +1926,16 @@ WebService::Mattermost::TestHelper	FAIL			TIMEOUT (soft limit 240s exceeded; no 
 WebService::Moodle::Simple	FAIL	1	0	1/1 subtests failed; 3/3 test programs failed	2026-12-03		
 WebService::MyGengo	FAIL	177	174	3/177 subtests failed; 1/7 test programs failed	2026-12-24		
 WebService::Netlify	FAIL	3		1/2 test programs failed; 0/3 subtests failed	2026-12-05		
-WebService::OpenSky	FAIL	1		XS unsupported	2026-12-24		
+WebService::OpenSky	FAIL	1		XS unsupported	2027-01-01		
 WebService::Scriptogram	FAIL			TIMEOUT (runtime >600s; last output 5s ago)	2026-12-01		
 WebService::TVDB::Mirror	FAIL	143	142	1/143 subtests failed; 1/20 test programs failed	2026-12-23		
-WebService::XING::Error	FAIL	54	49	5/54 subtests failed; 2/7 test programs failed	2026-11-18		
-WebSphere::MQTT::Client	FAIL	33		3/4 test programs failed; 0/33 subtests failed	2026-11-17		
 Weenect	FAIL			No parseable output	2026-12-12		
-Whatif	FAIL				2026-11-17		
-Whim	FAIL	41	37	4/41 subtests failed; 2/5 test programs failed	2026-12-04		
+Whim	FAIL	41	37	4/41 subtests failed; 2/5 test programs failed	2026-12-31		
 Wiki::Toolkit	FAIL	969		3/56 test programs failed; 0/969 subtests failed	2026-12-12		
 Wikibase::Cache::Backend::Basic	FAIL	8		3/5 test programs failed; 0/8 subtests failed	2026-12-12		
 Wikibase::Datatype::Print	FAIL	248	242	6/248 subtests failed; 12/88 test programs failed	2026-12-14		
 Workflow::Action::InputField	FAIL	299	298	1/299 subtests failed; 12/42 test programs failed	2026-12-09		
+Wx::DemoModules::wxPdfDocument	FAIL			Build failed	2026-12-31		
 XDR::Parse	FAIL			Make failed	2026-12-08		
 XHTML::Util	FAIL	40	36	4/40 subtests failed; 4/15 test programs failed	2026-12-24		
 XML::Atom::SimpleFeed	FAIL	25		3/6 test programs failed; 0/25 subtests failed	2026-12-06		
@@ -2009,20 +1967,20 @@ XML::XQL	FAIL	78		3/28 test programs failed; 0/78 subtests failed	2026-12-23
 XML::XSH2	FAIL	394	112	282/394 subtests failed; 8/9 test programs failed	2026-12-23		
 XML::XSS	FAIL	77	75	2/77 subtests failed; 2/14 test programs failed	2026-12-02		
 XPC	FAIL	1		1/2 test programs failed; 0/1 subtests failed	2026-12-03		
+XS::MRO::Compat	FAIL			XS unsupported	2026-12-30		
 XS::Object::Magic	FAIL	2	1	1/2 subtests failed; 1/2 test programs failed	2026-12-05		
 XS::Parse::Infix	FAIL				2026-12-24		
 XS::Tools	FAIL			2/2 test programs failed; 0/0 subtests failed	2026-12-05		
 XXX	FAIL	6	5	1/6 subtests failed; 1/6 test programs failed	2026-12-09		
 Xerarch	FAIL	1		1 subtests failed in test files	2026-12-02		
-Xmms	FAIL			Missing: Xmms/Remote.pm	2026-11-17		
 YAML::As::Parsed	FAIL	47	16	31/47 subtests failed; 7/14 test programs failed	2026-11-19		
 YAML::PP::LibYAML	FAIL	3	0	XS unsupported	2026-12-24		
 YAML::PP::Ref	FAIL	3	2	1/3 subtests failed; 1/2 test programs failed	2026-12-06		
 YAML::Safe	FAIL			TIMEOUT (runtime >600s; last output 9s ago)	2026-11-20		
 YAML::SyckWrapper	FAIL			1/9 test programs failed; 0/0 subtests failed	2026-12-03		
 YATT::Lite	FAIL	436	322	114/436 subtests failed; 87/90 test programs failed	2026-12-14		
-Yahoo::Marketing::APT::AdGroupService	FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-11-18		
 Yahoo::Marketing::APT::CustomSegmentDescriptor	FAIL			TIMEOUT (runtime >600s; last output 4s ago)	2026-11-19		
+ZConf::Runner	FAIL	9	8	XS unsupported	2026-12-31		
 Zabbix::ServerScript	FAIL	33	31	2/33 subtests failed; 4/13 test programs failed	2026-12-06		
 Zero::Emulator	FAIL			1/1 test programs failed; 0/0 subtests failed	2026-12-04		
 Zeta	FAIL	1		1 subtests failed in test files	2026-12-08		
