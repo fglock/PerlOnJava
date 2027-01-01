@@ -725,7 +725,11 @@ public class EmitVariable {
                 if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("GETVAR `$$a`");
                 if (emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(HINT_STRICT_REFS)) {
                     node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
-                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar", "scalarDeref", "()Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
+                    boolean lvalueContext = emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE
+                            || emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE_LIST;
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                            lvalueContext ? "scalarDeref" : "scalarDerefRvalue",
+                            "()Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
                 } else {
                     // no strict refs
                     node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
@@ -2223,7 +2227,8 @@ public class EmitVariable {
             if (operator.operator.equals("+")) {
                 return isScalarLvalueTarget(operator.operand);
             }
-            return operator.operator.equals("substr")
+            return operator.operator.equals("$")
+                    || operator.operator.equals("substr")
                     || operator.operator.equals("pos")
                     || operator.operator.equals("vec");
         }

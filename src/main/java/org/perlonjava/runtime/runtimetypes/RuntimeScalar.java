@@ -6704,6 +6704,15 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `$$v`
     public RuntimeScalar scalarDeref() {
+        return scalarDeref(true);
+    }
+
+    // Method to implement `$$v` in rvalue context under `use strict 'refs'`
+    public RuntimeScalar scalarDerefRvalue() {
+        return scalarDeref(false);
+    }
+
+    private RuntimeScalar scalarDeref(boolean autovivify) {
         // Check if object is eligible for overloading
         int blessId = blessedId(this);
         if (blessId < 0) {
@@ -6714,25 +6723,17 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 RuntimeScalar result = ctx.tryUnaryDerefOverload("(${}", this);
                 // If the subroutine returns the object itself then it will not be called again
                 if (overloadReturnedDifferentObject(result)) {
-                    return result.scalarDeref();
+                    return result.scalarDeref(autovivify);
                 }
             }
         }
 
         return switch (type) {
             case UNDEF -> {
-                // Autovivify: create a new scalar reference for undefined values
-                RuntimeScalar newScalar = new RuntimeScalar();
-                this.value = newScalar;
-                this.type = RuntimeScalarType.REFERENCE;
-                refreshArgumentAliasOwnerSlots();
-                this.numericLiteralText = null;
-                this.numericContextSeen = false;
-                this.integerContextSeen = false;
-                this.vstringLiteralText = null;
-                this.firstClassRegexScalar = false;
-                this.formatPictureTainted = false;
-                yield newScalar;
+                if (!autovivify) {
+                    throw new PerlCompilerException("Can't use an undefined value as a SCALAR reference");
+                }
+                yield vivifyScalarDeref();
             }
             case REFERENCE -> {
                 yield (RuntimeScalar) value;
@@ -6748,8 +6749,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             }
             case STRING, BYTE_STRING ->
                     throw new PerlCompilerException("Can't use string (\"" + this + "\") as a SCALAR ref while \"strict refs\" in use");
-            case TIED_SCALAR -> tiedFetch().scalarDeref();
-            case READONLY_SCALAR -> ((RuntimeScalar) this.value).scalarDeref();
+            case TIED_SCALAR -> tiedFetch().scalarDeref(autovivify);
+            case READONLY_SCALAR -> ((RuntimeScalar) this.value).scalarDeref(autovivify);
             case GLOBREFERENCE -> {
                 // Dereferencing a glob reference (e.g., $${\*Foo::bar}) returns the glob itself
                 // This is Perl semantics: $$glob_ref returns the glob, not the scalar slot
@@ -6767,6 +6768,29 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             }
             default -> throw new PerlCompilerException("Not a SCALAR reference");
         };
+    }
+
+    RuntimeScalar vivifyScalarDeref() {
+        if (this instanceof RuntimeScalarReadOnly) {
+            throw new PerlCompilerException("Modification of a read-only value attempted");
+        }
+        if (type == REFERENCE) {
+            return (RuntimeScalar) value;
+        }
+        if (type != UNDEF) {
+            return scalarDeref();
+        }
+        RuntimeScalar newScalar = new RuntimeScalar();
+        this.value = newScalar;
+        this.type = RuntimeScalarType.REFERENCE;
+        refreshArgumentAliasOwnerSlots();
+        this.numericLiteralText = null;
+        this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
+        this.firstClassRegexScalar = false;
+        this.formatPictureTainted = false;
+        return newScalar;
     }
 
     /**
@@ -6853,6 +6877,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
 
         return switch (type) {
+            case UNDEF -> new RuntimeBaseProxy.AutovivificationScalar(this);
             case REFERENCE -> {
                 yield (RuntimeScalar) value;
             }

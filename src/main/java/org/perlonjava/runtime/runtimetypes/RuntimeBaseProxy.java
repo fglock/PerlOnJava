@@ -185,17 +185,65 @@ public abstract class RuntimeBaseProxy extends RuntimeScalar {
     }
 
     @Override
+    public RuntimeScalar scalarDerefRvalue() {
+        if (this instanceof RuntimeScalarReadOnly || this instanceof ScalarSpecialVariable) {
+            return super.scalarDerefRvalue();
+        }
+        if (!hasLvalue()) {
+            throw new PerlCompilerException("Can't use an undefined value as a SCALAR reference");
+        }
+        return lvalue.scalarDerefRvalue();
+    }
+
+    @Override
     public RuntimeScalar scalarDerefNonStrict(String packageName) {
         if (this instanceof RuntimeScalarReadOnly || this instanceof ScalarSpecialVariable) {
             return super.scalarDerefNonStrict(packageName);
         }
-        vivify();
-        RuntimeScalar result = lvalue.type == RuntimeScalarType.UNDEF
-                ? lvalue.scalarDeref()
-                : lvalue.scalarDerefNonStrict(packageName);
+        if (!hasLvalue()) {
+            return new AutovivificationScalar(this);
+        }
+        RuntimeScalar result = lvalue.scalarDerefNonStrict(packageName);
         this.type = lvalue.type;
         this.value = lvalue.value;
         return result;
+    }
+
+    /**
+     * Lazy scalar dereference proxy for {@code undef} or unvivified container slots
+     * under {@code no strict 'refs'}. Reads observe {@code undef} without mutating
+     * the parent slot; lvalue writes vivify the parent chain into SCALAR references.
+     */
+    static final class AutovivificationScalar extends RuntimeBaseProxy {
+        private final RuntimeScalar parentScalar;
+
+        AutovivificationScalar(RuntimeScalar parentScalar) {
+            this.parentScalar = parentScalar;
+            this.type = RuntimeScalarType.UNDEF;
+            this.value = null;
+        }
+
+        @Override
+        void vivify() {
+            if (lvalue == null) {
+                if (parentScalar instanceof RuntimeBaseProxy proxy) {
+                    proxy.vivify();
+                    lvalue = proxy.lvalue.vivifyScalarDeref();
+                    proxy.type = proxy.lvalue.type;
+                    proxy.value = proxy.lvalue.value;
+                } else {
+                    lvalue = parentScalar.vivifyScalarDeref();
+                }
+                this.type = lvalue.type;
+                this.value = lvalue.value;
+            }
+        }
+
+        @Override
+        public RuntimeScalar createReference() {
+            vivify();
+            return lvalue.createReference();
+        }
     }
 
     @Override

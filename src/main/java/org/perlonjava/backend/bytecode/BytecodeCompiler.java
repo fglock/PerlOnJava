@@ -6703,19 +6703,7 @@ public class BytecodeCompiler implements Visitor {
                 // copying it to a scalar loses an undefined lexical lvalue
                 // before `${$scalar_ref}` can autovivify it.
                 int rd = allocateOutputRegister();
-                if (isStrictRefsEnabled()) {
-                    // strict refs: scalarDeref() — throws for non-refs
-                    emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(blockResultReg);
-                } else {
-                    // no strict refs: scalarDerefNonStrict(pkg) — allows symrefs
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(blockResultReg);
-                    emit(pkgIdx);
-                }
+                emitScalarDereference(node, rd, blockResultReg);
                 lastResultReg = rd;
             } else if (node.operand instanceof OperatorNode || node.operand instanceof BinaryOperatorNode) {
                 // Expression dereference: $$x, $${expr}, or $array[0]->$*.
@@ -6726,17 +6714,7 @@ public class BytecodeCompiler implements Visitor {
                 // Dereference the result
                 // Use strict/non-strict variants to match JVM behavior and strict refs semantics.
                 int rd = allocateOutputRegister();
-                if (isStrictRefsEnabled()) {
-                    emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(refReg);
-                } else {
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(refReg);
-                    emit(pkgIdx);
-                }
+                emitScalarDereference(node, rd, refReg);
                 lastResultReg = rd;
             } else if (node.operand instanceof StringNode strNode) {
                 // Symbolic ref: ${'name'} — load global scalar by string name
@@ -6753,17 +6731,7 @@ public class BytecodeCompiler implements Visitor {
                 compileNode(node.operand, -1, RuntimeContextType.SCALAR);
                 int refReg = lastResultReg;
                 int rd = allocateOutputRegister();
-                if (isStrictRefsEnabled()) {
-                    emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(refReg);
-                } else {
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(refReg);
-                    emit(pkgIdx);
-                }
+                emitScalarDereference(node, rd, refReg);
                 lastResultReg = rd;
             } else {
                 throwCompilerException("Unsupported $ operand: " + node.operand.getClass().getSimpleName());
@@ -7360,6 +7328,48 @@ public class BytecodeCompiler implements Visitor {
         }
     }
 
+    private void emitScalarDereference(OperatorNode node, int rd, int refReg) {
+        if (isStrictRefsEnabled()) {
+            boolean lvalueContext = node.getBooleanAnnotation("callArgumentScalarDereference")
+                    || isLvalueSubroutineResultContext()
+                    || currentCallContext == RuntimeContextType.LVALUE
+                    || currentCallContext == RuntimeContextType.LVALUE_LIST;
+            if (!lvalueContext) {
+                int definedReg = allocateRegister();
+                emit(Opcodes.DEFINED);
+                emitReg(definedReg);
+                emitReg(refReg);
+                emit(Opcodes.GOTO_IF_TRUE);
+                emitReg(definedReg);
+                int okPatch = bytecodeSize;
+                emitInt(0);
+                int msgReg = allocateRegister();
+                emit(Opcodes.LOAD_STRING);
+                emitReg(msgReg);
+                emit(addToStringPool("Can't use an undefined value as a SCALAR reference"));
+                int locationReg = allocateRegister();
+                emit(Opcodes.LOAD_STRING);
+                emitReg(locationReg);
+                String location = errorUtil != null ? errorUtil.warningLocation(node.getIndex())
+                        : " at " + sourceName + " line " + sourceLine;
+                emit(addToStringPool(location));
+                emitWithToken(Opcodes.DIE, node.getIndex());
+                emitReg(msgReg);
+                emitReg(locationReg);
+                patchJump(okPatch, bytecodeSize);
+            }
+            emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
+            emitReg(rd);
+            emitReg(refReg);
+        } else {
+            int pkgIdx = addToStringPool(getCurrentPackage());
+            emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
+            emitReg(rd);
+            emitReg(refReg);
+            emit(pkgIdx);
+        }
+    }
+
     private void emitHashDereference(OperatorNode node, int hashReg, int scalarReg) {
         if (node.getBooleanAnnotation("autovivificationHashSliceSource")) {
             int packageIdx = addToStringPool(getCurrentPackage());
@@ -7574,6 +7584,11 @@ public class BytecodeCompiler implements Visitor {
                 // hash and later stores vivify it, instead of dying as an
                 // rvalue dereference does under strict refs.
                 hashDereference.setAnnotation("callArgumentHashDereference", true);
+            } else if (lvalueArgument instanceof OperatorNode scalarDereference
+                    && scalarDereference.operator.equals("$")
+                    && !(scalarDereference.operand instanceof IdentifierNode)
+                    && !(scalarDereference.operand instanceof StringNode)) {
+                scalarDereference.setAnnotation("callArgumentScalarDereference", true);
             }
             if (sliceArgument) {
                 BinaryOperatorNode slice = (BinaryOperatorNode) argument;
