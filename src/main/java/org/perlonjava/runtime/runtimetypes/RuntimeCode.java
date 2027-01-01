@@ -9242,12 +9242,15 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 evalCompilerOptions.fileName = evalFilename;
                 warnSignatureArgsInEval(evalString, evalFilename);
                 // Create parser context.
-                // Warm path: reuse the pooled SST (it is at depth 1 after the previous
-                // parse() exited its scope cleanly).  Cold path or after an error:
-                // build a fresh snapshot from the eval site's captured symbol table.
+                // Warm path: borrow the pooled SST (it is at depth 1 after the previous
+                // parse() exited its scope cleanly).  Checking it out (setting to null)
+                // prevents re-entrant nested evals at the same call site from sharing it
+                // and prevents reusing a partially-mutated SST if parse() throws.
+                ScopedSymbolTable pooledParseSst = ctx.evalCachedParseSymbolTable;
+                ctx.evalCachedParseSymbolTable = null;
                 ScopedSymbolTable parseSymbolTable =
-                        ctx.evalCachedParseSymbolTable != null
-                                ? ctx.evalCachedParseSymbolTable
+                        pooledParseSst != null
+                                ? pooledParseSst
                                 : capturedSymbolTable.snapShot();
                 parseSymbolTable.setStrictOptions(Strict.forStringEval(
                         parseSymbolTable.getStrictOptions(), !activeHintHash.elements.isEmpty(),
@@ -9313,6 +9316,12 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 } finally {
                     RegexQuoteMeta.setParserWarningBits(savedRegexWarningBits);
                     BHooksEndOfScope.endFileLoad(evalCompilerOptions.fileName);
+                }
+
+                // Return the parse-phase SST to the per-site pool only after parse()
+                // returned cleanly at depth 1.
+                if (ctx.evalCachedParseSymbolTable == null) {
+                    ctx.evalCachedParseSymbolTable = parseSymbolTable;
                 }
 
                 // Round 35: populate the cache after first successful parse.
@@ -9436,8 +9445,6 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                     ctx.evalCachedOurVariableRegistry = cachedOurReg.isEmpty() ? null : cachedOurReg;
                     // Create the pooled ScopedSymbolTable once; reused on every warm-path eval.
                     ctx.evalCachedSymbolTable = new ScopedSymbolTable();
-                    // Cache the parse-phase SST too (at depth 1 after parse() returned cleanly).
-                    ctx.evalCachedParseSymbolTable = parseSymbolTable;
                     // Create pooled BytecodeCompiler collections once (round 21).
                     // The cached constructor clears these before each compile, keeping the
                     // backing arrays alive across 2M+ iterations instead of reallocating.
