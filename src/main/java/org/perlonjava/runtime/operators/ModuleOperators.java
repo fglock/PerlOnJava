@@ -264,12 +264,14 @@ public class ModuleOperators {
     }
 
     private static String initialPackageForLoad(String runtimePackage, String explicitPackage,
-                                               String callerPackage) {
+                                               String callerPackage, boolean inEvalStringBody) {
+        if (explicitPackage != null && !explicitPackage.isEmpty()) return explicitPackage;
+        if (inEvalStringBody && runtimePackage != null && !runtimePackage.isEmpty()) {
+            return runtimePackage;
+        }
         if (isNonMainPackage(runtimePackage)) return runtimePackage;
-        if (isNonMainPackage(explicitPackage)) return explicitPackage;
         if (isNonMainPackage(callerPackage)) return callerPackage;
         if (runtimePackage != null && !runtimePackage.isEmpty()) return runtimePackage;
-        if (explicitPackage != null && !explicitPackage.isEmpty()) return explicitPackage;
         return callerPackage;
     }
 
@@ -1032,13 +1034,18 @@ public class ModuleOperators {
             }
         }
         String callerPackage = loadCaller == null ? null : loadCaller.packageName();
+        String activeEvalFile = RuntimeCode.getActiveEvalFilename();
+        boolean inEvalStringBody = activeEvalFile != null
+                && activeCaller != null
+                && activeEvalFile.equals(activeCaller.cvStartFile)
+                && (activeCaller.subName == null || "(eval)".equals(activeCaller.subName));
         // The runtime package is scoped by `package` statements, including
-        // package declarations inside eval STRING. It is therefore more
-        // accurate than a CallerStack frame when a runtime eval dispatches a
-        // nested do/require. Use the compiler-supplied package or caller frame
-        // only when the active package is still main/unknown.
+        // package declarations inside eval STRING. An explicit package supplied
+        // by the compiler or an active eval STRING body is authoritative even
+        // when it is `main`. Use the caller frame only as a fallback when no
+        // explicit package or non-main runtime package is active.
         parsedArgs.initialPackage = initialPackageForLoad(
-                savedPackage, explicitInitialPackage, callerPackage);
+                savedPackage, explicitInitialPackage, callerPackage, inEvalStringBody);
         if (isRequire && explicitInitialPackage != null) {
             // Compile-time `use` and nested requires can change the active
             // package before runtime package state is updated. Keep the
