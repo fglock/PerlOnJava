@@ -3208,13 +3208,17 @@ public class SubroutineParser {
         if (parser.lexicalSubWarningFrames == null || parser.lexicalSubWarningFrames.isEmpty()) {
             return false;
         }
-        Parser.LexicalSubWarningFrame currentFrame = parser.lexicalSubWarningFrames.peek();
-        if (currentFrame == owner) {
+        Iterator<Parser.LexicalSubWarningFrame> frames = parser.lexicalSubWarningFrames.iterator();
+        if (!frames.hasNext()) {
             return false;
         }
+        // Skip the current subroutine's own frame; hoisting only applies when
+        // the definition is inside at least one nested subroutine within `owner`.
+        frames.next();
         Integer minIntermediateStartVarIndex = null;
         boolean foundOwner = false;
-        for (Parser.LexicalSubWarningFrame frame : parser.lexicalSubWarningFrames) {
+        while (frames.hasNext()) {
+            Parser.LexicalSubWarningFrame frame = frames.next();
             if (frame == owner) {
                 foundOwner = true;
                 break;
