@@ -7979,9 +7979,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 || !isUnstashedIoGlob(glob)) {
             return;
         }
+        if (RuntimeCode.isCurrentArgumentAlias(owner)) return;
         RuntimeScalar ioSlot = glob.getIO();
         if (ioSlot == null || !(ioSlot.value instanceof RuntimeIO io)
-                || !isStreamSocketIOHandle(io.ioHandle)) {
+                || (isSocketIOHandle(io.ioHandle) && !isStreamSocketIOHandle(io.ioHandle))) {
             return;
         }
 
