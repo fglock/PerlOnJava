@@ -1,7 +1,10 @@
 package org.perlonjava.backend.bytecode;
 
 
+import org.perlonjava.backend.jvm.CompiledCode;
 import org.perlonjava.backend.jvm.EmitterContext;
+import org.perlonjava.backend.jvm.EmitterMethodCreator;
+import org.perlonjava.backend.jvm.JavaClassInfo;
 import org.perlonjava.frontend.analysis.ConstantFoldingVisitor;
 import org.perlonjava.frontend.analysis.BooleanCallContext;
 import org.perlonjava.frontend.analysis.DoBlockResultAnalysis;
@@ -8311,6 +8314,23 @@ public class BytecodeCompiler implements Visitor {
         // causing incorrect behavior when the sub is called in VOID or SCALAR context.
         subCompiler.currentCallContext = RuntimeContextType.RUNTIME;
 
+        boolean canCompileToJvm = !RuntimeCode.FORCE_INTERPRETER
+                && this.emitterContext != null
+                && this.emitterContext.compilerOptions != null
+                && !this.emitterContext.compilerOptions.useInterpreter
+                && node.block instanceof BlockNode
+                && !node.useTryCatch
+                && !isSpecialBlockSub(node)
+                && !subCompiler.isInDeferBlock
+                && !subCompiler.isInMapGrepBlock
+                && !subCompiler.isSortComparator
+                && !subCompiler.isSmartmatchPredicate
+                && !node.getBooleanAnnotation("tryExpressionWrapper")
+                && !node.getBooleanAnnotation("quotedRegexCallback")
+                && !node.getBooleanAnnotation("regexCallbackPseudoBlock")
+                && !node.getBooleanAnnotation("futureAsyncAwaitSub");
+        ScopedSymbolTable jvmSymbolTable = canCompileToJvm ? subCompiler.symbolTable.snapShot() : null;
+
         // Step 4: Compile the subroutine body
         // Sub-compiler will use parentRegistry to resolve captured variables
         InterpretedCode subCode = subCompiler.compile(node.block);
@@ -8401,6 +8421,107 @@ public class BytecodeCompiler implements Visitor {
 
         if (RuntimeCode.isDisassemble()) {
             System.out.println(Disassemble.disassemble(subCode));
+        }
+
+        if (canCompileToJvm) {
+            final ErrorMessageUtil evalErrorUtil = this.errorUtil;
+            final org.perlonjava.app.cli.CompilerOptions jvmCompilerOptions = this.emitterContext.compilerOptions.clone();
+            final Class<?>[] paramTypes = new Class<?>[closureVarNames.size()];
+            for (int i = 0; i < closureVarNames.size(); i++) {
+                char sigil = closureVarNames.get(i).charAt(0);
+                paramTypes[i] = switch (sigil) {
+                    case '$' -> RuntimeScalar.class;
+                    case '%' -> RuntimeHash.class;
+                    case '@' -> RuntimeArray.class;
+                    default -> throw new IllegalStateException("Unexpected sigil: " + sigil);
+                };
+            }
+            final CompiledCode[] compiledState = new CompiledCode[1];
+            final boolean[] fallbackToInterpreter = new boolean[1];
+            final BlockNode compilationBlock = (BlockNode) node.block;
+            java.util.function.Function<InterpretedCode, java.util.function.Supplier<Void>> factory =
+                    (InterpretedCode instance) -> () -> {
+                        try (org.perlonjava.app.scriptengine.PerlLanguageProvider.CompilationLockGuard ignored =
+                                     org.perlonjava.app.scriptengine.PerlLanguageProvider.acquireCompilationLock()) {
+                            if (instance.compilerSupplier == null) {
+                                return null;
+                            }
+                            if (compiledState[0] == null && !fallbackToInterpreter[0]) {
+                                if (subCode.attributes != null && subCode.attributes.contains("lvalue")) {
+                                    compilationBlock.setAnnotation("subroutineIsLvalue", true);
+                                }
+                                EmitterContext newCtx = new EmitterContext(
+                                        new JavaClassInfo(),
+                                        jvmSymbolTable,
+                                        null,
+                                        null,
+                                        RuntimeContextType.RUNTIME,
+                                        true,
+                                        evalErrorUtil,
+                                        jvmCompilerOptions,
+                                        new RuntimeArray()
+                                );
+                                RuntimeCode runtimeCode = EmitterMethodCreator.createRuntimeCode(
+                                        newCtx, compilationBlock, false);
+                                if (runtimeCode instanceof CompiledCode compiledCode) {
+                                    compiledState[0] = compiledCode;
+                                } else {
+                                    fallbackToInterpreter[0] = true;
+                                }
+                            }
+                            if (fallbackToInterpreter[0]) {
+                                instance.compilerSupplier = null;
+                                return null;
+                            }
+                            CompiledCode compiledCode = compiledState[0];
+                            try {
+                                java.lang.reflect.Constructor<?> constructor =
+                                        compiledCode.generatedClass.getConstructor(paramTypes);
+                                Object[] args = paramTypes.length == 0
+                                        ? new Object[0]
+                                        : (instance.capturedVars != null
+                                        ? Arrays.copyOf(instance.capturedVars, paramTypes.length, Object[].class)
+                                        : new Object[0]);
+                                Object codeObj = constructor.newInstance(args);
+                                instance.codeObject = codeObj;
+                                instance.subroutine = (PerlSubroutine) codeObj;
+                                java.lang.reflect.Field subField =
+                                        codeObj.getClass().getDeclaredField("__SUB__");
+                                subField.set(codeObj, instance.__SUB__);
+                                instance.signatureNamedParams = compiledCode.signatureNamedParams;
+                                instance.signatureRequiredNamedParams = compiledCode.signatureRequiredNamedParams;
+                                instance.signatureInvocants = compiledCode.signatureInvocants;
+                                instance.signaturePositionalRequired = compiledCode.signaturePositionalRequired;
+                                instance.signaturePositionalOptional = compiledCode.signaturePositionalOptional;
+                                instance.signatureNamedRequired = compiledCode.signatureNamedRequired;
+                                instance.signatureNamedOptional = compiledCode.signatureNamedOptional;
+                                instance.signatureParameterTypes = compiledCode.signatureParameterTypes;
+                                instance.signatureParameterTypeObjects = compiledCode.signatureParameterTypeObjects;
+                                instance.signatureParameterTypeObjectVariables = compiledCode.signatureParameterTypeObjectVariables;
+                                instance.signaturePositionalCount = compiledCode.signaturePositionalCount;
+                                instance.signatureSlurpySigil = compiledCode.signatureSlurpySigil;
+                                instance.signatureSlurpyName = compiledCode.signatureSlurpyName;
+                                instance.signatureSubName = compiledCode.signatureSubName;
+                                instance.signatureKeyword = compiledCode.signatureKeyword;
+                                instance.stableHashMutationMethodKeys = compiledCode.stableHashMutationMethodKeys;
+                                instance.setJvmClosureFrameRequired(compiledCode.requiresJvmClosureFrame());
+                                instance.setPristineArgsSnapshotRequired(compiledCode.requiresPristineArgsSnapshot());
+                                instance.cvStartFile = compiledCode.cvStartFile;
+                                instance.cvStartLine = compiledCode.cvStartLine;
+                                compiledCode.transferPadConstantTreeTo(instance);
+                            } catch (Throwable t) {
+                                fallbackToInterpreter[0] = true;
+                                instance.codeObject = null;
+                                instance.subroutine = null;
+                            }
+                            instance.compilerSupplier = null;
+                            return null;
+                        }
+                    };
+            subCode.jvmCompilerFactory = factory;
+            if (closureVarIndices.isEmpty()) {
+                subCode.compilerSupplier = factory.apply(subCode);
+            }
         }
 
         // Step 5: Create closure or simple code ref
