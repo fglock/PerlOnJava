@@ -6,6 +6,9 @@ priorities and future plans.
 
 ## Work in progress
 
+- Fix `->method(...)` and `->$var(...)` argument parsing leaking
+  `parsingForLoopVariable` state, and ignore prototype characters after slurpy
+  `@` or `%` slots (#2660, #2661, #2681).
 - Support `stat()` and file test operators (`-e`, `-r`, `-w`, `-x`, `-s`, `-z`,
   etc.) on `StandardIO` handles (`STDIN`, `STDOUT`, `STDERR`, and duplicates)
   (#2671).
