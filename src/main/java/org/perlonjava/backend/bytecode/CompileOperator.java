@@ -277,11 +277,7 @@ public class CompileOperator {
 
     private static int emitLocationString(BytecodeCompiler bc, OperatorNode node) {
         String locationMsg;
-        Object lineObj = node.getAnnotation("line");
-        Object fileObj = node.getAnnotation("file");
-        if (lineObj != null && fileObj != null) {
-            locationMsg = " at " + fileObj + " line " + lineObj;
-        } else if (bc.errorUtil != null) {
+        if (bc.errorUtil != null) {
             // Use getSourceLocationAccurate to honor #line directives.
             // warn/die report the enclosing statement's COP line, exactly like
             // caller, so "$ok\n  or warn ..." blames the statement's own line.
@@ -289,7 +285,13 @@ public class CompileOperator {
             var loc = bc.errorUtil.getSourceLocationAccurate(tokenIndex);
             locationMsg = " at " + loc.fileName() + " line " + loc.lineNumber();
         } else {
-            locationMsg = " at " + bc.sourceName + " line " + bc.sourceLine;
+            Object lineObj = node.getAnnotation("line");
+            Object fileObj = node.getAnnotation("file");
+            if (lineObj != null && fileObj != null) {
+                locationMsg = " at " + fileObj + " line " + lineObj;
+            } else {
+                locationMsg = " at " + bc.sourceName + " line " + bc.sourceLine;
+            }
         }
         int locationReg = bc.allocateRegister();
         bc.emit(Opcodes.LOAD_STRING);
