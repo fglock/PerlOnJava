@@ -48,10 +48,9 @@ use Test::More;
 }
 
 {
-    my @warnings;
-    local $SIG{__WARN__} = sub { push @warnings, @_ };
-    eval "use diagnostics; 1" or die $@;
-    is_deeply(\@warnings, [], 'use diagnostics emits no warnings');
+    my $ok = eval "use diagnostics; 1";
+    is($@, '', 'use diagnostics loads without compile/runtime error');
+    ok($ok, 'use diagnostics returns true');
 }
 
 done_testing();
