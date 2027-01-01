@@ -11328,7 +11328,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 } else if (isVirtualEvalFrame(syntheticFrame)) {
                     if (syntheticFrame.size() > 4
                             && "required-file-eval".equals(syntheticFrame.get(4))) {
-                        if (executingCode != null && isAnonymousCallerCode(executingCode)) {
+                        if (executingCode != null && isAnonymousCallerCode(executingCode)
+                                && !(executingCode.cvStartFile != null
+                                    && executingCode.cvStartFile.startsWith("(eval "))) {
                             // File-scope blocks are emitted as anonymous CVs.
                             // During compile-time import, the parser's eager caller site is
                             // the package whose file-scope code is currently importing.
@@ -11469,7 +11471,9 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 String pkg = callerFramePackage;
                 RuntimeCode reportedCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
                 if (isAnonymousCallerCode(reportedCode)
-                        && pkg.equals(reportedCode.packageName)) {
+                        && pkg.equals(reportedCode.packageName)
+                        && !(isEvalStringImplementationFrame(locationFrameInfo)
+                            && isSubFrameInEvalString(locationFrameInfo))) {
                     String callSitePackage = null;
                     if (currentFrameIsInterpreter) {
                         for (int sourceFrameIndex = frame + 1;
@@ -11549,6 +11553,8 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
                 RuntimeCode reportedCode = activeCodeAtCallerFrame(trackedActiveCodeFrame);
                 if (!currentFrameIsInterpreter && isAnonymousCallerCode(reportedCode)
                         && pkg.equals(reportedCode.packageName)
+                        && !(isEvalStringImplementationFrame(locationFrameInfo)
+                            && isSubFrameInEvalString(locationFrameInfo))
                         && callSitePackage != null && !callSitePackage.isEmpty()) {
                     pkg = callSitePackage;
                 }
@@ -12872,6 +12878,26 @@ public class RuntimeCode extends RuntimeBase implements RuntimeScalarReference {
     private static int syntheticOwnSubInsertAt(ArrayList<ArrayList<String>> stackTrace, ArrayList<String> syntheticFrame) {
         String syntheticPackage = syntheticFrame.isEmpty() ? null : syntheticFrame.get(0);
         String syntheticFile = syntheticFrame.size() > 1 ? syntheticFrame.get(1) : null;
+        if (isRequiredFileCallerFrame(syntheticFrame)) {
+            for (int i = stackTrace.size() - 1; i >= 0; i--) {
+                ArrayList<String> frame = stackTrace.get(i);
+                String framePackage = !frame.isEmpty() ? frame.get(0) : null;
+                String frameFile = frame.size() > 1 ? frame.get(1) : null;
+                if (Objects.equals(syntheticFile, frameFile)
+                        && (Objects.equals(syntheticPackage, framePackage)
+                        || syntheticPackage == null || syntheticPackage.isEmpty())) {
+                    return i;
+                }
+            }
+            for (int i = stackTrace.size() - 1; i >= 0; i--) {
+                ArrayList<String> frame = stackTrace.get(i);
+                String frameFile = frame.size() > 1 ? frame.get(1) : null;
+                if (Objects.equals(syntheticFile, frameFile)) {
+                    return i;
+                }
+            }
+            return stackTrace.size();
+        }
         for (int i = 0; i < stackTrace.size(); i++) {
             ArrayList<String> frame = stackTrace.get(i);
             String framePackage = !frame.isEmpty() ? frame.get(0) : null;
