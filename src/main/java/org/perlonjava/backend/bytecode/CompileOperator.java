@@ -959,14 +959,25 @@ public class CompileOperator {
                 && ((OperatorNode) node.operand).operand instanceof IdentifierNode nestedIdentifier
                 && nestedIdentifier.name.equals("_");
         if (isUnderscoreOperand || (isChainedFileTest && !chainedExplicitUnderscore)) {
+            int skipPatchPos = -1;
+            int rd;
             if (isChainedFileTest) {
                 bc.compileNode(node.operand, -1, RuntimeContextType.SCALAR);
+                rd = bc.lastResultReg;
+                bc.emit(Opcodes.GOTO_IF_FALSE);
+                bc.emitReg(rd);
+                skipPatchPos = bc.bytecodeSize;
+                bc.emitInt(0);
+            } else {
+                rd = bc.allocateOutputRegister();
             }
-            int rd = bc.allocateOutputRegister();
             int operatorStrIndex = bc.addToStringPool(op);
             bc.emit(Opcodes.FILETEST_LASTHANDLE);
             bc.emitReg(rd);
             bc.emit(operatorStrIndex);
+            if (skipPatchPos >= 0) {
+                bc.patchIntOffset(skipPatchPos, bc.bytecodeSize);
+            }
             bc.lastResultReg = rd;
         } else {
             bc.compileNode(node.operand, -1, RuntimeContextType.SCALAR);

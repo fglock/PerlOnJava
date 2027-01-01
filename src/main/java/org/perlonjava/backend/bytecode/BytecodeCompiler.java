@@ -315,6 +315,22 @@ public class BytecodeCompiler implements Visitor {
     private int splitAssignmentLimit = -1;
     /** True while compiling the body of a {@code :lvalue} subroutine. */
     private boolean compilingLvalueSubroutine;
+    boolean isAnonymousSubroutine;
+
+    private static boolean isSpecialBlockSub(SubroutineNode node) {
+        if (!(node.block instanceof BlockNode bn) || bn.elements.isEmpty()) {
+            return false;
+        }
+        Node first = bn.elements.getFirst();
+        return first instanceof BinaryOperatorNode assign
+                && "=".equals(assign.operator)
+                && assign.left instanceof OperatorNode localOp
+                && "local".equals(localOp.operator)
+                && localOp.operand instanceof OperatorNode dollarOp
+                && "$".equals(dollarOp.operator)
+                && dollarOp.operand instanceof IdentifierNode id
+                && GlobalContext.GLOBAL_PHASE.equals(id.name);
+    }
 
     public int getSplitAssignmentLimit() { return splitAssignmentLimit; }
     public void setSplitAssignmentLimit(int limit) { splitAssignmentLimit = limit; }
@@ -4449,7 +4465,7 @@ public class BytecodeCompiler implements Visitor {
                     boolean isDeclaredReference = node.annotations != null &&
                             Boolean.TRUE.equals(node.annotations.get("isDeclaredReference"));
 
-                    Integer beginId = RuntimeCode.evalBeginIds().get(sigilOp);
+                    Integer beginId = org.perlonjava.backend.jvm.EmitVariable.resolveBeginId(sigilOp, varName, isAnonymousSubroutine);
                     if (beginId != null) {
                         // BEGIN-captured variable: use RETRIEVE_BEGIN_* (destructive removal from global storage)
                         int persistId = beginId;
@@ -4908,7 +4924,7 @@ public class BytecodeCompiler implements Visitor {
                                 continue;
                             }
 
-                            Integer beginId2 = RuntimeCode.evalBeginIds().get(sigilOp);
+                            Integer beginId2 = org.perlonjava.backend.jvm.EmitVariable.resolveBeginId(sigilOp, varName, isAnonymousSubroutine);
                             if (beginId2 != null) {
                                 int persistId = beginId2;
                                 int reg = allocateLexicalRegister();
@@ -8141,6 +8157,8 @@ public class BytecodeCompiler implements Visitor {
         // but named subs are NOT eval strings - clear the flag.
         subCompiler.isEvalString = false;
         subCompiler.isSubroutineBody = true;
+        subCompiler.isAnonymousSubroutine = (node.name == null || node.name.equals("<anon>"))
+                && !node.useTryCatch && !isSpecialBlockSub(node);
         subCompiler.isSortComparator = node.getBooleanAnnotation("isSortComparator");
         subCompiler.compilingLvalueSubroutine = node.getBooleanAnnotation("subroutineIsLvalue");
         subCompiler.isSmartmatchPredicate = node.getBooleanAnnotation("smartmatchPredicate");
@@ -8276,6 +8294,8 @@ public class BytecodeCompiler implements Visitor {
         // but anonymous subs are NOT eval strings - clear the flag.
         subCompiler.isEvalString = false;
         subCompiler.isSubroutineBody = true;
+        subCompiler.isAnonymousSubroutine = (node.name == null || node.name.equals("<anon>"))
+                && !node.useTryCatch && !isSpecialBlockSub(node);
         subCompiler.isSortComparator = node.getBooleanAnnotation("isSortComparator");
         subCompiler.isSmartmatchPredicate = node.getBooleanAnnotation("smartmatchPredicate");
         subCompiler.symbolTable.setCurrentPackage(getCurrentPackage(),

@@ -876,7 +876,9 @@ sub parse_all_module_results {
 
             $r{error} = format_harness_failure_error(%failure_counts);
 
-            if (!$r{error}) {
+            if ($text =~ /XS module not supported on PerlOnJava|Can't load loadable object for module/i) {
+                $r{error} = 'XS unsupported';
+            } elsif (!$r{error}) {
                 if ($text =~ /Can't locate (\S+\.pm)/m) {
                     $r{error} = "Missing: $1";
                 } elsif ($text =~ /StackOverflowError/) {
@@ -900,7 +902,9 @@ sub parse_all_module_results {
     # --- Pass 3: catch modules that never reached the test phase ---
     # (configure failures, build failures, etc.)
     my %pending_skip;
+    my %xs_unsupported;
     my %dependency_failures;
+    $last_mod = undef;
     for my $line (split /\n/, $output) {
         if ($line =~ /Running (?:test|install) for module '([^']+)'/) {
             $last_mod = $1;
@@ -914,11 +918,20 @@ sub parse_all_module_results {
                 || $dist_to_mod{$1}
                 if $dist_to_mod{$1} || ($canonical_modules && $canonical_modules->{$1});
         }
+        if ($line =~ m{Running (?:make|Build) test for \S+/(\S+)\.(?:tar\.gz|tgz)}) {
+            $last_mod = ($canonical_modules && $canonical_modules->{$1})
+                || $dist_to_mod{$1}
+                if $dist_to_mod{$1} || ($canonical_modules && $canonical_modules->{$1});
+        }
 
-        if ($last_mod && $line =~ /one dependency not OK\s*\(([^)]+)\)/i) {
-            $dependency_failures{$last_mod} = $1;
-        } elsif ($last_mod && $line =~ /\d+\s+dependencies missing\s*\(([^)]+)\)/i) {
-            $dependency_failures{$last_mod} = $1;
+        my ($marker, $marked_module, $dependency)
+            = failure_marker_from_log_line($line, $last_mod);
+        if ($marker && $marked_module) {
+            if ($marker eq 'XS unsupported') {
+                $xs_unsupported{$marked_module} = 1;
+            } elsif ($marker eq 'Dependency fail') {
+                $dependency_failures{$marked_module} = $dependency;
+            }
         }
 
         record_perl_prerequisite_failure(
@@ -997,13 +1010,7 @@ sub parse_all_module_results {
         push @results, \%r;
     }
 
-    for my $result (@results) {
-        next unless ($result->{status} // '') eq 'FAIL';
-        my $module = $result->{module} // '';
-        if (exists $dependency_failures{$module}) {
-            $result->{error} = 'Dependency fail: ' . $dependency_failures{$module};
-        }
-    }
+    apply_failure_markers_to_results(\@results, \%xs_unsupported, \%dependency_failures);
 
     return @results;
 }
@@ -1993,6 +2000,8 @@ sub classify_output_error_from_file {
             $saw{too_many_registers} = 1 if $line =~ /Too many registers/;
             $saw{stack_overflow}     = 1 if $line =~ /StackOverflowError/;
             $saw{out_of_memory}      = 1 if $line =~ /OutOfMemoryError/;
+            $saw{xs_unsupported}     = 1
+                if $line =~ m{XS MODULE:|This module contains XS/C code\. PerlOnJava cannot compile native code\.|XS module not supported on PerlOnJava|Can't load loadable object for module|Can't locate ExtUtils/Constant\.pm in \@INC}i;
             $saw{syntax_error}       = 1 if $line =~ /Syntax error[^\n]*/i;
             $saw{missing_pm}       ||= $1 if $line =~ /Can't locate (\S+\.pm)/;
         }
@@ -2002,6 +2011,7 @@ sub classify_output_error_from_file {
     return 'PerlOnJava: register limit exceeded' if $saw{too_many_registers};
     return 'StackOverflowError'                  if $saw{stack_overflow};
     return 'OutOfMemoryError'                    if $saw{out_of_memory};
+    return 'XS unsupported'                      if $saw{xs_unsupported};
     return "Missing: $saw{missing_pm}"           if $saw{missing_pm};
     return 'Syntax error'                        if $saw{syntax_error};
     return 'No parseable output';
@@ -2013,6 +2023,8 @@ sub classify_output_error {
     return 'PerlOnJava: register limit exceeded' if $output =~ /Too many registers/;
     return 'StackOverflowError'                  if $output =~ /StackOverflowError/;
     return 'OutOfMemoryError'                    if $output =~ /OutOfMemoryError/;
+    return 'XS unsupported'
+        if $output =~ m{XS MODULE:|This module contains XS/C code\. PerlOnJava cannot compile native code\.|XS module not supported on PerlOnJava|Can't load loadable object for module|Can't locate ExtUtils/Constant\.pm in \@INC}im;
     return "Missing: $1"                         if $output =~ /Can't locate (\S+\.pm)/m;
     return 'Syntax error'                        if $output =~ /Syntax error[^\n]*/mi;
     return 'No parseable output';
@@ -2688,6 +2700,9 @@ sub failure_marker_from_log_line {
     return ('XS unsupported', $current_module)
         if $current_module
             && $line =~ /This module contains XS\/C code\. PerlOnJava cannot compile native code\./i;
+    return ('XS unsupported', $current_module)
+        if $current_module
+            && $line =~ m{Can't locate ExtUtils/Constant\.pm in \@INC};
     return ('Dependency fail', $current_module, $1)
         if $current_module && $line =~ /one dependency not OK\s*\(([^)]+)\)/i;
     return ('Dependency fail', $current_module, $1)

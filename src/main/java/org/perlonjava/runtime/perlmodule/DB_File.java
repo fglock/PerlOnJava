@@ -1,5 +1,6 @@
 package org.perlonjava.runtime.perlmodule;
 
+import org.perlonjava.runtime.io.ClosedIOHandle;
 import org.perlonjava.runtime.operators.ReferenceOperators;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.NameNormalizer;
@@ -8,6 +9,7 @@ import org.perlonjava.runtime.runtimetypes.RuntimeArray;
 import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
 import org.perlonjava.runtime.runtimetypes.RuntimeHash;
+import org.perlonjava.runtime.runtimetypes.RuntimeIO;
 import org.perlonjava.runtime.runtimetypes.RuntimeList;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalarType;
@@ -100,18 +102,21 @@ public final class DB_File extends PerlModuleBase {
     private static final class Handle {
         private final DBFileStorage keyed;
         private final DBFileRecords records;
+        private final Path filename;
         private final boolean tree;
         private final boolean duplicates;
         private final boolean readOnly;
+        private RuntimeIO fdHandle;
         private DBFileStorage.Row cursor;
         private int recordCursor = -1;
         private boolean filtering;
         private String activeCallback;
 
-        private Handle(DBFileStorage keyed, DBFileRecords records, boolean tree, boolean duplicates,
-                       boolean readOnly) {
+        private Handle(DBFileStorage keyed, DBFileRecords records, Path filename, boolean tree,
+                       boolean duplicates, boolean readOnly) {
             this.keyed = keyed;
             this.records = records;
+            this.filename = filename;
             this.tree = tree;
             this.duplicates = duplicates;
             this.readOnly = readOnly;
@@ -321,11 +326,11 @@ public final class DB_File extends PerlModuleBase {
                     }
                 }
                 state = new Handle(null, new DBFileRecords(filename, mode, recordLength, delimiter),
-                        false, false, mode.readOnly());
+                        filename, false, false, mode.readOnly());
             } else {
                 DBFileStorage.Kind type = tree ? DBFileStorage.Kind.BTREE : DBFileStorage.Kind.HASH;
                 state = new Handle(DBFileStorage.open(filename, mode, type, duplicates),
-                        null, tree, duplicates, mode.readOnly());
+                        null, filename, tree, duplicates, mode.readOnly());
             }
             self.put(HANDLE, new RuntimeScalar(state));
             if (!tree && !recno && defined(self.get("hash"))) {
@@ -345,6 +350,10 @@ public final class DB_File extends PerlModuleBase {
         }
         self.put(HANDLE, new RuntimeScalar());
         try {
+            if (state.fdHandle != null) {
+                state.fdHandle.close();
+                state.fdHandle = null;
+            }
             if (state.keyed != null) {
                 state.keyed.close();
             } else {
@@ -756,8 +765,20 @@ public final class DB_File extends PerlModuleBase {
     }
 
     public static RuntimeList fd(RuntimeArray args, int ctx) {
-        handle(args.get(0).hashDeref());
-        return status(failure("EOPNOTSUPP", "The Java DB_File backend does not expose a native file descriptor"));
+        Handle state = handle(args.get(0).hashDeref());
+        if (state.filename == null) {
+            return status(failure("EOPNOTSUPP", "In-memory DB_File database has no file descriptor"));
+        }
+        if (state.fdHandle == null || state.fdHandle.ioHandle == null
+                || state.fdHandle.ioHandle instanceof ClosedIOHandle) {
+            String mode = state.readOnly ? "<" : "+<";
+            RuntimeIO fh = RuntimeIO.open(state.filename.toString(), mode);
+            if (fh == null) {
+                return status(-1);
+            }
+            state.fdHandle = fh;
+        }
+        return status(state.fdHandle.fileno().getInt());
     }
 
     public static RuntimeList length(RuntimeArray args, int ctx) {

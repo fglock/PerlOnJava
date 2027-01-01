@@ -345,6 +345,12 @@ public class Universal extends PerlModuleBase {
             throw new IllegalStateException("Bad number of arguments for isa() method");
         }
         RuntimeScalar object = args.get(0);
+        while (object.type == TIED_SCALAR
+                || (object.type == READONLY_SCALAR && object.value instanceof RuntimeScalar)) {
+            object = object.type == TIED_SCALAR
+                    ? object.tiedFetch()
+                    : (RuntimeScalar) object.value;
+        }
         String argString = args.get(1).toString();
 
         // Retrieve Perl class name
@@ -375,7 +381,7 @@ public class Universal extends PerlModuleBase {
                     }
                     // An IO slot itself is an IO::Handle.  Keep this separate
                     // from a reference to the glob that owns the slot.
-                    if (RuntimeIO.getRuntimeIO(object) != null) {
+                    if (type != REFERENCE && RuntimeIO.getRuntimeIO(object) != null) {
                         return getScalarBoolean(isIOHandleClass(argString)).getList();
                     }
                     // Perl 5 recognises both "Regexp" (ref() spelling) and "REGEXP"
@@ -385,14 +391,10 @@ public class Universal extends PerlModuleBase {
                     return getScalarBoolean(
                             type == ARRAYREFERENCE && argString.equals("ARRAY")
                                     || type == HASHREFERENCE && argString.equals("HASH")
-                                    || type == REFERENCE && argString.equals("LVALUE")
-                                            && object.value instanceof RuntimeSubstrLvalue
-                                    || type == REFERENCE && argString.equals("SCALAR")
-                                            && !(object.value instanceof RuntimeScalar rs
-                                                    && (rs.type == RuntimeScalarType.GLOB
-                                                        || rs instanceof RuntimeSubstrLvalue))
-                                    || type == REFERENCE && argString.equals("GLOB")
-                                            && object.value instanceof RuntimeScalar rs2 && rs2.type == RuntimeScalarType.GLOB
+                                    || type == REFERENCE && argString.equals(
+                                            object.value instanceof RuntimeScalar rs
+                                                    ? referenceInnerType(rs)
+                                                    : "SCALAR")
                                     || type == GLOBREFERENCE && argString.equals("GLOB")
                                     || type == FORMAT && argString.equals("FORMAT")
                                     || type == REGEX && (argString.equals("Regexp") || argString.equals("REGEXP"))
@@ -441,11 +443,9 @@ public class Universal extends PerlModuleBase {
         if (object.value instanceof RuntimeBase baseValue && baseValue.blessId != 0) {
             if ((argString.equals("HASH") && baseValue instanceof RuntimeHash)
                     || (argString.equals("ARRAY") && baseValue instanceof RuntimeArray)
-                    || (argString.equals("SCALAR") && baseValue instanceof RuntimeScalar)
-                    || (argString.equals("GLOB")
-                        && (baseValue instanceof RuntimeGlob
-                            || baseValue instanceof RuntimeScalar scalar
-                                && scalar.type == RuntimeScalarType.GLOB))
+                    || (baseValue instanceof RuntimeScalar scalar
+                        && argString.equals(referenceInnerType(scalar)))
+                    || (argString.equals("GLOB") && baseValue instanceof RuntimeGlob)
                     || (argString.equals("FORMAT") && baseValue instanceof RuntimeFormat)
                     || (argString.equals("CODE") && baseValue instanceof RuntimeCode)) {
                 return getScalarBoolean(true).getList();
@@ -518,6 +518,24 @@ public class Universal extends PerlModuleBase {
     }
 
     /** Perl's unblessed filehandle IO references inherit from the IO class. */
+    private static String referenceInnerType(RuntimeScalar inner) {
+        if (inner.type == READONLY_SCALAR && inner.value instanceof RuntimeScalar unwrapped) {
+            inner = unwrapped;
+        }
+        if (inner instanceof RuntimeSubstrLvalue || inner.isLvalueScalar()) {
+            return "LVALUE";
+        }
+        if (inner.firstClassRegexScalar) {
+            return "REGEXP";
+        }
+        return switch (inner.type) {
+            case VSTRING -> "VSTRING";
+            case REGEX, ARRAYREFERENCE, HASHREFERENCE, CODE, GLOBREFERENCE, REFERENCE, FORMAT -> "REF";
+            case GLOB -> "GLOB";
+            default -> "SCALAR";
+        };
+    }
+
     private static boolean isIOHandleClass(String className) {
         return className.equals("IO::Handle") || className.equals("IO");
     }

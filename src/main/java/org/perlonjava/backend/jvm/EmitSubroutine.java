@@ -15,13 +15,17 @@ import org.perlonjava.frontend.astnode.*;
 import org.perlonjava.frontend.semantic.ScopedSymbolTable;
 import org.perlonjava.frontend.semantic.SymbolTable;
 import org.perlonjava.runtime.runtimetypes.NameNormalizer;
+import org.perlonjava.runtime.runtimetypes.ControlFlowType;
 import org.perlonjava.runtime.runtimetypes.ErrorMessageUtil;
+import org.perlonjava.runtime.runtimetypes.GlobalContext;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.PerlCompilerException;
 import org.perlonjava.runtime.runtimetypes.RuntimeArray;
 import org.perlonjava.runtime.runtimetypes.RuntimeBase;
 import org.perlonjava.runtime.runtimetypes.RuntimeCode;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
+import org.perlonjava.runtime.runtimetypes.RuntimeControlFlowList;
+import org.perlonjava.runtime.runtimetypes.RuntimeList;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalarType;
 
@@ -339,6 +343,8 @@ public class EmitSubroutine {
                         ctx.compilerOptions,
                         null);
         subCtx.sourceLexicalSlotMap = sourceLexicalSlotMap;
+        subCtx.isAnonymousSubroutine = (node.name == null || node.name.equals("<anon>"))
+                && !node.useTryCatch && !isSpecialBlockSub(node);
         
         int skipVariables = EmitterMethodCreator.skipVariables; // Skip (this, @_, wantarray)
         
@@ -1299,6 +1305,15 @@ public class EmitSubroutine {
                 emitterVisitor.ctx.javaClassInfo.releaseSpillSlot();
             }
 
+            if (!emitterVisitor.ctx.javaClassInfo.isSubroutineBody
+                    && !emitterVisitor.ctx.javaClassInfo.isInEvalBlock
+                    && emitterVisitor.ctx.javaClassInfo.findInnermostTrueLoopLabels() == null) {
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/backend/jvm/EmitSubroutine",
+                        "catchTopLevelEvalLoopControl",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeList;)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;",
+                        false);
+            }
             emitTaggedControlFlowHandling(emitterVisitor);
 
             if (emitterVisitor.ctx.contextType == RuntimeContextType.SCALAR
@@ -1896,6 +1911,33 @@ public class EmitSubroutine {
             // The loop level will check if it's marked and handle it.
         }
         // If not inside a loop, don't check registry (result stays on stack)
+    }
+
+    public static RuntimeList catchTopLevelEvalLoopControl(RuntimeList result) {
+        if (result instanceof RuntimeControlFlowList cfl
+                && cfl.marker.label == null
+                && (cfl.marker.type == ControlFlowType.LAST
+                    || cfl.marker.type == ControlFlowType.NEXT
+                    || cfl.marker.type == ControlFlowType.REDO)) {
+            GlobalVariable.setGlobalVariable("main::@", cfl.marker.buildErrorMessage());
+            return new RuntimeList();
+        }
+        return result;
+    }
+
+    private static boolean isSpecialBlockSub(SubroutineNode node) {
+        if (!(node.block instanceof BlockNode bn) || bn.elements.isEmpty()) {
+            return false;
+        }
+        Node first = bn.elements.getFirst();
+        return first instanceof BinaryOperatorNode assign
+                && "=".equals(assign.operator)
+                && assign.left instanceof OperatorNode localOp
+                && "local".equals(localOp.operator)
+                && localOp.operand instanceof OperatorNode dollarOp
+                && "$".equals(dollarOp.operator)
+                && dollarOp.operand instanceof IdentifierNode id
+                && GlobalContext.GLOBAL_PHASE.equals(id.name);
     }
 
     /** Emits the ordinary tagged-return dispatcher for a result on the stack. */

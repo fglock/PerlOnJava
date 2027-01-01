@@ -627,24 +627,29 @@ public class CompileExistsDelete {
     }
 
     static int compileArrayForExistsDelete(BytecodeCompiler bc, BinaryOperatorNode arrayAccess) {
-        if (!(arrayAccess.left instanceof OperatorNode leftOp) || !leftOp.operator.equals("$")
-                || !(leftOp.operand instanceof IdentifierNode)) {
-            bc.throwCompilerException("Array exists/delete requires simple array variable");
-            return -1;
+        if (arrayAccess.left instanceof OperatorNode leftOp && leftOp.operator.equals("$")) {
+            if (leftOp.operand instanceof IdentifierNode id) {
+                String varName = id.name;
+                String arrayVarName = "@" + varName;
+                if (bc.hasVariable(arrayVarName)) {
+                    return bc.getVariableRegister(arrayVarName);
+                } else {
+                    int arrayReg = bc.allocateRegister();
+                    String globalArrayName = NameNormalizer.normalizeVariableName(varName, bc.getCurrentPackage());
+                    int nameIdx = bc.addToStringPool(globalArrayName);
+                    bc.emit(Opcodes.LOAD_GLOBAL_ARRAY);
+                    bc.emitReg(arrayReg);
+                    bc.emit(nameIdx);
+                    return arrayReg;
+                }
+            } else {
+                bc.compileNode(leftOp.operand, -1, RuntimeContextType.SCALAR);
+                int scalarReg = bc.lastResultReg;
+                return derefArray(bc, scalarReg, arrayAccess.getIndex());
+            }
         }
-        String varName = ((IdentifierNode) leftOp.operand).name;
-        String arrayVarName = "@" + varName;
-        if (bc.hasVariable(arrayVarName)) {
-            return bc.getVariableRegister(arrayVarName);
-        } else {
-            int arrayReg = bc.allocateRegister();
-            String globalArrayName = NameNormalizer.normalizeVariableName(varName, bc.getCurrentPackage());
-            int nameIdx = bc.addToStringPool(globalArrayName);
-            bc.emit(Opcodes.LOAD_GLOBAL_ARRAY);
-            bc.emitReg(arrayReg);
-            bc.emit(nameIdx);
-            return arrayReg;
-        }
+        bc.throwCompilerException("Array exists/delete requires simple array variable");
+        return -1;
     }
 
     static int compileArrayIndex(BytecodeCompiler bc, BinaryOperatorNode arrayAccess) {

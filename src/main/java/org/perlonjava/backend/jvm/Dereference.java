@@ -196,13 +196,31 @@ public class Dereference {
                     emitterVisitor.ctx.mv.visitInsn(Opcodes.SWAP);
                     // Check strict refs at compile time
                     if (emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(Strict.HINT_STRICT_REFS)) {
+                        String methodName = switch (arrayOperation) {
+                            case "get" -> "arrayDerefGet";
+                            case "getForStore" -> "arrayDerefGetForStore";
+                            case "delete" -> "arrayDerefDelete";
+                            case "deleteLocal" -> "arrayDerefDeleteLocal";
+                            case "exists" -> "arrayDerefExists";
+                            default ->
+                                    throw new PerlCompilerException(node.tokenIndex, "Not implemented: array operation: " + arrayOperation, emitterVisitor.ctx.errorUtil);
+                        };
                         emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
-                                "arrayDerefGet", "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
+                                methodName, "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
                     } else {
+                        String methodName = switch (arrayOperation) {
+                            case "get" -> "arrayDerefGetNonStrict";
+                            case "getForStore" -> "arrayDerefGetForStoreNonStrict";
+                            case "delete" -> "arrayDerefDeleteNonStrict";
+                            case "deleteLocal" -> "arrayDerefDeleteLocalNonStrict";
+                            case "exists" -> "arrayDerefExistsNonStrict";
+                            default ->
+                                    throw new PerlCompilerException(node.tokenIndex, "Not implemented: array operation: " + arrayOperation, emitterVisitor.ctx.errorUtil);
+                        };
                         // Push current package for non-strict symbolic reference resolution
                         emitterVisitor.pushCurrentPackage();
                         emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
-                                "arrayDerefGetNonStrict", "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
+                                methodName, "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
                     }
 
                     if (pooledBase) {

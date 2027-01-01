@@ -1937,6 +1937,10 @@ public class EmitVariable {
                 }
 
                 // make sure the right node is a ListNode
+                Node unwrappedRight = right;
+                while (unwrappedRight instanceof ListNode list && list.elements.size() == 1) {
+                    unwrappedRight = list.elements.getFirst();
+                }
                 if (!(right instanceof ListNode)) {
                     List<Node> elements = new ArrayList<>();
                     elements.add(right);
@@ -1944,7 +1948,10 @@ public class EmitVariable {
                 }
                 int previousSplitLimit = ctx.splitAssignmentLimit;
                 int targetCount = fixedScalarListTargetCount(node.left);
-                if (targetCount > 0) ctx.splitAssignmentLimit = targetCount;
+                if (targetCount > 0 && unwrappedRight instanceof BinaryOperatorNode splitNode
+                        && splitNode.operator.equals("split")) {
+                    ctx.splitAssignmentLimit = targetCount;
+                }
                 try {
                     right.accept(emitterVisitor.with(RuntimeContextType.LIST));   // emit the value
                 } finally {
@@ -3136,6 +3143,37 @@ public class EmitVariable {
         varNode.accept(emitterVisitor.with(resultContext));
     }
 
+    public static Integer resolveBeginId(OperatorNode sigilNode, String fullVarName, boolean isAnonymousSubroutine) {
+        Integer beginId = RuntimeCode.evalBeginIds().get(sigilNode);
+        if (beginId == null || !isAnonymousSubroutine) {
+            return beginId;
+        }
+        // Inside an anonymous/lexical sub, BEGIN blocks run at compile time on
+        // the proto-pad and must not leak their compile-time values into
+        // runtime clones (Perl cv_clone semantics). Inner subs compiled at parse
+        // time (e.g. `sub foo` fulfilling an outer `my sub foo`) also register
+        // captured outer lexicals in evalBeginIds() with an uninitialized
+        // GlobalVariable cell so the running clone can share that cell. Only
+        // suppress beginId when BEGIN actually populated the cell.
+        String beginVar = PersistentVariable.beginPackage(beginId) + "::" + fullVarName.substring(1);
+        boolean populatedByBegin = switch (fullVarName.charAt(0)) {
+            case '$' -> {
+                RuntimeScalar s = GlobalVariable.globalVariables.get(beginVar);
+                yield s != null && s.type != RuntimeScalarType.UNDEF;
+            }
+            case '@' -> {
+                RuntimeArray a = GlobalVariable.globalArrays.get(beginVar);
+                yield a != null && !a.elements.isEmpty();
+            }
+            case '%' -> {
+                RuntimeHash h = GlobalVariable.globalHashes.get(beginVar);
+                yield h != null && !h.elements.isEmpty();
+            }
+            default -> false;
+        };
+        return populatedByBegin ? null : beginId;
+    }
+
     static void handleMyOperator(EmitterVisitor emitterVisitor, OperatorNode node) {
         EmitterContext ctx = emitterVisitor.ctx;
 
@@ -3406,7 +3444,7 @@ public class EmitVariable {
                     boolean combinedMyScalarSetup = false;
 
                     if (operator.equals("my")) {
-                        Integer beginId = RuntimeCode.evalBeginIds().get(sigilNode);
+                        Integer beginId = resolveBeginId(sigilNode, var, ctx.isAnonymousSubroutine);
                         if (beginId == null && sigil.equals("$")
                                 && !isDeclaredReference
                                 && (node.annotations == null

@@ -122,7 +122,7 @@ public class DBI extends PerlModuleBase {
             setError(handle, sqlEx);
             if (secondHandle != null) setError(secondHandle, sqlEx);
         }
-        RuntimeScalar msg = new RuntimeScalar("DBI " + methodName + " failed: " + getGlobalVariable("DBI::errstr"));
+        RuntimeScalar msg = new RuntimeScalar(handleClass(handle) + " " + methodName + " failed: " + getGlobalVariable("DBI::errstr"));
         if (handle.get("RaiseError").getBoolean()) {
             throw new PerlCompilerException(msg.toString());
         }
@@ -1137,7 +1137,7 @@ public class DBI extends PerlModuleBase {
             // (i.e., a transaction is already in progress)
             RuntimeScalar ac = dbh.get("AutoCommit");
             if (ac != null && !ac.getBoolean()) {
-                throw new RuntimeException("begin_work invalidates a transaction already in progress");
+                throw new RuntimeException("Already in a transaction");
             }
             DBIHandleResource<?> connectionResource = connectionResource(dbh, "begin_work");
             Connection conn = connectionResource.requireCurrentOwner(

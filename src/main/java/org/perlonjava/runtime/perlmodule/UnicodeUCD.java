@@ -2,11 +2,14 @@ package org.perlonjava.runtime.perlmodule;
 
 import com.ibm.icu.lang.UCharacter;
 import com.ibm.icu.lang.UProperty;
+import org.perlonjava.runtime.operators.WarnDie;
 import org.perlonjava.runtime.runtimetypes.GlobalVariable;
 import org.perlonjava.runtime.runtimetypes.RuntimeArray;
 import org.perlonjava.runtime.runtimetypes.RuntimeHash;
 import org.perlonjava.runtime.runtimetypes.RuntimeList;
 import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalarCache;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalarType;
 
 /**
  * Unicode::UCD module implementation using ICU4J.
@@ -29,7 +32,7 @@ public class UnicodeUCD extends PerlModuleBase {
         unicodeUCD.defineExport("EXPORT_OK",
                 "prop_invmap", "prop_invlist", "prop_aliases", "prop_values",
                 "charinfo", "charblock", "charscript", "charprop",
-                "num", "charnames", "all_casefolds", "MAX_CP"
+                "num", "charnames", "casefold", "all_casefolds", "MAX_CP"
         );
 
         // The Java replacement owns module initialization and marks UCD.pm as
@@ -42,6 +45,7 @@ public class UnicodeUCD extends PerlModuleBase {
         try {
             unicodeUCD.registerMethod("prop_invmap", null);
             unicodeUCD.registerMethod("prop_invlist", null);
+            unicodeUCD.registerMethod("casefold", null);
             unicodeUCD.registerMethod("all_casefolds", null);
             unicodeUCD.registerMethod("UnicodeVersion", null);
         } catch (NoSuchMethodException e) {
@@ -347,6 +351,75 @@ public class UnicodeUCD extends PerlModuleBase {
      * @param ctx  Context
      * @return RuntimeList containing hash reference
      */
+    public static RuntimeList casefold(RuntimeArray args, int ctx) {
+        if (args.isEmpty()) {
+            return new RuntimeList(RuntimeScalarCache.scalarUndef);
+        }
+        RuntimeScalar arg = args.get(0);
+        int cp = parseCodePoint("casefold", arg);
+        if (cp < 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+            return new RuntimeList(RuntimeScalarCache.scalarUndef);
+        }
+
+        String folded = UCharacter.foldCase(String.valueOf(Character.toChars(cp)), true);
+        int[] foldedCodePoints = folded.codePoints().toArray();
+        if (foldedCodePoints.length == 1 && foldedCodePoints[0] == cp) {
+            return new RuntimeList(RuntimeScalarCache.scalarUndef);
+        }
+
+        RuntimeHash entry = new RuntimeHash();
+        entry.put("code", new RuntimeScalar(String.format("%04X", cp)));
+        String fullFold = formatCodePoints(foldedCodePoints);
+        String simpleFold;
+        String status;
+        if (foldedCodePoints.length == 1) {
+            simpleFold = fullFold;
+            status = "C";
+        } else {
+            simpleFold = "";
+            status = "F";
+        }
+        entry.put("status", new RuntimeScalar(status));
+        entry.put("simple", new RuntimeScalar(simpleFold));
+        entry.put("full", new RuntimeScalar(fullFold));
+        entry.put("mapping", new RuntimeScalar(fullFold));
+        entry.put("turkic", new RuntimeScalar(""));
+        return new RuntimeList(entry.createReference());
+    }
+
+    private static int parseCodePoint(String method, RuntimeScalar arg) {
+        if (arg == null || arg.type == RuntimeScalarType.UNDEF) {
+            throw new org.perlonjava.runtime.runtimetypes.PerlCompilerException(
+                    "Unicode::UCD::" + method + ": unknown code 'undef'");
+        }
+        if (arg.type == RuntimeScalarType.INTEGER) {
+            return arg.getInt();
+        }
+        String s = arg.toString();
+        if (s.matches("^(?:0|[1-9]\\d*)$")) {
+            try {
+                return Integer.parseInt(s);
+            } catch (NumberFormatException e) {
+                return -1;
+            }
+        }
+        String hex = null;
+        if (s.matches("^(?:0[xX]|[Uu]\\+)([0-9a-fA-F]+)$")) {
+            hex = s.substring(2);
+        } else if (s.matches("^[0-9a-fA-F]+$")) {
+            hex = s;
+        }
+        if (hex != null) {
+            try {
+                return Integer.parseInt(hex, 16);
+            } catch (NumberFormatException e) {
+                return -1;
+            }
+        }
+        throw new org.perlonjava.runtime.runtimetypes.PerlCompilerException(
+                "Unicode::UCD::" + method + ": unknown code '" + s + "'");
+    }
+
     public static RuntimeList all_casefolds(RuntimeArray args, int ctx) {
         RuntimeHash result = new RuntimeHash();
 

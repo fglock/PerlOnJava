@@ -78,20 +78,18 @@ public class ScalarFlipFlopOperator {
             if (leftOperand) {
                 ff.currentState = true;
                 ff.currentSequence = 1;  // Start the sequence
+                // Two-dot (..) checks the right operand on the same iteration.
+                if (!ff.isThreeDot && rightOperand) {
+                    ff.currentState = false;
+                    return new RuntimeScalar("1E0");
+                }
             }
         } else {
             // If current state is true, evaluate the right operand
             ff.currentSequence++;
-
-            // In the case of three dots (...), the right operand isn't evaluated the same time
-            // the left operand becomes true. Instead, we defer checking the right operand until
-            // the next iteration, achieved through the isThreeDot flag and the sequence counter
-            // currentSequence.
-            if (!ff.isThreeDot || ff.currentSequence > 1) {
-                if (rightOperand) {
-                    ff.currentState = false;  // Flip back to false after right operand is true
-                    return new RuntimeScalar(ff.currentSequence + "E0");  // End of the sequence, append "E0"
-                }
+            if (rightOperand) {
+                ff.currentState = false;  // Flip back to false after right operand is true
+                return new RuntimeScalar(ff.currentSequence + "E0");  // End of the sequence, append "E0"
             }
         }
         return new RuntimeScalar(ff.currentState ? String.valueOf(ff.currentSequence) : "");  // Return sequence or empty string

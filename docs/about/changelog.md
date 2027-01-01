@@ -6,6 +6,46 @@ priorities and future plans.
 
 ## Work in progress
 
+- Fix JVM/bytecode backend handling of scalar-context comma void elements,
+  bare-block subroutine return context, `eval`/subroutine loop-control target
+  boundaries, `BEGIN` lexical isolation in anonymous subs, `delete`/`exists` on
+  `${BLOCK}[index]`, list-assignment `split` limit scoping, and stacked file
+  tests (`-d -w $path`) (#2651, #2652, #2653, #2654, #2649, #2594, #2593).
+- Fix parser/lexer handling for octal/binary `p`-exponents, `//` after
+  unprototyped calls, braced element interpolation trailing brackets, indirect
+  calls with trailing `::`, whitespace before `->` and nested sigils in braced
+  dereferences, empty-paren `last()`/`next()`/`redo()`, `print`/`say`/`printf`
+  indirect handle parens, `$__DATA__`, `packageExistsCache` collisions, and
+  general `Syntax::Feature::*` dispatch (#2648, #2647, #2646, #2645, #2644,
+  #2625, #2617, #2606, #2596, #2590, #2613).
+- Fix two-dot flip-flop (`..`) right-hand evaluation on initial match, void
+  `$v++` on read-only `foreach` aliases, hash-value aliasing in `@_`,
+  void-context `m/.../g` `NOTEMPTY` retry, and inner flag preservation in
+  `qr{$re}<flags>` (#2641, #2642, #2640, #2601).
+- Emit `pack` wrap warnings for `pack('c'/'C', ...)`, align `unpack` cursor on
+  explicit zero-length slash constructs, classify `REF`/`VSTRING`/`LVALUE`/
+  `REGEXP` in `UNIVERSAL::isa`, and implement Unix 25-round DES `crypt(3)`
+  (#2626, #2507, #2609, #2518).
+- Support `opendir()`/`readdir()` on `jar-resource:` virtual directories, allow
+  `rename()` on dangling symlinks, return `"0 but true"` from `fcntl()` on zero
+  results, and skip unplanned `Test::More` subtests cleanly on `fork()` (#2638,
+  #2636, #2618, #2231).
+- Implement `Unicode::UCD::casefold()`, `Digest::SHA` `hmac_sha224`/`384`/`512*`
+  functions, and `Bit::Vector` `Interval_Empty`, `Shadow`, `Clone`, `Copy`,
+  `Resize`, `new_Bin`, `from_Bin`, `to_Bin`, `Or`, `Xor`, and `equal` using
+  inside-out blessed scalar references (#2657, #2634, #2639, #2631).
+- Normalize leading-dot version strings in `version->new()`, honor
+  `$List::Util::RAND` in `shuffle`/`sample`, preserve raw UTF-8 octets under
+  `HTML::Parser` `utf8_mode(1)` and stop dispatch on `eof()`, and normalize
+  `XML::LibXML` mismatched-tag errors to libxml2 format (#2637, #2603, #2604,
+  #2595, #2610).
+- Implement `DB_File::fd()` for file-backed databases, delegate `DBI::get_info`
+  and metadata methods on non-JDBC handles, preserve `Already in a transaction`
+  error semantics for repeated `begin_work` calls, and create
+  `blib/lib/auto/<FULLEXT>` and `blib/arch/auto/<FULLEXT>` in
+  `ExtUtils::MakeMaker` (#2633, #2612, #2598, #2629).
+- Classify `ExtUtils::Constant` and in-memory/unparsed `XS unsupported`
+  failures in `dev/tools/cpan_random_tester.pl` (#2630, #2599).
 - Reduce cached method-call overhead: skip a redundant invocant alias owner, avoid per-call allocations in argument staging, and keep the warning-scope lookup cached across implicit-topic loops.
 - Scope mortal flush suppression to the active mark depth so nested subroutine and method calls inside `map` blocks, list assignments, array literals, and scalar overwrites drain their own deferred releases without retaining unbounded memory.
 - Isolate subroutine argument-staging protected ranges from outer block control-flow dispatchers so nested call arguments followed by comparisons compile on the JVM without `VerifyError` interpreter fallback.

@@ -554,12 +554,11 @@ public class EmitLiteral {
                 // Empty list in scalar context returns undef
                 EmitOperator.emitUndef(emitterVisitor.ctx.mv);
             } else {
-                // Evaluate all elements except the last in scalar context for side effects
+                // Evaluate all elements except the last in void context for side effects
+                EmitterVisitor voidVisitor = emitterVisitor.with(RuntimeContextType.VOID);
                 for (int i = 0; i < node.elements.size() - 1; i++) {
                     Node element = node.elements.get(i);
-                    element.accept(emitterVisitor);
-                    // Pop the result since we only need side effects
-                    mv.visitInsn(Opcodes.POP);
+                    element.accept(voidVisitor);
                 }
 
                 // Evaluate and keep the last element

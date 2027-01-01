@@ -1515,12 +1515,19 @@ public class Variable {
             // path and used to bypass it entirely.
             IdentifierParser.validateIdentifier(parser, bracedVarName, savedIndex);
 
-            // In a dereference such as `%{ $ {*$glob}{Keys} }`, the `$`
-            // starts a nested scalar expression; it is not the name of a
-            // global hash `%$`. Fall back to block parsing so the glob-slot
-            // expression remains intact.
-            if ((sigil.equals("%") || sigil.equals("@") || sigil.equals("&"))
-                    && bracedVarName.equals("$")) {
+            // In a dereference such as `%{ $ {*$glob}{Keys} }` or `%{ @{$expr}[0] }`,
+            // the inner sigil starts a nested expression when followed by a brace or
+            // sub-expression, rather than naming a punctuation variable like `%@`.
+            // Fall back to block parsing so the nested dereference remains intact.
+            int nextAfterSigil = skipLiteralWhitespace(parser, parser.tokenIndex);
+            String nextAfterSigilText = nextAfterSigil < parser.tokens.size()
+                    ? parser.tokens.get(nextAfterSigil).text : "";
+            boolean isNestedSigilDeref = ((sigil.equals("%") || sigil.equals("@") || sigil.equals("&"))
+                    && bracedVarName.equals("$"))
+                    || ((bracedVarName.equals("@") || bracedVarName.equals("%")
+                            || bracedVarName.equals("&") || bracedVarName.equals("*"))
+                        && !nextAfterSigilText.equals("}"));
+            if (isNestedSigilDeref) {
                 bracedVarName = null;
                 parser.tokenIndex = savedIndex;
             }
@@ -1867,10 +1874,11 @@ public class Variable {
      * - @{ shift->{'pagers'} } should be @{ (shift)->{'pagers'} }, not @shift->{'pagers'}
      * - %{ caller(1)->[3] } should be %{ (caller(1))->[3] }, not %caller(1)->[3]
      */
-    /** True when the next token is {@code ->}, so the identifier just read starts an expression. */
+    /** True when the next non-whitespace token is {@code ->}, so the identifier just read starts an expression. */
     private static boolean isFollowedByArrow(Parser parser) {
-        return parser.tokenIndex < parser.tokens.size()
-                && "->".equals(parser.tokens.get(parser.tokenIndex).text);
+        int nextIdx = skipLiteralWhitespace(parser, parser.tokenIndex);
+        return nextIdx < parser.tokens.size()
+                && "->".equals(parser.tokens.get(nextIdx).text);
     }
 
     private static boolean isBuiltinFunctionFollowedByArrow(String identifier, Parser parser) {
@@ -1880,8 +1888,9 @@ public class Variable {
             case "shift", "pop", "caller", "bless", "ref", "tied", "prototype",
                  "localtime", "gmtime", "stat", "lstat", "each", "keys", "values" -> {
                 // Check if followed by ->
-                if (parser.tokenIndex < parser.tokens.size()) {
-                    var nextToken = parser.tokens.get(parser.tokenIndex);
+                int nextIdx = skipLiteralWhitespace(parser, parser.tokenIndex);
+                if (nextIdx < parser.tokens.size()) {
+                    var nextToken = parser.tokens.get(nextIdx);
                     return "->".equals(nextToken.text);
                 }
             }

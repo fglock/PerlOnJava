@@ -537,8 +537,18 @@ public class ListUtil extends PerlModuleBase {
     }
 
     private static void shuffleScalars(List<RuntimeScalar> elements) {
+        RuntimeScalar randSub = getGlobalVariable("List::Util::RAND");
+        boolean useCustomRand = randSub != null && randSub.type == RuntimeScalarType.CODE;
         for (int i = elements.size(); i > 1; i--) {
-            int j = org.perlonjava.runtime.operators.Random.rand(new RuntimeScalar(i)).getInt();
+            int j;
+            if (useCustomRand) {
+                RuntimeScalar r = RuntimeCode.apply(randSub, new RuntimeArray(), RuntimeContextType.SCALAR).scalar();
+                j = (int) (r.getDouble() * i);
+                if (j < 0) j = 0;
+                if (j >= i) j = i - 1;
+            } else {
+                j = org.perlonjava.runtime.operators.Random.rand(new RuntimeScalar(i)).getInt();
+            }
             Collections.swap(elements, i - 1, j);
         }
     }

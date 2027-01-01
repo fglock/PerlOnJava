@@ -3232,7 +3232,7 @@ public class IOOperator {
             int arg = args[2].scalar().getInt();
 
             RuntimeIO fh = fileHandle.getRuntimeIO();
-            if (fh == null || fh.ioHandle == null) {
+            if (fh == null || fh.ioHandle == null || fh.ioHandle instanceof ClosedIOHandle) {
                 getGlobalVariable("main::!").set(9); // EBADF - Bad file descriptor
                 return scalarUndef;
             }
@@ -3240,11 +3240,12 @@ public class IOOperator {
             IOHandle managedHandle = selectableHandle(fh.ioHandle);
             if (managedHandle instanceof SocketIO socketIO) {
                 if (function == 3) { // F_GETFL
-                    return new RuntimeScalar(socketIO.isBlocking() ? 0 : O_NONBLOCK);
+                    int flags = socketIO.isBlocking() ? 0 : O_NONBLOCK;
+                    return flags == 0 ? new RuntimeScalar("0 but true") : new RuntimeScalar(flags);
                 }
                 if (function == 4) { // F_SETFL
                     socketIO.setBlocking((arg & O_NONBLOCK) == 0);
-                    return scalarTrue;
+                    return new RuntimeScalar("0 but true");
                 }
             }
 
@@ -3259,6 +3260,9 @@ public class IOOperator {
                     if (result == -1) {
                         getGlobalVariable("main::!").set(FFMPosix.get().errno());
                         return scalarUndef;
+                    }
+                    if (result == 0) {
+                        return new RuntimeScalar("0 but true");
                     }
                     return new RuntimeScalar(result);
                 } catch (Exception e) {
@@ -3275,15 +3279,15 @@ public class IOOperator {
                     
                 case 2: // F_SETFD - Set file descriptor flags (e.g., FD_CLOEXEC)
                     // Accept but ignore - stub can't set FD_CLOEXEC
-                    return scalarTrue;
+                    return new RuntimeScalar("0 but true");
                     
                 case 3: // F_GETFL - Get file status flags
-                    // Return 0 (O_RDONLY)
-                    return new RuntimeScalar(0);
+                    // Return 0 (O_RDONLY) as "0 but true"
+                    return new RuntimeScalar("0 but true");
                     
                 case 4: // F_SETFL - Set file status flags
                     // Accept but ignore
-                    return scalarTrue;
+                    return new RuntimeScalar("0 but true");
                     
                 default:
                     // Unsupported function

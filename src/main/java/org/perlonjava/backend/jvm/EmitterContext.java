@@ -112,6 +112,7 @@ public class EmitterContext {
      * to later methods emitted for the same generated class.
      */
     public boolean isLvalueSubroutine;
+    public boolean isAnonymousSubroutine;
 
     // -------------------------------------------------------------------------
     // Per-eval-site cache for repeated eval STRING invocations.
@@ -256,6 +257,7 @@ public class EmitterContext {
                 this.mv, this.cw, contextType, this.isBoxed, this.errorUtil, this.compilerOptions,
                 this.unitcheckBlocks);
         newContext.isLvalueSubroutine = this.isLvalueSubroutine;
+        newContext.isAnonymousSubroutine = this.isAnonymousSubroutine;
         newContext.splitAssignmentLimit = this.splitAssignmentLimit;
         newContext.sourceLexicalSlotMap = this.sourceLexicalSlotMap;
         contextCache.put(contextType, newContext);

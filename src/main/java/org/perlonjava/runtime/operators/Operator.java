@@ -1152,8 +1152,8 @@ public class Operator {
             Path oldPath = RuntimeIO.resolvePath(oldName);
             Path newPath = RuntimeIO.resolvePath(newName);
 
-            // Check if source file exists
-            if (!Files.exists(oldPath)) {
+            // Check if source file exists (without following symlinks, so dangling symlinks can be renamed)
+            if (!Files.exists(oldPath, LinkOption.NOFOLLOW_LINKS)) {
                 getGlobalVariable("main::!").set(2); // ENOENT
                 return scalarFalse;
             }

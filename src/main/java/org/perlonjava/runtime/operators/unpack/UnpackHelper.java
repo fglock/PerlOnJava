@@ -38,7 +38,8 @@ public class UnpackHelper {
             // Determine the slash count. If there wasn't enough data to read the count,
             // Perl returns no values and does not throw; treat count as 0.
             int slashCount = 0;
-            if (values.size() > initialSize) {
+            boolean hasCount = values.size() > initialSize;
+            if (hasCount) {
                 // Get the count value from the string
                 RuntimeBase lastValue = values.getLast();
                 String countStr = lastValue.toString().trim();
@@ -108,9 +109,10 @@ public class UnpackHelper {
                 }
 
                 // Unpack the format with the count
-                // Only unpack if slashCount > 0 (if count was 0 due to insufficient data, don't unpack)
+                // Only unpack if a count was actually read (if count was 0 due to insufficient data, don't unpack).
+                // When count was explicitly 0, still invoke the handler so string formats emit "".
                 // Always use slashCount in slash constructs, never "all remaining"
-                if (slashCount > 0) {
+                if (hasCount && slashCount >= 0) {
                     int available = state.remainingBytes();
                     if (available < slashCount) {
                         throw new PerlCompilerException("length/code after end of string");
@@ -130,7 +132,8 @@ public class UnpackHelper {
             // Determine the slash count. If there wasn't enough data to read the count,
             // Perl returns no values and does not throw; treat count as 0.
             int slashCount = 0;
-            if (values.size() > initialSize) {
+            boolean hasCount = values.size() > initialSize;
+            if (hasCount) {
                 RuntimeBase lastValue = values.getLast();
                 try {
                     slashCount = ((RuntimeScalar) lastValue).getInt();
@@ -201,9 +204,10 @@ public class UnpackHelper {
                 }
 
                 // Unpack the format with the count
-                // Only unpack if slashCount > 0 (if count was 0 due to insufficient data, don't unpack)
+                // Only unpack if a count was actually read (if count was 0 due to insufficient data, don't unpack).
+                // When count was explicitly 0, still invoke the handler so string formats emit "".
                 // Always use slashCount in slash constructs, never "all remaining"
-                if (slashCount > 0) {
+                if (hasCount && slashCount >= 0) {
                     formatHandler.unpack(state, values, slashCount, false);
                 }
                 return i;

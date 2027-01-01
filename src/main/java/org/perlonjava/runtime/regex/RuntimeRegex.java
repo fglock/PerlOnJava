@@ -2974,7 +2974,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
             regex.lexicalDebugMode = callSiteDebugMode != 0
                     ? callSiteDebugMode : originalRegex.lexicalDebugMode;
             regex.lexicalReStrict = originalRegex.lexicalReStrict;
-            regex.regexFlags = mergeRegexFlags(originalRegex.regexFlags, modifierStr, originalRegex.patternString);
+            regex.regexFlags = mergeOperationFlags(originalRegex.regexFlags, modifierStr, originalRegex.patternString);
             regex.hasPreservesMatch = regex.hasPreservesMatch || regex.regexFlags.preservesMatch();
             regex.useGAssertion = regex.regexFlags.useGAssertion();
             regex.startRefCountTracking();
@@ -3024,7 +3024,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                     regex.lexicalDebugMode = callSiteDebugMode != 0
                             ? callSiteDebugMode : originalRegex.lexicalDebugMode;
                     regex.lexicalReStrict = originalRegex.lexicalReStrict;
-                    regex.regexFlags = mergeRegexFlags(originalRegex.regexFlags, modifierStr, originalRegex.patternString);
+                    regex.regexFlags = mergeOperationFlags(originalRegex.regexFlags, modifierStr, originalRegex.patternString);
                     regex.hasPreservesMatch = regex.hasPreservesMatch || regex.regexFlags.preservesMatch();
                     regex.useGAssertion = regex.regexFlags.useGAssertion();
                     regex.startRefCountTracking();
@@ -4077,13 +4077,14 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                     : 0;
             globalAnchorPosition = startPos;
 
-            // Check if previous call had zero-length match at this position (for SCALAR context)
+            // Check if previous call had zero-length match at this position (for SCALAR/VOID context)
             // This prevents infinite loops in: while ($str =~ /pat/g)
             // In Perl, after a zero-length match, the next attempt stays at the same position
             // but uses NOTEMPTY (forbidding zero-length results). Java lacks NOTEMPTY, so we
             // use a precompiled "notempty" variant that converts ?? to ? (lazy→greedy) and
             // adds (?=[\s\S]) to prevent matching at end of string.
-            if (regex.regexFlags.isGlobalMatch() && ctx == RuntimeContextType.SCALAR) {
+            if (regex.regexFlags.isGlobalMatch()
+                    && (ctx == RuntimeContextType.SCALAR || ctx == RuntimeContextType.VOID)) {
                 String patternKey = regex.patternString;
                 if (RuntimePosLvalue.hadZeroLengthMatchAt(
                         string, posScalar.getInt(), patternKey)) {
@@ -4105,7 +4106,9 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                             if (!regex.regexFlags.keepCurrentPosition()) {
                                 RuntimePosLvalue.publishMatchPosition(string, scalarUndef);
                             }
-                            return RuntimeScalarCache.scalarFalse;
+                            return ctx == RuntimeContextType.VOID
+                                    ? RuntimeScalarCache.scalarUndef
+                                    : RuntimeScalarCache.scalarFalse;
                         }
                         // Keep Perl's published pos at the preceding empty
                         // match until this bumped search actually succeeds.
@@ -5109,7 +5112,7 @@ public class RuntimeRegex extends RuntimeBase implements RuntimeScalarReference 
                 base.isGlobalMatch() || operation.isGlobalMatch(),
                 base.keepCurrentPosition() || operation.keepCurrentPosition(),
                 base.isNonDestructive() || operation.isNonDestructive(),
-                base.isMatchExactlyOnce(),
+                base.isMatchExactlyOnce() || operation.isMatchExactlyOnce(),
                 base.useGAssertion(),
                 base.isExtendedWhitespace(),
                 base.isEnhancedExtendedWhitespace(),

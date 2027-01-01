@@ -1197,6 +1197,7 @@ INST_LIB = $inst_lib
 INST_ARCHLIB = $inst_archlib
 FULLEXT = $fullext
 INST_AUTODIR = \$(INST_LIB)/auto/\$(FULLEXT)
+INST_ARCHAUTODIR = \$(INST_ARCHLIB)/auto/\$(FULLEXT)
 INST_LIBDIR = \$(INST_LIB)
 INST_ARCHLIBDIR = \$(INST_ARCHLIB)
 PERLONJAVA_CPAN_PERL5LIB = \$(shell if test -f blib/.perlonjava-cpan-perl5lib; then cat blib/.perlonjava-cpan-perl5lib; elif test -f .perlonjava-cpan-perl5lib; then cat .perlonjava-cpan-perl5lib; fi)
@@ -1245,6 +1246,8 @@ $depend_rules_str
 $pm_to_blib_target
 \t\@mkdir -p \$(INST_ARCHLIB)
 \t\@mkdir -p \$(INST_LIB)/auto
+\t\@mkdir -p \$(INST_AUTODIR)
+\t\@mkdir -p \$(INST_ARCHAUTODIR)
 $blib_cmds_str
 \t\@touch pm_to_blib
 

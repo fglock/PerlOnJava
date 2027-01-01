@@ -2,6 +2,7 @@ package org.perlonjava.backend.jvm;
 
 import org.perlonjava.app.cli.CompilerOptions;
 
+import org.objectweb.asm.Label;
 import org.objectweb.asm.Opcodes;
 import org.perlonjava.frontend.analysis.EmitterVisitor;
 import org.perlonjava.frontend.astnode.IdentifierNode;
@@ -24,18 +25,18 @@ public class EmitOperatorFileTest {
         Node fileOperand = null;
 
         // Traverse the nested structure to collect operators and find file operand
-        while (currentNode instanceof OperatorNode opNode
-                && opNode.operator.length() == 2 && opNode.operator.startsWith("-")) {
+        while (isFileTestOperator(currentNode)) {
+            OperatorNode opNode = (OperatorNode) currentNode;
             operators.add(0, opNode.operator);
             if (opNode.operand instanceof ListNode listNode) {
-                currentNode = listNode.elements.getFirst();
-                // Store the file operand when we reach the innermost ListNode
-                if (!(currentNode instanceof OperatorNode)) {
-                    fileOperand = currentNode;
+                Node first = listNode.elements.getFirst();
+                if (isFileTestOperator(first)) {
+                    currentNode = first;
+                } else {
+                    fileOperand = first;
                     break;
                 }
-            } else if (opNode.operand instanceof OperatorNode) {
-                // Continue traversing if the operand is another filetest operator
+            } else if (isFileTestOperator(opNode.operand)) {
                 currentNode = opNode.operand;
             } else {
                 // Found the file operand
@@ -65,35 +66,49 @@ public class EmitOperatorFileTest {
                 EmitOperator.handleVoidContext(emitterVisitor);
                 return;
             }
-            // Handle chained operators
-
-            // Create String array at runtime
-            emitterVisitor.ctx.mv.visitIntInsn(Opcodes.BIPUSH, operators.size());
-            emitterVisitor.ctx.mv.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/String");
-
-            for (int i = 0; i < operators.size(); i++) {
-                emitterVisitor.ctx.mv.visitInsn(Opcodes.DUP);
-                emitterVisitor.ctx.mv.visitIntInsn(Opcodes.BIPUSH, i);
-                emitterVisitor.ctx.mv.visitLdcInsn(operators.get(i));
-                emitterVisitor.ctx.mv.visitInsn(Opcodes.AASTORE);
-            }
-
+            // Handle chained operators with Perl short-circuit semantics:
+            // -d -w $path evaluates -w $path first, then -d _ only if truthy.
+            Label doneLabel = new Label();
             if (fileOperand == null || (fileOperand instanceof IdentifierNode && ((IdentifierNode) fileOperand).name.equals("_"))) {
+                emitterVisitor.ctx.mv.visitLdcInsn(operators.get(0));
                 emitterVisitor.ctx.mv.visitMethodInsn(
                         Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/operators/FileTestOperator",
-                        "chainedFileTestLastHandle",
-                        "([Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                        "fileTestLastHandle",
+                        "(Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
                         false);
             } else {
                 fileOperand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+                int operandSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
+                emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ASTORE, operandSlot);
+                emitterVisitor.ctx.mv.visitLdcInsn(operators.get(0));
+                emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ALOAD, operandSlot);
                 emitterVisitor.ctx.mv.visitMethodInsn(
                         Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/operators/FileTestOperator",
-                        "chainedFileTest",
-                        "([Ljava/lang/String;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                        "fileTest",
+                        "(Ljava/lang/String;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
                         false);
             }
+            for (int i = 1; i < operators.size(); i++) {
+                emitterVisitor.ctx.mv.visitInsn(Opcodes.DUP);
+                emitterVisitor.ctx.mv.visitMethodInsn(
+                        Opcodes.INVOKEVIRTUAL,
+                        "org/perlonjava/runtime/runtimetypes/RuntimeBase",
+                        "getBoolean",
+                        "()Z",
+                        false);
+                emitterVisitor.ctx.mv.visitJumpInsn(Opcodes.IFEQ, doneLabel);
+                emitterVisitor.ctx.mv.visitInsn(Opcodes.POP);
+                emitterVisitor.ctx.mv.visitLdcInsn(operators.get(i));
+                emitterVisitor.ctx.mv.visitMethodInsn(
+                        Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/operators/FileTestOperator",
+                        "fileTestLastHandle",
+                        "(Ljava/lang/String;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                        false);
+            }
+            emitterVisitor.ctx.mv.visitLabel(doneLabel);
         } else {
             // Original single operator logic remains unchanged
             if (node.operand instanceof IdentifierNode && ((IdentifierNode) node.operand).name.equals("_")) {
@@ -123,5 +138,11 @@ public class EmitOperatorFileTest {
 
         // File test operators return a RuntimeScalar; only pop it in VOID context.
         EmitOperator.handleVoidContext(emitterVisitor);
+    }
+
+    private static boolean isFileTestOperator(Node node) {
+        return node instanceof OperatorNode opNode
+                && opNode.operator.length() == 2
+                && opNode.operator.startsWith("-");
     }
 }

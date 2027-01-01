@@ -382,7 +382,11 @@ public class SubroutineParser {
             // Check packageExistsCache which is populated when 'package' statement is parsed
             // Note: packageExistsCache uses the package name as-is for packages,
             // and fully qualified names for sub names (e.g., "main::error" not "error")
-            Boolean isPackage = GlobalVariable.packageExistsCache.get(packageName);
+            boolean explicitPackageDesignator = packageName.length() > 2 && packageName.endsWith("::");
+            String cachePackageName = explicitPackageDesignator
+                    ? packageName.substring(0, packageName.length() - 2)
+                    : packageName;
+            Boolean isPackage = GlobalVariable.packageExistsCache.get(cachePackageName);
             // Also check if this is a known sub in the current package (qualified lookup)
             if (isPackage == null && !packageName.contains("::")) {
                 String qualifiedName = parser.ctx.symbolTable.getCurrentPackage() + "::" + packageName;
@@ -439,10 +443,11 @@ public class SubroutineParser {
             boolean qualifiedNewClass = sourceSubName.equals("new")
                     && packageName.contains("::")
                     && !packageName.endsWith("::");
-            if ((isPackage != null && !isPackage && !qualifiedNewClass)
+            if ((isPackage != null && !isPackage && !qualifiedNewClass && !explicitPackageDesignator)
                     || (isPackage == null && !isKnownSub && token.text.equals("(") && !packageName.contains("::") && subExists)
                     || (subExists && packageName.contains("::") && token.text.equals("(")
                         && !(isPackage != null && isPackage)
+                        && !explicitPackageDesignator
                         // Inside a named `new` method, a qualified class may be
                         // declared later in the file. Keep it as indirect
                         // constructor syntax instead of parsing it as a direct
@@ -454,7 +459,7 @@ public class SubroutineParser {
                     // `foo("Bar", "baz")`, not `Bar->foo(), "baz"`. If Bar is a
                     // known package we still accept indirect-object syntax above.
                     || (subExists && isPackage == null && !isKnownSub
-                        && isDirectBarewordArgumentBoundary(token) && !qualifiedNewClass)
+                        && isDirectBarewordArgumentBoundary(token) && !qualifiedNewClass && !explicitPackageDesignator)
                     // A known scalar-leading multi-argument prototype makes an
                     // unqualified bareword followed by a scalar sigil an
                     // ordinary first argument (for example, `is blessed $obj,
@@ -478,7 +483,7 @@ public class SubroutineParser {
                     // `new HTTP::Request GET => $url` where `subName=new` is not declared and
                     // `packageName=HTTP::Request` followed by IDENTIFIER `GET` is just the
                     // method's first list-arg.
-                    || (subExists && isPackage == null && !isKnownSub && token.type == LexerTokenType.IDENTIFIER)) {
+                    || (subExists && isPackage == null && !isKnownSub && !explicitPackageDesignator && token.type == LexerTokenType.IDENTIFIER)) {
                 parser.tokenIndex = currentIndex2;
             } else {
                 // A method dereference makes this unambiguously an indirect
@@ -492,7 +497,7 @@ public class SubroutineParser {
                             sourceSubName, new ListNode(currentIndex), currentIndex2, currentIndex);
                 }
                 // Not a known subroutine, check if it's valid indirect object syntax
-                if ((!isKnownSub || qualifiedNewClass)
+                if ((!isKnownSub || qualifiedNewClass || explicitPackageDesignator)
                         && !isLexicalSub && isValidIndirectMethod(packageName)) {
                     if (!(token.text.equals("->") || token.text.equals("=>")
                             || (INFIX_OP.contains(token.text) && !qualifiedNamedArgument
@@ -1338,7 +1343,7 @@ public class SubroutineParser {
             // as indirect method call `error->parse()`).
             if (subName != null && !subName.contains("::")) {
                 String qualifiedSubName = parser.ctx.symbolTable.getCurrentPackage() + "::" + subName;
-                GlobalVariable.packageExistsCache.put(qualifiedSubName, false);
+                GlobalVariable.packageExistsCache.putIfAbsent(qualifiedSubName, false);
             } else if (subName != null) {
                 // A qualified declaration creates the enclosing package stash.
                 // Besides matching Perl's symbol-table behavior, this lets a
@@ -1350,7 +1355,7 @@ public class SubroutineParser {
                 if (!declaringPackage.isEmpty()) {
                     GlobalVariable.ensurePackageStash(declaringPackage);
                 }
-                GlobalVariable.packageExistsCache.put(subName, false);
+                GlobalVariable.packageExistsCache.putIfAbsent(subName, false);
             }
         }
 

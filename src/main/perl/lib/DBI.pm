@@ -400,6 +400,20 @@ sub DBD::_::dr::connect {
         }
         return 1;
     };
+
+    for my $method (qw(
+        get_info table_info column_info primary_key_info primary_key
+        foreign_key_info type_info
+    )) {
+        no strict 'refs';
+        my $jdbc_impl = \&{"DBI::$method"};
+        *{"DBI::$method"} = sub {
+            if (!_is_jdbc_handle($_[0])) {
+                return _dispatch_implementor_method($_[0], $method, @_[1..$#_]);
+            }
+            return $jdbc_impl->(@_);
+        };
+    }
 }
 
 # Native DBI installs handle operations in the concrete DBI::db and DBI::st
