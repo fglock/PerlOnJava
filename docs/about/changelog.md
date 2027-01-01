@@ -6,6 +6,10 @@ priorities and future plans.
 
 ## Work in progress
 
+- Emit standard `No tests defined for $(NAME) extension.` message from
+  `ExtUtils::MakeMaker` when a distribution has no `t/` directory or
+  `test.pl`, and document `IOSocketSSL` `SSL_VERIFY_NONE` trust-manager
+  suppression (#2658, #2608).
 - Fix JVM/bytecode backend handling of scalar-context comma void elements,
   bare-block subroutine return context, `eval`/subroutine loop-control target
   boundaries, `BEGIN` lexical isolation in anonymous subs, `delete`/`exists` on
