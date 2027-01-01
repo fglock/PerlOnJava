@@ -45,6 +45,7 @@ public final class GlobalRuntimeState {
     private final Map<String, RuntimeScalar> pseudoConstantOwners = new HashMap<>();
     /** Compact values stored directly in a package stash before GV promotion. */
     private final Map<String, RuntimeScalar> compactStashValues = new HashMap<>();
+    private final Map<String, RuntimeScalar> compactStashOwners = new HashMap<>();
     private final Map<String, RuntimeScalar> pinnedCodeRefs = new HashMap<>();
     private final Set<String> deletedCodeRefPins = new HashSet<>();
     private final Map<Integer, RuntimeScalar> compiledCodeRefs = new HashMap<>();
@@ -240,6 +241,10 @@ public final class GlobalRuntimeState {
 
     Map<String, RuntimeScalar> compactStashValues() {
         return compactStashValues;
+    }
+
+    Map<String, RuntimeScalar> compactStashOwners() {
+        return compactStashOwners;
     }
 
     Map<String, RuntimeScalar> pinnedCodeRefs() {
@@ -641,6 +646,12 @@ public final class GlobalRuntimeState {
             }
         }
         compactStashValues.clear();
+        for (RuntimeScalar owner : compactStashOwners.values()) {
+            if (owner != null) {
+                owner.set(RuntimeScalarCache.scalarUndef);
+            }
+        }
+        compactStashOwners.clear();
         for (RuntimeScalar slot : pinnedCodeRefs.values()) {
             if (slot != null) slot.releaseCodeSlotBinding();
         }
@@ -717,6 +728,7 @@ public final class GlobalRuntimeState {
         cloneMap(pseudoConstants, target.pseudoConstants, cloner, RuntimeScalar.class);
         cloneMap(pseudoConstantOwners, target.pseudoConstantOwners, cloner, RuntimeScalar.class);
         cloneMap(compactStashValues, target.compactStashValues, cloner, RuntimeScalar.class);
+        cloneMap(compactStashOwners, target.compactStashOwners, cloner, RuntimeScalar.class);
         cloneMap(pinnedCodeRefs, target.pinnedCodeRefs, cloner, RuntimeScalar.class);
         cloner.restoreCodeSlotBindings(target.pinnedCodeRefs.values());
         // Parsers register many inert glob placeholders (notably through eval).

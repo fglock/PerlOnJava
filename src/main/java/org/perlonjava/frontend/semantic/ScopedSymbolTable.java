@@ -1293,6 +1293,7 @@ public class ScopedSymbolTable {
         st.autoboxBindingsStack.push(copyAutoboxBindings(this.autoboxBindingsStack.peek()));
 
         st.lexicalRegexPragmaChanged = this.lexicalRegexPragmaChanged;
+        st.importedLexicalSubroutineBindings.addAll(this.importedLexicalSubroutineBindings);
 
         return st;
     }

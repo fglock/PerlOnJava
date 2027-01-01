@@ -313,12 +313,8 @@ public class GlobalVariable {
         return globalState().compactStashValues();
     }
 
-    private static final Map<GlobalRuntimeState, Map<String, RuntimeScalar>> compactStashOwnersByState =
-            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-
     private static Map<String, RuntimeScalar> globalCompactStashOwners() {
-        return compactStashOwnersByState.computeIfAbsent(
-                globalState(), k -> new java.util.concurrent.ConcurrentHashMap<>());
+        return globalState().compactStashOwners();
     }
 
     /**
