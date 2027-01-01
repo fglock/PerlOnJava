@@ -4354,7 +4354,8 @@ public class CompileAssignment {
                         bytecodeCompiler.throwCompilerException("Array assignment requires index expression");
                     }
 
-                    bytecodeCompiler.compileNode(indexNode.elements.get(0), -1, rhsContext);
+                    Node indexExpr = indexNode.elements.size() == 1 ? indexNode.elements.get(0) : indexNode.asListNode();
+                    bytecodeCompiler.compileNode(indexExpr, -1, RuntimeContextType.SCALAR);
                     int indexReg = bytecodeCompiler.lastResultReg;
 
                     // Emit ARRAY_SET which returns the lvalue (element) in rd
@@ -4679,7 +4680,8 @@ public class CompileAssignment {
                             bytecodeCompiler.throwCompilerException("Array index required for arrow assignment");
                             return;
                         }
-                        bytecodeCompiler.compileNode(arrayIdx.elements.get(0), -1, rhsContext);
+                        Node indexExpr = arrayIdx.elements.size() == 1 ? arrayIdx.elements.get(0) : arrayIdx.asListNode();
+                        bytecodeCompiler.compileNode(indexExpr, -1, RuntimeContextType.SCALAR);
                         int idxReg = bytecodeCompiler.lastResultReg;
 
                         // Emit ARRAY_SET which returns the lvalue (element) in rd

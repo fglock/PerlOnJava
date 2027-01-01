@@ -3044,25 +3044,21 @@ public class BytecodeCompiler implements Visitor {
             return;
         }
 
-        // Handle single element access: $array[0]
-        if (indexNode.elements.size() == 1) {
-            Node indexExpr = indexNode.elements.get(0);
-            // Compile index in SCALAR context to ensure RuntimeScalar
-            compileNode(indexExpr, -1, RuntimeContextType.SCALAR);
-            int indexReg = lastResultReg;
+        // Handle scalar element access: $array[0] or $array[0,2]
+        Node indexExpr = indexNode.elements.size() == 1 ? indexNode.elements.get(0) : indexNode.asListNode();
+        // Compile index in SCALAR context to ensure RuntimeScalar
+        compileNode(indexExpr, -1, RuntimeContextType.SCALAR);
+        int indexReg = lastResultReg;
 
-            // Emit the requested array-element access opcode.
-            int rd = allocateOutputRegister();
-            emit(opcode);
-            emitReg(rd);
-            emitReg(arrayReg);
-            emitReg(indexReg);
+        // Emit the requested array-element access opcode.
+        int rd = allocateOutputRegister();
+        emit(opcode);
+        emitReg(rd);
+        emitReg(arrayReg);
+        emitReg(indexReg);
 
-            emitVoidContextTiedFetch(rd);
-            lastResultReg = rd;
-        } else {
-            throwCompilerException("Multi-element array access not yet implemented");
-        }
+        emitVoidContextTiedFetch(rd);
+        lastResultReg = rd;
     }
 
     /**
@@ -3094,14 +3090,10 @@ public class BytecodeCompiler implements Visitor {
             return;
         }
 
-        // Handle single element access
-        if (indexNode.elements.size() == 1) {
-            Node indexExpr = indexNode.elements.get(0);
-            // Use the arrayDerefGet helper which handles both strict and non-strict modes
-            lastResultReg = emitArrayDerefGet(baseReg, indexExpr, node.getIndex());
-        } else {
-            throwCompilerException("Multi-element symbolic array access not yet implemented");
-        }
+        // Handle scalar element access
+        Node indexExpr = indexNode.elements.size() == 1 ? indexNode.elements.get(0) : indexNode.asListNode();
+        // Use the arrayDerefGet helper which handles both strict and non-strict modes
+        lastResultReg = emitArrayDerefGet(baseReg, indexExpr, node.getIndex());
     }
 
     /**
@@ -4295,15 +4287,11 @@ public class BytecodeCompiler implements Visitor {
             return;
         }
 
-        // Handle single element access
-        if (indexNode.elements.size() == 1) {
-            Node indexExpr = indexNode.elements.get(0);
-            // Use superoperator helper - handles both constant and variable indices
-            lastResultReg = emitArrayDerefGet(baseReg, indexExpr, node.getIndex());
-            emitVoidContextTiedFetch(lastResultReg);
-        } else {
-            throwCompilerException("Multi-element array access not yet implemented");
-        }
+        // Handle scalar element access
+        Node indexExpr = indexNode.elements.size() == 1 ? indexNode.elements.get(0) : indexNode.asListNode();
+        // Use superoperator helper - handles both constant and variable indices
+        lastResultReg = emitArrayDerefGet(baseReg, indexExpr, node.getIndex());
+        emitVoidContextTiedFetch(lastResultReg);
     }
 
     /**
