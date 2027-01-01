@@ -8345,6 +8345,12 @@ public class BytecodeCompiler implements Visitor {
                 && !node.getBooleanAnnotation("regexCallbackPseudoBlock")
                 && !node.getBooleanAnnotation("futureAsyncAwaitSub");
         ScopedSymbolTable jvmSymbolTable = canCompileToJvm ? subCompiler.symbolTable.snapShot() : null;
+        if (jvmSymbolTable != null) {
+            // BytecodeCompiler marks @_ as "reserved", but the JVM backend
+            // expects @_ to have decl "our" so EmitVariable skips
+            // RuntimeArray.materializeLexicalCell on deferred CallArguments.
+            jvmSymbolTable.addVariableWithIndex("@_", 1, "our");
+        }
 
         // Step 4: Compile the subroutine body
         // Sub-compiler will use parentRegistry to resolve captured variables
@@ -8454,6 +8460,7 @@ public class BytecodeCompiler implements Visitor {
             final CompiledCode[] compiledState = new CompiledCode[1];
             final boolean[] fallbackToInterpreter = new boolean[1];
             final BlockNode compilationBlock = (BlockNode) node.block;
+            final boolean isAnonSubForJvm = subCompiler.isAnonymousSubroutine;
             java.util.function.Function<InterpretedCode, java.util.function.Supplier<Void>> factory =
                     (InterpretedCode instance) -> () -> {
                         try (org.perlonjava.app.scriptengine.PerlLanguageProvider.CompilationLockGuard ignored =
@@ -8476,6 +8483,7 @@ public class BytecodeCompiler implements Visitor {
                                         jvmCompilerOptions,
                                         new RuntimeArray()
                                 );
+                                newCtx.isAnonymousSubroutine = isAnonSubForJvm;
                                 RuntimeCode runtimeCode = EmitterMethodCreator.createRuntimeCode(
                                         newCtx, compilationBlock, false);
                                 if (runtimeCode instanceof CompiledCode compiledCode) {
