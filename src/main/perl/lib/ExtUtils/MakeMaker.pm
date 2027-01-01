@@ -945,7 +945,7 @@ sub _create_install_makefile {
         # Legacy convention: some older CPAN dists use test.pl instead of t/*.t
         $test_cmd = qq{JPERL_OPTS="\$\${PERLONJAVA_TEST_JPERL_OPTS:-\$\$JPERL_OPTS}" PERL5LIB="\$(PERLONJAVA_TEST_PERL5LIB)" $perl test.pl};
     } else {
-        $test_cmd = qq{$perl -e "print qq{PerlOnJava: No tests found (no t/ directory)\\n}"};
+        $test_cmd = qq{\$(NOECHO) $perl -e "print qq{No tests defined for \$(NAME) extension.\\n}"};
     }
 
     # MakeMaker's MY::test hook returns a list of Makefile lines. Keep the

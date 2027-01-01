@@ -1,0 +1,58 @@
+use strict;
+use warnings;
+use Config;
+use Cwd qw(getcwd);
+use File::Path qw(make_path remove_tree);
+use File::Spec;
+use File::Temp qw(tempdir);
+use Test::More;
+
+my $original_dir = getcwd();
+my $root = tempdir(CLEANUP => 0);
+END {
+    chdir $original_dir if defined $original_dir;
+    remove_tree($root) if defined $root && -d $root;
+}
+
+my $dist = File::Spec->catdir($root, 'NoTestsDist');
+make_path(File::Spec->catdir($dist, 'lib', 'Local'));
+
+open my $pm_fh, '>', File::Spec->catfile($dist, 'lib', 'Local', 'NoTests.pm')
+    or die "create module: $!";
+print {$pm_fh} "package Local::NoTests; our \$VERSION = '0.01'; 1;\n";
+close $pm_fh or die "close module: $!";
+
+open my $makefile_pl, '>', File::Spec->catfile($dist, 'Makefile.PL')
+    or die "create Makefile.PL: $!";
+print {$makefile_pl} <<'EOF';
+use strict;
+use warnings;
+use ExtUtils::MakeMaker;
+
+WriteMakefile(
+    NAME         => 'Local::NoTests',
+    VERSION_FROM => 'lib/Local/NoTests.pm',
+);
+EOF
+close $makefile_pl or die "close Makefile.PL: $!";
+
+chdir $dist or die "chdir $dist: $!";
+
+my $gen_out = `$^X Makefile.PL 2>&1`;
+my $gen_status = $?;
+is($gen_status, 0, 'Makefile.PL succeeds for distribution without tests')
+    or diag($gen_out);
+
+my $make = $Config{make} || 'make';
+my $test_out = `$make test 2>&1`;
+my $test_status = $?;
+is($test_status, 0, 'make test exits 0 when no tests are defined')
+    or diag($test_out);
+
+like(
+    $test_out,
+    qr/No tests defined for Local::NoTests extension\./,
+    'make test emits standard ExtUtils::MakeMaker no-tests message'
+);
+
+done_testing();
