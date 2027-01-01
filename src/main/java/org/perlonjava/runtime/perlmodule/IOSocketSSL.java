@@ -553,13 +553,9 @@ public class IOSocketSSL extends PerlModuleBase {
         }
     };
 
-    /**
-     * Builds an SSLContext that skips certificate verification for callers that
-     * explicitly request {@code SSL_VERIFY_NONE}.
-     */
     private static SSLContext createInsecureSSLContext() throws Exception {
         SSLContext context = SSLContext.getInstance("TLS");
-        context.init(null, new TrustManager[]{TRUST_ALL}, null); // lgtm[java/insecure-trustmanager]
+        context.init(null, new TrustManager[]{TRUST_ALL}, null);
         return context;
     }
 

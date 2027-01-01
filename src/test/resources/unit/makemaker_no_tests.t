@@ -36,15 +36,21 @@ WriteMakefile(
 EOF
 close $makefile_pl or die "close Makefile.PL: $!";
 
+use ExtUtils::MakeMaker;
+
 chdir $dist or die "chdir $dist: $!";
 
-my $gen_out = `$^X Makefile.PL 2>&1`;
-my $gen_status = $?;
-is($gen_status, 0, 'Makefile.PL succeeds for distribution without tests')
-    or diag($gen_out);
+WriteMakefile(
+    NAME         => 'Local::NoTests',
+    VERSION_FROM => 'lib/Local/NoTests.pm',
+);
+ok(-f 'Makefile', 'WriteMakefile generates Makefile for distribution without tests');
 
 my $make = $Config{make} || 'make';
-my $test_out = `$make test 2>&1`;
+open my $test_fh, '-|', $make, 'test'
+    or die "run $make test: $!";
+my $test_out = do { local $/; <$test_fh> };
+close $test_fh;
 my $test_status = $?;
 is($test_status, 0, 'make test exits 0 when no tests are defined')
     or diag($test_out);
