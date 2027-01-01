@@ -117,4 +117,25 @@ use Test::More;
     is(${$h{k}}, 7, 'strict lvalue ${$h{k}} = 7 stores 7');
 }
 
+# 5. Tied scalar dereference in strict rvalue context calls FETCH exactly once
+{
+    package TiedScalarFetchCounter;
+    sub TIESCALAR { my ($class, $val, $counter) = @_; bless [$val, $counter], $class }
+    sub FETCH { ${$_[0][1]}++; $_[0][0] }
+    package main;
+
+    my $fetches = 0;
+    tie my $tied_ref, 'TiedScalarFetchCounter', \42, \$fetches;
+    my $val = $$tied_ref;
+    is($val, 42, 'strict rvalue $$tied_ref dereferences fetched scalar ref');
+    is($fetches, 1, 'strict rvalue $$tied_ref calls FETCH exactly once');
+
+    $fetches = 0;
+    tie my $tied_undef, 'TiedScalarFetchCounter', undef, \$fetches;
+    my $ok = eval { my $v = $$tied_undef; 1 };
+    ok(!$ok, 'strict rvalue $$tied_undef dies');
+    like($@, qr/Can't use an undefined value as a SCALAR reference/, 'strict rvalue $$tied_undef error message');
+    is($fetches, 1, 'strict rvalue $$tied_undef calls FETCH exactly once');
+}
+
 done_testing();

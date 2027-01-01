@@ -83,4 +83,15 @@ like($mut_out, qr/before overwrite b\ndestroyed B1\nafter overwrite b\ndestroyed
     'blessed-ref stash entry destroys old referent on overwrite and delete');
 like($mut_out, qr/^ref_s=SCALAR$/m, 'ref() on scalar ref in stash returns SCALAR');
 
+# 3. Localizing a FAKE glob in stash restores its compact stash value
+{
+    our $fake_sym_target = undef;
+    $::{fake_gv_restore} = *fake_sym_target;
+    my $inner = eval 'local *::fake_gv_restore = \"chuck"; $::fake_gv_restore';
+    is($@, '', 'localizing FAKE glob in stash succeeds');
+    is($inner, 'chuck', 'localized glob scalar value is visible inside scope');
+    is(scalar $::{fake_gv_restore}, '*main::fake_sym_target',
+        'localized FAKE glob value is restored after scope exit');
+}
+
 done_testing();

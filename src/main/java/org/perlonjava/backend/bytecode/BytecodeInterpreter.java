@@ -783,6 +783,7 @@ public class BytecodeInterpreter {
                             case Opcodes.EVAL_STRING, Opcodes.SELECT_OP, Opcodes.LOAD_GLOB, Opcodes.LOAD_GLOB_CANONICAL, Opcodes.SLEEP_OP,
                                  Opcodes.ALARM_OP, Opcodes.DEREF_GLOB, Opcodes.DEREF_GLOB_NONSTRICT,
                                  Opcodes.LOAD_GLOB_DYNAMIC, Opcodes.DEREF_SCALAR_STRICT,
+                                 Opcodes.DEREF_SCALAR_STRICT_RVALUE,
                                  Opcodes.DEREF_SCALAR_STRICT_TEMP,
                                  Opcodes.DEREF_SCALAR_NONSTRICT, Opcodes.DEREF_SCALAR_NONSTRICT_TEMP,
                                  Opcodes.CODE_DEREF_NONSTRICT,
@@ -2359,6 +2360,9 @@ public class BytecodeInterpreter {
             }
             case Opcodes.DEREF_SCALAR_STRICT -> {
                 return SlowOpcodeHandler.executeDerefScalarStrict(bytecode, pc, registers);
+            }
+            case Opcodes.DEREF_SCALAR_STRICT_RVALUE -> {
+                return SlowOpcodeHandler.executeDerefScalarStrictRvalue(bytecode, pc, registers);
             }
             case Opcodes.DEREF_SCALAR_STRICT_TEMP -> {
                 return SlowOpcodeHandler.executeDerefScalarStrictTemp(bytecode, pc, registers);

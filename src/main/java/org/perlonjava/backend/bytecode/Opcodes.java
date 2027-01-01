@@ -2882,6 +2882,8 @@ public class Opcodes {
     public static final short LOCAL_GLOB_REF_INITIALIZED = 679;
     /** Bind freshly allocated aggregate storage to its declaration. Format: reg nameIdx. */
     public static final short BIND_FRESH_AGGREGATE_LEXICAL = 680;
+    /** Scalar dereference in rvalue context (strict refs): rd = rs.scalarDerefRvalue(). Format: rd rs. */
+    public static final short DEREF_SCALAR_STRICT_RVALUE = 681;
 
     private Opcodes() {
     } // Utility class - no instantiation

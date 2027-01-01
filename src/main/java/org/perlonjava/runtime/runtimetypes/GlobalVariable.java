@@ -313,6 +313,14 @@ public class GlobalVariable {
         return globalState().compactStashValues();
     }
 
+    private static final Map<GlobalRuntimeState, Map<String, RuntimeScalar>> compactStashOwnersByState =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static Map<String, RuntimeScalar> globalCompactStashOwners() {
+        return compactStashOwnersByState.computeIfAbsent(
+                globalState(), k -> new java.util.concurrent.ConcurrentHashMap<>());
+    }
+
     /**
      * Values that a stash view can expose in place of a typeglob: compact
      * stash values and scalar-reference pseudo-constants. Every other stash
@@ -2325,9 +2333,10 @@ public class GlobalVariable {
         if (removedOwner != null) {
             removedOwner.set(RuntimeScalarCache.scalarUndef);
         }
-        RuntimeScalar removedCompact = globalCompactStashValues().remove(key);
-        if (removedCompact != null) {
-            removedCompact.set(RuntimeScalarCache.scalarUndef);
+        globalCompactStashValues().remove(key);
+        RuntimeScalar removedCompactOwner = globalCompactStashOwners().remove(key);
+        if (removedCompactOwner != null) {
+            removedCompactOwner.set(RuntimeScalarCache.scalarUndef);
         }
         String resolvedKey = resolveAliasedFqn(key);
         if (resolvedKey != key) {
@@ -2336,9 +2345,10 @@ public class GlobalVariable {
             if (removedResolvedOwner != null) {
                 removedResolvedOwner.set(RuntimeScalarCache.scalarUndef);
             }
-            RuntimeScalar removedResolvedCompact = globalCompactStashValues().remove(resolvedKey);
-            if (removedResolvedCompact != null) {
-                removedResolvedCompact.set(RuntimeScalarCache.scalarUndef);
+            globalCompactStashValues().remove(resolvedKey);
+            RuntimeScalar removedResolvedCompactOwner = globalCompactStashOwners().remove(resolvedKey);
+            if (removedResolvedCompactOwner != null) {
+                removedResolvedCompactOwner.set(RuntimeScalarCache.scalarUndef);
             }
         }
     }
@@ -2359,14 +2369,15 @@ public class GlobalVariable {
                 }
             }
         }
-        var compactIt = globalCompactStashValues().entrySet().iterator();
-        while (compactIt.hasNext()) {
-            var entry = compactIt.next();
+        globalCompactStashValues().keySet().removeIf(key -> key.startsWith(childPrefix));
+        var compactOwnerIt = globalCompactStashOwners().entrySet().iterator();
+        while (compactOwnerIt.hasNext()) {
+            var entry = compactOwnerIt.next();
             if (entry.getKey().startsWith(childPrefix)) {
-                RuntimeScalar compact = entry.getValue();
-                compactIt.remove();
-                if (compact != null) {
-                    compact.set(RuntimeScalarCache.scalarUndef);
+                RuntimeScalar owner = entry.getValue();
+                compactOwnerIt.remove();
+                if (owner != null) {
+                    owner.set(RuntimeScalarCache.scalarUndef);
                 }
             }
         }
@@ -2377,13 +2388,14 @@ public class GlobalVariable {
             return;
         }
         String resolvedKey = resolveAliasedFqn(key);
-        RuntimeScalar slot = globalCompactStashValues().get(resolvedKey);
-        if (slot == null) {
-            slot = new RuntimeScalar();
-            markPackageGlobalRoot(slot);
-            globalCompactStashValues().put(resolvedKey, slot);
+        globalCompactStashValues().put(resolvedKey, new RuntimeScalar(value));
+        RuntimeScalar ownerSlot = globalCompactStashOwners().get(resolvedKey);
+        if (ownerSlot == null) {
+            ownerSlot = new RuntimeScalar();
+            markPackageGlobalRoot(ownerSlot);
+            globalCompactStashOwners().put(resolvedKey, ownerSlot);
         }
-        slot.set(value);
+        ownerSlot.set(value);
     }
 
     public static RuntimeScalar getGlobalCompactStashValue(String key) {

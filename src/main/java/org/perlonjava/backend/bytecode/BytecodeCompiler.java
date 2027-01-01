@@ -7342,31 +7342,8 @@ public class BytecodeCompiler implements Visitor {
                     || isLvalueSubroutineResultContext()
                     || currentCallContext == RuntimeContextType.LVALUE
                     || currentCallContext == RuntimeContextType.LVALUE_LIST;
-            if (!lvalueContext) {
-                int definedReg = allocateRegister();
-                emit(Opcodes.DEFINED);
-                emitReg(definedReg);
-                emitReg(refReg);
-                emit(Opcodes.GOTO_IF_TRUE);
-                emitReg(definedReg);
-                int okPatch = bytecodeSize;
-                emitInt(0);
-                int msgReg = allocateRegister();
-                emit(Opcodes.LOAD_STRING);
-                emitReg(msgReg);
-                emit(addToStringPool("Can't use an undefined value as a SCALAR reference"));
-                int locationReg = allocateRegister();
-                emit(Opcodes.LOAD_STRING);
-                emitReg(locationReg);
-                String location = errorUtil != null ? errorUtil.warningLocation(node.getIndex())
-                        : " at " + sourceName + " line " + sourceLine;
-                emit(addToStringPool(location));
-                emitWithToken(Opcodes.DIE, node.getIndex());
-                emitReg(msgReg);
-                emitReg(locationReg);
-                patchJump(okPatch, bytecodeSize);
-            }
-            emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
+            emitWithToken(lvalueContext ? Opcodes.DEREF_SCALAR_STRICT : Opcodes.DEREF_SCALAR_STRICT_RVALUE,
+                    node.getIndex());
             emitReg(rd);
             emitReg(refReg);
         } else {
