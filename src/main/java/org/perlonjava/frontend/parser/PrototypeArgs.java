@@ -686,8 +686,9 @@ public class PrototypeArgs {
                     } else {
                         handleListOrHashArgument(parser, args, needComma);
                     }
-                    needComma = true;
-                    codeReferenceBlockJustParsed = false;
+                    // Slurpy @ and % consume all remaining arguments; any
+                    // trailing characters after @ or % in the prototype are ignored.
+                    return;
                 }
                 case '&' -> {
                     int blockStart = Whitespace.skipWhitespace(parser, parser.tokenIndex, parser.tokens);
