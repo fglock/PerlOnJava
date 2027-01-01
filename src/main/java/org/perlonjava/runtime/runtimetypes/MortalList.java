@@ -391,7 +391,7 @@ public class MortalList {
             return;
         }
         LifecycleRuntimeState state = state();
-        if (state.flushing || state.flushSuppressed) return;
+        if (state.flushing || isFlushSuppressedAtCurrentMark(state)) return;
 
         int returnIndex = -1;
         int sourceIndex = -1;
@@ -1151,7 +1151,8 @@ public class MortalList {
             return;
         }
         LifecycleRuntimeState state = state();
-        if (state.flushing || state.flushSuppressed || state.deferredReleaseDrainDepth != 0) {
+        if (state.flushing || isFlushSuppressedAtCurrentMark(state)
+                || state.deferredReleaseDrainDepth != 0) {
             deferDecrementIfTracked(scalar);
             return;
         }
@@ -1881,14 +1882,45 @@ public class MortalList {
      */
     public static boolean suppressFlush(boolean suppress) {
         LifecycleRuntimeState state = state();
-        boolean prev = state.flushSuppressed;
-        state.flushSuppressed = suppress;
+        boolean prev = state.flushSuppressionMarkDepth >= 0;
+        if (suppress) {
+            if (state.flushSuppressionMarkDepth < 0) {
+                state.flushSuppressionMarkDepth = state.markDepth;
+            }
+        } else {
+            state.flushSuppressionMarkDepth = -1;
+        }
         return prev;
+    }
+
+    /**
+     * Suppress flushing up to the current mortal mark depth and return the
+     * previous suppression mark depth (-1 when unsuppressed) for nesting.
+     */
+    public static int suppressFlushAtCurrentMark() {
+        LifecycleRuntimeState state = state();
+        int prev = state.flushSuppressionMarkDepth;
+        state.flushSuppressionMarkDepth = state.markDepth;
+        return prev;
+    }
+
+    /** Restore a previous suppression mark depth returned by {@link #suppressFlushAtCurrentMark}. */
+    public static void restoreFlushSuppression(int previousMarkDepth) {
+        state().flushSuppressionMarkDepth = previousMarkDepth;
+    }
+
+    static int flushSuppressionMarkDepth() {
+        return state().flushSuppressionMarkDepth;
+    }
+
+    private static boolean isFlushSuppressedAtCurrentMark(LifecycleRuntimeState state) {
+        return state.flushSuppressionMarkDepth >= 0
+                && state.markDepth <= state.flushSuppressionMarkDepth;
     }
 
     /** Return whether deferred-owner flushing is currently suppressed. */
     public static boolean isFlushSuppressed() {
-        return state().flushSuppressed;
+        return state().flushSuppressionMarkDepth >= 0;
     }
 
     static void finalizeClearedAggregateOwnerAfterScopeExit(RuntimeBase base) {
@@ -2184,7 +2216,7 @@ public class MortalList {
     public static void flush() {
         LifecycleRuntimeState state = state();
         if (!state.mortalActive) return;
-        if (state.flushing || state.flushSuppressed) return;
+        if (state.flushing || state.flushSuppressionMarkDepth >= 0) return;
         if (state.markDepth > 0) {
             flushAboveMark();
             return;
@@ -2304,7 +2336,7 @@ public class MortalList {
         owners.addAll(args.elements);
 
         LifecycleRuntimeState state = state();
-        if (state.flushing || state.flushSuppressed) return;
+        if (state.flushing || isFlushSuppressedAtCurrentMark(state)) return;
         state.flushing = true;
         try {
             for (int i = state.pending.size() - 1; i >= 0; i--) {
@@ -2428,7 +2460,7 @@ public class MortalList {
         if (runtimesWithBoundaryWork.get() == 0) return;
         LifecycleRuntimeState state = state();
         if (!state.mortalActive) return;
-        if (state.flushing || state.flushSuppressed) return;
+        if (state.flushing || isFlushSuppressedAtCurrentMark(state)) return;
         // A queued list-assignment RHS is drained only at a boundary of the
         // frame that queued it, so another frame's queue is no work here.
         boolean transientQueueDue = hasDueTransientListAssignmentQueue(state);
@@ -2491,7 +2523,7 @@ public class MortalList {
     static boolean flushAboveMarkHasWork() {
         if (runtimesWithBoundaryWork.get() == 0) return false;
         LifecycleRuntimeState state = state();
-        if (!state.mortalActive || state.flushing || state.flushSuppressed) return false;
+        if (!state.mortalActive || state.flushing || isFlushSuppressedAtCurrentMark(state)) return false;
         if (state.deferredCapturesMayBeReady
                 || !state.pendingTransientListAssignmentRhsByFrame.isEmpty()) {
             return true;

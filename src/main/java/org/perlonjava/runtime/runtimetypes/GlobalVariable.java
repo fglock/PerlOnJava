@@ -309,6 +309,17 @@ public class GlobalVariable {
         return globalState().compactStashValues();
     }
 
+    /**
+     * Values that a stash view can expose in place of a typeglob: compact
+     * stash values and scalar-reference pseudo-constants. Every other stash
+     * value is a typeglob over the scalar, code, array, and hash tables.
+     */
+    static List<RuntimeScalar> stashViewValueSnapshot() {
+        List<RuntimeScalar> values = new ArrayList<>(globalCompactStashValues().values());
+        values.addAll(globalPseudoConstants().values());
+        return values;
+    }
+
     private static Map<String, RuntimeScalar> pinnedCodeRefs() {
         return globalState().pinnedCodeRefs();
     }
@@ -373,6 +384,7 @@ public class GlobalVariable {
 
         @Override public T get(Object key) { return delegate().get(key); }
         @Override public boolean containsKey(Object key) { return delegate().containsKey(key); }
+        @Override public boolean containsValue(Object value) { return delegate().containsValue(value); }
         @Override public int size() { return delegate().size(); }
         @Override public boolean isEmpty() { return delegate().isEmpty(); }
         @Override public T put(String key, T value) {
@@ -570,7 +582,7 @@ public class GlobalVariable {
                     updatePackageScalarOwner(state, key,
                             value instanceof RuntimeScalar scalar ? scalar : null);
                 }
-                state.invalidateScalarBindingCache();
+                state.invalidateScalarBindingCache(key);
             } else {
                 updatePackageAggregateOwner(state, key, value);
             }
@@ -1794,6 +1806,10 @@ public class GlobalVariable {
         if (globName == null || !globName.equals(resolveGlobAlias(globName))) {
             return null;
         }
+        // Only names recorded as an alias target can have aliases to detach.
+        if (!globAliases.containsValue(globName)) {
+            return null;
+        }
 
         List<String> aliases = new ArrayList<>();
         for (String candidate : globAliases.keySet()) {
@@ -1903,15 +1919,12 @@ public class GlobalVariable {
      * This is used when assigning to a glob slot - we need to update all aliases.
      */
     public static java.util.List<String> getGlobAliasGroup(String globName) {
-        String canonical = resolveGlobAlias(globName);
-        java.util.List<String> group = new java.util.ArrayList<>();
-        group.add(canonical);
-        for (Map.Entry<String, String> entry : globAliases.entrySet()) {
-            if (resolveGlobAlias(entry.getKey()).equals(canonical) && !group.contains(entry.getKey())) {
-                group.add(entry.getKey());
-            }
+        // Resolution only follows recorded aliases, so a name that is neither
+        // an alias nor an alias target forms a group of its own.
+        if (!isInGlobAliasGroup(globName)) {
+            return java.util.List.of(globName);
         }
-        return group;
+        return globalState().globAliases().groupOf(resolveGlobAlias(globName));
     }
 
     /**
@@ -3471,6 +3484,7 @@ public class GlobalVariable {
      */
     public static void clearPackageCache() {
         packageExistsCache.clear();
+        globalState().clearAbsentPackages();
     }
 
     /**
@@ -3485,6 +3499,13 @@ public class GlobalVariable {
         Boolean cached = packageExistsCache.get(className);
         if (Boolean.TRUE.equals(cached)) {
             return cached;
+        }
+        // Negative results stay valid until a new symbol key is created.
+        // Guards such as UNIVERSAL::isa($string, 'HASH') ask about the same
+        // non-package strings repeatedly, and each miss scans every symbol.
+        GlobalRuntimeState state = globalState();
+        if (state.isKnownAbsentPackage(className)) {
+            return false;
         }
 
         // The class string "Foo::" names its own package, whose symbols are
@@ -3510,6 +3531,9 @@ public class GlobalVariable {
 
         // Cache the result
         packageExistsCache.put(className, exists);
+        if (!exists) {
+            state.recordAbsentPackage(className);
+        }
         return exists;
     }
 

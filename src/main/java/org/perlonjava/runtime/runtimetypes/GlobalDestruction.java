@@ -102,9 +102,18 @@ public class GlobalDestruction {
                 }
                 continue;
             }
+            // A stash view builds its typeglobs from the tables walked above;
+            // enumerating it rescans every global symbol. The non-glob
+            // values it can expose are walked once below instead.
+            if (hash.elements instanceof HashSpecialVariable special && special.isStashView()) {
+                continue;
+            }
             for (RuntimeScalar elem : new ArrayList<>(hash.elements.values())) {
                 destroyIfTracked(elem, visited, deferredCodeCleanup);
             }
+        }
+        for (RuntimeScalar value : GlobalVariable.stashViewValueSnapshot()) {
+            destroyIfTracked(value, visited, deferredCodeCleanup);
         }
 
         // Perl's refcount cycles remain alive until process shutdown. Visit

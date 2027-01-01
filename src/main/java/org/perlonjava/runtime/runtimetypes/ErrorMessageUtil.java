@@ -107,7 +107,40 @@ public class ErrorMessageUtil {
     public void addLiteralQuoteRange(int startInclusive, int endExclusive) {
         if (literalQuoteRanges == null) literalQuoteRanges = new ArrayList<>();
         literalQuoteRanges.add(new int[]{startInclusive, endExclusive});
-        sourceDirectiveIndex = null;
+        // Rebuilding the directive index is O(n_tokens); invalidating it for
+        // every quote literal makes parsing large generated sources (such as
+        // Parse::RecDescent grammars, which carry #line directives) quadratic.
+        if (literalQuoteRangeCanAffectDirectives(startInclusive, endExclusive)) {
+            sourceDirectiveIndex = null;
+        }
+    }
+
+    /**
+     * A newly appended literal range only changes how tokens inside its own span
+     * are scanned: they stop contributing directives and stop updating the
+     * beginning-of-line state.  The directive index is therefore unchanged when
+     * the span holds no {@code #} token and the first non-whitespace token after
+     * it is not {@code #}: any beginning-of-line difference left by the span is
+     * resolved by that token (or, if it is itself inside a later literal range,
+     * by the same check applied when that range is added).
+     */
+    private boolean literalQuoteRangeCanAffectDirectives(int startInclusive, int endExclusive) {
+        if (sourceDirectiveIndex == null || tokens == null) return false;
+        int size = tokens.size();
+        int end = Math.min(endExclusive, size);
+        for (int i = Math.max(0, startInclusive); i < end; i++) {
+            if (isHashOperator(tokens.get(i))) return true;
+        }
+        for (int i = Math.max(end, 0); i < size; i++) {
+            LexerToken token = tokens.get(i);
+            if (token.type == LexerTokenType.WHITESPACE) continue;
+            return isHashOperator(token);
+        }
+        return false;
+    }
+
+    private static boolean isHashOperator(LexerToken token) {
+        return token.type == LexerTokenType.OPERATOR && token.text.equals("#");
     }
 
     /** Preserve parser-identified literal spans when code generation resets locations. */

@@ -414,7 +414,7 @@ final class LifecycleRuntimeState {
     int[] untrackedReturnOwnerMarks = new int[INITIAL_MARK_CAPACITY];
     int markDepth;
     boolean flushing;
-    boolean flushSuppressed;
+    int flushSuppressionMarkDepth = -1;
     int deferredReleaseDrainDepth;
     // Reusable primitive stack for nested releases appended while a boundary
     // drains its owner queue. This keeps destruction depth-first without
@@ -609,7 +609,7 @@ final class LifecycleRuntimeState {
         while (!foreachSourceOwners.isEmpty()) foreachSourceOwners.pop().release();
         markDepth = 0;
         flushing = false;
-        flushSuppressed = false;
+        flushSuppressionMarkDepth = -1;
         deferredReleaseDrainDepth = 0;
         pendingReleaseResumeDepth = 0;
         weakScalars.clear();

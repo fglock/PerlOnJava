@@ -1265,7 +1265,26 @@ public class EmitterMethodCreator implements Opcodes {
                     // not a Java exception. Clean every lexical while the
                     // completed method symbol table and its JVM locals are
                     // still available, before the caller resumes the target.
-                    EmitStatement.emitLoopControlScopeExit(ctx, 0);
+                    // A RETURN marker carries a return value whose mortals must
+                    // survive until the receiving call boundary consumes them.
+                    EmitStatement.emitLoopControlScopeExit(ctx, 0, false);
+                    Label skipNonLocalReturnFlush = new Label();
+                    mv.visitVarInsn(Opcodes.ALOAD, returnListSlot);
+                    mv.visitTypeInsn(Opcodes.CHECKCAST, "org/perlonjava/runtime/runtimetypes/RuntimeControlFlowList");
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL,
+                            "org/perlonjava/runtime/runtimetypes/RuntimeControlFlowList",
+                            "getControlFlowType",
+                            "()Lorg/perlonjava/runtime/runtimetypes/ControlFlowType;",
+                            false);
+                    mv.visitFieldInsn(Opcodes.GETSTATIC,
+                            "org/perlonjava/runtime/runtimetypes/ControlFlowType",
+                            "RETURN",
+                            "Lorg/perlonjava/runtime/runtimetypes/ControlFlowType;");
+                    mv.visitJumpInsn(Opcodes.IF_ACMPEQ, skipNonLocalReturnFlush);
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "org/perlonjava/runtime/runtimetypes/MortalList",
+                            "flushAboveMark", "()V", false);
+                    mv.visitLabel(skipNonLocalReturnFlush);
                 }
                 // For non-eval subs: marker just propagates (falls through to return)
 

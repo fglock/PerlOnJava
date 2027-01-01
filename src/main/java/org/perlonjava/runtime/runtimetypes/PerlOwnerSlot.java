@@ -1279,10 +1279,20 @@ public final class PerlOwnerSlot {
     }
 
     static boolean isCountedKind(Kind kind) {
-        return kind == Kind.SCALAR_CELL || kind == Kind.CODE_SLOT || kind == Kind.ARRAY_ELEMENT
-                || kind == Kind.HASH_ELEMENT || kind == Kind.ARGUMENT_VALUE
-                || kind == Kind.ARGUMENT_CONTAINER || kind == Kind.RETURN_VALUE
-                || kind == Kind.TIE_HANDLER || kind == Kind.ARGUMENT_TIE_HANDLER;
+        return kind != null && COUNTED_KINDS[kind.ordinal()];
+    }
+
+    /** Owner-ledger updates classify every slot; index by ordinal instead of comparing. */
+    private static final boolean[] COUNTED_KINDS = countedKinds();
+
+    private static boolean[] countedKinds() {
+        boolean[] counted = new boolean[Kind.values().length];
+        for (Kind kind : new Kind[] {Kind.SCALAR_CELL, Kind.CODE_SLOT, Kind.ARRAY_ELEMENT,
+                Kind.HASH_ELEMENT, Kind.ARGUMENT_VALUE, Kind.ARGUMENT_CONTAINER,
+                Kind.RETURN_VALUE, Kind.TIE_HANDLER, Kind.ARGUMENT_TIE_HANDLER}) {
+            counted[kind.ordinal()] = true;
+        }
+        return counted;
     }
 
     /** Whether this identity represents a Perl strong reference to its referent. */
