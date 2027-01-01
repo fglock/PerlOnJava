@@ -1428,9 +1428,8 @@ public class EmitSubroutine {
         Label argumentsEnd = stagedArguments ? new Label() : null;
         Label argumentsFailure = stagedArguments ? new Label() : null;
         Label argumentsReady = stagedArguments ? new Label() : null;
-        // Keep this exception handler out of the inline control-flow dispatcher
-        // identity. Method calls emitted while arguments are staged must share
-        // the enclosing lexical loop/goto dispatcher state.
+        int argumentsRangeOuter = stagedArguments
+                ? emitterVisitor.ctx.javaClassInfo.enterProtectedRange() : 0;
         if (stagedArguments) mv.visitLabel(argumentsStart);
         try {
             for (int index = 0; index < argCount; index++) {
@@ -1487,6 +1486,9 @@ public class EmitSubroutine {
         } finally {
             emitterVisitor.ctx.javaClassInfo.callerLineTokenOverride =
                     savedArgumentCallerLineOverride;
+            if (stagedArguments) {
+                emitterVisitor.ctx.javaClassInfo.exitProtectedRange(argumentsRangeOuter);
+            }
         }
         // An indirect coderef expression runs after argument evaluation.
         // Leave it inside the same unwind region while those arguments are live.

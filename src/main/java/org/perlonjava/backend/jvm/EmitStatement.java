@@ -106,13 +106,17 @@ public class EmitStatement {
     }
 
     static void emitLoopControlScopeExit(EmitterContext ctx, int scopeIndex) {
+        emitLoopControlScopeExit(ctx, scopeIndex, true);
+    }
+
+    static void emitLoopControlScopeExit(EmitterContext ctx, int scopeIndex, boolean flush) {
         // A non-local loop exit ends locally declared cells even when an inner
         // closure captured them. scopeExitCleanup marks those cells exited and
         // defers their values until the closure releases them. Constructor
         // captures from an enclosing class retain their original `my`
         // declaration metadata, so exclude their known slots just like an
         // ordinary scope exit; they belong to the enclosing scope.
-        emitScopeExitNullStores(ctx, scopeIndex, true, -1, false, false);
+        emitScopeExitNullStores(ctx, scopeIndex, flush, -1, false, false);
     }
 
     private static void emitScopeExitNullStores(

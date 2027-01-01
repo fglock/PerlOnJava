@@ -165,6 +165,75 @@ class RuntimeScalarOwnerSlotTest {
     }
 
     @Test
+    void flushAboveMarkDrainsNestedFramesDuringMarkScopedSuppression() {
+        PerlRuntime runtime = new PerlRuntime();
+        try (PerlRuntime.Binding ignored = runtime.bind()) {
+            MortalList.setActive(true);
+            MortalList.pushScopeMark();
+
+            RuntimeHash outerTarget = new RuntimeHash();
+            RuntimeScalar outerOwner = new RuntimeScalar();
+            outerOwner.set(outerTarget.createReference());
+            MortalList.deferDecrementIfTracked(outerOwner);
+            PerlOwnerSlot.PendingRelease outerRelease =
+                    runtime.lifecycleState.pendingOwnerReleases.getLast().ownerSlotRelease;
+
+            int outerSuppression = MortalList.suppressFlushAtCurrentMark();
+            try {
+                // At the suppressed mark depth, flushAboveMark() and flush() must not drain.
+                MortalList.flushAboveMark();
+                MortalList.flush();
+                assertFalse(outerRelease.isCompleted(),
+                        "outer release stays pending at suppressed mark depth");
+
+                // A deeper mark (nested sub/block) must still flush its own entries.
+                MortalList.pushScopeMark();
+                RuntimeHash innerTarget = new RuntimeHash();
+                RuntimeScalar innerOwner = new RuntimeScalar();
+                innerOwner.set(innerTarget.createReference());
+                MortalList.deferDecrementIfTracked(innerOwner);
+                PerlOwnerSlot.PendingRelease innerRelease =
+                        runtime.lifecycleState.pendingOwnerReleases.getLast().ownerSlotRelease;
+
+                MortalList.flushAboveMark();
+                assertTrue(innerRelease.isCompleted(),
+                        "deeper frame flushes its own entries during outer suppression");
+                assertFalse(outerRelease.isCompleted(),
+                        "outer release remains protected while deeper frame flushes");
+                assertEquals(1, runtime.lifecycleState.pending.size());
+
+                // Nested suppression at the deeper mark protects the deeper mark too.
+                int innerSuppression = MortalList.suppressFlushAtCurrentMark();
+                try {
+                    RuntimeHash nestedTarget = new RuntimeHash();
+                    RuntimeScalar nestedOwner = new RuntimeScalar();
+                    nestedOwner.set(nestedTarget.createReference());
+                    MortalList.deferDecrementIfTracked(nestedOwner);
+                    PerlOwnerSlot.PendingRelease nestedRelease =
+                            runtime.lifecycleState.pendingOwnerReleases.getLast().ownerSlotRelease;
+
+                    MortalList.flushAboveMark();
+                    assertFalse(nestedRelease.isCompleted(),
+                            "nested suppression protects its own mark depth");
+                } finally {
+                    MortalList.restoreFlushSuppression(innerSuppression);
+                }
+
+                MortalList.flushAboveMark();
+                assertEquals(1, runtime.lifecycleState.pending.size(),
+                        "restoring outer suppression allows deeper mark to drain");
+                MortalList.popMark();
+            } finally {
+                MortalList.restoreFlushSuppression(outerSuppression);
+            }
+
+            MortalList.popScopeMarkAndFlush();
+            assertTrue(outerRelease.isCompleted());
+            assertEquals(0, runtime.lifecycleState.pending.size());
+        }
+    }
+
+    @Test
     void hashKeysOwnDistinctElementSlotsEvenWhenTheyStoreTheSameInputScalar() {
         PerlRuntime runtime = new PerlRuntime();
         try (PerlRuntime.Binding ignored = runtime.bind()) {

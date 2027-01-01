@@ -203,6 +203,7 @@ public class WarningBitsRegistry {
         state.callerWarningBitsStack.push(bits != null ? bits : "");
         state.callerDisabledWarningCategoriesStack.push(
                 callerDisabledWarningCategories == null
+                        || callerDisabledWarningCategories.isEmpty()
                         ? Collections.emptySet()
                         : Set.copyOf(callerDisabledWarningCategories));
     }

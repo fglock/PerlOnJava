@@ -762,7 +762,7 @@ public class RuntimeList extends RuntimeBase {
         // materialization would process those decrements before the LHS variables
         // (like $self) capture the return values, causing premature DESTROY.
         // The pending entries are processed later when the next unsuppressed flush fires.
-        boolean wasFlushing = MortalList.suppressFlush(true);
+        int prevSuppressionDepth = MortalList.suppressFlushAtCurrentMark();
 
         // Materialize the RHS once into a flat list.
         // Avoids O(n^2) from repeated RuntimeArray.shift() which does removeFirst() on ArrayList.
@@ -885,8 +885,8 @@ public class RuntimeList extends RuntimeBase {
                     MortalList.deferTransientListAssignmentRhs(rhs);
                 }
             } finally {
-                MortalList.suppressFlush(wasFlushing);
-                if (!assignmentCompleted && !wasFlushing) {
+                MortalList.restoreFlushSuppression(prevSuppressionDepth);
+                if (!assignmentCompleted && prevSuppressionDepth < 0) {
                     // A failed target callback can unwind lexical owners while
                     // flushing is suppressed. Drain those releases now that
                     // the assignment boundary has restored its caller state.
@@ -918,7 +918,7 @@ public class RuntimeList extends RuntimeBase {
 
     private RuntimeArray assignSimpleScalarsFromArray(RuntimeArray rhsArray, boolean returnResult) {
         // Suppress MortalList.flush() during LHS assignments, matching the slow path.
-        boolean wasFlushing = MortalList.suppressFlush(true);
+        int prevSuppressionDepth = MortalList.suppressFlushAtCurrentMark();
         try {
             List<RuntimeScalar> rhsElements = rhsArray.elements;
             int rhsSize = rhsElements.size();
@@ -981,7 +981,7 @@ public class RuntimeList extends RuntimeBase {
             }
             return result;
         } finally {
-            MortalList.suppressFlush(wasFlushing);
+            MortalList.restoreFlushSuppression(prevSuppressionDepth);
         }
     }
 

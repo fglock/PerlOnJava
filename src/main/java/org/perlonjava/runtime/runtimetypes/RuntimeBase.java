@@ -828,6 +828,13 @@ public abstract class RuntimeBase implements DynamicState, Iterable<RuntimeScala
                     && (untrackedScalarContainerOwnerSlots == null
                         || untrackedScalarContainerOwnerSlots.isEmpty())
                     && (proxyValueOwnerSlots == null || proxyValueOwnerSlots.isEmpty())) return;
+            // An aggregate never rechecks referent owners, and a live counted
+            // storage edge makes the scalar and proxy passes below return
+            // before doing any work. Skip the recursion guard and snapshot
+            // for that common case, which every call-frame owner release of a
+            // held object reaches.
+            if ((this instanceof RuntimeArray || this instanceof RuntimeHash)
+                    && refCount > pendingCountedOwnerReleases) return;
         }
         java.util.Set<RuntimeBase> active = ACTIVE_VALUE_OWNER_RECHECKS.get();
         if (!active.add(this)) return;

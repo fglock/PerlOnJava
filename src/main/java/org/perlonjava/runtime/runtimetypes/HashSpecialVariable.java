@@ -46,6 +46,11 @@ public class HashSpecialVariable extends AbstractMap<String, RuntimeScalar> {
      *
      * @param mode The mode of operation, either CAPTURE_ALL or CAPTURE.
      */
+    /** Whether this map is a package stash view derived from the global symbol tables. */
+    boolean isStashView() {
+        return mode == Id.STASH;
+    }
+
     public HashSpecialVariable(HashSpecialVariable.Id mode) {
         this.mode = mode;
     }
