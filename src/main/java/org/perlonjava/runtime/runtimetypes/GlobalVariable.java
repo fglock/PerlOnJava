@@ -305,12 +305,8 @@ public class GlobalVariable {
         return globalState().pseudoConstants();
     }
 
-    private static final Map<GlobalRuntimeState, Map<String, RuntimeScalar>> pseudoConstantOwnersByState =
-            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-
     private static Map<String, RuntimeScalar> globalPseudoConstantOwners() {
-        return pseudoConstantOwnersByState.computeIfAbsent(
-                globalState(), k -> new java.util.concurrent.ConcurrentHashMap<>());
+        return globalState().pseudoConstantOwners();
     }
 
     private static Map<String, RuntimeScalar> globalCompactStashValues() {

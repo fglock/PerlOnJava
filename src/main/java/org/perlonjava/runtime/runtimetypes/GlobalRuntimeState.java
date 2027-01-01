@@ -42,6 +42,7 @@ public final class GlobalRuntimeState {
     private final Map<String, String> inheritedStashCodeAliases = new HashMap<>();
     private final Map<String, RuntimeScalar> codeRefs = new HashMap<>();
     private final Map<String, RuntimeScalar> pseudoConstants = new HashMap<>();
+    private final Map<String, RuntimeScalar> pseudoConstantOwners = new HashMap<>();
     /** Compact values stored directly in a package stash before GV promotion. */
     private final Map<String, RuntimeScalar> compactStashValues = new HashMap<>();
     private final Map<String, RuntimeScalar> pinnedCodeRefs = new HashMap<>();
@@ -231,6 +232,10 @@ public final class GlobalRuntimeState {
 
     Map<String, RuntimeScalar> pseudoConstants() {
         return pseudoConstants;
+    }
+
+    Map<String, RuntimeScalar> pseudoConstantOwners() {
+        return pseudoConstantOwners;
     }
 
     Map<String, RuntimeScalar> compactStashValues() {
@@ -624,6 +629,17 @@ public final class GlobalRuntimeState {
         inheritedStashCodeAliases.clear();
         codeRefs.clear();
         pseudoConstants.clear();
+        for (RuntimeScalar owner : pseudoConstantOwners.values()) {
+            if (owner != null) {
+                owner.set(RuntimeScalarCache.scalarUndef);
+            }
+        }
+        pseudoConstantOwners.clear();
+        for (RuntimeScalar compact : compactStashValues.values()) {
+            if (compact != null) {
+                compact.set(RuntimeScalarCache.scalarUndef);
+            }
+        }
         compactStashValues.clear();
         for (RuntimeScalar slot : pinnedCodeRefs.values()) {
             if (slot != null) slot.releaseCodeSlotBinding();
@@ -699,6 +715,7 @@ public final class GlobalRuntimeState {
         cloneMap(codeRefs, target.codeRefs, cloner, RuntimeScalar.class);
         cloner.restoreStashCodeSlotBindings(target.codeRefs.values());
         cloneMap(pseudoConstants, target.pseudoConstants, cloner, RuntimeScalar.class);
+        cloneMap(pseudoConstantOwners, target.pseudoConstantOwners, cloner, RuntimeScalar.class);
         cloneMap(compactStashValues, target.compactStashValues, cloner, RuntimeScalar.class);
         cloneMap(pinnedCodeRefs, target.pinnedCodeRefs, cloner, RuntimeScalar.class);
         cloner.restoreCodeSlotBindings(target.pinnedCodeRefs.values());
