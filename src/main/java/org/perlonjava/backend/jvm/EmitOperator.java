@@ -2163,8 +2163,10 @@ public class EmitOperator {
                     // Function call - use SCALAR context to get single return value
                     contextType = RuntimeContextType.SCALAR;
                 } else if (node.operand instanceof OperatorNode op && op.operator.equals("$")) {
-                    // Scalar variable - use SCALAR context
-                    contextType = RuntimeContextType.SCALAR;
+                    // Scalar dereferences (\$$x, \${$x}) must autovivify under refgen.
+                    contextType = !(op.operand instanceof IdentifierNode)
+                            && !(op.operand instanceof StringNode)
+                            ? RuntimeContextType.LVALUE : RuntimeContextType.SCALAR;
                 } else if (node.operand instanceof OperatorNode op && op.operator.equals("*")) {
                     // *{EXPR} — EXPR is evaluated in scalar context (e.g. Symbol::qualify_to_ref's
                     // \*{ qualify $_[0], ... }). LIST context breaks the comma/ternary inside braces.

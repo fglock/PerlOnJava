@@ -7215,9 +7215,14 @@ public class BytecodeCompiler implements Visitor {
                 boolean hashDereferenceTarget = node.operand instanceof OperatorNode hashOp
                         && hashOp.operator.equals("%")
                         && !(hashOp.operand instanceof IdentifierNode);
+                boolean scalarDereferenceTarget = node.operand instanceof OperatorNode scalarOp
+                        && scalarOp.operator.equals("$")
+                        && !(scalarOp.operand instanceof IdentifierNode)
+                        && !(scalarOp.operand instanceof StringNode);
                 int refContext = node.operand instanceof BinaryOperatorNode binOp && binOp.operator.equals("=")
                         ? RuntimeContextType.SCALAR
-                        : hashDereferenceTarget ? RuntimeContextType.LVALUE_LIST : RuntimeContextType.LIST;
+                        : (hashDereferenceTarget || scalarDereferenceTarget)
+                                ? RuntimeContextType.LVALUE_LIST : RuntimeContextType.LIST;
                 int valueReg;
                 if (node.operand instanceof BinaryOperatorNode slice
                         && slice.operator.equals("{")
