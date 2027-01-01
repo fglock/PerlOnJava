@@ -281,6 +281,12 @@ public class RuntimePosLvalue {
         public boolean isLvalueScalar() {
             return true;
         }
+
+        @Override
+        boolean hasDurableLvalueStorage() {
+            return target.hasDurableLvalueStorage();
+        }
+
         private final RuntimeScalar target;
         private boolean regexPublished;
 
@@ -353,6 +359,12 @@ public class RuntimePosLvalue {
         public boolean isLvalueScalar() {
             return true;
         }
+
+        @Override
+        boolean hasDurableLvalueStorage() {
+            return target.hasDurableLvalueStorage();
+        }
+
         private final RuntimeScalar target;
         private final RuntimeScalar characterPosition;
 
@@ -421,7 +433,9 @@ public class RuntimePosLvalue {
         @Override
         public RuntimeScalar set(RuntimeScalar newValue) {
             RuntimePosLvalue.clearZeroLengthMatchTracking(target);
-            return characterPosition.set(newValue);
+            RuntimeScalar result = characterPosition.set(newValue);
+            syncType();
+            return result;
         }
 
         @Override
