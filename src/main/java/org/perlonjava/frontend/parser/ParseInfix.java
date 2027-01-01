@@ -597,21 +597,27 @@ public class ParseInfix {
                         }
                         return new BinaryOperatorNode("(", methodRef, callArgs, parser.tokenIndex);
                     default:
-                        parser.parsingForLoopVariable = true;
-                        if (nextText.equals("$")) {
-                            // Method call with ->$var or ->$var()
-                            right = parser.parseExpression(precedence);
-                            if (peek(parser).text.equals("(")) {
-                                // Method call with ->$var()
-                                ListNode args = consumeArgsWithPrototype(parser, null);
-                                right = new BinaryOperatorNode("(", right, args, parser.tokenIndex);
+                        boolean savedParsingForLoopVariable = parser.parsingForLoopVariable;
+                        try {
+                            if (nextText.equals("$")) {
+                                // Method call with ->$var or ->$var()
+                                parser.parsingForLoopVariable = true;
+                                right = parser.parseExpression(precedence);
+                                parser.parsingForLoopVariable = false;
+                                if (peek(parser).text.equals("(")) {
+                                    // Method call with ->$var()
+                                    ListNode args = consumeArgsWithPrototype(parser, null);
+                                    right = new BinaryOperatorNode("(", right, args, parser.tokenIndex);
+                                }
+                            } else {
+                                // Method call with ->method or ->method()
+                                parser.parsingForLoopVariable = false;
+                                right = SubroutineParser.parseSubroutineCall(parser, true);
+                                if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("method call -> " + right);
                             }
-                        } else {
-                            // Method call with ->method or ->method()
-                            right = SubroutineParser.parseSubroutineCall(parser, true);
-                            if (CompilerOptions.DEBUG_ENABLED) parser.ctx.logDebug("method call -> " + right);
+                        } finally {
+                            parser.parsingForLoopVariable = savedParsingForLoopVariable;
                         }
-                        parser.parsingForLoopVariable = false;
 
                         if (right instanceof BinaryOperatorNode && ((BinaryOperatorNode) right).operator.equals("(")) {
                             // Right has parameter list

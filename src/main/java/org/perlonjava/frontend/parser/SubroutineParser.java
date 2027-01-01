@@ -104,7 +104,7 @@ public class SubroutineParser {
         // This allows "my sub y" to shadow the "y///" transliteration operator
         String lexicalKey = "&" + subName;
         SymbolTable.SymbolEntry lexicalEntry = parser.ctx.symbolTable.getSymbolEntry(lexicalKey);
-        if (lexicalEntry != null && lexicalEntry.ast() instanceof OperatorNode varNode) {
+        if (!isMethod && lexicalEntry != null && lexicalEntry.ast() instanceof OperatorNode varNode) {
             // Check if this is an "our sub" - if so, use the stored fully qualified name
             Boolean isOurSub = (Boolean) varNode.getAnnotation("isOurSub");
             if (isOurSub != null && isOurSub) {
