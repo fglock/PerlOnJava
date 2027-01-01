@@ -2844,7 +2844,8 @@ public class BytecodeCompiler implements Visitor {
         } else if (isAsciiOnly(node.value)) {
             opcode = Opcodes.LOAD_BYTE_STRING;
         } else if (emitterContext != null && emitterContext.symbolTable != null
-                && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)) {
+                && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)
+                && (emitterContext.compilerOptions == null || !emitterContext.compilerOptions.isUnicodeSource)) {
             // Under `no utf8` - use BYTE_STRING, unless it contains wide characters (> 255)
             // Wide characters (like \x{100}) force the string to be UTF-8 even without `use utf8`
             boolean hasWideChars = false;
@@ -2904,7 +2905,8 @@ public class BytecodeCompiler implements Visitor {
         boolean hasWideChars = node.value.codePoints().anyMatch(cp -> cp > 255);
         if (!node.forceUnicodeString && (node.forceByteString || isAsciiOnly(node.value)
                 || (!hasWideChars && emitterContext != null && emitterContext.symbolTable != null
-                && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)))) {
+                && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)
+                && (emitterContext.compilerOptions == null || !emitterContext.compilerOptions.isUnicodeSource)))) {
             literal.type = RuntimeScalarType.BYTE_STRING;
         }
         // Do not value-deduplicate this entry with ordinary read-only literals.
@@ -7255,7 +7257,8 @@ public class BytecodeCompiler implements Visitor {
                     if (!stringNode.forceUnicodeString && !byteString
                             && emitterContext != null
                             && emitterContext.symbolTable != null
-                            && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)) {
+                            && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)
+                            && (emitterContext.compilerOptions == null || !emitterContext.compilerOptions.isUnicodeSource)) {
                         byteString = stringNode.value.codePoints().allMatch(c -> c <= 0xFF);
                     }
                     int cacheIndex = byteString

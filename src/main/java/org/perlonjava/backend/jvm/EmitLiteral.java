@@ -306,7 +306,8 @@ public class EmitLiteral {
         }
 
         if (!node.forceUnicodeString && (node.forceByteString || asciiOnly
-                || !ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8))) {
+                || (!ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8)
+                    && (ctx.compilerOptions == null || !ctx.compilerOptions.isUnicodeSource)))) {
             // Under `no utf8` - create an octet string, unless it contains wide characters (> 255)
             // Wide characters (like \x{100}) force the string to be UTF-8 even without `use utf8`
             boolean hasWideChars = false;
@@ -443,7 +444,8 @@ public class EmitLiteral {
                     break;
                 }
             }
-            if (!asciiOnly && ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8)) {
+            if (!asciiOnly && (ctx.symbolTable.isStrictOptionEnabled(HINT_UTF8)
+                    || (ctx.compilerOptions != null && ctx.compilerOptions.isUnicodeSource))) {
                 return false;
             }
         }
