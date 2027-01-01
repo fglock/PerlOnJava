@@ -6,6 +6,12 @@ priorities and future plans.
 
 ## Work in progress
 
+- Bundle core `sigtrap` pragma and `meta_notation.pm`, implement
+  `Unicode::UCD::charinfo`, support blessed coderefs in
+  `Class::MOP::get_code_info` and `B::CV::_introspect`, add `flock` and
+  public methods to bundled `Tie::File`, and return nested stash hash refs
+  from `Package::Stash::XS::get_all_symbols('HASH')` (#2664, #2673, #2674,
+  #2678, #2679).
 - Emit standard `No tests defined for $(NAME) extension.` message from
   `ExtUtils::MakeMaker` when a distribution has no `t/` directory or
   `test.pl`, and document `IOSocketSSL` `SSL_VERIFY_NONE` trust-manager
