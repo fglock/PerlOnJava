@@ -163,7 +163,7 @@ _install_readers('Class::MOP::Attribute', qw(associated_class associated_methods
     no strict 'refs';
     *{'Class::MOP::get_code_info'} = sub {
         my ($coderef) = @_;
-        return unless ref $coderef eq 'CODE';
+        return unless (reftype($coderef) // '') eq 'CODE';
         my $cv = B::svref_2object($coderef);
         return unless $cv->isa('B::CV');
         my $gv = $cv->GV;
