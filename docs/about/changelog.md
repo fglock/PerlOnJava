@@ -6,6 +6,11 @@ priorities and future plans.
 
 ## Work in progress
 
+- Materialize regex capture proxies in `LIST`, `RUNTIME`, and bare-block
+  `resultRegister` contexts on JVM, avoid re-declaring lexical/our/state
+  variables in `for (my $v = expr)` on JVM, and report statement start lines
+  for `warn`/`die` in multi-line statements in the bytecode interpreter
+  (#2659, #2672, #2680).
 - Preserve `eval`-compiled anonymous subroutine package in `caller()` during
   nested `eval`/`require`, honor explicit `package main;` inside `eval`
   `require`, and allow returning `pos()` from `:lvalue` subroutines (#2611,
