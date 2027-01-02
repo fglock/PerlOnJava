@@ -429,6 +429,7 @@ public class EvalStringHandler {
             }
 
             CompilerOptions opts = new CompilerOptions();
+            opts.useInterpreter = RuntimeCode.isUseInterpreter();
             opts.fileName = evalFileName;
             configureEvalSourceOptions(opts, perlCode,
                     byteStringUtf8Source ? RuntimeScalarType.STRING : sourceType,
@@ -956,6 +957,7 @@ public class EvalStringHandler {
             String evalFileName = RuntimeCode.getNextEvalFilename(sourceName);
 
             CompilerOptions opts = new CompilerOptions();
+            opts.useInterpreter = RuntimeCode.isUseInterpreter();
             opts.fileName = evalFileName;
             configureEvalSourceOptions(opts, perlCode, RuntimeScalarType.STRING, false);
             ScopedSymbolTable symbolTable = new ScopedSymbolTable();

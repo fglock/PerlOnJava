@@ -1,7 +1,10 @@
 package org.perlonjava.backend.bytecode;
 
 
+import org.perlonjava.backend.jvm.CompiledCode;
 import org.perlonjava.backend.jvm.EmitterContext;
+import org.perlonjava.backend.jvm.EmitterMethodCreator;
+import org.perlonjava.backend.jvm.JavaClassInfo;
 import org.perlonjava.frontend.analysis.ConstantFoldingVisitor;
 import org.perlonjava.frontend.analysis.BooleanCallContext;
 import org.perlonjava.frontend.analysis.DoBlockResultAnalysis;
@@ -2841,7 +2844,8 @@ public class BytecodeCompiler implements Visitor {
         } else if (isAsciiOnly(node.value)) {
             opcode = Opcodes.LOAD_BYTE_STRING;
         } else if (emitterContext != null && emitterContext.symbolTable != null
-                && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)) {
+                && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)
+                && (emitterContext.compilerOptions == null || !emitterContext.compilerOptions.isUnicodeSource)) {
             // Under `no utf8` - use BYTE_STRING, unless it contains wide characters (> 255)
             // Wide characters (like \x{100}) force the string to be UTF-8 even without `use utf8`
             boolean hasWideChars = false;
@@ -2901,7 +2905,8 @@ public class BytecodeCompiler implements Visitor {
         boolean hasWideChars = node.value.codePoints().anyMatch(cp -> cp > 255);
         if (!node.forceUnicodeString && (node.forceByteString || isAsciiOnly(node.value)
                 || (!hasWideChars && emitterContext != null && emitterContext.symbolTable != null
-                && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)))) {
+                && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)
+                && (emitterContext.compilerOptions == null || !emitterContext.compilerOptions.isUnicodeSource)))) {
             literal.type = RuntimeScalarType.BYTE_STRING;
         }
         // Do not value-deduplicate this entry with ordinary read-only literals.
@@ -3044,25 +3049,21 @@ public class BytecodeCompiler implements Visitor {
             return;
         }
 
-        // Handle single element access: $array[0]
-        if (indexNode.elements.size() == 1) {
-            Node indexExpr = indexNode.elements.get(0);
-            // Compile index in SCALAR context to ensure RuntimeScalar
-            compileNode(indexExpr, -1, RuntimeContextType.SCALAR);
-            int indexReg = lastResultReg;
+        // Handle scalar element access: $array[0] or $array[0,2]
+        Node indexExpr = indexNode.elements.size() == 1 ? indexNode.elements.get(0) : indexNode.asListNode();
+        // Compile index in SCALAR context to ensure RuntimeScalar
+        compileNode(indexExpr, -1, RuntimeContextType.SCALAR);
+        int indexReg = lastResultReg;
 
-            // Emit the requested array-element access opcode.
-            int rd = allocateOutputRegister();
-            emit(opcode);
-            emitReg(rd);
-            emitReg(arrayReg);
-            emitReg(indexReg);
+        // Emit the requested array-element access opcode.
+        int rd = allocateOutputRegister();
+        emit(opcode);
+        emitReg(rd);
+        emitReg(arrayReg);
+        emitReg(indexReg);
 
-            emitVoidContextTiedFetch(rd);
-            lastResultReg = rd;
-        } else {
-            throwCompilerException("Multi-element array access not yet implemented");
-        }
+        emitVoidContextTiedFetch(rd);
+        lastResultReg = rd;
     }
 
     /**
@@ -3094,14 +3095,10 @@ public class BytecodeCompiler implements Visitor {
             return;
         }
 
-        // Handle single element access
-        if (indexNode.elements.size() == 1) {
-            Node indexExpr = indexNode.elements.get(0);
-            // Use the arrayDerefGet helper which handles both strict and non-strict modes
-            lastResultReg = emitArrayDerefGet(baseReg, indexExpr, node.getIndex());
-        } else {
-            throwCompilerException("Multi-element symbolic array access not yet implemented");
-        }
+        // Handle scalar element access
+        Node indexExpr = indexNode.elements.size() == 1 ? indexNode.elements.get(0) : indexNode.asListNode();
+        // Use the arrayDerefGet helper which handles both strict and non-strict modes
+        lastResultReg = emitArrayDerefGet(baseReg, indexExpr, node.getIndex());
     }
 
     /**
@@ -4295,15 +4292,11 @@ public class BytecodeCompiler implements Visitor {
             return;
         }
 
-        // Handle single element access
-        if (indexNode.elements.size() == 1) {
-            Node indexExpr = indexNode.elements.get(0);
-            // Use superoperator helper - handles both constant and variable indices
-            lastResultReg = emitArrayDerefGet(baseReg, indexExpr, node.getIndex());
-            emitVoidContextTiedFetch(lastResultReg);
-        } else {
-            throwCompilerException("Multi-element array access not yet implemented");
-        }
+        // Handle scalar element access
+        Node indexExpr = indexNode.elements.size() == 1 ? indexNode.elements.get(0) : indexNode.asListNode();
+        // Use superoperator helper - handles both constant and variable indices
+        lastResultReg = emitArrayDerefGet(baseReg, indexExpr, node.getIndex());
+        emitVoidContextTiedFetch(lastResultReg);
     }
 
     /**
@@ -6712,19 +6705,7 @@ public class BytecodeCompiler implements Visitor {
                 // copying it to a scalar loses an undefined lexical lvalue
                 // before `${$scalar_ref}` can autovivify it.
                 int rd = allocateOutputRegister();
-                if (isStrictRefsEnabled()) {
-                    // strict refs: scalarDeref() — throws for non-refs
-                    emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(blockResultReg);
-                } else {
-                    // no strict refs: scalarDerefNonStrict(pkg) — allows symrefs
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(blockResultReg);
-                    emit(pkgIdx);
-                }
+                emitScalarDereference(node, rd, blockResultReg);
                 lastResultReg = rd;
             } else if (node.operand instanceof OperatorNode || node.operand instanceof BinaryOperatorNode) {
                 // Expression dereference: $$x, $${expr}, or $array[0]->$*.
@@ -6735,17 +6716,7 @@ public class BytecodeCompiler implements Visitor {
                 // Dereference the result
                 // Use strict/non-strict variants to match JVM behavior and strict refs semantics.
                 int rd = allocateOutputRegister();
-                if (isStrictRefsEnabled()) {
-                    emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(refReg);
-                } else {
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(refReg);
-                    emit(pkgIdx);
-                }
+                emitScalarDereference(node, rd, refReg);
                 lastResultReg = rd;
             } else if (node.operand instanceof StringNode strNode) {
                 // Symbolic ref: ${'name'} — load global scalar by string name
@@ -6762,17 +6733,7 @@ public class BytecodeCompiler implements Visitor {
                 compileNode(node.operand, -1, RuntimeContextType.SCALAR);
                 int refReg = lastResultReg;
                 int rd = allocateOutputRegister();
-                if (isStrictRefsEnabled()) {
-                    emitWithToken(Opcodes.DEREF_SCALAR_STRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(refReg);
-                } else {
-                    int pkgIdx = addToStringPool(getCurrentPackage());
-                    emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
-                    emitReg(rd);
-                    emitReg(refReg);
-                    emit(pkgIdx);
-                }
+                emitScalarDereference(node, rd, refReg);
                 lastResultReg = rd;
             } else {
                 throwCompilerException("Unsupported $ operand: " + node.operand.getClass().getSimpleName());
@@ -7256,9 +7217,14 @@ public class BytecodeCompiler implements Visitor {
                 boolean hashDereferenceTarget = node.operand instanceof OperatorNode hashOp
                         && hashOp.operator.equals("%")
                         && !(hashOp.operand instanceof IdentifierNode);
+                boolean scalarDereferenceTarget = node.operand instanceof OperatorNode scalarOp
+                        && scalarOp.operator.equals("$")
+                        && !(scalarOp.operand instanceof IdentifierNode)
+                        && !(scalarOp.operand instanceof StringNode);
                 int refContext = node.operand instanceof BinaryOperatorNode binOp && binOp.operator.equals("=")
                         ? RuntimeContextType.SCALAR
-                        : hashDereferenceTarget ? RuntimeContextType.LVALUE_LIST : RuntimeContextType.LIST;
+                        : (hashDereferenceTarget || scalarDereferenceTarget)
+                                ? RuntimeContextType.LVALUE_LIST : RuntimeContextType.LIST;
                 int valueReg;
                 if (node.operand instanceof BinaryOperatorNode slice
                         && slice.operator.equals("{")
@@ -7291,7 +7257,8 @@ public class BytecodeCompiler implements Visitor {
                     if (!stringNode.forceUnicodeString && !byteString
                             && emitterContext != null
                             && emitterContext.symbolTable != null
-                            && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)) {
+                            && !emitterContext.symbolTable.isStrictOptionEnabled(Strict.HINT_UTF8)
+                            && (emitterContext.compilerOptions == null || !emitterContext.compilerOptions.isUnicodeSource)) {
                         byteString = stringNode.value.codePoints().allMatch(c -> c <= 0xFF);
                     }
                     int cacheIndex = byteString
@@ -7366,6 +7333,25 @@ public class BytecodeCompiler implements Visitor {
             } else {
                 throwCompilerException("Reference operator requires operand");
             }
+        }
+    }
+
+    private void emitScalarDereference(OperatorNode node, int rd, int refReg) {
+        if (isStrictRefsEnabled()) {
+            boolean lvalueContext = node.getBooleanAnnotation("callArgumentScalarDereference")
+                    || isLvalueSubroutineResultContext()
+                    || currentCallContext == RuntimeContextType.LVALUE
+                    || currentCallContext == RuntimeContextType.LVALUE_LIST;
+            emitWithToken(lvalueContext ? Opcodes.DEREF_SCALAR_STRICT : Opcodes.DEREF_SCALAR_STRICT_RVALUE,
+                    node.getIndex());
+            emitReg(rd);
+            emitReg(refReg);
+        } else {
+            int pkgIdx = addToStringPool(getCurrentPackage());
+            emitWithToken(Opcodes.DEREF_SCALAR_NONSTRICT, node.getIndex());
+            emitReg(rd);
+            emitReg(refReg);
+            emit(pkgIdx);
         }
     }
 
@@ -7583,6 +7569,11 @@ public class BytecodeCompiler implements Visitor {
                 // hash and later stores vivify it, instead of dying as an
                 // rvalue dereference does under strict refs.
                 hashDereference.setAnnotation("callArgumentHashDereference", true);
+            } else if (lvalueArgument instanceof OperatorNode scalarDereference
+                    && scalarDereference.operator.equals("$")
+                    && !(scalarDereference.operand instanceof IdentifierNode)
+                    && !(scalarDereference.operand instanceof StringNode)) {
+                scalarDereference.setAnnotation("callArgumentScalarDereference", true);
             }
             if (sliceArgument) {
                 BinaryOperatorNode slice = (BinaryOperatorNode) argument;
@@ -8323,6 +8314,29 @@ public class BytecodeCompiler implements Visitor {
         // causing incorrect behavior when the sub is called in VOID or SCALAR context.
         subCompiler.currentCallContext = RuntimeContextType.RUNTIME;
 
+        boolean canCompileToJvm = !RuntimeCode.FORCE_INTERPRETER
+                && this.emitterContext != null
+                && this.emitterContext.compilerOptions != null
+                && !this.emitterContext.compilerOptions.useInterpreter
+                && node.block instanceof BlockNode
+                && !node.useTryCatch
+                && !isSpecialBlockSub(node)
+                && !subCompiler.isInDeferBlock
+                && !subCompiler.isInMapGrepBlock
+                && !subCompiler.isSortComparator
+                && !subCompiler.isSmartmatchPredicate
+                && !node.getBooleanAnnotation("tryExpressionWrapper")
+                && !node.getBooleanAnnotation("quotedRegexCallback")
+                && !node.getBooleanAnnotation("regexCallbackPseudoBlock")
+                && !node.getBooleanAnnotation("futureAsyncAwaitSub");
+        ScopedSymbolTable jvmSymbolTable = canCompileToJvm ? subCompiler.symbolTable.snapShot() : null;
+        if (jvmSymbolTable != null) {
+            // BytecodeCompiler marks @_ as "reserved", but the JVM backend
+            // expects @_ to have decl "our" so EmitVariable skips
+            // RuntimeArray.materializeLexicalCell on deferred CallArguments.
+            jvmSymbolTable.addVariableWithIndex("@_", 1, "our");
+        }
+
         // Step 4: Compile the subroutine body
         // Sub-compiler will use parentRegistry to resolve captured variables
         InterpretedCode subCode = subCompiler.compile(node.block);
@@ -8413,6 +8427,110 @@ public class BytecodeCompiler implements Visitor {
 
         if (RuntimeCode.isDisassemble()) {
             System.out.println(Disassemble.disassemble(subCode));
+        }
+
+        if (canCompileToJvm && (subCode.gotoLabelPcs == null || subCode.gotoLabelPcs.isEmpty())) {
+            final ErrorMessageUtil evalErrorUtil = this.errorUtil;
+            final org.perlonjava.app.cli.CompilerOptions jvmCompilerOptions = this.emitterContext.compilerOptions.clone();
+            final Class<?>[] paramTypes = new Class<?>[closureVarNames.size()];
+            for (int i = 0; i < closureVarNames.size(); i++) {
+                char sigil = closureVarNames.get(i).charAt(0);
+                paramTypes[i] = switch (sigil) {
+                    case '$' -> RuntimeScalar.class;
+                    case '%' -> RuntimeHash.class;
+                    case '@' -> RuntimeArray.class;
+                    default -> throw new IllegalStateException("Unexpected sigil: " + sigil);
+                };
+            }
+            final CompiledCode[] compiledState = new CompiledCode[1];
+            final boolean[] fallbackToInterpreter = new boolean[1];
+            final BlockNode compilationBlock = (BlockNode) node.block;
+            final boolean isAnonSubForJvm = subCompiler.isAnonymousSubroutine;
+            java.util.function.Function<InterpretedCode, java.util.function.Supplier<Void>> factory =
+                    (InterpretedCode instance) -> () -> {
+                        try (org.perlonjava.app.scriptengine.PerlLanguageProvider.CompilationLockGuard ignored =
+                                     org.perlonjava.app.scriptengine.PerlLanguageProvider.acquireCompilationLock()) {
+                            if (instance.compilerSupplier == null) {
+                                return null;
+                            }
+                            if (compiledState[0] == null && !fallbackToInterpreter[0]) {
+                                if (subCode.attributes != null && subCode.attributes.contains("lvalue")) {
+                                    compilationBlock.setAnnotation("subroutineIsLvalue", true);
+                                }
+                                EmitterContext newCtx = new EmitterContext(
+                                        new JavaClassInfo(),
+                                        jvmSymbolTable,
+                                        null,
+                                        null,
+                                        RuntimeContextType.RUNTIME,
+                                        true,
+                                        evalErrorUtil,
+                                        jvmCompilerOptions,
+                                        new RuntimeArray()
+                                );
+                                newCtx.isAnonymousSubroutine = isAnonSubForJvm;
+                                newCtx.sourceLexicalSlotMap = new HashMap<>();
+                                RuntimeCode runtimeCode = EmitterMethodCreator.createRuntimeCode(
+                                        newCtx, compilationBlock, false);
+                                if (runtimeCode instanceof CompiledCode compiledCode) {
+                                    compiledState[0] = compiledCode;
+                                } else {
+                                    fallbackToInterpreter[0] = true;
+                                }
+                            }
+                            if (fallbackToInterpreter[0]) {
+                                instance.compilerSupplier = null;
+                                return null;
+                            }
+                            CompiledCode compiledCode = compiledState[0];
+                            try {
+                                java.lang.reflect.Constructor<?> constructor =
+                                        compiledCode.generatedClass.getConstructor(paramTypes);
+                                Object[] args = paramTypes.length == 0
+                                        ? new Object[0]
+                                        : (instance.capturedVars != null
+                                        ? Arrays.copyOf(instance.capturedVars, paramTypes.length, Object[].class)
+                                        : new Object[0]);
+                                Object codeObj = constructor.newInstance(args);
+                                instance.codeObject = codeObj;
+                                instance.subroutine = (PerlSubroutine) codeObj;
+                                java.lang.reflect.Field subField =
+                                        codeObj.getClass().getDeclaredField("__SUB__");
+                                subField.set(codeObj, instance.__SUB__);
+                                instance.signatureNamedParams = compiledCode.signatureNamedParams;
+                                instance.signatureRequiredNamedParams = compiledCode.signatureRequiredNamedParams;
+                                instance.signatureInvocants = compiledCode.signatureInvocants;
+                                instance.signaturePositionalRequired = compiledCode.signaturePositionalRequired;
+                                instance.signaturePositionalOptional = compiledCode.signaturePositionalOptional;
+                                instance.signatureNamedRequired = compiledCode.signatureNamedRequired;
+                                instance.signatureNamedOptional = compiledCode.signatureNamedOptional;
+                                instance.signatureParameterTypes = compiledCode.signatureParameterTypes;
+                                instance.signatureParameterTypeObjects = compiledCode.signatureParameterTypeObjects;
+                                instance.signatureParameterTypeObjectVariables = compiledCode.signatureParameterTypeObjectVariables;
+                                instance.signaturePositionalCount = compiledCode.signaturePositionalCount;
+                                instance.signatureSlurpySigil = compiledCode.signatureSlurpySigil;
+                                instance.signatureSlurpyName = compiledCode.signatureSlurpyName;
+                                instance.signatureSubName = compiledCode.signatureSubName;
+                                instance.signatureKeyword = compiledCode.signatureKeyword;
+                                instance.stableHashMutationMethodKeys = compiledCode.stableHashMutationMethodKeys;
+                                instance.setJvmClosureFrameRequired(compiledCode.requiresJvmClosureFrame());
+                                instance.setPristineArgsSnapshotRequired(compiledCode.requiresPristineArgsSnapshot());
+                                instance.cvStartFile = compiledCode.cvStartFile;
+                                instance.cvStartLine = compiledCode.cvStartLine;
+                                compiledCode.transferPadConstantTreeTo(instance);
+                            } catch (Throwable t) {
+                                fallbackToInterpreter[0] = true;
+                                instance.codeObject = null;
+                                instance.subroutine = null;
+                            }
+                            instance.compilerSupplier = null;
+                            return null;
+                        }
+                    };
+            subCode.jvmCompilerFactory = factory;
+            if (closureVarIndices.isEmpty()) {
+                subCode.compilerSupplier = factory.apply(subCode);
+            }
         }
 
         // Step 5: Create closure or simple code ref

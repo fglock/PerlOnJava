@@ -892,6 +892,8 @@ public class MortalList {
             RuntimeCode executionCode, int executionDepth,
             RuntimeCode callerCode, int callerDepth) {
         if (state == null || executionDepth <= 0) return;
+        // Nearly every return has nothing queued; skip the key and lookup.
+        if (state.pendingTransientListAssignmentRhsByFrame.isEmpty()) return;
         LifecycleRuntimeState.TransientListAssignmentFrame source =
                 new LifecycleRuntimeState.TransientListAssignmentFrame(
                         executionCode, executionDepth);

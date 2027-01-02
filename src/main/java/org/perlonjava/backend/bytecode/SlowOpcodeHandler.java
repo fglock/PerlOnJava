@@ -523,6 +523,18 @@ public class SlowOpcodeHandler {
         return pc;
     }
 
+    public static int executeDerefScalarStrictRvalue(
+            int[] bytecode,
+            int pc,
+            RuntimeBase[] registers) {
+
+        int rd = bytecode[pc++];
+        int rs = bytecode[pc++];
+        registers[rd] = guardReadOnlyScalarDeref(
+                registers[rs].scalar().scalarDerefRvalue());
+        return pc;
+    }
+
     public static int executeDerefScalarStrictTemp(
             int[] bytecode,
             int pc,

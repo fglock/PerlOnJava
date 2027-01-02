@@ -468,6 +468,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return ioOwnerSlot != null;
     }
 
+    /** True when this scalar is a declared lexical variable cell. */
+    private boolean lexicalVariableCell;
+
+    /** True when this scalar was detached from a hash/array container (delete/pop/shift). */
+    private boolean detachedContainerScalar;
+
     /** Active call-frame provenance for copies extracted from aliased arguments. */
     private Object copiedFromArgumentFrame;
 
@@ -933,6 +939,10 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             synchronized (this) {
                 // A concurrent store may already have installed a newer owner.
                 if (containerOwner == null) containerOwner = replacement;
+                if (containerOwner == null
+                        && (expectedOwner instanceof RuntimeHash || expectedOwner instanceof RuntimeArray)) {
+                    detachedContainerScalar = true;
+                }
             }
         }
         syncUntrackedContainerOwnerIndex();
@@ -1822,7 +1832,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
      */
     public synchronized ArgumentAliasOwner retainArgumentAliasOwner() {
         PerlOwnerSlot ownerSlot = new PerlOwnerSlot(PerlOwnerSlot.Kind.ARGUMENT_ALIAS);
-        if (argumentAliasOwnerSlots == null) argumentAliasOwnerSlots = new ArrayList<>();
+        // Most cells are aliased by one call frame at a time.
+        if (argumentAliasOwnerSlots == null) argumentAliasOwnerSlots = new ArrayList<>(2);
         argumentAliasOwnerSlots.add(ownerSlot);
         try {
             refreshArgumentAliasOwnerSlots();
@@ -2296,7 +2307,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
         source.releasePostfixReferenceTransferOwner(
                 "RuntimeScalar.copyToMortalReturnSlot postfix temporary transfer");
-        if (source.type == GLOBREFERENCE
+        if (isIoGlobCarrier(source)
                 && source.value instanceof RuntimeGlob glob
                 && isNonSocketFileIo(glob)) {
             transferIoOwnerToReturnedCopy(source, copy);
@@ -2730,9 +2741,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         if (retainForwardReference) {
             scalar.retainMaterializedForwardReference = false;
             scalar.materializedBeforeLexicalDeclaration = false;
+            scalar.lexicalVariableCell = true;
             return scalar;
         }
-        return new RuntimeScalar();
+        RuntimeScalar cell = new RuntimeScalar();
+        cell.lexicalVariableCell = true;
+        return cell;
     }
 
     /** Consume the one declaration-retention permit created by forward refgen. */
@@ -2818,6 +2832,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     /** Attach the source-level lexical name used by handle diagnostics. */
     public RuntimeScalar setLexicalDisplayName(String name) {
         this.lexicalDisplayName = name;
+        this.lexicalVariableCell = true;
         return this;
     }
 
@@ -2880,11 +2895,18 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // cell before moving its socket ownership token into the copy.
         RuntimeScalar ownerCell = scalar instanceof RuntimeBaseProxy proxy
                 && proxy.lvalue != null ? proxy.lvalue : scalar;
-        if (scalar.hasIoOwner() && scalar.containerOwner == null
+        if (scalar.hasIoOwner()
+                && (scalar.containerOwner == null
+                    || scalar.containerOwner instanceof RuntimeList
+                    || (scalar.containerOwner instanceof RuntimeArray arr && arr.transientListAssignmentRhs))
                 && !scalar.isPackageGlobalRoot
+                && !scalar.lexicalVariableCell
                 && !MyVarCleanupStack.isRegistered(scalar)
-                && ownerCell.containerOwner == null
+                && (ownerCell.containerOwner == null
+                    || ownerCell.containerOwner instanceof RuntimeList
+                    || (ownerCell.containerOwner instanceof RuntimeArray arr2 && arr2.transientListAssignmentRhs))
                 && !ownerCell.isPackageGlobalRoot
+                && !ownerCell.lexicalVariableCell
                 && !MyVarCleanupStack.isRegistered(ownerCell)) {
             transferIoOwner(scalar, this);
         }
@@ -4311,6 +4333,25 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
     }
 
+    private static boolean isAnyActiveArgumentAlias(RuntimeScalar scalar) {
+        if (scalar == null || PerlRuntime.currentOrNull() == null) return false;
+        if (RuntimeCode.isCurrentArgumentAlias(scalar)) return true;
+        ExecutionRuntimeState executionState = PerlRuntime.current().executionState();
+        for (java.util.List<RuntimeScalar> frame : executionState.pristineArgsStack) {
+            for (RuntimeScalar arg : frame) {
+                if (arg == scalar) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isIoGlobCarrier(RuntimeScalar scalar) {
+        return scalar != null
+                && (scalar.type == GLOBREFERENCE
+                    || (scalar.type == GLOB && !(scalar instanceof RuntimeGlob)))
+                && scalar.value instanceof RuntimeGlob;
+    }
+
     static void transferIoOwner(RuntimeScalar source, RuntimeScalar destination) {
         if (source == null || destination == null || source == destination) return;
         if (source.ioOwnerSlot == null) return;
@@ -4319,8 +4360,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 || ownerSlot == null || !ownerSlot.isActive()
                 || ownerSlot.kind() != PerlOwnerSlot.Kind.IO_RESOURCE_HOLDER
                 || !(ownerSlot.referent() instanceof RuntimeGlob glob)
-                || source.type != GLOBREFERENCE || source.value != glob
-                || destination.type != GLOBREFERENCE || destination.value != glob) {
+                || !isIoGlobCarrier(source) || source.value != glob
+                || !isIoGlobCarrier(destination) || destination.value != glob) {
             throw new IllegalStateException("invalid anonymous IO owner transfer");
         }
         synchronized (glob) {
@@ -4341,12 +4382,12 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             if (scalar.ioOwnerSlot == null
                     || !scalar.ioOwnerSlot.isActive()
                     || !(scalar.ioOwnerSlot.referent() instanceof RuntimeGlob ownedGlob)
-                    || scalar.type != GLOBREFERENCE || scalar.value != ownedGlob) {
+                    || !isIoGlobCarrier(scalar) || scalar.value != ownedGlob) {
                 throw new IllegalStateException("durable scalar has a stale anonymous IO owner");
             }
             return;
         }
-        if (scalar.type != GLOBREFERENCE
+        if (!isIoGlobCarrier(scalar)
                 || !(scalar.value instanceof RuntimeGlob glob)
                 || glob.isPerlDestroyed()
                 || !isUnstashedIoGlob(glob)
@@ -4359,7 +4400,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     /** Retain a non-socket anonymous IO handle copied into a hash element slot. */
     public static void retainUnstashedFileIoForHashSlot(RuntimeScalar scalar) {
-        if (scalar == null || scalar.type != GLOBREFERENCE
+        if (!isIoGlobCarrier(scalar)
                 || !(scalar.value instanceof RuntimeGlob glob)
                 || !isUnstashedIoGlob(glob) || !hasLiveIo(glob)) {
             return;
@@ -4373,7 +4414,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     /** Copy a returned anonymous-IO alias without stealing its source holder token. */
     static RuntimeScalar copyReturnedIoAlias(RuntimeScalar source) {
-        if (source == null || source.type != GLOBREFERENCE
+        if (!isIoGlobCarrier(source)
                 || !(source.value instanceof RuntimeGlob glob)
                 || !isUnstashedIoGlob(glob) || !hasLiveIo(glob)) {
             return null;
@@ -4606,7 +4647,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // $h{k} = $str must reset pos on that slot (Data::SExpression set_input / lexer \G).
         // Invalidate only after the new value is stored so the pos cache records the correct
         // string hash, and refresh in place so existing PosLvalueScalar handles stay valid.
-        if (value != null && this.type < TIED_SCALAR & value.type < TIED_SCALAR) {
+        if (value != null && this.type < TIED_SCALAR && value.type < TIED_SCALAR
+                && !isIoGlobCarrier(this) && !isIoGlobCarrier(value)) {
             if (this != value) {
                 prepareDetachedGlobValueOwner(value.type, value.value);
                 this.type = value.type;
@@ -4781,7 +4823,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // Reference types (or overwriting a reference) need refCount + IO tracking.
         // All reference types have REFERENCE_BIT (0x8000) set, so a single
         // bitwise OR + AND check covers both old and new values.
-        if (((this.type | value.type) & REFERENCE_BIT) != 0) {
+        if (((this.type | value.type) & REFERENCE_BIT) != 0
+                || isIoGlobCarrier(this) || isIoGlobCarrier(value)) {
             // Keep caller temporaries below this operation's boundary while
             // the new slot is installed and its old edge is released. The
             // transition flushes only work added above this mark; flushing
@@ -4854,7 +4897,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && this.captureRefCountOwned() == 0
                 && !WeakRefRegistry.isweak(this)
                 && !droppingAggregateWithWeakRefs
-                && this.type != GLOBREFERENCE && value.type != GLOBREFERENCE) {
+                && !isIoGlobCarrier(this) && value.type != GLOBREFERENCE && !isIoGlobCarrier(value)) {
             // Both old and new are non-GLOB references. Check if referents are untracked.
             boolean oldUntracked = (this.type & REFERENCE_BIT) == 0
                     || this.value == null
@@ -4941,13 +4984,18 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         // temporary and does not receive normal lexical scope cleanup.
         // Only glob references carry an IO owner, so the destination and source
         // classification below is irrelevant for every other value.
-        boolean globValue = value.type == GLOBREFERENCE;
+        boolean transientListSlot = (containerOwner instanceof RuntimeList)
+                || (containerOwner instanceof RuntimeArray arr && arr.transientListAssignmentRhs);
+        boolean globValue = !(this instanceof RuntimeGlob)
+                && (value.type == GLOBREFERENCE || value.type == GLOB)
+                && value.value instanceof RuntimeGlob;
         boolean durableIoDestination = globValue && (hasIoOwner()
-                || containerOwner != null
+                || (containerOwner != null && !transientListSlot)
                 || isPackageGlobalRoot
+                || lexicalVariableCell
                 || MyVarCleanupStack.isRegistered(this));
         boolean assignedFromArgumentAlias = globValue
-                && (RuntimeCode.isCurrentArgumentAlias(value)
+                && (isAnyActiveArgumentAlias(value)
                 || (!value.hasIoOwner()
                     && RuntimeCode.isArgumentFrameActive(value.copiedFromArgumentFrame)));
         boolean assignedFromAcceptedSocketArgument = assignedFromArgumentAlias
@@ -4959,25 +5007,29 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 && this != value
                 && !assignedFromArgumentAlias
                 && value.hasIoOwner()
-                && value.type == GLOBREFERENCE
+                && isIoGlobCarrier(value)
                 && value.value instanceof RuntimeGlob transferGlob
                 && isUnstashedIoGlob(transferGlob)
                 && (value.isDetachedFromContainerOwner()
                     || value.containerOwner instanceof RuntimeList
                     || (value.containerOwner instanceof RuntimeArray array
                         && array.transientListAssignmentRhs)
-                    || value.containerOwner == RuntimeCode.getCurrentArgs());
+                    || value.containerOwner == RuntimeCode.getCurrentArgs()
+                    || (value.containerOwner == null
+                        && !value.isPackageGlobalRoot
+                        && !value.hasClosureCaptureOwner()
+                        && !MyVarCleanupStack.isRegistered(value)));
 
         // Acquire a replacement owner before releasing this scalar's previous
         // holder. A detached value can transfer its existing identity instead
         // of creating a second owner.
         PerlOwnerSlot replacementIoOwnerSlot = null;
-        if (value.type == GLOBREFERENCE && value.value instanceof RuntimeGlob newGlob
+        if (globValue && value.value instanceof RuntimeGlob newGlob
                 && isUnstashedIoGlob(newGlob)
                 && hasLiveIo(newGlob)
                 && durableIoDestination
                 && (!assignedFromArgumentAlias || assignedFromAcceptedSocketArgument
-                    || isNonSocketFileIo(newGlob))
+                    || (isNonSocketFileIo(newGlob) && newGlob.ioHolderCount() > 0))
                 && !transferDetachedIoOwner
                 && !preserveCurrentIoOwner) {
             replacementIoOwnerSlot = acquireIoOwnerSlot(newGlob);
@@ -5488,6 +5540,27 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 || untrackedReferenceOwnerSlot != null
                 || scalarReferenceContentsOwner != null
                 || ioOwnerSlot != null;
+    }
+
+    /**
+     * Store an integer into a plain integer scalar when {@link #set(int)}
+     * would only replace the value: no tie, owner slot, watcher, magic,
+     * taint, literal text or other thread can observe the store. Returns
+     * false, without storing, when the general path is required.
+     */
+    boolean setUnobservedInteger(int newValue) {
+        if (type != INTEGER || getClass() != RuntimeScalar.class
+                || extendedState != null || threadShared
+                || argumentAliasOwnerSlots != null || suspendedFrameOwnerSlots != null
+                || refCountOwned || countedOwnerSlot != null
+                || untrackedReferenceOwnerSlot != null || scalarReferenceContentsOwner != null
+                || ioOwnerSlot != null || tainted || numericLiteralText != null
+                || numericContextSeen || integerContextSeen || vstringLiteralText != null
+                || firstClassRegexScalar || formatPictureTainted) {
+            return false;
+        }
+        this.value = newValue;
+        return true;
     }
 
     public RuntimeScalar set(int value) {
@@ -6686,6 +6759,15 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     // Method to implement `$$v`
     public RuntimeScalar scalarDeref() {
+        return scalarDeref(true);
+    }
+
+    // Method to implement `$$v` in rvalue context under `use strict 'refs'`
+    public RuntimeScalar scalarDerefRvalue() {
+        return scalarDeref(false);
+    }
+
+    private RuntimeScalar scalarDeref(boolean autovivify) {
         // Check if object is eligible for overloading
         int blessId = blessedId(this);
         if (blessId < 0) {
@@ -6696,25 +6778,17 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 RuntimeScalar result = ctx.tryUnaryDerefOverload("(${}", this);
                 // If the subroutine returns the object itself then it will not be called again
                 if (overloadReturnedDifferentObject(result)) {
-                    return result.scalarDeref();
+                    return result.scalarDeref(autovivify);
                 }
             }
         }
 
         return switch (type) {
             case UNDEF -> {
-                // Autovivify: create a new scalar reference for undefined values
-                RuntimeScalar newScalar = new RuntimeScalar();
-                this.value = newScalar;
-                this.type = RuntimeScalarType.REFERENCE;
-                refreshArgumentAliasOwnerSlots();
-                this.numericLiteralText = null;
-                this.numericContextSeen = false;
-                this.integerContextSeen = false;
-                this.vstringLiteralText = null;
-                this.firstClassRegexScalar = false;
-                this.formatPictureTainted = false;
-                yield newScalar;
+                if (!autovivify) {
+                    throw new PerlCompilerException("Can't use an undefined value as a SCALAR reference");
+                }
+                yield vivifyScalarDeref();
             }
             case REFERENCE -> {
                 yield (RuntimeScalar) value;
@@ -6730,8 +6804,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             }
             case STRING, BYTE_STRING ->
                     throw new PerlCompilerException("Can't use string (\"" + this + "\") as a SCALAR ref while \"strict refs\" in use");
-            case TIED_SCALAR -> tiedFetch().scalarDeref();
-            case READONLY_SCALAR -> ((RuntimeScalar) this.value).scalarDeref();
+            case TIED_SCALAR -> tiedFetch().scalarDeref(autovivify);
+            case READONLY_SCALAR -> ((RuntimeScalar) this.value).scalarDeref(autovivify);
             case GLOBREFERENCE -> {
                 // Dereferencing a glob reference (e.g., $${\*Foo::bar}) returns the glob itself
                 // This is Perl semantics: $$glob_ref returns the glob, not the scalar slot
@@ -6749,6 +6823,29 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             }
             default -> throw new PerlCompilerException("Not a SCALAR reference");
         };
+    }
+
+    RuntimeScalar vivifyScalarDeref() {
+        if (this instanceof RuntimeScalarReadOnly) {
+            throw new PerlCompilerException("Modification of a read-only value attempted");
+        }
+        if (type == REFERENCE) {
+            return (RuntimeScalar) value;
+        }
+        if (type != UNDEF) {
+            return scalarDeref();
+        }
+        RuntimeScalar newScalar = new RuntimeScalar();
+        this.value = newScalar;
+        this.type = RuntimeScalarType.REFERENCE;
+        refreshArgumentAliasOwnerSlots();
+        this.numericLiteralText = null;
+        this.numericContextSeen = false;
+        this.integerContextSeen = false;
+        this.vstringLiteralText = null;
+        this.firstClassRegexScalar = false;
+        this.formatPictureTainted = false;
+        return newScalar;
     }
 
     /**
@@ -6835,6 +6932,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         }
 
         return switch (type) {
+            case UNDEF -> new RuntimeBaseProxy.AutovivificationScalar(this);
             case REFERENCE -> {
                 yield (RuntimeScalar) value;
             }
@@ -7139,9 +7237,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                             yield actual;
                         }
                     }
-                    RuntimeGlob tmp = new RuntimeGlob("__ANON__::__ANONIO__");
-                    tmp.setIO(io);
-                    yield tmp;
+                    yield wrapIoAsAnonGlob(io, this.blessId);
                 }
                 yield (RuntimeGlob) value;
             }
@@ -7160,9 +7256,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                             yield actual;
                         }
                     }
-                    RuntimeGlob tmp = new RuntimeGlob("__ANON__::__ANONIO__");
-                    tmp.setIO(io);
-                    yield tmp;
+                    yield wrapIoAsAnonGlob(io, this.blessId);
                 }
                 // When glob-dereferencing a stash entry, return a plain RuntimeGlob.
                 // This prevents *{$stash->{name}} = \$scalar from creating PCS constant subs.
@@ -7214,9 +7308,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     if (owner != null) {
                         yield owner;
                     }
-                    RuntimeGlob tmp = new RuntimeGlob("__ANON__::__ANONIO__");
-                    tmp.setIO(io);
-                    yield tmp;
+                    yield wrapIoAsAnonGlob(io, this.blessId);
                 }
                 yield (RuntimeGlob) value;
             }
@@ -7229,9 +7321,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     if (owner != null) {
                         yield owner;
                     }
-                    RuntimeGlob tmp = new RuntimeGlob("__ANON__::__ANONIO__");
-                    tmp.setIO(io);
-                    yield tmp;
+                    yield wrapIoAsAnonGlob(io, this.blessId);
                 }
                 // When glob-dereferencing a stash entry, return a plain RuntimeGlob.
                 // This prevents *{$stash->{name}} = \$scalar from creating PCS constant subs.
@@ -7661,7 +7751,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                 // that durable owner leaves; clearing on the borrow breaks
                 // getline/input_line_number calls inside wrapper subroutines.
                 boolean borrowedLiveIo = isUnstashedIoGlob(glob)
-                        && !scalar.hasIoOwner() && glob.ioHolderCount() > 0;
+                        && (scalar.hasIoOwner() ? glob.ioHolderCount() > 1 : glob.ioHolderCount() > 0);
                 if (!borrowedLiveIo) {
                     RuntimeIO.setLastAccessedHandle(null);
                     RuntimeIO.setLastReadlineHandleName(null);
@@ -7827,7 +7917,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             if (ownerRelease.remainingHolders() <= 0 && isUnstashedIoGlob(glob)) {
                 RuntimeScalar ioSlot = glob.getIO();
                 if (ioSlot != null && ioSlot.value instanceof RuntimeIO io
-                        && !(io.ioHandle instanceof ClosedIOHandle)) {
+                        && !(io.ioHandle instanceof ClosedIOHandle)
+                        && !isStandardProcessIO(io)) {
                     // Closing is required for stream sockets: merely dropping
                     // the synthetic fileno does not send EOF to the peer.
                     // Anonymous handles without DESTROY also need a real close
@@ -7856,7 +7947,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     /** Release an IO owner only when its live handle is a stream/datagram socket. */
     public static void releaseSocketIoOwner(RuntimeScalar scalar) {
-        if (scalar == null || !scalar.hasIoOwner() || scalar.type != GLOBREFERENCE
+        if (!isIoGlobCarrier(scalar) || !scalar.hasIoOwner()
                 || !(scalar.value instanceof RuntimeGlob glob)
                 || !isUnstashedIoGlob(glob)) {
             return;
@@ -7876,14 +7967,15 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     public static void releaseOrTransferSocketIoOwnerOnReturn(
             RuntimeScalar owner, RuntimeBase returned) {
         if (owner == null || owner.hasClosureCaptureOwner()
-                || !owner.hasIoOwner() || owner.type != GLOBREFERENCE
+                || !owner.hasIoOwner() || !isIoGlobCarrier(owner)
                 || !(owner.value instanceof RuntimeGlob glob)
                 || !isUnstashedIoGlob(glob)) {
             return;
         }
+        if (RuntimeCode.isCurrentArgumentAlias(owner)) return;
         RuntimeScalar ioSlot = glob.getIO();
         if (ioSlot == null || !(ioSlot.value instanceof RuntimeIO io)
-                || !isStreamSocketIOHandle(io.ioHandle)) {
+                || (isSocketIOHandle(io.ioHandle) && !isStreamSocketIOHandle(io.ioHandle))) {
             return;
         }
 
@@ -7913,7 +8005,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     public static void releaseIoOwnerPreservingReturned(
             RuntimeScalar owner, RuntimeBase returned) {
         if (owner == null || !owner.hasIoOwner()
-                || owner.type != GLOBREFERENCE
+                || !isIoGlobCarrier(owner)
                 || !(owner.value instanceof RuntimeGlob glob)
                 || !isUnstashedIoGlob(glob)) {
             return;
@@ -7943,8 +8035,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     public static void transferIoOwnerToReturnedCopy(
             RuntimeScalar source, RuntimeScalar returnedCopy) {
         if (source == null || returnedCopy == null || !source.hasIoOwner()
-                || source.type != GLOBREFERENCE
-                || returnedCopy.type != GLOBREFERENCE
+                || !isIoGlobCarrier(source)
+                || !isIoGlobCarrier(returnedCopy)
                 || source.value != returnedCopy.value
                 || !(source.value instanceof RuntimeGlob glob)
                 || !isUnstashedIoGlob(glob)) {
@@ -7965,7 +8057,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     private static void collectReturnedIoAliases(
             RuntimeBase value, RuntimeGlob glob, java.util.List<RuntimeScalar> aliases) {
         if (value instanceof RuntimeScalar scalar) {
-            if (scalar.type == GLOBREFERENCE && scalar.value == glob) aliases.add(scalar);
+            if (isIoGlobCarrier(scalar) && scalar.value == glob) aliases.add(scalar);
         } else if (value instanceof RuntimeList list) {
             for (RuntimeBase element : list.elements) {
                 collectReturnedIoAliases(element, glob, aliases);
@@ -7979,7 +8071,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
 
     private static RuntimeScalar returnedSocketScalar(RuntimeBase returned, RuntimeGlob glob) {
         if (returned instanceof RuntimeScalar scalar) {
-            return scalar.type == GLOBREFERENCE && scalar.value == glob ? scalar : null;
+            return isIoGlobCarrier(scalar) && scalar.value == glob ? scalar : null;
         }
         if (returned instanceof RuntimeList list) {
             for (RuntimeBase element : list.elements) {
@@ -8015,7 +8107,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
     }
 
     private static boolean isAcceptedSocket(RuntimeScalar scalar) {
-        if (scalar == null || scalar.type != GLOBREFERENCE
+        if (!isIoGlobCarrier(scalar)
                 || !(scalar.value instanceof RuntimeGlob glob)
                 || !glob.acceptedSocket) {
             return false;
@@ -8023,20 +8115,49 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return hasLiveIo(glob) && isSocketIOHandle(((RuntimeIO) glob.getIO().value).ioHandle);
     }
 
+    private static RuntimeGlob wrapIoAsAnonGlob(RuntimeIO io, int blessId) {
+        RuntimeGlob tmp = new RuntimeGlob("__ANON__::__ANONIO__");
+        RuntimeScalar ioCell = new RuntimeScalar();
+        ioCell.type = RuntimeScalarType.GLOB;
+        ioCell.value = io;
+        ioCell.blessId = blessId != 0 ? blessId : io.blessId;
+        tmp.replaceIOScalar(ioCell);
+        return tmp;
+    }
+
     private static boolean isUnstashedIoGlob(RuntimeGlob glob) {
         // Symbol::gensym deliberately keeps a hidden lookup entry while
         // scalar IO holders are live. That entry is a lifetime index, not a
         // Perl stash owner; the final holder must still close the resource and
         // retire the hidden entry.
+        if ("__ANON__::__ANONIO__".equals(glob.globName)) {
+            return false;
+        }
+        if (!glob.symbolGensym) {
+            RuntimeScalar ioSlot = glob.getIO();
+            if (ioSlot != null && ioSlot.value instanceof RuntimeIO io
+                    && io.globName != null
+                    && GlobalVariable.existsGlobalIO(io.globName)) {
+                return false;
+            }
+        }
         return glob.symbolGensym
                 || glob.globName == null
                 || !GlobalVariable.existsGlobalIO(glob.globName);
     }
 
+    private static boolean isStandardProcessIO(RuntimeIO io) {
+        return io.isStandardHandle()
+                || io == RuntimeIO.getStdin()
+                || io == RuntimeIO.getStdout()
+                || io == RuntimeIO.getStderr();
+    }
+
     private static boolean hasLiveIo(RuntimeGlob glob) {
         RuntimeScalar ioSlot = glob == null ? null : glob.getIO();
         return ioSlot != null && ioSlot.value instanceof RuntimeIO io
-                && !(io.ioHandle instanceof ClosedIOHandle);
+                && !(io.ioHandle instanceof ClosedIOHandle)
+                && !isStandardProcessIO(io);
     }
 
     public RuntimeScalar defined() {
@@ -9213,7 +9334,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
      * by a holder count greater than the lexical owner's single holder.</p>
      */
     public static void clearStaleDiagnosticContextForUnaliasedIO(RuntimeScalar scalar) {
-        if (scalar == null || !scalar.hasIoOwner() || scalar.type != GLOBREFERENCE
+        if (scalar == null || !scalar.hasIoOwner() || !isIoGlobCarrier(scalar)
                 || !(scalar.value instanceof RuntimeGlob glob)
                 || !isUnstashedIoGlob(glob) || glob.ioHolderCount() > 1) {
             return;

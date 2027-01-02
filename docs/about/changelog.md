@@ -6,6 +6,44 @@ priorities and future plans.
 
 ## Work in progress
 
+- Strip macOS CoreFoundation-injected `__CF_USER_TEXT_ENCODING` in nested `$^X`
+  launches and preserve class-method dispatch for loaded package strings under
+  `autobox` (#2614, #1264).
+- Keep lexical filehandles alive across inner-block assignments, `*$fh` glob
+  dereference copies, and bytecode-interpreter `open($dup, '<&', $fh)`, and
+  retain stash-element referent ownership and `ref()` for scalar-reference
+  stash entries (#2624, #2635, #2677, #2632).
+- Include `in gmtime`/`in localtime` operation context in numeric warnings,
+  prevent pooled eval parse symbol table corruption on nested `eval "use ..."`,
+  localize `$/` before direct readline RHS in `local $/ = <$fh>`, evaluate
+  multi-expression scalar array subscripts in scalar context, lazily compile
+  string-eval anonymous closures to JVM classes, and avoid rvalue scalar-deref
+  autovivification and `undef` symref lookup (#2602, #2605, #2615, #2643,
+  #2591, #2650).
+- Materialize regex capture proxies in `LIST`, `RUNTIME`, and bare-block
+  `resultRegister` contexts on JVM, avoid re-declaring lexical/our/state
+  variables in `for (my $v = expr)` on JVM, and report statement start lines
+  for `warn`/`die` in multi-line statements in the bytecode interpreter
+  (#2659, #2672, #2680).
+- Preserve `eval`-compiled anonymous subroutine package in `caller()` during
+  nested `eval`/`require`, honor explicit `package main;` inside `eval`
+  `require`, and allow returning `pos()` from `:lvalue` subroutines (#2611,
+  #2620, #2662, #2663).
+- Fix `->method(...)` and `->$var(...)` argument parsing leaking
+  `parsingForLoopVariable` state, and ignore prototype characters after slurpy
+  `@` or `%` slots (#2660, #2661, #2681).
+- Support `stat()` and file test operators (`-e`, `-r`, `-w`, `-x`, `-s`, `-z`,
+  etc.) on `StandardIO` handles (`STDIN`, `STDOUT`, `STDERR`, and duplicates)
+  (#2671).
+- Bundle core `sigtrap` pragma and `meta_notation.pm`, implement
+  `Unicode::UCD::charinfo`, support blessed coderefs in
+  `Class::MOP::get_code_info` and `B::CV::_introspect`, add `flock` and
+  public methods to bundled `Tie::File`, and return nested stash hash refs
+  from `Package::Stash::XS::get_all_symbols('HASH')` (#2664, #2673, #2674,
+  #2678, #2679).
+- Emit standard `No tests defined for $(NAME) extension.` message from
+  `ExtUtils::MakeMaker` when a distribution has no `t/` directory or
+  `test.pl` (#2658).
 - Fix JVM/bytecode backend handling of scalar-context comma void elements,
   bare-block subroutine return context, `eval`/subroutine loop-control target
   boundaries, `BEGIN` lexical isolation in anonymous subs, `delete`/`exists` on
@@ -46,6 +84,8 @@ priorities and future plans.
   `ExtUtils::MakeMaker` (#2633, #2612, #2598, #2629).
 - Classify `ExtUtils::Constant` and in-memory/unparsed `XS unsupported`
   failures in `dev/tools/cpan_random_tester.pl` (#2630, #2599).
+- Further reduce cached method-call overhead: reuse argument staging frames, skip regex state snapshots for subroutines that only read, increment and add elements, and skip the return copy for fresh arithmetic results (method-call benchmark about 1.8x `master`).
+- Fix a JVM-backend bug where a recycled scalar result list could skip the return copy, so a reference to a returned package variable could modify it.
 - Reduce cached method-call overhead: skip a redundant invocant alias owner, avoid per-call allocations in argument staging, and keep the warning-scope lookup cached across implicit-topic loops.
 - Scope mortal flush suppression to the active mark depth so nested subroutine and method calls inside `map` blocks, list assignments, array literals, and scalar overwrites drain their own deferred releases without retaining unbounded memory.
 - Isolate subroutine argument-staging protected ranges from outer block control-flow dispatchers so nested call arguments followed by comparisons compile on the JVM without `VerifyError` interpreter fallback.

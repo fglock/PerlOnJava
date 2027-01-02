@@ -11,7 +11,11 @@ import org.perlonjava.frontend.analysis.RegexUsageDetector;
 import org.perlonjava.frontend.analysis.DoBlockResultAnalysis;
 import org.perlonjava.frontend.analysis.LocalScopeOrder;
 import org.perlonjava.frontend.astnode.*;
+import org.perlonjava.runtime.runtimetypes.RuntimeBase;
 import org.perlonjava.runtime.runtimetypes.RuntimeContextType;
+import org.perlonjava.runtime.runtimetypes.RuntimeList;
+import org.perlonjava.runtime.runtimetypes.RuntimeScalar;
+import org.perlonjava.runtime.runtimetypes.ScalarSpecialVariable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -20,6 +24,41 @@ import java.util.Map;
 import java.util.Set;
 
 public class EmitBlock {
+
+    /**
+     * Materialize regex special-variable proxies ($1, $&, etc.) inside a RuntimeBase
+     * block result before RegexState.restore() overwrites the active match state.
+     */
+    public static RuntimeBase materializeBlockResultBase(RuntimeBase result) {
+        if (result instanceof ScalarSpecialVariable ssv) {
+            return new RuntimeScalar(ssv.getValueAsScalar());
+        }
+        if (result instanceof RuntimeList list) {
+            boolean changed = false;
+            List<RuntimeBase> elements = list.elements;
+            for (int i = 0; i < elements.size(); i++) {
+                RuntimeBase elem = elements.get(i);
+                RuntimeBase materialized = materializeBlockResultBase(elem);
+                if (materialized != elem) {
+                    if (!changed) {
+                        RuntimeList copy = new RuntimeList();
+                        for (int j = 0; j < i; j++) {
+                            copy.elements.add(elements.get(j));
+                        }
+                        copy.elements.add(materialized);
+                        list = copy;
+                        changed = true;
+                    } else {
+                        list.elements.add(materialized);
+                    }
+                } else if (changed) {
+                    list.elements.add(elem);
+                }
+            }
+            return list;
+        }
+        return result;
+    }
 
     private static void collectStateDeclSigilNodes(Node node, Set<OperatorNode> out) {
         if (node == null) {
@@ -927,13 +966,32 @@ public class EmitBlock {
         // Materialize any special variable proxies (e.g., $1, $&) in the block result
         // BEFORE restoring regex state, so the values reflect the block's regex matches
         // rather than the restored caller state.
-        // Only in SCALAR context where we know the stack has a RuntimeScalar.
-        if (regexStateLocal >= 0 && emitterVisitor.ctx.contextType == RuntimeContextType.SCALAR) {
-            mv.visitMethodInsn(Opcodes.INVOKESTATIC,
-                    "org/perlonjava/runtime/runtimetypes/RuntimeCode",
-                    "materializeBlockResult",
-                    "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
-                    false);
+        Object blockResultRegObj = node.getAnnotation("resultRegister");
+        boolean hasBlockResultRegister = blockResultRegObj instanceof Integer && (Integer) blockResultRegObj >= 0;
+        if (regexStateLocal >= 0) {
+            if (emitterVisitor.ctx.contextType == RuntimeContextType.SCALAR) {
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/runtime/runtimetypes/RuntimeCode",
+                        "materializeBlockResult",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
+                        false);
+            } else if (emitterVisitor.ctx.contextType == RuntimeContextType.LIST
+                    || emitterVisitor.ctx.contextType == RuntimeContextType.RUNTIME) {
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/backend/jvm/EmitBlock",
+                        "materializeBlockResultBase",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                        false);
+            } else if (hasBlockResultRegister) {
+                int reg = (Integer) blockResultRegObj;
+                mv.visitVarInsn(Opcodes.ALOAD, reg);
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                        "org/perlonjava/backend/jvm/EmitBlock",
+                        "materializeBlockResultBase",
+                        "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;)Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;",
+                        false);
+                mv.visitVarInsn(Opcodes.ASTORE, reg);
+            }
         }
 
         if (node.getBooleanAnnotation("blockIsDoBlock")) {
@@ -943,7 +1001,8 @@ public class EmitBlock {
                         "copyDoBlockResult",
                         "(Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;",
                         false);
-            } else if (emitterVisitor.ctx.contextType == RuntimeContextType.LIST) {
+            } else if (emitterVisitor.ctx.contextType == RuntimeContextType.LIST
+                    || emitterVisitor.ctx.contextType == RuntimeContextType.RUNTIME) {
                 mv.visitMethodInsn(Opcodes.INVOKESTATIC,
                         "org/perlonjava/runtime/runtimetypes/RuntimeCode",
                         "copyDoBlockListResult",
@@ -983,8 +1042,6 @@ public class EmitBlock {
         // container. For those we DO flush, fixing op/do.t RT 124248
         // (DESTROY firing on do-block exit for transient my-vars) without
         // risking DBIC's `do { my $x = ...; $x }` patterns.
-        Object blockResultRegObj = node.getAnnotation("resultRegister");
-        boolean hasBlockResultRegister = blockResultRegObj instanceof Integer && (Integer) blockResultRegObj >= 0;
         boolean blockMayNeedResultAfterScopeExit = emitterVisitor.ctx.contextType != RuntimeContextType.VOID
                 || hasBlockResultRegister;
         boolean flushAtScopeExit = !isSubBody

@@ -54,8 +54,8 @@ public class RuntimeStashEntry extends RuntimeGlob {
             return false;
         }
         if (globName.startsWith("main::")) return true;
-        return codeSlot != null
-                && codeSlot.type == CODE
+        if (codeSlot == null) return true;
+        return codeSlot.type == CODE
                 && codeSlot.value instanceof RuntimeCode code
                 && (code.isConstantCv
                         || ("constant".equals(code.packageName)

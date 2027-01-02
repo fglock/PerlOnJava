@@ -1955,6 +1955,11 @@ public class Disassemble {
                         rs = interpretedCode.bytecode[pc++];
                         sb.append("DEREF_SCALAR_STRICT r").append(rd).append(" = ${r").append(rs).append("}\n");
                         break;
+                    case Opcodes.DEREF_SCALAR_STRICT_RVALUE:
+                        rd = interpretedCode.bytecode[pc++];
+                        rs = interpretedCode.bytecode[pc++];
+                        sb.append("DEREF_SCALAR_STRICT_RVALUE r").append(rd).append(" = ${r").append(rs).append("}\n");
+                        break;
                     case Opcodes.DEREF_SCALAR_NONSTRICT:
                         rd = interpretedCode.bytecode[pc++];
                         rs = interpretedCode.bytecode[pc++];

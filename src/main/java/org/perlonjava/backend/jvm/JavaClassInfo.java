@@ -112,6 +112,9 @@ public class JavaClassInfo {
     public boolean readOnlyArgumentFreshScalarReturn;
     /** The emitted CV cannot change match state or call code that could change it. */
     public boolean skipRegexStateSnapshot;
+
+    /** The subroutine returns only through a final arithmetic expression. */
+    public boolean freshArithmeticReturn;
     /** Prevents the guarded fallback from recursively selecting the fast path. */
     public boolean emittingReadOnlyArgumentFallback;
 

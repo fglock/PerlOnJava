@@ -100,11 +100,12 @@ public class Time {
             date = ZonedDateTime.now(localZone);
         } else {
             RuntimeScalar value = args.getFirst().scalar();
-            double dval = value.getDouble();
+            RuntimeScalar numValue = value.getNumber("localtime");
+            double dval = numValue.getDouble();
             if (Double.isNaN(dval) || Double.isInfinite(dval)) {
                 return returnUndefOrEmptyList(ctx);
             }
-            BigInteger exact = value.getSignedBigint();
+            BigInteger exact = numValue.getSignedBigint();
             if (exact.compareTo(BigInteger.valueOf(Long.MIN_VALUE)) < 0
                     || exact.compareTo(BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
                 emitTimeOverflowWarnings("localtime", value.toString());
@@ -133,11 +134,12 @@ public class Time {
             return getTimeComponents(ctx, ZonedDateTime.now(ZoneOffset.UTC));
         }
         RuntimeScalar value = args.getFirst().scalar();
-        double dval = value.getDouble();
+        RuntimeScalar numValue = value.getNumber("gmtime");
+        double dval = numValue.getDouble();
         if (Double.isNaN(dval) || Double.isInfinite(dval)) {
             return returnUndefOrEmptyList(ctx);
         }
-        BigInteger exact = value.getSignedBigint();
+        BigInteger exact = numValue.getSignedBigint();
         if (exact.compareTo(BigInteger.valueOf(Long.MIN_VALUE)) < 0
                 || exact.compareTo(BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
             emitTimeOverflowWarnings("gmtime", value.toString());

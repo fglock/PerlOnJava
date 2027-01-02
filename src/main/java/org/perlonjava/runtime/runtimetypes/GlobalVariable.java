@@ -305,8 +305,16 @@ public class GlobalVariable {
         return globalState().pseudoConstants();
     }
 
+    private static Map<String, RuntimeScalar> globalPseudoConstantOwners() {
+        return globalState().pseudoConstantOwners();
+    }
+
     private static Map<String, RuntimeScalar> globalCompactStashValues() {
         return globalState().compactStashValues();
+    }
+
+    private static Map<String, RuntimeScalar> globalCompactStashOwners() {
+        return globalState().compactStashOwners();
     }
 
     /**
@@ -2296,6 +2304,20 @@ public class GlobalVariable {
             // pseudo-constant disappear to strict bareword lookup.
             globalPseudoConstants().put(key, scalar);
         }
+        RuntimeScalar oldOwner = globalPseudoConstantOwners().remove(resolvedKey);
+        if (oldOwner != null) {
+            oldOwner.set(RuntimeScalarCache.scalarUndef);
+        }
+        if ((scalar.type & RuntimeScalarType.REFERENCE_BIT) != 0
+                && scalar.value instanceof RuntimeBase) {
+            RuntimeScalar refProxy = new RuntimeScalar();
+            refProxy.type = RuntimeScalarType.REFERENCE;
+            refProxy.value = scalar;
+            RuntimeScalar ownerSlot = new RuntimeScalar();
+            markPackageGlobalRoot(ownerSlot);
+            ownerSlot.set(refProxy);
+            globalPseudoConstantOwners().put(resolvedKey, ownerSlot);
+        }
     }
 
     public static void clearGlobalPseudoConstant(String key) {
@@ -2303,11 +2325,27 @@ public class GlobalVariable {
             return;
         }
         globalPseudoConstants().remove(key);
+        RuntimeScalar removedOwner = globalPseudoConstantOwners().remove(key);
+        if (removedOwner != null) {
+            removedOwner.set(RuntimeScalarCache.scalarUndef);
+        }
         globalCompactStashValues().remove(key);
+        RuntimeScalar removedCompactOwner = globalCompactStashOwners().remove(key);
+        if (removedCompactOwner != null) {
+            removedCompactOwner.set(RuntimeScalarCache.scalarUndef);
+        }
         String resolvedKey = resolveAliasedFqn(key);
         if (resolvedKey != key) {
             globalPseudoConstants().remove(resolvedKey);
+            RuntimeScalar removedResolvedOwner = globalPseudoConstantOwners().remove(resolvedKey);
+            if (removedResolvedOwner != null) {
+                removedResolvedOwner.set(RuntimeScalarCache.scalarUndef);
+            }
             globalCompactStashValues().remove(resolvedKey);
+            RuntimeScalar removedResolvedCompactOwner = globalCompactStashOwners().remove(resolvedKey);
+            if (removedResolvedCompactOwner != null) {
+                removedResolvedCompactOwner.set(RuntimeScalarCache.scalarUndef);
+            }
         }
     }
 
@@ -2316,14 +2354,44 @@ public class GlobalVariable {
             return;
         }
         globalPseudoConstants().keySet().removeIf(key -> key.startsWith(childPrefix));
+        var ownerIt = globalPseudoConstantOwners().entrySet().iterator();
+        while (ownerIt.hasNext()) {
+            var entry = ownerIt.next();
+            if (entry.getKey().startsWith(childPrefix)) {
+                RuntimeScalar owner = entry.getValue();
+                ownerIt.remove();
+                if (owner != null) {
+                    owner.set(RuntimeScalarCache.scalarUndef);
+                }
+            }
+        }
         globalCompactStashValues().keySet().removeIf(key -> key.startsWith(childPrefix));
+        var compactOwnerIt = globalCompactStashOwners().entrySet().iterator();
+        while (compactOwnerIt.hasNext()) {
+            var entry = compactOwnerIt.next();
+            if (entry.getKey().startsWith(childPrefix)) {
+                RuntimeScalar owner = entry.getValue();
+                compactOwnerIt.remove();
+                if (owner != null) {
+                    owner.set(RuntimeScalarCache.scalarUndef);
+                }
+            }
+        }
     }
 
     public static void setGlobalCompactStashValue(String key, RuntimeScalar value) {
         if (key == null || value == null) {
             return;
         }
-        globalCompactStashValues().put(resolveAliasedFqn(key), value);
+        String resolvedKey = resolveAliasedFqn(key);
+        globalCompactStashValues().put(resolvedKey, new RuntimeScalar(value));
+        RuntimeScalar ownerSlot = globalCompactStashOwners().get(resolvedKey);
+        if (ownerSlot == null) {
+            ownerSlot = new RuntimeScalar();
+            markPackageGlobalRoot(ownerSlot);
+            globalCompactStashOwners().put(resolvedKey, ownerSlot);
+        }
+        ownerSlot.set(value);
     }
 
     public static RuntimeScalar getGlobalCompactStashValue(String key) {
@@ -2411,7 +2479,7 @@ public class GlobalVariable {
             scope = new java.util.LinkedHashMap<>();
             scopes.set(scopes.size() - 1, scope);
         }
-        if (scope.putIfAbsent(key, compact) == null) {
+        if (scope.putIfAbsent(key, new RuntimeScalar(compact)) == null) {
             clearGlobalPseudoConstant(key);
             // The compact proxy has no physical glob entry.  Once an eval
             // lexical owns its CV, Perl's stash hash exposes the materialized

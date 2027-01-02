@@ -62,6 +62,22 @@ public class RuntimeList extends RuntimeBase {
         this.elements.add(value);
     }
 
+    /**
+     * Mark the result of a subroutine whose only return value is an
+     * arithmetic expression. The return copy is skipped only for a plain,
+     * writable number; a reference, string, read-only constant or tied value
+     * keeps the ordinary copy.
+     */
+    public static void markFreshNumericResult(RuntimeList result) {
+        if (result.elements.size() == 1
+                && result.elements.getFirst() instanceof RuntimeScalar scalar
+                && scalar.getClass() == RuntimeScalar.class
+                && (scalar.type == RuntimeScalarType.INTEGER
+                    || scalar.type == RuntimeScalarType.DOUBLE)) {
+            result.freshScalarResult = true;
+        }
+    }
+
     /** Acquire a one-scalar result list without changing ordinary list semantics. */
     static RuntimeList acquireScalarResult(RuntimeScalar value) {
         PerlRuntime runtime = PerlRuntime.currentOrNull();
@@ -96,6 +112,7 @@ public class RuntimeList extends RuntimeBase {
         if (result.recyclableScalarResult && result.elements.size() == 1) {
             result.elements.clear();
             result.recyclableScalarResult = false;
+            result.freshScalarResult = false;
             PerlRuntime runtime = PerlRuntime.currentOrNull();
             if (runtime != null) {
                 runtime.executionState().availableScalarResultLists.addFirst(result);
@@ -113,6 +130,7 @@ public class RuntimeList extends RuntimeBase {
         if (result.recyclableScalarResult && result.elements.size() == 1) {
             result.elements.clear();
             result.recyclableScalarResult = false;
+            result.freshScalarResult = false;
             if (executionState != null) {
                 executionState.availableScalarResultLists.addFirst(result);
                 ScalarResultDiagnostics.recycled();

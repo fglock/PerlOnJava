@@ -45,6 +45,12 @@ public class SubroutineParser {
     // Create a static semaphore with 1 permit
     private static final Semaphore semaphore = new Semaphore(1);
 
+    private record PendingLexicalSubInit(OperatorNode declaration, Node assignment) {}
+    private static final Map<Parser.LexicalSubWarningFrame, Integer> lexicalSubFrameStartVarIndex =
+            Collections.synchronizedMap(new IdentityHashMap<>());
+    private static final Map<Parser.LexicalSubWarningFrame, List<PendingLexicalSubInit>> pendingLexicalSubInits =
+            Collections.synchronizedMap(new IdentityHashMap<>());
+
     /**
      * With apostrophe package separators disabled, a leading quote after
      * {@code sub} starts an expression rather than a package component.
@@ -104,7 +110,7 @@ public class SubroutineParser {
         // This allows "my sub y" to shadow the "y///" transliteration operator
         String lexicalKey = "&" + subName;
         SymbolTable.SymbolEntry lexicalEntry = parser.ctx.symbolTable.getSymbolEntry(lexicalKey);
-        if (lexicalEntry != null && lexicalEntry.ast() instanceof OperatorNode varNode) {
+        if (!isMethod && lexicalEntry != null && lexicalEntry.ast() instanceof OperatorNode varNode) {
             // Check if this is an "our sub" - if so, use the stored fully qualified name
             Boolean isOurSub = (Boolean) varNode.getAnnotation("isOurSub");
             if (isOurSub != null && isOurSub) {
@@ -1672,6 +1678,9 @@ public class SubroutineParser {
         Parser.LexicalSubWarningFrame lexicalSubWarningFrame =
                 new Parser.LexicalSubWarningFrame(subName == null);
         parser.lexicalSubWarningFrames().push(lexicalSubWarningFrame);
+        lexicalSubFrameStartVarIndex.put(
+                lexicalSubWarningFrame,
+                parser.ctx.symbolTable.getTopScopeNextIndex());
         java.util.BitSet definitionWarningFlags =
                 (java.util.BitSet) parser.ctx.symbolTable.warningFlagsStack.peek().clone();
         java.util.BitSet definitionWarningFatalFlags =
@@ -1712,6 +1721,14 @@ public class SubroutineParser {
                         parser.tokens, block, sourceEndTokenIndex - 1);
             } finally {
                 HintHashRegistry.exitScope();
+            }
+            List<PendingLexicalSubInit> pendingInits = pendingLexicalSubInits.remove(lexicalSubWarningFrame);
+            if (pendingInits != null) {
+                for (PendingLexicalSubInit pending : pendingInits) {
+                    if (!insertAfterDeclaration(block.elements, pending.declaration(), pending.assignment())) {
+                        block.elements.add(0, pending.assignment());
+                    }
+                }
             }
             if (definitionAutovivificationHintId != 0) {
                 CompilerFlagNode definitionHints = StatementParser.callbackDefinitionFlags(
@@ -1850,6 +1867,8 @@ public class SubroutineParser {
             parser.futureAsyncAwaitForbiddenContext = previousForbiddenContext;
             parser.parsingSignaturedSubroutine = previousParsingSignaturedSubroutine;
             parser.lexicalSubWarningFrames().remove(lexicalSubWarningFrame);
+            lexicalSubFrameStartVarIndex.remove(lexicalSubWarningFrame);
+            pendingLexicalSubInits.remove(lexicalSubWarningFrame);
             if (subName != null) {
                 parser.compilingSubroutineBodies.pop();
             }
@@ -2312,6 +2331,18 @@ public class SubroutineParser {
                             assignmentOperator, varRef, anonSub, parser.tokenIndex);
 
                     if (runtimeLexicalSub) {
+                        if ("state".equals(lexicalEntry.decl())
+                                && block != null
+                                && varNode.getAnnotation("lexicalSubWarningFrame")
+                                        instanceof Parser.LexicalSubWarningFrame owner
+                                && canHoistRuntimeLexicalSubInit(parser, owner, block)) {
+                            pendingLexicalSubInits
+                                    .computeIfAbsent(owner, k -> new ArrayList<>())
+                                    .add(new PendingLexicalSubInit(varNode, assignment));
+                            ListNode result = new ListNode(parser.tokenIndex);
+                            result.setAnnotation("compileTimeOnly", true);
+                            return result;
+                        }
                         // The declaration itself is emitted in the enclosing
                         // anonymous sub.  Filling it here must remain runtime
                         // work so each clone receives its own mutually
@@ -3170,6 +3201,85 @@ public class SubroutineParser {
         ListNode result = new ListNode(parser.tokenIndex);
         result.setAnnotation("compileTimeOnly", true);
         return result;
+    }
+
+    private static boolean canHoistRuntimeLexicalSubInit(
+            Parser parser, Parser.LexicalSubWarningFrame owner, BlockNode block) {
+        if (parser.lexicalSubWarningFrames == null || parser.lexicalSubWarningFrames.isEmpty()) {
+            return false;
+        }
+        Iterator<Parser.LexicalSubWarningFrame> frames = parser.lexicalSubWarningFrames.iterator();
+        if (!frames.hasNext()) {
+            return false;
+        }
+        // Skip the current subroutine's own frame; hoisting only applies when
+        // the definition is inside at least one nested subroutine within `owner`.
+        frames.next();
+        Integer minIntermediateStartVarIndex = null;
+        boolean foundOwner = false;
+        while (frames.hasNext()) {
+            Parser.LexicalSubWarningFrame frame = frames.next();
+            if (frame == owner) {
+                foundOwner = true;
+                break;
+            }
+            Integer startIdx = lexicalSubFrameStartVarIndex.get(frame);
+            if (startIdx == null) {
+                return false;
+            }
+            if (minIntermediateStartVarIndex == null || startIdx < minIntermediateStartVarIndex) {
+                minIntermediateStartVarIndex = startIdx;
+            }
+        }
+        if (!foundOwner || minIntermediateStartVarIndex == null) {
+            return false;
+        }
+        Set<String> usedVars = new HashSet<>();
+        Set<String> declaredVars = new LinkedHashSet<>();
+        Map<String, String> declaredOurVars = new LinkedHashMap<>();
+        VariableCollectorVisitor collector =
+                new VariableCollectorVisitor(usedVars, declaredVars, declaredOurVars);
+        block.accept(collector);
+        if (collector.requiresAllRuntimeLexicals()) {
+            return false;
+        }
+        for (String varName : usedVars) {
+            if (declaredVars.contains(varName)) {
+                continue;
+            }
+            SymbolTable.SymbolEntry entry = parser.ctx.symbolTable.getSymbolEntry(varName);
+            if (entry != null
+                    && ("my".equals(entry.decl()) || "state".equals(entry.decl()))
+                    && entry.index() != null
+                    && entry.index() >= minIntermediateStartVarIndex) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean insertAfterDeclaration(
+            List<Node> elements, OperatorNode declaration, Node assignment) {
+        if (elements == null) {
+            return false;
+        }
+        for (int i = 0; i < elements.size(); i++) {
+            Node element = elements.get(i);
+            if (element == declaration) {
+                elements.add(i + 1, assignment);
+                return true;
+            }
+            if (element instanceof BlockNode nestedBlock) {
+                if (insertAfterDeclaration(nestedBlock.elements, declaration, assignment)) {
+                    return true;
+                }
+            } else if (element instanceof ListNode nestedList && nestedList.handle == null) {
+                if (insertAfterDeclaration(nestedList.elements, declaration, assignment)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean isLexicalSubStorageReferenced(

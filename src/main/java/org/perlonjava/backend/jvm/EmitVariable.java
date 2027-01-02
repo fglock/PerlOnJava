@@ -725,7 +725,11 @@ public class EmitVariable {
                 if (CompilerOptions.DEBUG_ENABLED) emitterVisitor.ctx.logDebug("GETVAR `$$a`");
                 if (emitterVisitor.ctx.symbolTable.isStrictOptionEnabled(HINT_STRICT_REFS)) {
                     node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
-                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar", "scalarDeref", "()Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
+                    boolean lvalueContext = emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE
+                            || emitterVisitor.ctx.contextType == RuntimeContextType.LVALUE_LIST;
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                            lvalueContext ? "scalarDeref" : "scalarDerefRvalue",
+                            "()Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
                 } else {
                     // no strict refs
                     node.operand.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
@@ -1432,6 +1436,11 @@ public class EmitVariable {
                     }
                 }
 
+                if (isLocalInputRecordSeparatorReadline(node)) {
+                    emitLocalInputRecordSeparatorReadline(emitterVisitor, node);
+                    break;
+                }
+
                 // The left value can be a variable, an operator or a subroutine call:
                 //   `pos`, `substr`, `vec`, `sub :lvalue`
 
@@ -1935,6 +1944,10 @@ public class EmitVariable {
                     emitStateInitialization(emitterVisitor, node, operatorNode, ctx);
                     break;
                 }
+                if (isLocalInputRecordSeparatorReadline(node)) {
+                    emitLocalInputRecordSeparatorReadline(emitterVisitor, node);
+                    break;
+                }
 
                 // make sure the right node is a ListNode
                 Node unwrappedRight = right;
@@ -2132,6 +2145,47 @@ public class EmitVariable {
                 && (code.returnsKeyValueHashSlice || code.returnsIndexValueArraySlice);
     }
 
+    private static boolean isLocalInputRecordSeparatorReadline(BinaryOperatorNode node) {
+        if (!(node.left instanceof OperatorNode localOp) || !localOp.operator.equals("local")) {
+            return false;
+        }
+        if (!(localOp.operand instanceof OperatorNode varOp) || !varOp.operator.equals("$")
+                || !(varOp.operand instanceof IdentifierNode idNode) || !idNode.name.equals("/")) {
+            return false;
+        }
+        Node current = node.right;
+        while (current instanceof ListNode list && list.elements.size() == 1) {
+            current = list.elements.getFirst();
+        }
+        return current instanceof BinaryOperatorNode rhsOp && rhsOp.operator.equals("readline");
+    }
+
+    private static void emitLocalInputRecordSeparatorReadline(EmitterVisitor emitterVisitor, BinaryOperatorNode node) {
+        EmitterContext ctx = emitterVisitor.ctx;
+        MethodVisitor mv = ctx.mv;
+        node.left.accept(emitterVisitor.with(RuntimeContextType.LVALUE));
+        int targetSlot = ctx.javaClassInfo.acquireSpillSlot();
+        boolean pooledTarget = targetSlot >= 0;
+        if (!pooledTarget) {
+            targetSlot = ctx.symbolTable.allocateLocalVariable();
+        }
+        mv.visitVarInsn(Opcodes.ASTORE, targetSlot);
+        node.right.accept(emitterVisitor.with(RuntimeContextType.SCALAR));
+        mv.visitVarInsn(Opcodes.ALOAD, targetSlot);
+        boolean runtimeAssignment = ctx.contextType == RuntimeContextType.RUNTIME;
+        if (runtimeAssignment) emitterVisitor.pushCallContext();
+        mv.visitMethodInsn(Opcodes.INVOKESTATIC,
+                "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
+                ctx.contextType == RuntimeContextType.VOID
+                        ? "assignTo" : "assignToExpression",
+                runtimeAssignment
+                        ? "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;I)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;"
+                        : "(Lorg/perlonjava/runtime/runtimetypes/RuntimeBase;Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;)Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
+        if (pooledTarget) {
+            ctx.javaClassInfo.releaseSpillSlot();
+        }
+    }
+
     private static boolean isIndexValueArraySliceLvalueSub(Node node) {
         while (node instanceof ListNode list && list.elements.size() == 1) node = list.elements.getFirst();
         return node instanceof BinaryOperatorNode call && call.left instanceof OperatorNode codeOp
@@ -2173,7 +2227,8 @@ public class EmitVariable {
             if (operator.operator.equals("+")) {
                 return isScalarLvalueTarget(operator.operand);
             }
-            return operator.operator.equals("substr")
+            return operator.operator.equals("$")
+                    || operator.operator.equals("substr")
                     || operator.operator.equals("pos")
                     || operator.operator.equals("vec");
         }

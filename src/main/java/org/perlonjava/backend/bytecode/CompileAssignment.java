@@ -507,6 +507,14 @@ public class CompileAssignment {
         return compileRhs(bc, rhs, RuntimeContextType.SCALAR);
     }
 
+    private static boolean isDirectReadline(Node rhs) {
+        Node current = rhs;
+        while (current instanceof ListNode list && list.elements.size() == 1) {
+            current = list.elements.getFirst();
+        }
+        return current instanceof BinaryOperatorNode op && op.operator.equals("readline");
+    }
+
     private static int compileRhs(BytecodeCompiler bc, Node rhs, int context) {
         bc.compileNode(rhs, -1, context);
         return bc.lastResultReg;
@@ -1670,6 +1678,20 @@ public class CompileAssignment {
                 String varName = sigil + idNode.name;
                 if (bc.hasVariable(varName) && !bc.isOurVariable(varName) && !bc.isReservedVariable(varName)) {
                     bc.throwCompilerException("Can't localize lexical variable " + varName);
+                    return true;
+                }
+                if (sigil.equals("$") && idNode.name.equals("/") && isDirectReadline(node.right)) {
+                    String globalVarName = NameNormalizer.normalizeVariableName(idNode.name, bc.getCurrentPackage());
+                    int nameIdx = bc.addToStringPool(globalVarName);
+                    int localReg = bc.allocateRegister();
+                    bc.emitWithToken(Opcodes.LOCAL_SCALAR, node.getIndex());
+                    bc.emitReg(localReg);
+                    bc.emit(nameIdx);
+                    int valueReg = compileLocalScalarRhs(bc, node.right);
+                    bc.emit(Opcodes.SET_SCALAR);
+                    bc.emitReg(localReg);
+                    bc.emitReg(valueReg);
+                    bc.lastResultReg = localReg;
                     return true;
                 }
                 int valueReg = (sigil.equals("$") || sigil.equals("*"))
@@ -4332,7 +4354,8 @@ public class CompileAssignment {
                         bytecodeCompiler.throwCompilerException("Array assignment requires index expression");
                     }
 
-                    bytecodeCompiler.compileNode(indexNode.elements.get(0), -1, rhsContext);
+                    Node indexExpr = indexNode.elements.size() == 1 ? indexNode.elements.get(0) : indexNode.asListNode();
+                    bytecodeCompiler.compileNode(indexExpr, -1, RuntimeContextType.SCALAR);
                     int indexReg = bytecodeCompiler.lastResultReg;
 
                     // Emit ARRAY_SET which returns the lvalue (element) in rd
@@ -4657,7 +4680,8 @@ public class CompileAssignment {
                             bytecodeCompiler.throwCompilerException("Array index required for arrow assignment");
                             return;
                         }
-                        bytecodeCompiler.compileNode(arrayIdx.elements.get(0), -1, rhsContext);
+                        Node indexExpr = arrayIdx.elements.size() == 1 ? arrayIdx.elements.get(0) : arrayIdx.asListNode();
+                        bytecodeCompiler.compileNode(indexExpr, -1, RuntimeContextType.SCALAR);
                         int idxReg = bytecodeCompiler.lastResultReg;
 
                         // Emit ARRAY_SET which returns the lvalue (element) in rd

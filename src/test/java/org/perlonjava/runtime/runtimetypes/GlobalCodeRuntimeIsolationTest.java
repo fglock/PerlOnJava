@@ -103,6 +103,23 @@ class GlobalCodeRuntimeIsolationTest {
         }
     }
 
+    @Test
+    void pseudoConstantOwnersAreClearedOnResetAndIsolatedAcrossRuntimes() {
+        PerlRuntime first = new PerlRuntime();
+        PerlRuntime second = new PerlRuntime();
+        RuntimeScalar ref = new RuntimeArray().createReference();
+
+        try (PerlRuntime.Binding ignored = first.bind()) {
+            GlobalVariable.setGlobalPseudoConstant("LeakCheck::CONST", ref);
+            assertSame(first, PerlRuntime.current());
+            assertEquals(1, first.globalState().pseudoConstants().size(), "pseudoConstants");
+            assertEquals(1, first.globalState().pseudoConstantOwners().size(), "pseudoConstantOwners");
+            assertTrue(second.globalState().pseudoConstantOwners().isEmpty());
+            GlobalVariable.resetAllGlobals();
+            assertTrue(first.globalState().pseudoConstantOwners().isEmpty());
+        }
+    }
+
     private static RuntimeScalar codeScalar(String value, String prototype, String fullName) {
         RuntimeCode code = new RuntimeCode(
                 (args, context) -> new RuntimeScalar(value).getList(), prototype);

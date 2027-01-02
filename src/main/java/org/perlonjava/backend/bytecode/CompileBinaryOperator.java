@@ -132,8 +132,9 @@ public class CompileBinaryOperator {
                 }
 
                 // Use helper for array deref get (handles superoperator + fallback)
+                Node indexExpr = indexNode.elements.size() == 1 ? indexNode.elements.get(0) : indexNode.asListNode();
                 bytecodeCompiler.lastResultReg = bytecodeCompiler.emitArrayDerefGet(
-                        scalarRefReg, indexNode.elements.get(0), node.getIndex(), storeTarget);
+                        scalarRefReg, indexExpr, node.getIndex(), storeTarget);
                 return;
             }
             // Code reference call: $code->() or $code->(@args)

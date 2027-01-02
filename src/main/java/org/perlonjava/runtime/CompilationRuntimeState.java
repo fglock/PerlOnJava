@@ -27,6 +27,11 @@ public final class CompilationRuntimeState {
     public final Deque<Integer> callerHintHashIdStack = new ArrayDeque<>();
 
     public final ConcurrentHashMap<String, String> warningBitsByClass = new ConcurrentHashMap<>();
+    /**
+     * Advanced after every change to {@link #warningBitsByClass}, so a cached
+     * lookup miss is retried once a class registers its bits.
+     */
+    public volatile int warningBitsByClassVersion;
     public final Deque<String> currentWarningBitsStack = new ArrayDeque<>();
     public String callSiteWarningBits;
     public String runtimeWarningBits;
@@ -52,7 +57,38 @@ public final class CompilationRuntimeState {
     public boolean globalWarningsEnabled;
     public int commandLineWarningOverride;
     public final AtomicInteger warningScopeIdCounter = new AtomicInteger();
+    /**
+     * Categories disabled by each registered {@code no warnings} scope. Every
+     * writer must call {@link #scopeDisabledWarningsChanged()} so the per-call
+     * lookup cache below is not reused across a change.
+     */
     public final Map<Integer, Set<String>> scopeDisabledWarnings = new HashMap<>();
+    private int scopeDisabledWarningsVersion;
+    private int cachedWarningScopeVersion = -1;
+    private int cachedWarningScopeId;
+    private Set<String> cachedWarningScopeDisabled;
+
+    /** Invalidate the cached scope lookup after changing {@link #scopeDisabledWarnings}. */
+    public void scopeDisabledWarningsChanged() {
+        scopeDisabledWarningsVersion++;
+    }
+
+    /**
+     * Return the categories disabled by a registered warning scope, or null for
+     * an unregistered id. Subroutine entry asks for the caller's scope on every
+     * call, nearly always the same one, so the last answer is kept.
+     */
+    public Set<String> disabledWarningsInScope(int scopeId) {
+        if (cachedWarningScopeVersion == scopeDisabledWarningsVersion
+                && cachedWarningScopeId == scopeId) {
+            return cachedWarningScopeDisabled;
+        }
+        Set<String> disabled = scopeDisabledWarnings.get(scopeId);
+        cachedWarningScopeId = scopeId;
+        cachedWarningScopeDisabled = disabled;
+        cachedWarningScopeVersion = scopeDisabledWarningsVersion;
+        return disabled;
+    }
     public int lastWarningScopeId;
     public final ConcurrentHashMap<String, Integer> userWarningCategoryOffsets =
             new ConcurrentHashMap<>();
@@ -86,6 +122,7 @@ public final class CompilationRuntimeState {
         callSiteHintHashId = 0;
         callerHintHashIdStack.clear();
         warningBitsByClass.clear();
+        warningBitsByClassVersion++;
         currentWarningBitsStack.clear();
         callSiteWarningBits = null;
         runtimeWarningBits = null;
@@ -109,6 +146,7 @@ public final class CompilationRuntimeState {
         commandLineWarningOverride = 0;
         warningScopeIdCounter.set(0);
         scopeDisabledWarnings.clear();
+        scopeDisabledWarningsChanged();
         lastWarningScopeId = 0;
         userWarningCategoryOffsets.clear();
         nextUserWarningOffset.set(128);

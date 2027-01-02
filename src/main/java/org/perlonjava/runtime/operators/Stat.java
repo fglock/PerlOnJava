@@ -7,6 +7,12 @@ import org.perlonjava.runtime.nativ.ffm.FFMPosixInterface;
 import org.perlonjava.runtime.runtimetypes.*;
 
 import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.lang.invoke.MethodHandle;
 import java.lang.ref.WeakReference;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -27,6 +33,10 @@ public class Stat {
 
     // FFM POSIX implementation
     private static final FFMPosixInterface posix = FFMPosix.get();
+    private static final boolean IS_MACOS =
+            System.getProperty("os.name", "").toLowerCase().contains("mac");
+    private static volatile MethodHandle macosFstatHandle;
+    private static volatile boolean macosFstatInitialized;
 
     private static RuntimeScalar dereferenceAndFetch(RuntimeScalar scalar) {
         return RuntimeScalar.dereferenceAndFetchOnce(scalar);
@@ -108,6 +118,64 @@ public class Stat {
         } catch (Throwable e) {
             return null;
         }
+    }
+
+    static NativeStatFields fstatNative(int fd) {
+        if (fd < 0) {
+            return null;
+        }
+        if (IS_MACOS) {
+            try {
+                if (!macosFstatInitialized) {
+                    synchronized (Stat.class) {
+                        if (!macosFstatInitialized) {
+                            Linker linker = Linker.nativeLinker();
+                            linker.defaultLookup().find("fstat").ifPresent(sym ->
+                                    macosFstatHandle = linker.downcallHandle(
+                                            sym,
+                                            FunctionDescriptor.of(ValueLayout.JAVA_INT,
+                                                    ValueLayout.JAVA_INT, ValueLayout.ADDRESS)));
+                            macosFstatInitialized = true;
+                        }
+                    }
+                }
+                if (macosFstatHandle != null) {
+                    try (Arena arena = Arena.ofConfined()) {
+                        MemorySegment statBuf = arena.allocate(144);
+                        int rc = (int) macosFstatHandle.invokeExact(fd, statBuf);
+                        if (rc == 0) {
+                            return new NativeStatFields(
+                                    statBuf.get(ValueLayout.JAVA_INT, 0) & 0xFFFFFFFFL,
+                                    statBuf.get(ValueLayout.JAVA_LONG, 8),
+                                    statBuf.get(ValueLayout.JAVA_SHORT, 4) & 0xFFFF,
+                                    statBuf.get(ValueLayout.JAVA_SHORT, 6) & 0xFFFFL,
+                                    statBuf.get(ValueLayout.JAVA_INT, 16),
+                                    statBuf.get(ValueLayout.JAVA_INT, 20),
+                                    statBuf.get(ValueLayout.JAVA_INT, 24) & 0xFFFFFFFFL,
+                                    statBuf.get(ValueLayout.JAVA_LONG, 96),
+                                    statBuf.get(ValueLayout.JAVA_LONG, 32),
+                                    statBuf.get(ValueLayout.JAVA_LONG, 48),
+                                    statBuf.get(ValueLayout.JAVA_LONG, 64),
+                                    statBuf.get(ValueLayout.JAVA_INT, 112) & 0xFFFFFFFFL,
+                                    statBuf.get(ValueLayout.JAVA_LONG, 104)
+                            );
+                        }
+                    }
+                    return null;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (NativeUtils.IS_WINDOWS) {
+            boolean isTty = posix.isatty(fd) != 0;
+            int mode = isTty ? (0020000 | 0666) : (0010000 | 0666);
+            long now = System.currentTimeMillis() / 1000L;
+            return new NativeStatFields(
+                    0, fd, mode, 1, posix.geteuid(), posix.getegid(),
+                    0, 0, now, now, now, 4096, 0
+            );
+        }
+        return nativeStat("/dev/fd/" + fd, true);
     }
 
     private static int getPermissionsOctal(BasicFileAttributes basicAttr, PosixFileAttributes attr) {
@@ -315,6 +383,20 @@ public class Stat {
                 Path dirPath = fh.directoryIO.getAbsoluteDirectoryPath();
                 if (dirPath != null) {
                     return stat(new RuntimeScalar(dirPath.toString()));
+                }
+            }
+            if (innerHandle instanceof StandardIO sio) {
+                int fd = sio.fileno().getInt();
+                NativeStatFields nf = fstatNative(fd);
+                if (nf != null) {
+                    statInternalNative(res, nf);
+                    getGlobalVariable("main::!").set(0);
+                    updateLastStat(arg, true, 0, false);
+                    FileTestOperator.State state = state();
+                    state.lastBasicAttr = null;
+                    state.lastPosixAttr = null;
+                    state.lastNativeStatFields = nf;
+                    return res;
                 }
             }
             getGlobalVariable("main::!").set(9);

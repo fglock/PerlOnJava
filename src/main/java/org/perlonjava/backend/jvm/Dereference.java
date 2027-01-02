@@ -1600,13 +1600,14 @@ public class Dereference {
         emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ASTORE, leftSlot);
 
         ArrayLiteralNode right = (ArrayLiteralNode) node.right;
-        boolean isSingleRange = right.elements.size() == 1 &&
-                right.elements.getFirst() instanceof BinaryOperatorNode binOp &&
-                "..".equals(binOp.operator);
-
-        if (right.elements.size() == 1 && !isSingleRange) {
-            // Single index: use get/delete/exists methods
-            Node elem = right.elements.getFirst();
+        if (right.elements.isEmpty()) {
+            throw new PerlCompilerException(node.tokenIndex, "Array dereference requires index", emitterVisitor.ctx.errorUtil);
+        }
+        // Scalar array dereference ($a->[...], $$a[...]) always evaluates its
+        // subscript expression in scalar context (comma-separated indices yield
+        // the last element). Slices use @$a[...] / $a->@[...].
+        Node elem = right.elements.size() == 1 ? right.elements.getFirst() : right.asListNode();
+        {
             Integer cachedArrayFieldSlot = null;
             var readOnlyCandidate = emitterVisitor.ctx.javaClassInfo.readOnlyArgumentCandidate;
             if ("get".equals(arrayOperation)
@@ -1760,48 +1761,7 @@ public class Dereference {
             } else {
                 EmitOperator.handleVoidContext(emitterVisitor);
             }
-            return;
-        } else {
-            // Multiple indices: use slice method (only for get operation)
-            if (!arrayOperation.equals("get")) {
-                throw new PerlCompilerException(node.tokenIndex, "Array slice not supported for " + arrayOperation, emitterVisitor.ctx.errorUtil);
-            }
-
-            // Emit the indices as a RuntimeList
-            ListNode nodeRight = right.asListNode();
-            nodeRight.accept(emitterVisitor.with(RuntimeContextType.LIST));
-
-            int indexListSlot = emitterVisitor.ctx.javaClassInfo.acquireSpillSlot();
-            boolean pooledIndexList = indexListSlot >= 0;
-            if (!pooledIndexList) {
-                indexListSlot = emitterVisitor.ctx.symbolTable.allocateLocalVariable();
-            }
-            emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ASTORE, indexListSlot);
-
-            emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ALOAD, leftSlot);
-            emitterVisitor.ctx.mv.visitVarInsn(Opcodes.ALOAD, indexListSlot);
-
-            emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeScalar",
-                    "arrayDerefGetSlice", "(Lorg/perlonjava/runtime/runtimetypes/RuntimeList;)Lorg/perlonjava/runtime/runtimetypes/RuntimeList;", false);
-
-            if (pooledIndexList) {
-                emitterVisitor.ctx.javaClassInfo.releaseSpillSlot();
-            }
-
-            // Context conversion: list slice in scalar/void contexts
-            if (emitterVisitor.ctx.contextType == RuntimeContextType.SCALAR) {
-                // Convert RuntimeList to RuntimeScalar (Perl scalar slice semantics)
-                emitterVisitor.ctx.mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "org/perlonjava/runtime/runtimetypes/RuntimeList",
-                        "scalar", "()Lorg/perlonjava/runtime/runtimetypes/RuntimeScalar;", false);
-            } else if (emitterVisitor.ctx.contextType == RuntimeContextType.VOID) {
-                emitterVisitor.ctx.mv.visitInsn(Opcodes.POP);
-            }
-
-            if (pooledLeft) {
-                emitterVisitor.ctx.javaClassInfo.releaseSpillSlot();
-            }
         }
-        // No handleVoidContextForTied here - slices already handle void context with POP above
     }
 
     private static Integer parseIntegerIndexAdjustment(String literal) {

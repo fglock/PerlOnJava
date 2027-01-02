@@ -138,7 +138,8 @@ package B::CV {
         $self->{_pkg_name} = 'main';
         $self->{_is_anon}  = 1;
         $self->{_pkg_anonymous} = 0;
-        if ($self->{ref} && ref($self->{ref}) eq 'CODE') {
+        require Scalar::Util;
+        if ($self->{ref} && (Scalar::Util::reftype($self->{ref}) // '') eq 'CODE') {
             eval { require Sub::Util };
             return if $@;  # Sub::Util not available, use defaults
             my $fqn = Sub::Util::subname($self->{ref});

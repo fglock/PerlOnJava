@@ -73,6 +73,9 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
     public int signatureMaxArgs = -1;
     public String signatureSubName;
 
+    /** Lazy JVM compiler factory for anonymous subs compiled inside string eval. */
+    public java.util.function.Function<InterpretedCode, java.util.function.Supplier<Void>> jvmCompilerFactory;
+
     // Goto label map (set by compiler after construction for dynamic goto support)
     // Maps label name → bytecode PC offset
     public Map<String, Integer> gotoLabelPcs;
@@ -429,6 +432,12 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             return isConstantCv
                     ? constantValue.cloneScalars() : new RuntimeList(constantValue);
         }
+        if (this.compilerSupplier != null) {
+            this.compilerSupplier.get();
+        }
+        if (this.subroutine != null) {
+            return super.apply(args, callContext);
+        }
         RuntimeCode.requireLvalueCallable(this, callContext, null);
         validateAsyncSignature(args);
         int effectiveContext = futureAsyncAwaitSub
@@ -558,6 +567,12 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
             }
             return isConstantCv
                     ? constantValue.cloneScalars() : new RuntimeList(constantValue);
+        }
+        if (this.compilerSupplier != null) {
+            this.compilerSupplier.get();
+        }
+        if (this.subroutine != null) {
+            return super.apply(subroutineName, args, callContext);
         }
         RuntimeCode.requireLvalueCallable(this, callContext, subroutineName);
         validateAsyncSignature(args);
@@ -717,6 +732,10 @@ public class InterpretedCode extends RuntimeCode implements PerlSubroutine {
         copy.tracksRuntimeRegexLexicals = this.tracksRuntimeRegexLexicals;
         copy.attributesDispatchedAtCompileTime = this.attributesDispatchedAtCompileTime;
         copy.deferredConstAttribute = this.deferredConstAttribute;
+        if (this.jvmCompilerFactory != null) {
+            copy.jvmCompilerFactory = this.jvmCompilerFactory;
+            copy.compilerSupplier = this.jvmCompilerFactory.apply(copy);
+        }
         copy.cvStartFile = this.cvStartFile;
         copy.cvStartLine = this.cvStartLine;
         copy.cvEndFile = this.cvEndFile;

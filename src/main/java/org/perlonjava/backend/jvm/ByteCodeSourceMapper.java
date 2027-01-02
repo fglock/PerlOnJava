@@ -16,6 +16,7 @@ import org.perlonjava.runtime.runtimetypes.PerlRuntime;
 public class ByteCodeSourceMapper {
     public static final class State {
         final Map<Integer, SourceFileInfo> sourceFiles = new HashMap<>();
+        final Map<String, SourceFileInfo> evalClassSourceFiles = new HashMap<>();
         final ArrayList<String> packageNamePool = new ArrayList<>();
         final Map<String, Integer> packageNameToId = new HashMap<>();
         final ArrayList<String> fileNamePool = new ArrayList<>();
@@ -29,6 +30,7 @@ public class ByteCodeSourceMapper {
 
         void clear() {
             sourceFiles.clear();
+            evalClassSourceFiles.clear();
             packageNamePool.clear();
             packageNameToId.clear();
             fileNamePool.clear();
@@ -52,6 +54,11 @@ public class ByteCodeSourceMapper {
                 SourceFileInfo copy = new SourceFileInfo(source.fileId);
                 copy.tokenToLineInfo.putAll(source.tokenToLineInfo);
                 target.sourceFiles.put(fileId, copy);
+            });
+            evalClassSourceFiles.forEach((className, source) -> {
+                SourceFileInfo copy = new SourceFileInfo(source.fileId);
+                copy.tokenToLineInfo.putAll(source.tokenToLineInfo);
+                target.evalClassSourceFiles.put(className, copy);
             });
         }
     }
@@ -180,11 +187,13 @@ public class ByteCodeSourceMapper {
         if (subroutineName == null) {
             subroutineName = "";
         }
-        info.tokenToLineInfo.put(syntheticLineNumber, new LineInfo(
+        LineInfo evalLineInfo = new LineInfo(
                 sourceLineNumber,
                 getOrCreatePackageId(ctx.symbolTable.getCurrentPackage()),
                 getOrCreateSubroutineId(subroutineName),
-                getOrCreateFileId(sourceFileName)));
+                getOrCreateFileId(sourceFileName));
+        info.tokenToLineInfo.put(syntheticLineNumber, evalLineInfo);
+        recordEvalClassLineInfo(state, ctx, fileId, syntheticLineNumber, evalLineInfo);
 
         Label thisLabel = new Label();
         ctx.mv.visitLabel(thisLabel);
@@ -237,6 +246,7 @@ public class ByteCodeSourceMapper {
             // mutable #line cursor may have advanced to a later directive by
             // emission time, whereas this token's recorded entry preserves its
             // original logical file and line for caller()/warn/die.
+            recordEvalClassLineInfo(state, ctx, fileId, tokenIndex, existingEntry);
             return;
         }
 
@@ -269,12 +279,33 @@ public class ByteCodeSourceMapper {
                 });
 
         // Map the token index to a LineInfo object containing line, package, subroutine, and source file
-        info.tokenToLineInfo.put(tokenIndex, new LineInfo(
+        LineInfo lineInfo = new LineInfo(
                 sourceLoc.lineNumber(),
                 packageId,
                 subroutineId,
                 sourceFileNameId
-        ));
+        );
+        info.tokenToLineInfo.put(tokenIndex, lineInfo);
+        recordEvalClassLineInfo(state, ctx, fileId, tokenIndex, lineInfo);
+    }
+
+    /**
+     * Eval source labels such as "(eval 1)" are reused across files and removed
+     * when eval returns, so JVM classes compiled from eval STRING must retain
+     * their own class-keyed line table for closures invoked after eval exits.
+     */
+    private static void recordEvalClassLineInfo(
+            State state, EmitterContext ctx, int fileId, int tokenIndex, LineInfo lineInfo) {
+        if (ctx.javaClassInfo == null || ctx.javaClassInfo.javaClassName == null
+                || ctx.compilerOptions == null || ctx.compilerOptions.fileName == null
+                || !ctx.compilerOptions.fileName.startsWith("(eval ")) {
+            return;
+        }
+        String className = ctx.javaClassInfo.javaClassName.replace('/', '.');
+        state.evalClassSourceFiles
+                .computeIfAbsent(className, k -> new SourceFileInfo(fileId))
+                .tokenToLineInfo
+                .putIfAbsent(tokenIndex, lineInfo);
     }
 
     /**
@@ -315,10 +346,16 @@ public class ByteCodeSourceMapper {
      */
     public static SourceLocation parseStackTraceElement(StackTraceElement element, HashMap<ByteCodeSourceMapper.SourceLocation, String> locationToClassName) {
         State state = state();
-        int fileId = state.fileNameToId.getOrDefault(element.getFileName(), -1);
         int tokenIndex = element.getLineNumber();
 
-        SourceFileInfo info = state.sourceFiles.get(fileId);
+        SourceFileInfo info = null;
+        if (element.getFileName() != null && element.getFileName().startsWith("(eval ")) {
+            info = state.evalClassSourceFiles.get(element.getClassName());
+        }
+        if (info == null) {
+            int fileId = state.fileNameToId.getOrDefault(element.getFileName(), -1);
+            info = state.sourceFiles.get(fileId);
+        }
         if (info == null) {
             return new SourceLocation(element.getFileName(), "", tokenIndex, null);
         }
@@ -333,6 +370,9 @@ public class ByteCodeSourceMapper {
         
         // Get the #line directive-adjusted source filename for caller() reporting
         String sourceFileName = state.fileNamePool.get(lineInfo.sourceFileNameId());
+        if (sourceFileName == null) {
+            sourceFileName = element.getFileName();
+        }
         int lineNumber = lineInfo.lineNumber();
         String packageName = state.packageNamePool.get(lineInfo.packageNameId());
         

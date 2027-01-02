@@ -21,6 +21,9 @@ public final class AutoboxRuntime {
 
         String type = autoboxType(scalar);
         if (type == null) return null;
+        if ("STRING".equals(type) && isPackageClass(scalar.toString())) {
+            return null;
+        }
         Map<String, List<String>> bindings = decode(encodedBindings);
         List<String> hierarchy = switch (type) {
             case "INTEGER", "FLOAT" -> List.of(type, "NUMBER", "SCALAR", "UNIVERSAL");
@@ -59,6 +62,19 @@ public final class AutoboxRuntime {
             case RuntimeScalarType.CODE -> "CODE";
             default -> null;
         };
+    }
+
+    private static boolean isPackageClass(String name) {
+        if (name == null || name.isEmpty()) return false;
+        String normalized = name.endsWith("::") && name.length() > 2
+                ? name.substring(0, name.length() - 2)
+                : name;
+        if (GlobalVariable.isPackageLoaded(normalized)) {
+            return true;
+        }
+        String isaKey = normalized + "::ISA";
+        return GlobalVariable.existsGlobalArray(isaKey)
+                && !GlobalVariable.getGlobalArray(isaKey).elements.isEmpty();
     }
 
     private static Map<String, List<String>> decode(String encoded) {
