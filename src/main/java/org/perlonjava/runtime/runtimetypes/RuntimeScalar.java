@@ -7237,9 +7237,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                             yield actual;
                         }
                     }
-                    RuntimeGlob tmp = new RuntimeGlob("__ANON__::__ANONIO__");
-                    tmp.setIO(io);
-                    yield tmp;
+                    yield wrapIoAsAnonGlob(io, this.blessId);
                 }
                 yield (RuntimeGlob) value;
             }
@@ -7258,9 +7256,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                             yield actual;
                         }
                     }
-                    RuntimeGlob tmp = new RuntimeGlob("__ANON__::__ANONIO__");
-                    tmp.setIO(io);
-                    yield tmp;
+                    yield wrapIoAsAnonGlob(io, this.blessId);
                 }
                 // When glob-dereferencing a stash entry, return a plain RuntimeGlob.
                 // This prevents *{$stash->{name}} = \$scalar from creating PCS constant subs.
@@ -7312,9 +7308,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     if (owner != null) {
                         yield owner;
                     }
-                    RuntimeGlob tmp = new RuntimeGlob("__ANON__::__ANONIO__");
-                    tmp.setIO(io);
-                    yield tmp;
+                    yield wrapIoAsAnonGlob(io, this.blessId);
                 }
                 yield (RuntimeGlob) value;
             }
@@ -7327,9 +7321,7 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
                     if (owner != null) {
                         yield owner;
                     }
-                    RuntimeGlob tmp = new RuntimeGlob("__ANON__::__ANONIO__");
-                    tmp.setIO(io);
-                    yield tmp;
+                    yield wrapIoAsAnonGlob(io, this.blessId);
                 }
                 // When glob-dereferencing a stash entry, return a plain RuntimeGlob.
                 // This prevents *{$stash->{name}} = \$scalar from creating PCS constant subs.
@@ -7925,7 +7917,8 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
             if (ownerRelease.remainingHolders() <= 0 && isUnstashedIoGlob(glob)) {
                 RuntimeScalar ioSlot = glob.getIO();
                 if (ioSlot != null && ioSlot.value instanceof RuntimeIO io
-                        && !(io.ioHandle instanceof ClosedIOHandle)) {
+                        && !(io.ioHandle instanceof ClosedIOHandle)
+                        && !isStandardProcessIO(io)) {
                     // Closing is required for stream sockets: merely dropping
                     // the synthetic fileno does not send EOF to the peer.
                     // Anonymous handles without DESTROY also need a real close
@@ -8122,20 +8115,49 @@ public class RuntimeScalar extends RuntimeBase implements RuntimeScalarReference
         return hasLiveIo(glob) && isSocketIOHandle(((RuntimeIO) glob.getIO().value).ioHandle);
     }
 
+    private static RuntimeGlob wrapIoAsAnonGlob(RuntimeIO io, int blessId) {
+        RuntimeGlob tmp = new RuntimeGlob("__ANON__::__ANONIO__");
+        RuntimeScalar ioCell = new RuntimeScalar();
+        ioCell.type = RuntimeScalarType.GLOB;
+        ioCell.value = io;
+        ioCell.blessId = blessId != 0 ? blessId : io.blessId;
+        tmp.replaceIOScalar(ioCell);
+        return tmp;
+    }
+
     private static boolean isUnstashedIoGlob(RuntimeGlob glob) {
         // Symbol::gensym deliberately keeps a hidden lookup entry while
         // scalar IO holders are live. That entry is a lifetime index, not a
         // Perl stash owner; the final holder must still close the resource and
         // retire the hidden entry.
+        if ("__ANON__::__ANONIO__".equals(glob.globName)) {
+            return false;
+        }
+        if (!glob.symbolGensym) {
+            RuntimeScalar ioSlot = glob.getIO();
+            if (ioSlot != null && ioSlot.value instanceof RuntimeIO io
+                    && io.globName != null
+                    && GlobalVariable.existsGlobalIO(io.globName)) {
+                return false;
+            }
+        }
         return glob.symbolGensym
                 || glob.globName == null
                 || !GlobalVariable.existsGlobalIO(glob.globName);
     }
 
+    private static boolean isStandardProcessIO(RuntimeIO io) {
+        return io.isStandardHandle()
+                || io == RuntimeIO.getStdin()
+                || io == RuntimeIO.getStdout()
+                || io == RuntimeIO.getStderr();
+    }
+
     private static boolean hasLiveIo(RuntimeGlob glob) {
         RuntimeScalar ioSlot = glob == null ? null : glob.getIO();
         return ioSlot != null && ioSlot.value instanceof RuntimeIO io
-                && !(io.ioHandle instanceof ClosedIOHandle);
+                && !(io.ioHandle instanceof ClosedIOHandle)
+                && !isStandardProcessIO(io);
     }
 
     public RuntimeScalar defined() {
